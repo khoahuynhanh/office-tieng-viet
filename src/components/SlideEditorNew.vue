@@ -1,23 +1,24 @@
 <template>
   <div class="app">
+    <!-- Thanh trên gọn kiểu PowerPoint: nhà + thương hiệu + tên bài + hành động chính -->
     <header class="topbar">
-      <button class="btn ghost" @click="$emit('home')">⌂ Trang chủ</button>
+      <button class="home-btn" @click="$emit('home')" title="Về trang chủ">
+        <span class="ms">home</span><span class="home-label">Trang chủ</span>
+      </button>
+      <div class="brand"><span class="brand-mark">P</span><span class="brand-text">Office Tiếng Việt <small>Slide</small></span></div>
+      <span class="top-sep"></span>
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
-      <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
+      <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu' }}</span>
       <span class="spacer"></span>
-      <button class="btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác (Ctrl+Z)">↶</button>
-      <button class="btn" :disabled="!redoStack.length" @click="redo" title="Làm lại (Ctrl+Y)">↷</button>
-      <button class="btn ai" @click="showAi = !showAi">✦ AI tạo slide</button>
-      <button class="btn" @click="save(true)">💾 Lưu</button>
-      <button class="btn" @click="exportJson">⬇ JSON</button>
-      <label class="btn file-btn">⬆ Nhập JSON<input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
-      <button class="btn" @click="printPdf">🖨 In / PDF</button>
-      <button class="btn" :disabled="pptxBusy" @click="exportPptx">{{ pptxBusy ? 'Đang xuất…' : '⬇ PPTX' }}</button>
-      <button class="btn primary" @click="startPresent">▶ Trình chiếu</button>
+      <button class="icon-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác (Ctrl+Z)"><span class="ms">undo</span></button>
+      <button class="icon-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại (Ctrl+Y)"><span class="ms">redo</span></button>
+      <button class="btn ai" @click="showAi = !showAi"><span class="ms">auto_awesome</span><span>AI tạo slide</span></button>
+      <button class="btn top-save" @click="save(true)"><span class="ms">save</span><span>Lưu</span></button>
+      <button class="btn primary" @click="startPresent"><span class="ms">play_arrow</span><span>Trình chiếu</span></button>
     </header>
 
     <div v-if="showAi" class="ai-bar">
-      <span>✦</span>
+      <span class="ms ai-spark">auto_awesome</span>
       <input v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV cho ban giám đốc" @keydown.enter="aiCreate" />
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy || !aiPrompt.trim()" @click="aiCreate">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
@@ -25,30 +26,99 @@
     </div>
     <p v-if="notice" class="notice">{{ notice }}</p>
 
-    <div class="toolbar">
-      <button class="btn" @click="addSlide()">＋ Slide</button>
-      <button class="btn" @click="duplicateSlide">⧉ Nhân bản slide</button>
-      <button class="btn danger" @click="deleteSlide">🗑 Xóa slide</button>
-      <span class="sep"></span>
-      <button class="btn" @click="addText(false)">T Chữ</button>
-      <button class="btn" @click="addText(true)">T Tiêu đề</button>
-      <select v-model="shapeKind" class="sel" aria-label="Loại hình"><option value="rect">▭ Chữ nhật</option><option value="round">▢ Bo góc</option><option value="circle">● Tròn</option><option value="triangle">▲ Tam giác</option><option value="line">─ Đường kẻ</option><option value="arrow">➜ Mũi tên</option></select>
-      <button class="btn" @click="addShape">＋ Hình</button>
-      <label class="btn file-btn">🖼 Ảnh<input type="file" accept="image/*" hidden @change="addImageFile" /></label>
-      <button class="btn" @click="addImageUrl">Ảnh từ link</button>
-      <button class="btn" @click="addTable">▦ Bảng</button>
-      <button class="btn" @click="addChart">📊 Biểu đồ</button>
-      <span class="sep"></span>
-      <span class="hint">Kéo để di chuyển · kéo góc dưới-phải để đổi cỡ · bấm đúp chữ để sửa</span>
+    <!-- Ribbon: tab + nhóm công cụ có nhãn như PowerPoint -->
+    <nav class="ribbon-tabs" aria-label="Ribbon">
+      <button v-for="t in [{k:'file',l:'Tệp'},{k:'home',l:'Trang chủ'},{k:'insert',l:'Chèn'},{k:'design',l:'Thiết kế'},{k:'show',l:'Trình chiếu'}]"
+        :key="t.k" :class="{ on: ribbonTab === t.k }" @click="ribbonTab = t.k">{{ t.l }}</button>
+    </nav>
+    <div class="ribbon">
+      <template v-if="ribbonTab === 'file'">
+        <div class="group"><div class="group-btns">
+          <button class="rbtn" @click="save(true)"><span class="ms">save</span><span>Lưu</span></button>
+          <button class="rbtn" @click="exportJson"><span class="ms">download</span><span>Xuất JSON</span></button>
+          <label class="rbtn file-btn"><span class="ms">upload</span><span>Nhập JSON</span><input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
+          <button class="rbtn" @click="printPdf"><span class="ms">print</span><span>In / PDF</span></button>
+          <button class="rbtn" :disabled="pptxBusy" @click="exportPptx"><span class="ms">slideshow</span><span>{{ pptxBusy ? 'Đang xuất…' : 'Xuất PPTX' }}</span></button>
+        </div><span class="group-label">Tệp</span></div>
+      </template>
+
+      <template v-else-if="ribbonTab === 'design'">
+        <div class="group"><div class="group-btns themes-row">
+          <button v-for="t in themes" :key="t.name" class="theme-chip" :style="{ background: t.bg, color: t.text }" @click="applyTheme(t)">{{ t.name }}</button>
+        </div><span class="group-label">Tông màu toàn bài</span></div>
+        <div class="group"><div class="group-btns">
+          <select class="sel" v-model="slide.transition" aria-label="Hiệu ứng chuyển slide">
+            <option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+          <button class="rbtn" @click="applyTransitionAll"><span class="ms">transition_fade</span><span>Áp toàn bài</span></button>
+        </div><span class="group-label">Hiệu ứng chuyển slide</span></div>
+        <div class="group"><div class="group-btns">
+          <select class="sel" aria-label="Bố cục nhanh" @change="applyLayout(($event.target as HTMLSelectElement).value)">
+            <option value="">Chọn bố cục…</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option>
+            <option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option>
+          </select>
+        </div><span class="group-label">Bố cục slide</span></div>
+      </template>
+
+      <template v-else-if="ribbonTab === 'show'">
+        <div class="group"><div class="group-btns">
+          <button class="rbtn" @click="startPresent"><span class="ms">play_arrow</span><span>Trình chiếu</span></button>
+          <button class="rbtn" @click="showAi = !showAi"><span class="ms">auto_awesome</span><span>AI tạo slide</span></button>
+          <button class="rbtn" @click="printPdf"><span class="ms">print</span><span>In / PDF</span></button>
+        </div><span class="group-label">Trình chiếu</span></div>
+        <p class="ribbon-hint">Khi trình chiếu: bấm chuột, Space hoặc mũi tên để chuyển slide · Esc để thoát.</p>
+      </template>
+
+      <template v-else>
+        <div class="group"><div class="group-btns">
+          <button class="rbtn" @click="addSlide()"><span class="ms">add_box</span><span>Slide mới</span></button>
+          <button class="rbtn" @click="duplicateSlide"><span class="ms">content_copy</span><span>Nhân bản</span></button>
+          <button class="rbtn danger" @click="deleteSlide"><span class="ms">delete</span><span>Xóa slide</span></button>
+        </div><span class="group-label">Slide</span></div>
+        <div class="group"><div class="group-btns">
+          <button class="rbtn" @click="addText(false)"><span class="ms">text_fields</span><span>Hộp chữ</span></button>
+          <button class="rbtn" @click="addText(true)"><span class="ms">title</span><span>Tiêu đề</span></button>
+        </div><span class="group-label">Chữ</span></div>
+        <div class="group"><div class="group-btns">
+          <select v-model="shapeKind" class="sel" aria-label="Loại hình"><option value="rect">▭ Chữ nhật</option><option value="round">▢ Bo góc</option><option value="circle">● Tròn</option><option value="triangle">▲ Tam giác</option><option value="line">─ Đường kẻ</option><option value="arrow">➜ Mũi tên</option></select>
+          <button class="rbtn" @click="addShape"><span class="ms">category</span><span>Thêm hình</span></button>
+        </div><span class="group-label">Hình khối</span></div>
+        <div class="group"><div class="group-btns">
+          <label class="rbtn file-btn"><span class="ms">image</span><span>Ảnh</span><input type="file" accept="image/*" hidden @change="addImageFile" /></label>
+          <button class="rbtn" @click="addImageUrl"><span class="ms">link</span><span>Ảnh từ link</span></button>
+          <button class="rbtn" @click="addTable"><span class="ms">table_chart</span><span>Bảng</span></button>
+          <button class="rbtn" @click="addChart"><span class="ms">bar_chart</span><span>Biểu đồ</span></button>
+        </div><span class="group-label">Chèn</span></div>
+        <p class="ribbon-hint">Kéo để di chuyển · kéo góc dưới-phải để đổi cỡ · bấm đúp chữ để sửa</p>
+      </template>
     </div>
 
     <main>
+      <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
       <aside class="slides">
-        <div v-for="(s, i) in slides" :key="s.id" class="thumb" :class="{ on: i === cur }" @click="selectSlide(i)">
-          <div class="thumb-canvas" :style="{ background: s.bg }">
-            <div v-for="e in s.els" :key="e.id" class="mini" :style="miniStyle(e)">{{ e.type === 'text' ? e.text : '' }}</div>
+        <div v-for="(s, i) in slides" :key="s.id" class="thumb-row" :class="{ on: i === cur }">
+          <span class="thumb-num">{{ i + 1 }}</span>
+          <div class="thumb" @click="selectSlide(i)" :title="s.title">
+            <div class="thumb-canvas" :style="{ background: s.bg }">
+              <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
+                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+                <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" draggable="false" />
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
+                  <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
+                </table>
+                <div v-else-if="e.type === 'chart'" class="chart-el">
+                  <div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div>
+                  <div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap">
+                    <span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span>
+                    <div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div>
+                    <span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span>
+                  </div></div>
+                </div>
+              </div>
+            </div>
+            <div class="thumb-title">{{ s.title }}</div>
           </div>
-          <div class="thumb-meta"><b>{{ i + 1 }}</b><span>{{ s.title }}</span></div>
           <div class="thumb-actions">
             <button title="Đưa lên" @click.stop="moveSlide(i, -1)">↑</button>
             <button title="Đưa xuống" @click.stop="moveSlide(i, 1)">↓</button>
@@ -56,47 +126,60 @@
             <button title="Xóa" @click.stop="deleteSlideAt(i)">✕</button>
           </div>
         </div>
-        <button class="btn wide" @click="addSlide()">＋ Thêm slide</button>
+        <button class="btn wide add-slide-btn" @click="addSlide()"><span class="ms">add</span> Thêm slide</button>
       </aside>
 
+      <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''">
-        <div ref="canvasRef" class="canvas" :style="{ background: slide.bg }" @pointerdown.self="selId = ''">
-          <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId }"
-            :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)">
-            <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-            <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
-            <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" />
-            <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
-              <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
-            </table>
-            <div v-else-if="e.type === 'chart'" class="chart-el">
-              <div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div>
-              <div class="bars">
-                <div v-for="d in e.data" :key="d.label" class="bar-wrap">
-                  <span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span>
-                  <div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div>
-                  <span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span>
+        <div class="canvas-wrap">
+          <div ref="canvasRef" class="canvas" :style="{ background: slide.bg }" @pointerdown.self="selId = ''">
+            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId }"
+              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)">
+              <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+              <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" />
+              <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
+                <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
+              </table>
+              <div v-else-if="e.type === 'chart'" class="chart-el">
+                <div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div>
+                <div class="bars">
+                  <div v-for="d in e.data" :key="d.label" class="bar-wrap">
+                    <span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span>
+                    <div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div>
+                    <span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span>
+                  </div>
                 </div>
               </div>
+              <span v-if="e.id === selId" class="resize" @pointerdown.stop="startResize($event, e)"></span>
             </div>
-            <span v-if="e.id === selId" class="resize" @pointerdown.stop="startResize($event, e)"></span>
+            <p v-if="!slide.els.length" class="empty">Slide trống — thêm chữ, hình, ảnh, bảng hoặc biểu đồ ở ribbon phía trên.</p>
           </div>
-          <p v-if="!slide.els.length" class="empty">Slide trống — thêm chữ, hình, ảnh, bảng hoặc biểu đồ ở thanh công cụ.</p>
         </div>
-        <div class="stage-foot">Slide {{ cur + 1 }} / {{ slides.length }} · 16:9 · {{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</div>
+        <div class="statusbar">
+          <span>Slide {{ cur + 1 }} / {{ slides.length }}</span>
+          <span class="status-sep">·</span><span>16:9</span>
+          <span class="status-sep">·</span>
+          <span class="status-sel">{{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
+          <span class="spacer"></span>
+          <span class="status-hint">Kéo để di chuyển · bấm đúp chữ để sửa</span>
+          <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
+        </div>
       </section>
 
-      <aside class="panel">
+      <!-- Panel phải định dạng -->
+      <aside class="panel" :class="{ open: showPanel }">
+        <div class="panel-head"><h2>Định dạng</h2><button class="icon-btn panel-close" @click="showPanel = false" title="Đóng panel"><span class="ms">close</span></button></div>
         <h3>Slide</h3>
         <label>Tên slide<input v-model="slide.title" /></label>
-        <label>Màu nền <input type="color" v-model="slide.bg" /></label>
+        <label class="color-row">Màu nền <input type="color" v-model="slide.bg" /></label>
+        <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="slide.bg = c"></button></div>
         <label>Hiệu ứng chuyển slide
           <select v-model="slide.transition">
             <option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option>
           </select>
         </label>
         <button class="btn wide" @click="applyTransitionAll">Áp hiệu ứng cho toàn bài</button>
-        <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="slide.bg = c"></button></div>
         <label>Bố cục nhanh
           <select @change="applyLayout(($event.target as HTMLSelectElement).value)">
             <option value="">Chọn bố cục…</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option>
@@ -124,8 +207,8 @@
             <button class="btn" @click="selected.align = 'center'">↔</button>
             <button class="btn" @click="selected.align = 'right'">⇥</button>
           </div>
-          <label>Màu chữ <input type="color" v-model="selected.color" /></label>
-          <label>Màu tô / nhấn <input type="color" v-model="selected.fill" /></label>
+          <label class="color-row">Màu chữ <input type="color" v-model="selected.color" /></label>
+          <label class="color-row">Màu tô / nhấn <input type="color" v-model="selected.fill" /></label>
           <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="selected.fill = c"></button></div>
           <label>Độ mờ {{ Math.round(selected.opacity * 100) }}%<input type="range" min="10" max="100" :value="selected.opacity * 100" @input="selected.opacity = Number(($event.target as HTMLInputElement).value) / 100" /></label>
           <label>Xoay {{ selected.rotate }}°<input type="range" min="-180" max="180" v-model.number="selected.rotate" /></label>
@@ -285,6 +368,8 @@ const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
 const pptxBusy = ref(false)
+const ribbonTab = ref('home')
+const showPanel = ref(false)
 const canvasRef = ref<HTMLElement | null>(null)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
@@ -743,67 +828,128 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
 </script>
 
 <style scoped>
-.app{position:fixed;inset:0;z-index:9000;background:#eef1f6;font-family:'Segoe UI',Arial,sans-serif;color:#1a1b23;display:flex;flex-direction:column}
-.topbar{min-height:52px;background:#fff;display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap;box-shadow:0 1px 6px #0001}
-.deck-title{font-size:16px;font-weight:700;border:1px solid transparent;border-radius:8px;padding:7px 10px;min-width:210px}
-.deck-title:hover,.deck-title:focus{border-color:#cbd5e1;outline:none}
-.saved{font-size:12px;color:#64748b}.spacer{flex:1}
-.btn{padding:8px 12px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:4px}
-.btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.4;cursor:default}
-.btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
-.btn.ai{background:#091540;color:#7dd3fc;border-color:#091540}.btn.danger:hover{border-color:#dc2626;color:#dc2626}
-.btn.on{background:#dbeafe;border-color:#0037b0}.btn.wide{width:100%;justify-content:center}
+.app{position:fixed;inset:0;z-index:9000;background:#e9edf4;font-family:'Segoe UI',Arial,sans-serif;color:#1a1b23;display:flex;flex-direction:column;overflow:hidden}
+.ms{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;flex:none}
+button{font:inherit}
+.spacer{flex:1;min-width:4px}
+/* --- Thanh trên gọn, navy Office Tiếng Việt --- */
+.topbar{height:46px;flex:none;background:#091540;color:#fff;display:flex;gap:8px;align-items:center;padding:0 10px;box-shadow:0 1px 8px #09154055;min-width:0}
+.home-btn{display:inline-flex;align-items:center;gap:5px;background:transparent;border:1px solid #253d8f;color:#dbeafe;border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.home-btn:hover{background:#11225e;color:#fff}
+.brand{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:700;font-size:14px}
+.brand-mark{width:26px;height:26px;border-radius:7px;background:#0037b0;display:grid;place-items:center;font-size:15px;box-shadow:inset 0 0 0 1px #38bdf866}
+.brand-text small{color:#38bdf8;font-weight:600}
+.top-sep{width:1px;height:24px;background:#253d8f;flex:none}
+.deck-title{flex:0 1 340px;min-width:80px;background:transparent;color:#fff;font-size:14px;font-weight:600;border:1px solid transparent;border-radius:8px;padding:6px 9px;text-overflow:ellipsis}
+.deck-title:hover,.deck-title:focus{border-color:#253d8f;background:#11225e;outline:none}
+.saved{font-size:12px;color:#93c5fd;white-space:nowrap}
+.icon-btn{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer}
+.topbar .icon-btn{color:#dbeafe}.topbar .icon-btn:hover:not(:disabled){background:#11225e}
+.icon-btn:disabled{opacity:.35;cursor:default}
+.btn{padding:7px 12px;border-radius:8px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#1a1b23}
+.btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.45;cursor:default}
+.btn .ms{font-size:18px}
+.topbar .btn{background:#11225e;border-color:#253d8f;color:#e0f2fe}
+.topbar .btn:hover:not(:disabled){background:#1a2f73;color:#fff;border-color:#38bdf8}
+.btn.primary{background:#0037b0!important;color:#fff!important;border-color:#0037b0!important;font-weight:600}
+.btn.primary:hover:not(:disabled){background:#1d4ed8!important}
+.btn.ai{color:#7dd3fc!important}
+.btn.danger:hover{border-color:#dc2626;color:#dc2626}
+.btn.on{background:#dbeafe;border-color:#0037b0;color:#0037b0}
+.btn.wide{width:100%;justify-content:center;margin-bottom:12px}
 .file-btn{cursor:pointer}
-.ai-bar{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#091540;color:#e0f2fe;flex-wrap:wrap}
-.ai-bar input{flex:1;min-width:260px;padding:10px 14px;border-radius:999px;border:1px solid #253d8f;font-size:15px}
-.ai-bar select{padding:9px;border-radius:9px}.ai-bar small{color:#93c5fd}
-.notice{margin:0;padding:8px 14px;background:#fef9c3;color:#713f12;font-size:14px}
-.toolbar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
-.sep{width:1px;height:24px;background:#cbd5e1}.sel{padding:8px;border-radius:9px;border:1px solid #d7dde8}
-.hint{font-size:13px;color:#64748b}
-main{flex:1;display:flex;min-height:0}
-.slides{width:196px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
-.thumb{border:2px solid #e5e7eb;border-radius:12px;padding:6px;margin-bottom:10px;cursor:pointer;background:#fff}
-.thumb.on{border-color:#0037b0;box-shadow:0 4px 14px #0037b022}
-.thumb-canvas{position:relative;aspect-ratio:16/9;border-radius:7px;overflow:hidden;border:1px solid #e5e7eb}
-.mini{position:absolute;white-space:pre-wrap;word-break:break-word}
-.thumb-meta{display:flex;gap:7px;align-items:center;padding:6px 2px 2px;font-size:13px}
-.thumb-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.thumb-actions{display:flex;gap:4px}.thumb-actions button{flex:1;border:1px solid #e5e7eb;background:#f8fafc;border-radius:6px;cursor:pointer;padding:2px}
-.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;overflow:auto}
-.canvas{position:relative;width:min(960px,100%);aspect-ratio:16/9;border-radius:12px;box-shadow:0 14px 44px #0f172a33;overflow:hidden;container-type:inline-size;flex:none}
-.stage-foot{font-size:13px;color:#64748b}
-.empty{position:absolute;inset:0;display:grid;place-items:center;color:#94a3b8;font-size:18px;padding:20px;text-align:center}
+/* --- AI bar / thông báo --- */
+.ai-bar{display:flex;gap:10px;align-items:center;padding:9px 14px;background:#11225e;color:#e0f2fe;flex-wrap:wrap;flex:none}
+.ai-bar .ai-spark{color:#38bdf8}
+.ai-bar input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid #253d8f;font-size:14.5px}
+.ai-bar select{padding:8px;border-radius:8px}.ai-bar small{color:#93c5fd}
+.notice{margin:0;padding:7px 14px;background:#fef9c3;color:#713f12;font-size:13.5px;flex:none}
+/* --- Ribbon kiểu PowerPoint --- */
+.ribbon-tabs{flex:none;display:flex;gap:2px;background:#f3f5fa;padding:5px 12px 0;border-bottom:1px solid #dbe2ef;overflow-x:auto;scrollbar-width:none}
+.ribbon-tabs::-webkit-scrollbar{display:none}
+.ribbon-tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:6px 16px;font-size:13.5px;border-radius:8px 8px 0 0;cursor:pointer;color:#334155;white-space:nowrap}
+.ribbon-tabs button:hover{color:#0037b0}
+.ribbon-tabs button.on{background:#fff;border-color:#dbe2ef;color:#0037b0;font-weight:700;box-shadow:0 -2px 0 #38bdf8 inset}
+.ribbon{flex:none;display:flex;align-items:stretch;gap:0;background:#fff;border-bottom:1px solid #dbe2ef;padding:6px 10px 4px;overflow-x:auto;scrollbar-width:thin;min-height:82px}
+.group{display:flex;flex-direction:column;justify-content:space-between;padding:0 10px;border-right:1px solid #e5eaf3;flex:none}
+.group:first-child{padding-left:2px}
+.group-btns{display:flex;gap:3px;align-items:flex-start}
+.group-label{text-align:center;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8494ad;padding-top:3px;white-space:nowrap}
+.rbtn{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:6px 7px 5px;border:1px solid transparent;border-radius:9px;background:transparent;cursor:pointer;font-size:12px;color:#24304a;white-space:nowrap}
+.rbtn .ms{font-size:23px;color:#0037b0}
+.rbtn:hover:not(:disabled){background:#eef4ff;border-color:#c7dbff}
+.rbtn:disabled{opacity:.45;cursor:default}
+.rbtn.danger .ms{color:#b91c1c}.rbtn.danger:hover{background:#fef2f2;border-color:#fecaca}
+.sel{align-self:center;padding:8px 7px;border-radius:8px;border:1px solid #d7dde8;background:#f8fafc;font-size:13px;max-width:150px}
+.ribbon-hint{align-self:center;margin:0 6px;font-size:12.5px;color:#8494ad;white-space:nowrap}
+.themes-row{align-items:center;padding-top:8px;gap:6px}
+.theme-chip{padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600;font-size:12.5px;white-space:nowrap}
+/* --- Bố cục 3 cột --- */
+main{flex:1;display:flex;min-height:0;min-width:0}
+/* Cột trái thumbnail thật */
+.slides{width:212px;flex:none;background:#f7f9fc;border-right:1px solid #dbe2ef;padding:12px 10px;overflow-y:auto;overflow-x:hidden}
+.thumb-row{display:flex;gap:7px;align-items:flex-start;margin-bottom:12px;position:relative}
+.thumb-num{width:16px;flex:none;text-align:right;font-size:12px;color:#8494ad;padding-top:3px;font-variant-numeric:tabular-nums}
+.thumb-row.on .thumb-num{color:#0037b0;font-weight:700}
+.thumb{flex:1;min-width:0;cursor:pointer;border:2px solid #dbe2ef;border-radius:8px;padding:3px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.thumb:hover{border-color:#93c5fd}
+.thumb-row.on .thumb{border-color:#0037b0;box-shadow:0 4px 14px #0037b02e}
+.thumb-canvas{position:relative;aspect-ratio:16/9;border-radius:5px;overflow:hidden;container-type:inline-size;background:#fff}
+.mini-el{position:absolute;pointer-events:none}
+.thumb-title{font-size:11.5px;color:#64748b;padding:4px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb-actions{position:absolute;right:2px;top:-7px;display:none;gap:2px;z-index:2}
+.thumb-row:hover .thumb-actions,.thumb-row.on .thumb-actions{display:flex}
+.thumb-actions button{width:22px;height:22px;border:1px solid #dbe2ef;background:#fff;border-radius:6px;cursor:pointer;padding:0;font-size:12px;line-height:1;box-shadow:0 2px 6px #0f172a22}
+.thumb-actions button:hover{border-color:#0037b0;color:#0037b0}
+.add-slide-btn{margin-top:2px}
+/* Canvas giữa lớn */
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#e9edf4;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:22px 22px}
+.canvas-wrap{flex:1;min-height:0;display:grid;place-items:center;padding:20px;overflow:auto}
+.canvas{position:relative;width:min(1120px,100%,max(300px,calc((100dvh - 252px)*1.7778)));aspect-ratio:16/9;border-radius:6px;box-shadow:0 16px 48px #0f172a38,0 2px 8px #0f172a22;overflow:hidden;container-type:inline-size;flex:none;background:#fff}
+.statusbar{flex:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#f7f9fc;border-top:1px solid #dbe2ef;font-size:12.5px;color:#64748b;min-width:0}
+.status-sel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-hint{white-space:nowrap;color:#94a3b8}
+.panel-toggle{display:none;padding:4px 10px;font-size:12.5px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#94a3b8;font-size:18px;padding:20px;text-align:center;margin:0}
 .el{position:absolute;cursor:move;touch-action:none}
 .el.selected{outline:2px solid #38bdf8;outline-offset:2px}
 .text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.28;overflow:hidden}
 .shape-el{width:100%;height:100%}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
-.img-el{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
 .table-el{width:100%;height:100%;border-collapse:collapse;background:#fff}
 .table-el td{border:1px solid #cbd5e1;padding:.45em .6em;vertical-align:middle}
 .table-el td.head{font-weight:700}
-.chart-el{width:100%;height:100%;display:flex;flex-direction:column;padding:2%}
+.chart-el{width:100%;height:100%;display:flex;flex-direction:column;padding:2%;box-sizing:border-box}
 .chart-title{font-weight:700;text-align:center;margin-bottom:2%}
-.bars{flex:1;display:flex;align-items:flex-end;gap:4%;padding:0 3%}
-.bar-wrap{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.bars{flex:1;display:flex;align-items:flex-end;gap:4%;padding:0 3%;min-height:0}
+.bar-wrap{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .bar{width:72%;border-radius:8px 8px 0 0;min-height:4px}
 .bar-val{font-weight:700}.bar-lab{white-space:nowrap}
-.resize{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #0037b0;cursor:nwse-resize;touch-action:none}
-.panel{width:264px;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto}
-.panel h3{margin:16px 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#0037b0}
-.panel h3:first-child{margin-top:0}
+.resize{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #0037b0;cursor:nwse-resize;touch-action:none;z-index:3}
+/* Panel phải định dạng */
+.panel{width:282px;flex:none;background:#fff;border-left:1px solid #dbe2ef;padding:14px 16px;overflow-y:auto;overflow-x:hidden}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.panel-head h2{margin:0;font-size:16px;color:#091540}
+.panel-close{display:none;color:#475569}
+.panel h3{margin:18px 0 10px;padding-top:14px;border-top:1px solid #eef2f8;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#0037b0}
+.panel-head + h3{border-top:none;padding-top:2px;margin-top:8px}
 .panel label{display:block;font-size:13px;color:#475569;margin-bottom:12px}
-.panel input[type=text],.panel input:not([type]),.panel textarea,.panel select,.panel input[type=number]{width:100%;margin-top:5px;padding:8px;border:1px solid #d7dde8;border-radius:8px;font:inherit;box-sizing:border-box}
-.panel input[type=color]{width:52px;height:32px;border:none;background:none;vertical-align:middle;cursor:pointer}
-.panel input[type=range]{width:100%}
+.panel input[type=text],.panel input:not([type]),.panel textarea,.panel select,.panel input[type=number]{width:100%;margin-top:5px;padding:8px;border:1px solid #d7dde8;border-radius:8px;font:inherit;box-sizing:border-box;background:#fff;color:#1a1b23}
+.panel input:focus,.panel textarea:focus,.panel select:focus{outline:2px solid #38bdf866;border-color:#0037b0}
+.color-row{display:flex!important;align-items:center;justify-content:space-between;gap:10px}
+.panel input[type=color]{width:52px;height:32px;border:1px solid #d7dde8;border-radius:8px;background:#fff;cursor:pointer;padding:2px;flex:none}
+.panel input[type=range]{width:100%;accent-color:#0037b0}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
-.swatches button{width:26px;height:26px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer}
+.swatches button{width:26px;height:26px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;padding:0}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
 .themes button{padding:9px 4px;border-radius:9px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600}
 .row{display:flex;gap:6px;margin-bottom:12px}.row.wrap{flex-wrap:wrap}
+.row .btn{padding:7px 10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hint{font-size:13px;color:#64748b;line-height:1.55;background:#f3f7ff;border:1px solid #dbeafe;border-radius:10px;padding:10px 12px}
+/* Trình chiếu */
 .present{position:fixed;inset:0;z-index:9999;background:#020617;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px}
 .present-canvas{width:min(1280px,96vw);max-height:82vh}
 .present-bar{display:flex;gap:14px;align-items:center;color:#e2e8f0}
@@ -818,13 +964,47 @@ main{flex:1;display:flex;min-height:0}
 @keyframes transZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
 @keyframes transSplit{from{clip-path:inset(50% 0 50% 0)}to{clip-path:inset(0 0 0 0)}}
 .print-area{display:none}
+/* --- Điện thoại / màn hình hẹp --- */
+@media(max-width:1100px){
+  .brand-text{display:none}.saved{display:none}.panel{width:248px}.slides{width:176px}
+}
 @media(max-width:900px){
-  .slides{width:118px;padding:8px}.panel{display:none}.deck-title{min-width:140px}.saved{display:none}
-  .stage{padding:10px}.hint{display:none}
+  .topbar{gap:5px;padding:0 7px}
+  .home-label,.top-save{display:none}
+  .deck-title{flex:1 1 auto}
+  .btn.ai span:last-child{display:none}
+  .btn.primary{padding:7px 10px}
+  .ribbon{min-height:76px;padding:5px 6px 3px}
+  .group{padding:0 6px}.rbtn{min-width:52px;font-size:11.5px}
+  .ribbon-hint{display:none}
+  main{flex-direction:column}
+  .slides{width:auto;flex:none;display:flex;gap:10px;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:10px;border-right:none;border-bottom:1px solid #dbe2ef}
+  .thumb-row{flex:none;width:132px;margin-bottom:0}
+  .thumb-num{display:none}
+  .thumb-title{display:none}
+  .thumb-actions{display:flex;top:-7px}
+  .add-slide-btn{width:auto;flex:none;align-self:center;margin:0}
+  .canvas-wrap{padding:12px}
+  .canvas{width:min(1120px,100%,max(280px,calc((100dvh - 392px)*1.7778)))}
+  .present-canvas{width:min(1280px,96vw)}
+  .status-hint{display:none}
+  .panel-toggle{display:inline-flex}
+  .panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:58dvh;z-index:9500;border-left:none;border-top:2px solid #0037b0;border-radius:16px 16px 0 0;box-shadow:0 -12px 40px #0f172a40;transform:translateY(105%);transition:transform .25s ease;visibility:hidden}
+  .panel.open{transform:none;visibility:visible}
+  .panel-close{display:grid}
+}
+@media(max-width:520px){
+  .brand{display:none}.top-sep{display:none}
+  .deck-title{font-size:13px;padding:6px 4px}
+  .btn.primary span:last-child{display:none}
+  .btn.primary{padding:7px 9px}
+  .ribbon-tabs button{padding:6px 11px}
+  .thumb-row{width:112px}
+  .statusbar{font-size:12px;padding:0 8px}
 }
 @media print{
-  .app{position:static;background:#fff}
-  .topbar,.ai-bar,.notice,.toolbar,main,.present{display:none!important}
+  .app{position:static;background:#fff;overflow:visible}
+  .topbar,.ai-bar,.notice,.ribbon-tabs,.ribbon,main,.present{display:none!important}
   .print-area{display:block}
   .print-slide{width:100%;box-shadow:none;border-radius:0;page-break-after:always;break-after:page}
   @page{size:landscape;margin:8mm}
