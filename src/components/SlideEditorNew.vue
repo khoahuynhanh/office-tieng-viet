@@ -4,7 +4,7 @@
       <button class="icon-btn" @click="$emit('home')" title="Về trang chủ"><span class="ms">home</span></button>
       <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
-      <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · Drive chưa lưu</span>
+      <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
       <span class="spacer"></span>
       <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" @click="dialog='settings'" title="Cài đặt / AI"><span class="ms">settings</span></button>
@@ -160,7 +160,7 @@
       <button @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
       <button @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
       <button @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
-      <button @click="driveSave(true)">✓ Tự lưu lên Drive</button>
+      <button @click="driveToggleAuto">{{ driveAuto ? "✓" : "○" }} Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
       <button @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
       <button @click="openMenu='';driveOpen()">📂 Mở từ Drive</button><hr>
       <button @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
@@ -399,7 +399,8 @@
 
     <div v-if="dialog" class="dialog-backdrop" @click.self="dialog=''"><div class="dialog">
       <button class="dialog-x" @click="dialog=''">×</button>
-      <template v-if="dialog==='settings'"><h3>Cài đặt AI</h3>
+      <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length">Chưa có file bài thuyết trình nào trên Drive.</p><button v-for="f in driveFiles" :key="f.id" class="wide" @click="driveLoad(f)">{{ f.name }} · {{ f.modifiedTime }}</button></template>
+      <template v-else-if="dialog==='settings'"><h3>Cài đặt AI</h3>
         <label>Nhà cung cấp<select v-model="aiSettings.provider"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
         <label>Mô hình<input v-model="aiSettings.model" /></label>
         <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" /></label>
@@ -670,6 +671,10 @@ const aiCount = ref(8)
 const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
+const driveStatus = ref(localStorage.getItem('office-drive-file-id') ? 'Drive: đã kết nối trước đó' : 'Drive chưa lưu')
+const driveAuto = ref(localStorage.getItem('office-drive-auto')==='1')
+const driveEmail = ref(localStorage.getItem('pptist_drive_account_hint')||'')
+const driveFiles = ref<{id:string;name:string;modifiedTime:string}[]>([])
 const shapeKind = ref('rect')
 const drawKind = ref('') // '' | tên shape | 'line' | 'freehand': đang chờ kéo vẽ trên slide
 const drawLineKind = ref('line')
@@ -2190,8 +2195,66 @@ function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-
 function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
 function findReplace(){if(!findText.value)return;pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});dialog.value='';flash('Đã thay '+n+' chỗ.')}
 function grayImages(){pushHistory();grayMode.value=!grayMode.value;slides.value.forEach(s=>s.els.forEach(e=>{if(e.type==='image')e.opacity=grayMode.value?0.35:1}));flash(grayMode.value?'Đã đổi hình thành khối xám nhạt.':'Đã hiện lại hình.')}
-function driveSave(auto=false){localStorage.setItem('office-drive-deck',snapshot());flash(auto?'Đã bật tự lưu (bản sao trên máy; Drive thật cần đăng nhập Google).':'Đã lưu bản sao Drive trên máy này.')}
-function driveOpen(){const d=localStorage.getItem('office-drive-deck');if(!d){flash('Chưa có bản Drive trên máy này.');return}pushHistory();restore(d);flash('Đã mở bản đã lưu.')}
+
+// --- Google Drive thật (dùng lại Client ID cũ của PPTist) ---
+const DRIVE_CLIENT_ID='275489509262-ujiomnu8fd2ci6oerj4bb81bj24rfb3o.apps.googleusercontent.com'
+let driveToken='';let driveTokenExp=0;let driveClient:any=null
+function driveEnsureGis():Promise<boolean>{return new Promise(res=>{const w=window as any;if(w.google?.accounts?.oauth2)return res(true);const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=()=>res(!!(window as any).google?.accounts?.oauth2);sc.onerror=()=>res(false);document.head.appendChild(sc)})}
+async function driveAuth(interactive=true):Promise<string>{
+  if(driveToken&&driveTokenExp>Date.now()+30000)return driveToken
+  if(!await driveEnsureGis())throw new Error('Chưa tải được Google đăng nhập, kiểm tra mạng.')
+  const w=window as any
+  return new Promise((resolve,reject)=>{
+    if(!driveClient)driveClient=w.google.accounts.oauth2.initTokenClient({client_id:DRIVE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file',callback:(r:any)=>{if(r.access_token){driveToken=r.access_token;driveTokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;driveStatus.value='Drive: đã đăng nhập';void driveRemember();resolve(driveToken)}else reject(new Error('Google không cấp quyền Drive.'))},error_callback:(e:any)=>reject(new Error(e?.type==='popup_closed_by_user'?'Đã đóng cửa sổ đăng nhập Google.':'Đăng nhập Google thất bại.'))})
+    driveClient.requestAccessToken({prompt:interactive?'':'none',hint:driveEmail.value||undefined})
+  })
+}
+async function driveRemember(){try{const r=await fetch('https://www.googleapis.com/drive/v3/about?fields=user',{headers:{Authorization:'Bearer '+driveToken}});const d=await r.json();const em=d?.user?.emailAddress||'';if(em){driveEmail.value=em;localStorage.setItem('pptist_drive_account_hint',em)}}catch{}}
+async function driveSave(silent=false){
+  try{
+    if(!silent)driveStatus.value='Drive: đang lưu…'
+    const token=await driveAuth(!silent)
+    const name=(deckTitle.value||'Bài thuyết trình')+'.pptist'
+    const body=JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value})
+    let fileId=localStorage.getItem('office-drive-file-id')||''
+    const boundary='office'+Date.now()
+    const meta=fileId?{name}:{name,mimeType:'application/json'}
+    const payload=`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`
+    const url=fileId?`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`:'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart'
+    const r=await fetch(url,{method:fileId?'PATCH':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:payload})
+    if(!r.ok){if(r.status===404&&fileId){localStorage.removeItem('office-drive-file-id');return driveSave(silent)}throw new Error('Drive báo lỗi HTTP '+r.status)}
+    const d=await r.json();if(d.id)localStorage.setItem('office-drive-file-id',d.id)
+    driveStatus.value='Đã lưu Drive '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
+    if(!silent)flash('Đã lưu lên Google Drive'+(driveEmail.value?' ('+driveEmail.value+')':'')+'.')
+  }catch(e:any){driveStatus.value='Drive chưa lưu';if(!silent)flash(e?.message||'Lưu Drive thất bại.')}
+}
+async function driveToggleAuto(){
+  driveAuto.value=!driveAuto.value;localStorage.setItem('office-drive-auto',driveAuto.value?'1':'0')
+  if(driveAuto.value){flash('Đã bật tự lưu Drive.');await driveSave()}else flash('Đã tắt tự lưu Drive.')
+}
+async function driveOpen(){
+  try{
+    const token=await driveAuth(true);driveStatus.value='Drive: đã đăng nhập'
+    const q=encodeURIComponent("trashed=false and (name contains '.pptist' or mimeType='application/json')")
+    const r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=30&fields=files(id,name,modifiedTime)`,{headers:{Authorization:'Bearer '+token}})
+    if(!r.ok)throw new Error('Drive báo lỗi HTTP '+r.status)
+    const d=await r.json();driveFiles.value=(d.files||[]).map((f:any)=>({id:f.id,name:f.name,modifiedTime:f.modifiedTime?new Date(f.modifiedTime).toLocaleString('vi-VN'):''}))
+    dialog.value='drive'
+  }catch(e:any){flash(e?.message||'Mở Drive thất bại.')}
+}
+async function driveLoad(f:{id:string;name:string}){
+  try{
+    const token=await driveAuth(true)
+    const r=await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`,{headers:{Authorization:'Bearer '+token}})
+    if(!r.ok)throw new Error('Tải file Drive lỗi HTTP '+r.status)
+    const text=await r.text();pushHistory();restore(text)
+    localStorage.setItem('office-drive-file-id',f.id);dialog.value=''
+    driveStatus.value='Đã lưu Drive';flash('Đã mở từ Drive: '+f.name)
+  }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
+}
+let driveTimer=0
+watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
+
 async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n')}]})});const d=await r.json();const lines=String(d?.choices?.[0]?.message?.content||'').split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch{flash('Dịch vụ dịch đang bận, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
