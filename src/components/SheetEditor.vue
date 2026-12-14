@@ -41,7 +41,11 @@ const rows = ref(20); const cols = ref(8)
 const cells = reactive<Record<string, string>>({ A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' })
 const sel = reactive({ r: 1, c: 1 }); const formula = ref('')
 try { const saved = localStorage.getItem('office-sheet'); if (saved) Object.assign(cells, JSON.parse(saved)) } catch {}
-watch(cells, () => localStorage.setItem('office-sheet', JSON.stringify(cells)), { deep: true })
+let sheetSaveTimer = 0
+watch(cells, () => {
+  window.clearTimeout(sheetSaveTimer)
+  sheetSaveTimer = window.setTimeout(() => localStorage.setItem('office-sheet', JSON.stringify(cells)), 500)
+}, { deep: true })
 const key = (r: number, c: number) => `${colName(c)}${r}`
 const colName = (c: number) => String.fromCharCode(64 + c)
 const select = (r: number, c: number) => { sel.r = r; sel.c = c; formula.value = cells[key(r, c)] || '' }

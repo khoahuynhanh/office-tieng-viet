@@ -754,8 +754,18 @@ function scaleFactor() {
 }
 function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void) {
   const sx = ev.clientX, sy = ev.clientY, k = scaleFactor()
-  const move = (e: PointerEvent) => onMove((e.clientX - sx) * k, (e.clientY - sy) * k)
-  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+  // Gộp nhiều pointermove thành 1 lần cập nhật/khung hình: kéo mượt, ít render thừa
+  let raf = 0, last: [number, number] | null = null
+  const flush = () => { raf = 0; if (last) { onMove(last[0], last[1]); last = null } }
+  const move = (e: PointerEvent) => {
+    last = [(e.clientX - sx) * k, (e.clientY - sy) * k]
+    if (!raf) raf = requestAnimationFrame(flush)
+  }
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up)
+    if (raf) cancelAnimationFrame(raf)
+    flush()
+  }
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 function startDrag(ev: PointerEvent, e: El) {

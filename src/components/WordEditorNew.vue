@@ -401,11 +401,16 @@ async function spellCheck() {
 
 // --- Lưu / mở / đếm từ / trang ---
 let saveTimer = 0
+let countTimer = 0
 function onInput() {
-  const text = editor()?.innerText || ''
-  wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
-  charCount.value = text.length
-  measurePages()
+  // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
+  window.clearTimeout(countTimer)
+  countTimer = window.setTimeout(() => {
+    const text = editor()?.innerText || ''
+    wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
+    charCount.value = text.length
+    measurePages()
+  }, 200)
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
 }

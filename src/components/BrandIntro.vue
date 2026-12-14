@@ -13,7 +13,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 
 type AppKey = 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'
 const emit = defineEmits<{ (e: 'choose', app: AppKey): void }>()
-const homeSrc = `${import.meta.env.BASE_URL}home-stitch.html?v=20261213-stitch-home`
+const homeSrc = `${import.meta.env.BASE_URL}home-stitch.html?v=20261214-fast`
 
 const onMessage = (event: MessageEvent) => {
   const data = event.data as { type?: string; app?: AppKey } | null

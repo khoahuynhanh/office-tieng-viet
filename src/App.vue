@@ -12,21 +12,46 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { defineAsyncComponent, h, onMounted, ref } from 'vue'
 import BrandIntro from '@/components/BrandIntro.vue'
-import SlideLanding from '@/components/SlideLanding.vue'
-import SlideEditorNew from '@/components/SlideEditorNew.vue'
-import WordLanding from '@/components/WordLanding.vue'
-import WordEditorNew from '@/components/WordEditorNew.vue'
-import SheetLanding from '@/components/SheetLanding.vue'
-import SheetEditor from '@/components/SheetEditor.vue'
-import PdfLanding from '@/components/PdfLanding.vue'
-import PdfEditor from '@/components/PdfEditor.vue'
-import ToolsEditor from '@/components/ToolsEditor.vue'
+
+// Chỉ trang chủ nạp ngay; landing/editor tải khi người dùng bấm vào
+// (tách chunk riêng, giảm mạnh JS/CSS tải ban đầu).
+const Loading = {
+  render: () => h('div', {
+    style: 'position:fixed;inset:0;display:grid;place-items:center;background:#faf8ff;color:#0037b0;font:600 16px "Segoe UI",Arial,sans-serif',
+  }, 'Đang mở…'),
+}
+const lazy = (loader: () => Promise<any>) =>
+  defineAsyncComponent({ loader, loadingComponent: Loading, delay: 120 })
+
+const SlideLanding = lazy(() => import('@/components/SlideLanding.vue'))
+const SlideEditorNew = lazy(() => import('@/components/SlideEditorNew.vue'))
+const WordLanding = lazy(() => import('@/components/WordLanding.vue'))
+const WordEditorNew = lazy(() => import('@/components/WordEditorNew.vue'))
+const SheetLanding = lazy(() => import('@/components/SheetLanding.vue'))
+const SheetEditor = lazy(() => import('@/components/SheetEditor.vue'))
+const PdfLanding = lazy(() => import('@/components/PdfLanding.vue'))
+const PdfEditor = lazy(() => import('@/components/PdfEditor.vue'))
+const ToolsEditor = lazy(() => import('@/components/ToolsEditor.vue'))
 
 type AppMode = 'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'tools' | 'slideapp' | 'wordapp' | 'sheetapp' | 'pdfapp'
 const appMode = ref<AppMode>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
+
+// Khi máy rảnh sau khi trang chủ hiện, nạp trước các trang con nhỏ
+// để bấm vào là mở ngay; editor nặng chỉ tải khi thật sự mở.
+onMounted(() => {
+  const prefetch = () => {
+    import('@/components/SlideLanding.vue')
+    import('@/components/WordLanding.vue')
+    import('@/components/SheetLanding.vue')
+    import('@/components/PdfLanding.vue')
+    import('@/components/ToolsEditor.vue')
+  }
+  if ('requestIdleCallback' in window) (window as any).requestIdleCallback(prefetch, { timeout: 4000 })
+  else setTimeout(prefetch, 2500)
+})
 </script>
 
 <style>
