@@ -15,6 +15,9 @@
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
       <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
       <span :class="{ active: ribbonTab === 'layout' }" @click="ribbonTab = 'layout'">Bố cục</span>
+      <span :class="{ active: ribbonTab === 'refs' }" @click="ribbonTab = 'refs'">Tham chiếu</span>
+      <span :class="{ active: ribbonTab === 'table' }" @click="ribbonTab = 'table'">Bảng</span>
+      <span :class="{ active: ribbonTab === 'view' }" @click="ribbonTab = 'view'">Xem</span>
     </div>
 
     <div class="ribbon" v-if="ribbonTab === 'home'">
@@ -69,6 +72,20 @@
           <button title="Hoàn tác" @mousedown.prevent @click="exec('undo')">↶</button>
           <button title="Làm lại" @mousedown.prevent @click="exec('redo')">↷</button>
         </div>
+        <div class="ribbon-row">
+          <label class="inline">Giãn trước<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceBefore" @change="applyParaSpacing" />pt</label>
+          <label class="inline">Giãn sau<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceAfter" @change="applyParaSpacing" />pt</label>
+          <label class="inline">Thụt dòng đầu
+            <select v-model.number="firstLineIndent" @change="applyParaSpacing"><option :value="0">Không</option><option :value="0.5">0,5 cm</option><option :value="1">1 cm</option><option :value="1.27">1,27 cm</option><option :value="-1">Treo 1 cm</option></select>
+          </label>
+          <label class="inline">Kiểu danh sách
+            <select v-model="listStyle" @change="applyListStyle">
+              <option value="disc">• Chấm tròn</option><option value="circle">○ Vòng tròn</option><option value="square">■ Vuông</option>
+              <option value="decimal">1. Số</option><option value="lower-alpha">a. Chữ thường</option><option value="upper-alpha">A. Chữ hoa</option><option value="lower-roman">i. La Mã</option>
+            </select>
+          </label>
+          <span class="hint">Tab/Shift+Tab: cấp danh sách</span>
+        </div>
         <div class="ribbon-label">Đoạn văn</div>
       </div>
       <div class="ribbon-group">
@@ -95,9 +112,49 @@
         <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
         <button @click="insertSignature"><b>✒</b><span>Khối ký tên</span></button>
       </div><div class="ribbon-label">Chèn</div></div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="insertTextbox"><b>▭</b><span>Hộp chữ</span></button>
+        <button @click="insertShape('rect')"><b>▬</b><span>Chữ nhật</span></button>
+        <button @click="insertShape('ellipse')"><b>⬭</b><span>Elip</span></button>
+        <button @click="insertShape('round')"><b>▢</b><span>Bo góc</span></button>
+        <button @click="editLink"><b>✎⛓</b><span>Sửa liên kết</span></button>
+        <button @click="removeLink"><b>⛓✕</b><span>Xóa liên kết</span></button>
+      </div><div class="ribbon-label">Hộp chữ · Hình khối · Liên kết</div></div>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <label class="inline">Đầu trang<input class="find wide" v-model="headerText" placeholder="Chữ đầu mỗi tờ" /></label>
+          <label class="inline">Cuối trang<input class="find wide" v-model="footerText" placeholder="Chữ cuối mỗi tờ" /></label>
+        </div>
+        <div class="ribbon-row">
+          <label class="inline"><input type="checkbox" v-model="pageNumOn" /> Số trang</label>
+          <label class="inline">Vị trí
+            <select v-model="pageNumPos">
+              <option value="bottom-center">Dưới · giữa</option><option value="bottom-right">Dưới · phải</option>
+              <option value="bottom-left">Dưới · trái</option><option value="top-right">Trên · phải</option><option value="top-center">Trên · giữa</option>
+            </select>
+          </label>
+          <label class="inline"><input type="checkbox" v-model="firstPageDifferent" /> Trang đầu không số/đầu-cuối</label>
+        </div>
+        <div class="ribbon-label">Đầu trang · Cuối trang · Số trang</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <span class="hint">{{ selectedImg ? 'Ảnh đang chọn — kéo góc dưới-phải để đổi cỡ' : 'Bấm vào ảnh để chọn' }}</span>
+        </div>
+        <div class="ribbon-row">
+          <label class="inline">Rộng<input class="mini-num" type="number" min="40" max="900" v-model.number="imgWidth" @change="applyImgWidth" />px</label>
+          <button @mousedown.prevent @click="alignImage('left')">Căn trái</button>
+          <button @mousedown.prevent @click="alignImage('center')">Giữa</button>
+          <button @mousedown.prevent @click="alignImage('right')">Phải</button>
+          <label class="inline">Quấn chữ
+            <select v-model="imgWrap" @change="applyImgWrap"><option value="block">Trên/dưới</option><option value="left">Chữ quấn phải</option><option value="right">Chữ quấn trái</option></select>
+          </label>
+        </div>
+        <div class="ribbon-label">Ảnh</div>
+      </div>
     </div>
 
-    <div class="ribbon" v-else>
+    <div class="ribbon" v-else-if="ribbonTab === 'layout'">
       <div class="ribbon-group"><div class="ribbon-row">
         <label class="inline">Khổ giấy
           <select v-model="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="Letter">Letter</option></select>
@@ -111,18 +168,77 @@
             <option value="narrow">Hẹp</option><option value="wide">Rộng</option>
           </select>
         </label>
+      </div><div class="ribbon-label">Thiết lập trang</div></div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button :class="{ on: columns === 1 }" @click="columns = 1"><b>▯</b><span>1 cột</span></button>
+        <button :class="{ on: columns === 2 }" @click="columns = 2"><b>▯▯</b><span>2 cột</span></button>
+        <button :class="{ on: columns === 3 }" @click="columns = 3"><b>▯▯▯</b><span>3 cột</span></button>
+      </div><div class="ribbon-label">Cột báo</div></div>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <label class="inline"><input type="checkbox" v-model="watermarkOn" /> Hình mờ chữ</label>
+          <input class="find wide" v-model="watermarkText" placeholder="Ví dụ: BẢN NHÁP" aria-label="Chữ hình mờ" />
+        </div>
+        <div class="ribbon-row">
+          <label class="inline">Độ mờ<input type="range" min="4" max="35" v-model.number="watermarkOpacity" />{{ watermarkOpacity }}%</label>
+        </div>
+        <div class="ribbon-label">Hình mờ (watermark)</div>
+      </div>
+    </div>
+
+    <div class="ribbon" v-else-if="ribbonTab === 'refs'">
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="insertToc"><b>☰</b><span>Mục lục</span></button>
+        <button @click="updateToc"><b>↻</b><span>Cập nhật mục lục</span></button>
+        <button @click="insertFootnote"><b>¹</b><span>Chú thích chân trang</span></button>
+        <button @click="insertBookmark"><b>🔖</b><span>Dấu trang</span></button>
+      </div><div class="ribbon-label">Mục lục · Chú thích · Dấu trang</div></div>
+      <div class="ribbon-group">
+        <div class="ribbon-row"><span class="hint">Mục lục lấy từ Tiêu đề 1–3, bấm dòng mục lục để nhảy tới mục. Chú thích hiện ở cuối tờ chứa dấu chú thích.</span></div>
+        <div class="ribbon-row">
+          <button v-for="b in bookmarks" :key="b" @click="goBookmark(b)">🔖 {{ b }}</button>
+          <span class="hint" v-if="!bookmarks.length">Chưa có dấu trang</span>
+        </div>
+        <div class="ribbon-label">Nhảy tới dấu trang</div>
+      </div>
+    </div>
+
+    <div class="ribbon" v-else-if="ribbonTab === 'table'">
+      <div class="ribbon-group"><div class="ribbon-row">
+        <button @mousedown.prevent @click="tableOp('rowAbove')">+ Hàng trên</button>
+        <button @mousedown.prevent @click="tableOp('rowBelow')">+ Hàng dưới</button>
+        <button @mousedown.prevent @click="tableOp('colLeft')">+ Cột trái</button>
+        <button @mousedown.prevent @click="tableOp('colRight')">+ Cột phải</button>
+        <button @mousedown.prevent @click="tableOp('delRow')">Xóa hàng</button>
+        <button @mousedown.prevent @click="tableOp('delCol')">Xóa cột</button>
       </div><div class="ribbon-row">
-        <button @click="insertPageBreak">↵ Ngắt trang</button>
+        <button @mousedown.prevent @click="tableOp('mergeRight')">Gộp ô phải</button>
+        <button @mousedown.prevent @click="tableOp('mergeDown')">Gộp ô dưới</button>
+        <button @mousedown.prevent @click="tableOp('split')">Tách ô</button>
+        <button @mousedown.prevent @click="tableOp('alignLeft')">Căn trái ô</button>
+        <button @mousedown.prevent @click="tableOp('alignCenter')">Giữa ô</button>
+        <button @mousedown.prevent @click="tableOp('alignRight')">Phải ô</button>
+        <label class="color-btn" title="Màu nền ô">▦<input type="color" v-model="cellColor" @input="tableOp('shade')" /></label>
+        <label class="inline">Rộng cột<input class="mini-num" type="number" min="30" max="600" v-model.number="colWidth" @change="tableOp('colWidth')" />px</label>
+      </div><div class="ribbon-label">Bảng (đặt con trỏ vào ô cần sửa)</div></div>
+    </div>
+
+    <div class="ribbon" v-else>
+      <div class="ribbon-group"><div class="ribbon-row">
         <label class="inline"><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
         <label class="inline">Thu phóng
           <select v-model.number="zoom"><option :value="0.7">70%</option><option :value="0.85">85%</option><option :value="1">100%</option><option :value="1.2">120%</option></select>
         </label>
-      </div><div class="ribbon-label">Thiết lập trang</div></div>
-      <div class="ribbon-group"><div class="ribbon-row">
-        <label class="inline">Đầu trang<input class="find wide" v-model="headerText" placeholder="Chữ đầu mỗi trang in" /></label>
-      </div><div class="ribbon-row">
-        <label class="inline">Cuối trang<input class="find wide" v-model="footerText" placeholder="Chữ cuối trang / số trang" /></label>
-      </div><div class="ribbon-label">Đầu / cuối trang (khi in)</div></div>
+      </div><div class="ribbon-label">Hiển thị</div></div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="addComment"><b>💬</b><span>Bình luận đoạn chọn</span></button>
+        <button @click="readAloud"><b>{{ speaking ? '⏸' : '🔊' }}</b><span>{{ speaking ? 'Tạm dừng đọc' : 'Đọc to' }}</span></button>
+        <button @click="stopRead"><b>⏹</b><span>Dừng đọc</span></button>
+      </div><div class="ribbon-label">Bình luận · Đọc to</div></div>
+      <div class="ribbon-group">
+        <div class="ribbon-row"><span class="hint">{{ wordCount }} từ · {{ charCount }} ký tự ({{ charNoSpace }} không khoảng trắng) · {{ paraCount }} đoạn · {{ pageCount }} trang</span></div>
+        <div class="ribbon-label">Đếm từ chi tiết</div>
+      </div>
     </div>
 
     <p v-if="notice" class="notice">{{ notice }}</p>
@@ -140,7 +256,18 @@
         <div v-if="showRuler" class="ruler" :style="{ width: pageW + 'mm' }"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})` }">
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+          <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
+            <template v-for="n in pageCount" :key="n">
+              <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
+              <div v-if="headerText && !(firstPageDifferent && n === 1)" class="pg-head" :style="headStyle(n)">{{ headerText }}</div>
+              <div v-if="footerText && !(firstPageDifferent && n === 1)" class="pg-foot" :style="footStyle(n)">{{ footerText }}</div>
+              <div v-if="pageNumOn && !(firstPageDifferent && n === 1)" class="pg-num" :style="numStyle(n)">{{ n }}</div>
+              <div v-if="footnotesOnPage(n).length" class="pg-fn" :style="fnStyle(n)">
+                <div v-for="f in footnotesOnPage(n)" :key="f.id"><sup>{{ f.num }}</sup> {{ f.text }}</div>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
 
@@ -156,18 +283,34 @@
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
         <button class="tpl" v-for="t in templates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
         <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn ở một trang mới riêng.</p>
+
+        <h4>BÌNH LUẬN ({{ comments.length }})</h4>
+        <div class="comment-card" v-for="c in comments" :key="c.id" :class="{ active: c.id === activeComment }" @click="goComment(c.id)">
+          <b>“{{ c.quote }}”</b><p>{{ c.text }}</p>
+          <button class="mini-btn" @click.stop="deleteComment(c.id)">Xóa bình luận</button>
+        </div>
+        <p class="panel-note" v-if="!comments.length">Bôi đen đoạn chữ rồi tab Xem → Bình luận đoạn chọn.</p>
+
+        <h4>CHÚ THÍCH CHÂN TRANG ({{ footnotes.length }})</h4>
+        <div class="comment-card" v-for="(f, i) in footnotes" :key="f.id">
+          <b>{{ i + 1 }}.</b><p>{{ f.text }}</p>
+          <button class="mini-btn" @click="editFootnote(f.id)">Sửa</button>
+          <button class="mini-btn" @click="deleteFootnote(f.id)">Xóa</button>
+        </div>
+        <p class="panel-note" v-if="!footnotes.length">Tab Tham chiếu → Chú thích chân trang.</p>
       </aside>
     </div>
 
     <footer class="word-status">
       <span>Trang {{ activePage }} / {{ pageCount }}</span>
-      <span>{{ wordCount }} từ · {{ charCount }} ký tự</span>
+      <span>{{ wordCount }} từ · {{ charCount }} ký tự · {{ paraCount }} đoạn</span>
       <span>{{ paper }} {{ orientation === 'portrait' ? 'dọc' : 'ngang' }}</span>
       <span class="spacer"></span>
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
     <div class="print-head">{{ headerText }}</div>
     <div class="print-foot">{{ footerText }}</div>
+    <div v-if="watermarkOn && watermarkText" class="print-wm" :style="{ opacity: watermarkOpacity / 100 }">{{ watermarkText }}</div>
   </div>
 </template>
 
@@ -178,7 +321,7 @@ defineEmits<{ home: [] }>()
 
 const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
-const ribbonTab = ref<'home' | 'insert' | 'layout'>('home')
+const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
 const savedAt = ref('')
 const notice = ref('')
@@ -206,6 +349,34 @@ const aiBusy = ref(false)
 const spellBusy = ref(false)
 const spellResult = ref('')
 const docxBusy = ref(false)
+// --- Chức năng Word bổ sung ---
+const columns = ref(1)
+const watermarkOn = ref(false)
+const watermarkText = ref('BẢN NHÁP')
+const watermarkOpacity = ref(12)
+const pageNumOn = ref(true)
+const pageNumPos = ref<'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-right' | 'top-center'>('bottom-center')
+const firstPageDifferent = ref(false)
+const spaceBefore = ref(0)
+const spaceAfter = ref(6)
+const firstLineIndent = ref(0)
+const listStyle = ref('disc')
+const cellColor = ref('#dbeafe')
+const colWidth = ref(160)
+const paraCount = ref(0)
+const charNoSpace = ref(0)
+const speaking = ref(false)
+const selectedImg = ref<HTMLImageElement | null>(null)
+const imgWidth = ref(480)
+const imgWrap = ref<'block' | 'left' | 'right'>('block')
+interface CommentItem { id: string; quote: string; text: string }
+interface FootnoteItem { id: string; text: string }
+const comments = ref<CommentItem[]>([])
+const footnotes = ref<FootnoteItem[]>([])
+const activeComment = ref('')
+const bookmarks = ref<string[]>([])
+const fnPlacements = ref<{ id: string; num: number; text: string; page: number }[]>([])
+const uid = () => Math.random().toString(36).slice(2, 9)
 
 const paperSize = computed(() => {
   const base = { A4: [210, 297], A5: [148, 210], Letter: [216, 279] }[paper.value]
@@ -231,7 +402,45 @@ const sheetStyle = computed(() => ({
   backgroundImage: `linear-gradient(to bottom, #fff 0, #fff ${pageHpx.value}px, transparent ${pageHpx.value}px, transparent ${pageHpx.value + PAGE_GAP}px)`,
   backgroundSize: `100% ${pageHpx.value + PAGE_GAP}px`,
   backgroundRepeat: 'repeat-y',
+  columnCount: columns.value > 1 ? String(columns.value) : undefined,
+  columnGap: columns.value > 1 ? '8mm' : undefined,
+  columnRule: columns.value > 1 ? '1px solid #e5e7eb' : undefined,
 }))
+const overlayStyle = computed(() => ({
+  width: paperSize.value[0] + 'mm',
+  height: (pageCount.value * pageHpx.value + (pageCount.value - 1) * PAGE_GAP) + 'px',
+}))
+const pageTop = (n: number) => (n - 1) * (pageHpx.value + PAGE_GAP)
+const wmStyle = (n: number) => ({ top: (pageTop(n) + pageHpx.value / 2) + 'px', opacity: watermarkOpacity.value / 100 })
+const headStyle = (n: number) => ({ top: (pageTop(n) + margins.value.top * MM * 0.35) + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm' })
+const footStyle = (n: number) => ({ top: (pageTop(n) + pageHpx.value - margins.value.bottom * MM * 0.75) + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm' })
+const numStyle = (n: number) => {
+  const top = pageNumPos.value.startsWith('top')
+    ? pageTop(n) + margins.value.top * MM * 0.35
+    : pageTop(n) + pageHpx.value - margins.value.bottom * MM * 0.45
+  const align = pageNumPos.value.endsWith('right') ? 'right' : pageNumPos.value.endsWith('left') ? 'left' : 'center'
+  return { top: top + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm', textAlign: align as any }
+}
+const fnStyle = (n: number) => ({ top: (pageTop(n) + pageHpx.value - margins.value.bottom * MM - 64) + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm' })
+function footnotesOnPage(n: number) { return fnPlacements.value.filter(f => f.page === n) }
+function refreshFootnotes() {
+  const el = editor(); if (!el) { fnPlacements.value = []; return }
+  const refs = Array.from(el.querySelectorAll('.fn-ref')) as HTMLElement[]
+  // Đánh số lại theo thứ tự xuất hiện
+  const ordered: FootnoteItem[] = []
+  refs.forEach((r, i) => {
+    r.textContent = String(i + 1)
+    const f = footnotes.value.find(x => x.id === r.dataset.fn)
+    if (f) ordered.push(f)
+  })
+  if (ordered.length === footnotes.value.length) footnotes.value = ordered
+  fnPlacements.value = refs.map((r, i) => {
+    const f = footnotes.value.find(x => x.id === r.dataset.fn)
+    const page = Math.min(pageCount.value, Math.max(1, Math.floor(r.offsetTop / (pageHpx.value + PAGE_GAP)) + 1))
+    return { id: r.dataset.fn || '', num: i + 1, text: f?.text || '', page }
+  }).filter(f => f.text)
+  bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
+}
 const rulerMarks = computed(() => Array.from({ length: Math.floor(pageW.value / 10) }, (_, i) => i + 1))
 
 function flash(msg: string) {
@@ -382,6 +591,412 @@ function insertSignature() {
   insertHtml('<table class="sign-table"><tbody><tr><td style="width:55%"></td><td style="text-align:center"><i>…, ngày … tháng … năm …</i><br/><b>NGƯỜI KÝ</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>……………………</b></td></tr></tbody></table><p></p>')
 }
 
+
+// --- Bổ sung chức năng Word: đoạn văn, danh sách ---
+function currentBlock(): HTMLElement | null {
+  const el = editor(), sel = window.getSelection()
+  if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return null
+  let n: Node | null = sel.anchorNode
+  while (n && n.parentNode !== el) n = n.parentNode
+  return n && n !== el ? n as HTMLElement : null
+}
+function applyParaSpacing() {
+  const block = currentBlock()
+  if (!block) { flash('Đặt con trỏ vào đoạn cần chỉnh giãn đoạn/thụt dòng.'); return }
+  block.style.marginTop = spaceBefore.value + 'pt'
+  block.style.marginBottom = spaceAfter.value + 'pt'
+  block.style.textIndent = firstLineIndent.value ? firstLineIndent.value + 'cm' : ''
+  if (firstLineIndent.value < 0) block.style.paddingLeft = Math.abs(firstLineIndent.value) + 'cm'
+  else block.style.paddingLeft = ''
+  onInput()
+}
+function applyListStyle() {
+  const el = editor(), sel = window.getSelection()
+  if (!el || !sel?.anchorNode) return
+  let n: Node | null = sel.anchorNode
+  while (n && !(n instanceof HTMLElement && /^(UL|OL)$/.test(n.tagName))) n = n.parentNode
+  if (!n) { flash('Đặt con trỏ trong danh sách rồi chọn kiểu danh sách.'); return }
+  const list = n as HTMLElement
+  const wantOl = ['decimal', 'lower-alpha', 'upper-alpha', 'lower-roman'].includes(listStyle.value)
+  if ((list.tagName === 'OL') !== wantOl) {
+    const repl = document.createElement(wantOl ? 'ol' : 'ul')
+    repl.innerHTML = list.innerHTML
+    list.replaceWith(repl)
+    repl.style.listStyleType = listStyle.value
+  } else list.style.listStyleType = listStyle.value
+  onInput()
+}
+function onEditorKeydown(ev: KeyboardEvent) {
+  if (ev.key !== 'Tab') return
+  const sel = window.getSelection()
+  let n: Node | null = sel?.anchorNode || null
+  let inList = false
+  while (n) { if (n instanceof HTMLElement && /^(UL|OL|LI)$/.test(n.tagName)) { inList = true; break } n = n.parentNode }
+  if (!inList) return
+  ev.preventDefault()
+  exec(ev.shiftKey ? 'outdent' : 'indent')
+}
+
+// --- Hộp chữ / hình khối kéo-thả ---
+function caretPagePos(): { x: number; y: number } {
+  const el = editor(), sel = window.getSelection()
+  if (el && sel?.rangeCount && el.contains(sel.anchorNode)) {
+    const r = sel.getRangeAt(0).getBoundingClientRect(), er = el.getBoundingClientRect()
+    return { x: Math.max(40, (r.left - er.left) / zoom.value), y: Math.max(40, (r.top - er.top) / zoom.value) }
+  }
+  return { x: 120, y: (activePage.value - 1) * (pageHpx.value + PAGE_GAP) + 160 }
+}
+function insertFloatBox(kind: string, text: string) {
+  const el = editor(); if (!el) return
+  const pos = caretPagePos()
+  const box = document.createElement('div')
+  box.className = 'float-box shape-' + kind
+  box.style.left = pos.x + 'px'; box.style.top = pos.y + 'px'
+  box.style.width = '260px'; box.style.minHeight = '90px'
+  const inner = document.createElement('div')
+  inner.className = 'box-text'; inner.textContent = text
+  box.appendChild(inner)
+  el.appendChild(box)
+  decorateBox(box)
+  focusEditor()
+  const r = document.createRange(); r.selectNodeContents(inner)
+  const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r)
+  onInput()
+  flash('Kéo thanh trên hộp để di chuyển, kéo góc dưới-phải để đổi cỡ, bấm đúp chữ để sửa.')
+}
+function insertTextbox() { insertFloatBox('textbox', 'Hộp chữ — bấm để sửa nội dung') }
+function insertShape(kind: string) { insertFloatBox(kind, 'Hình khối') }
+function decorateBoxes() { editor()?.querySelectorAll('.float-box').forEach(b => decorateBox(b as HTMLElement)) }
+function decorateBox(box: HTMLElement) {
+  if (box.querySelector('.box-handle')) return
+  const handle = document.createElement('div')
+  handle.className = 'box-handle'; handle.contentEditable = 'false'; handle.title = 'Kéo để di chuyển hộp'
+  handle.textContent = '⠿'
+  const resize = document.createElement('div')
+  resize.className = 'box-resize'; resize.contentEditable = 'false'; resize.title = 'Kéo để đổi cỡ hộp'
+  box.append(handle, resize)
+  const drag = (ev: PointerEvent, mode: 'move' | 'resize') => {
+    ev.preventDefault(); ev.stopPropagation()
+    const startX = ev.clientX, startY = ev.clientY
+    const left = box.offsetLeft, top = box.offsetTop, w = box.offsetWidth, h = box.offsetHeight
+    const move = (e: PointerEvent) => {
+      const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
+      if (mode === 'move') { box.style.left = Math.max(0, left + dx) + 'px'; box.style.top = Math.max(0, top + dy) + 'px' }
+      else { box.style.width = Math.max(70, w + dx) + 'px'; box.style.minHeight = Math.max(36, h + dy) + 'px' }
+    }
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); onInput() }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+  handle.addEventListener('pointerdown', ev => drag(ev, 'move'))
+  resize.addEventListener('pointerdown', ev => drag(ev, 'resize'))
+}
+
+// --- Liên kết sửa/xóa, dấu trang ---
+function linkAtCaret(): HTMLAnchorElement | null {
+  const sel = window.getSelection()
+  let n: Node | null = sel?.anchorNode || null
+  while (n) { if (n instanceof HTMLAnchorElement) return n; n = n.parentNode }
+  return null
+}
+function editLink() {
+  const a = linkAtCaret()
+  if (!a) { flash('Đặt con trỏ vào liên kết cần sửa.'); return }
+  const url = prompt('Địa chỉ liên kết', a.href)
+  if (url) { a.href = url; onInput(); flash('Đã sửa liên kết.') }
+}
+function removeLink() {
+  const a = linkAtCaret()
+  if (!a) { flash('Đặt con trỏ vào liên kết cần xóa.'); return }
+  a.replaceWith(...Array.from(a.childNodes))
+  onInput(); flash('Đã xóa liên kết, giữ nguyên chữ.')
+}
+function insertBookmark() {
+  const name = prompt('Tên dấu trang (không dấu cách)', 'muc-' + (bookmarks.value.length + 1))?.trim().replace(/\s+/g, '-')
+  if (!name) return
+  if (bookmarks.value.includes(name)) { flash('Dấu trang "' + name + '" đã có.'); return }
+  insertHtml(`<span class="bookmark" data-bm="${escHtml(name)}" title="Dấu trang ${escHtml(name)}">🔖</span>`)
+  refreshFootnotes()
+}
+function goBookmark(name: string) {
+  const el = editor()?.querySelector(`.bookmark[data-bm="${CSS.escape(name)}"]`) as HTMLElement | null
+  if (!el) return
+  const page = Math.floor(el.offsetTop / (pageHpx.value + PAGE_GAP)) + 1
+  goPage(page)
+  flash('Đã nhảy tới dấu trang "' + name + '" (trang ' + page + ').')
+}
+
+// --- Mục lục tự động ---
+function headingPage(h: HTMLElement) { return Math.floor(h.offsetTop / (pageHpx.value + PAGE_GAP)) + 1 }
+function tocHtml(): string {
+  const el = editor(); if (!el) return ''
+  const heads = Array.from(el.querySelectorAll('h1,h2,h3')) as HTMLElement[]
+  if (!heads.length) return ''
+  const rows = heads.map((h, i) => {
+    if (!h.id) h.id = 'muc-' + uid()
+    const level = Number(h.tagName[1])
+    return `<p class="toc-row toc-l${level}" data-target="${h.id}"><span>${escHtml(h.innerText.trim() || ('Mục ' + (i + 1)))}</span><span class="toc-dots"></span><span>${headingPage(h)}</span></p>`
+  }).join('')
+  return `<p class="toc-title"><b>MỤC LỤC</b></p>${rows}`
+}
+function insertToc() {
+  const inner = tocHtml()
+  if (!inner) { flash('Chưa có Tiêu đề 1–3 nào. Hãy đặt kiểu Tiêu đề cho các mục rồi chèn mục lục.'); return }
+  insertBlocksHtml(`<div class="toc" contenteditable="false">${inner}</div><p></p>`, { fallback: 'start', caretAt: 'end' })
+  flash('Đã chèn mục lục. Bấm dòng mục lục để nhảy tới mục; sửa tiêu đề xong bấm Cập nhật mục lục.')
+}
+function updateToc() {
+  const toc = editor()?.querySelector('.toc') as HTMLElement | null
+  if (!toc) { insertToc(); return }
+  const inner = tocHtml()
+  if (!inner) { flash('Không còn Tiêu đề 1–3 nào để cập nhật mục lục.'); return }
+  toc.innerHTML = inner
+  onInput(); requestAnimationFrame(() => paginate())
+  flash('Đã cập nhật mục lục.')
+}
+
+// --- Chú thích chân trang ---
+function insertFootnote() {
+  const text = prompt('Nội dung chú thích chân trang')
+  if (!text?.trim()) return
+  const id = uid()
+  footnotes.value.push({ id, text: text.trim() })
+  insertHtml(`<sup class="fn-ref" data-fn="${id}" title="Chú thích: ${escHtml(text.trim())}">${footnotes.value.length}</sup>`)
+  requestAnimationFrame(() => { paginate(); refreshFootnotes() })
+}
+function editFootnote(id: string) {
+  const f = footnotes.value.find(x => x.id === id); if (!f) return
+  const text = prompt('Sửa chú thích chân trang', f.text)
+  if (text?.trim()) { f.text = text.trim(); refreshFootnotes(); save() }
+}
+function deleteFootnote(id: string) {
+  footnotes.value = footnotes.value.filter(f => f.id !== id)
+  editor()?.querySelector(`.fn-ref[data-fn="${id}"]`)?.remove()
+  onInput(); requestAnimationFrame(() => { paginate(); refreshFootnotes() })
+}
+
+// --- Bình luận ---
+function addComment() {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !editor()?.contains(sel.anchorNode)) { flash('Bôi đen đoạn chữ cần bình luận trước.'); return }
+  const quote = sel.toString().trim().slice(0, 80)
+  const text = prompt('Bình luận cho đoạn: "' + quote + '"')
+  if (!text?.trim()) return
+  const id = uid()
+  const mark = document.createElement('span')
+  mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
+  try { sel.getRangeAt(0).surroundContents(mark) }
+  catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel.toString())}</span>`) }
+  comments.value.push({ id, quote, text: text.trim() })
+  activeComment.value = id
+  onInput(); save()
+}
+function goComment(id: string) {
+  activeComment.value = id
+  const mark = editor()?.querySelector(`.comment-mark[data-cid="${id}"]`) as HTMLElement | null
+  editor()?.querySelectorAll('.comment-mark').forEach(m => m.classList.toggle('active', (m as HTMLElement).dataset.cid === id))
+  if (mark) goPage(Math.floor(mark.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
+}
+function deleteComment(id: string) {
+  comments.value = comments.value.filter(c => c.id !== id)
+  const mark = editor()?.querySelector(`.comment-mark[data-cid="${id}"]`)
+  if (mark) mark.replaceWith(...Array.from(mark.childNodes))
+  onInput(); save()
+}
+
+// --- Bảng ---
+function cellAtCaret(): HTMLTableCellElement | null {
+  const sel = window.getSelection()
+  let n: Node | null = sel?.anchorNode || null
+  while (n) { if (n instanceof HTMLTableCellElement) return n; n = n.parentNode }
+  return null
+}
+function tableOp(op: string) {
+  const cell = cellAtCaret()
+  if (!cell) { flash('Đặt con trỏ vào ô bảng cần sửa (tab Bảng).'); return }
+  const row = cell.parentElement as HTMLTableRowElement
+  const table = cell.closest('table') as HTMLTableElement
+  const ci = cell.cellIndex, ri = row.rowIndex
+  const newCell = () => { const td = document.createElement('td'); td.innerHTML = '&nbsp;'; return td }
+  if (op === 'rowAbove' || op === 'rowBelow') {
+    const tr = document.createElement('tr')
+    for (let i = 0; i < row.cells.length; i++) tr.appendChild(newCell())
+    if (op === 'rowAbove') row.before(tr); else row.after(tr)
+  } else if (op === 'colLeft' || op === 'colRight') {
+    Array.from(table.rows).forEach(r => {
+      const ref = r.cells[Math.min(ci, r.cells.length - 1)]
+      if (ref) { if (op === 'colLeft') ref.before(newCell()); else ref.after(newCell()) }
+      else r.appendChild(newCell())
+    })
+  } else if (op === 'delRow') { if (table.rows.length > 1) row.remove(); else flash('Bảng chỉ còn 1 hàng.') }
+  else if (op === 'delCol') {
+    if (row.cells.length <= 1) flash('Bảng chỉ còn 1 cột.')
+    else Array.from(table.rows).forEach(r => r.cells[Math.min(ci, r.cells.length - 1)]?.remove())
+  } else if (op === 'mergeRight') {
+    const next = row.cells[ci + 1]
+    if (!next) { flash('Không có ô bên phải để gộp.'); return }
+    cell.colSpan = (cell.colSpan || 1) + (next.colSpan || 1)
+    cell.innerHTML += ' ' + next.innerHTML; next.remove()
+  } else if (op === 'mergeDown') {
+    const below = table.rows[ri + 1]?.cells[ci]
+    if (!below) { flash('Không có ô bên dưới để gộp.'); return }
+    cell.rowSpan = (cell.rowSpan || 1) + (below.rowSpan || 1)
+    cell.innerHTML += ' ' + below.innerHTML; below.remove()
+  } else if (op === 'split') {
+    const cs = cell.colSpan || 1, rs = cell.rowSpan || 1
+    if (cs <= 1 && rs <= 1) { flash('Ô này chưa gộp nên không tách được.'); return }
+    cell.colSpan = 1; cell.rowSpan = 1
+    for (let i = 1; i < cs; i++) cell.after(newCell())
+    for (let r = 1; r < rs; r++) {
+      const tr = table.rows[ri + r]; if (!tr) continue
+      const ref = tr.cells[Math.min(ci, tr.cells.length - 1)]
+      if (ref) ref.before(newCell()); else tr.appendChild(newCell())
+    }
+  } else if (op === 'alignLeft') cell.style.textAlign = 'left'
+  else if (op === 'alignCenter') cell.style.textAlign = 'center'
+  else if (op === 'alignRight') cell.style.textAlign = 'right'
+  else if (op === 'shade') cell.style.background = cellColor.value
+  else if (op === 'colWidth') {
+    Array.from(table.rows).forEach(r => { const c = r.cells[ci]; if (c) c.style.width = colWidth.value + 'px' })
+    table.style.tableLayout = 'fixed'
+  }
+  onInput(); requestAnimationFrame(() => paginate())
+}
+
+// --- Ảnh chọn / đổi cỡ / căn / quấn chữ ---
+function selectImage(img: HTMLImageElement | null) {
+  editor()?.querySelectorAll('img.sel-img').forEach(i => i.classList.remove('sel-img'))
+  selectedImg.value = img
+  if (img) {
+    img.classList.add('sel-img')
+    imgWidth.value = Math.round(img.clientWidth || img.naturalWidth || 480)
+    imgWrap.value = img.style.float === 'left' ? 'left' : img.style.float === 'right' ? 'right' : 'block'
+  }
+}
+function applyImgWidth() {
+  if (!selectedImg.value) { flash('Bấm vào ảnh để chọn trước.'); return }
+  selectedImg.value.style.width = imgWidth.value + 'px'
+  selectedImg.value.style.height = 'auto'
+  onInput(); requestAnimationFrame(() => paginate())
+}
+function alignImage(align: string) {
+  const img = selectedImg.value
+  if (!img) { flash('Bấm vào ảnh để chọn trước.'); return }
+  img.style.float = ''
+  const parent = img.closest('p,div') as HTMLElement | null
+  if (parent && parent !== editor()) parent.style.textAlign = align
+  else { img.style.display = 'block'; img.style.marginLeft = align === 'left' ? '0' : 'auto'; img.style.marginRight = align === 'right' ? '0' : 'auto' }
+  imgWrap.value = 'block'
+  onInput()
+}
+function applyImgWrap() {
+  const img = selectedImg.value
+  if (!img) { flash('Bấm vào ảnh để chọn trước.'); return }
+  if (imgWrap.value === 'block') { img.style.float = ''; img.style.margin = '' }
+  else {
+    img.style.float = imgWrap.value
+    img.style.margin = imgWrap.value === 'left' ? '4px 14px 8px 0' : '4px 0 8px 14px'
+  }
+  onInput(); requestAnimationFrame(() => paginate())
+}
+function onEditorMousedown(ev: MouseEvent) {
+  const t = ev.target as HTMLElement
+  if (t.tagName !== 'IMG') return
+  const img = t as HTMLImageElement
+  selectImage(img)
+  const rect = img.getBoundingClientRect()
+  const nearCorner = ev.clientX > rect.right - 18 && ev.clientY > rect.bottom - 18
+  if (!nearCorner) return
+  ev.preventDefault()
+  const startX = ev.clientX, startW = img.clientWidth
+  const move = (e: PointerEvent) => {
+    const w = Math.max(40, startW + (e.clientX - startX) / zoom.value)
+    img.style.width = w + 'px'; img.style.height = 'auto'; imgWidth.value = Math.round(w)
+  }
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); onInput(); requestAnimationFrame(() => paginate()) }
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+}
+function onEditorClick(ev: MouseEvent) {
+  const t = ev.target as HTMLElement
+  if (t.tagName !== 'IMG') selectImage(null)
+  const tocRow = t.closest('.toc-row') as HTMLElement | null
+  if (tocRow?.dataset.target) {
+    const h = editor()?.querySelector('#' + CSS.escape(tocRow.dataset.target)) as HTMLElement | null
+    if (h) goPage(headingPage(h))
+    return
+  }
+  const mark = t.closest('.comment-mark') as HTMLElement | null
+  if (mark?.dataset.cid) { activeComment.value = mark.dataset.cid; goComment(mark.dataset.cid); return }
+  const fn = t.closest('.fn-ref') as HTMLElement | null
+  if (fn?.dataset.fn) {
+    const f = footnotes.value.find(x => x.id === fn.dataset.fn)
+    if (f) flash('Chú thích ' + fn.textContent + ': ' + f.text)
+  }
+}
+
+// --- Đọc to ---
+function readAloud() {
+  if (!('speechSynthesis' in window)) { flash('Trình duyệt này không hỗ trợ đọc to.'); return }
+  if (speaking.value) { speechSynthesis.pause(); speaking.value = false; return }
+  if (speechSynthesis.paused) { speechSynthesis.resume(); speaking.value = true; return }
+  const sel = window.getSelection()?.toString().trim()
+  const text = sel || editor()?.innerText.trim() || ''
+  if (!text) { flash('Văn bản đang trống.'); return }
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text.slice(0, 8000))
+  u.lang = 'vi-VN'
+  const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith('vi'))
+  if (voice) u.voice = voice
+  u.onend = () => { speaking.value = false }
+  u.onerror = () => { speaking.value = false }
+  speaking.value = true
+  speechSynthesis.speak(u)
+}
+function stopRead() { if ('speechSynthesis' in window) speechSynthesis.cancel(); speaking.value = false }
+
+// --- Phân trang cột báo: đo ở 1 cột, chèn vách ngăn spanning để mỗi tờ có đủ cột ---
+function paginateColumns(el: HTMLElement, caret: { start: number; end: number } | null) {
+  el.querySelectorAll('.auto-gap').forEach(n => n.remove())
+  el.querySelectorAll('[data-cont]').forEach(n => {
+    const prev = n.previousElementSibling as HTMLElement | null
+    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+  })
+  if (!el.children.length) el.innerHTML = '<p></p>'
+  const top = margins.value.top * MM, bottom = margins.value.bottom * MM
+  const contentH = pageHpx.value - top - bottom
+  const capacity = contentH * columns.value
+  el.style.columnCount = '1'
+  const children = Array.from(el.children) as HTMLElement[]
+  const heights = children.map(c => c.classList.contains('float-box') || c.classList.contains('page-break') ? 0 : c.offsetHeight + 8)
+  el.style.columnCount = ''
+  let pages = 1, acc = 0
+  const insertGap = (before: HTMLElement | null, sectionAcc: number) => {
+    const g = document.createElement('div')
+    g.className = 'auto-gap col-gap'; g.contentEditable = 'false'; g.setAttribute('aria-hidden', 'true')
+    const sectionH = Math.min(contentH, sectionAcc / columns.value)
+    g.style.height = Math.max(0, contentH - sectionH) + bottom + PAGE_GAP + top + 'px'
+    if (before) before.before(g); else el.appendChild(g)
+    pages++
+  }
+  children.forEach((child, i) => {
+    if (child.classList.contains('float-box')) return
+    if (child.classList.contains('page-break')) {
+      if (acc > 0 || pages > 1) { insertGap(child.nextElementSibling as HTMLElement | null, acc); acc = 0 }
+      return
+    }
+    const h = heights[i]
+    if (acc > 0 && acc + h > capacity) { insertGap(child, acc); acc = 0 }
+    acc += h
+    if (h > capacity) { // khối dài hơn 1 tờ cột: tính thêm trang, vách ngăn sau khối
+      const extra = Math.floor((acc - 1) / capacity)
+      if (extra > 0) { pages += extra; acc -= extra * capacity }
+    }
+  })
+  pageCount.value = Math.max(1, pages)
+  if (activePage.value > pageCount.value) activePage.value = pageCount.value
+  restoreCaret(caret)
+  refreshFootnotes()
+}
+
 // --- Mẫu hành chính Việt Nam (Nghị định 30/2020/NĐ-CP) ---
 const quocHieu = `<p style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br/><b>Độc lập - Tự do - Hạnh phúc</b><br/>───────────────</p>`
 const diaDanh = `<p style="text-align:right"><i>…………, ngày … tháng … năm …</i></p>`
@@ -401,18 +1016,42 @@ function insertTemplate(t: { name: string; body: string }) {
   // Không có con trỏ trong văn bản thì chèn ở đầu: mẫu tờ 1, nội dung cũ tờ sau.
   const sel = window.getSelection()
   const hasCaret = !!(sel?.rangeCount && sel.anchorNode && el.contains(sel.anchorNode))
-  let before = '', after = el.innerText
+  let before = '', after = el.innerText, beforeMedia = false, afterMedia = !!el.querySelector('img,table')
   if (hasCaret) {
     const rBefore = document.createRange()
     rBefore.setStart(el, 0); rBefore.setEnd(sel!.anchorNode!, sel!.anchorOffset)
     before = rBefore.toString()
+    beforeMedia = !!rBefore.cloneContents().querySelector('img,table')
     const rAfter = document.createRange()
     rAfter.setStart(sel!.anchorNode!, sel!.anchorOffset); rAfter.setEnd(el, el.childNodes.length)
     after = rAfter.toString()
+    afterMedia = !!rAfter.cloneContents().querySelector('img,table')
   }
-  const leadBreak = before.trim() ? '<div class="page-break"></div>' : ''
-  const tailBreak = after.trim() ? '<div class="page-break"></div>' : ''
-  insertBlocksHtml(leadBreak + t.body + tailBreak + '<p></p>', { fallback: 'start', caretAt: 'start' })
+  const hasBefore = !!before.trim() || beforeMedia
+  const hasAfter = !!after.trim() || afterMedia
+  // Phần trước/sau rỗng (chỉ khoảng trắng, khối rỗng, ngắt trang/đệm thừa):
+  // dọn sạch để không sinh tờ trắng thừa trước/sau mẫu.
+  const isJunk = (n: Element) => n.classList.contains('page-break') || n.classList.contains('auto-gap')
+    || (!n.textContent?.trim() && !n.querySelector('img,table'))
+  const topOfCaret = (): Element | null => {
+    if (!hasCaret) return null
+    if (sel!.anchorNode === el) return (el.childNodes[sel!.anchorOffset] as Element) || el.lastElementChild
+    let top: Node | null = sel!.anchorNode!
+    while (top && top.parentNode && top.parentNode !== el) top = top.parentNode
+    return top?.parentNode === el ? top as Element : null
+  }
+  if (!hasBefore) {
+    let sib = topOfCaret()?.previousElementSibling || null
+    while (sib && isJunk(sib)) { const prev = sib.previousElementSibling; sib.remove(); sib = prev }
+    if (!hasCaret) while (el.firstElementChild && isJunk(el.firstElementChild)) el.firstElementChild.remove()
+  }
+  if (!hasAfter && hasCaret) {
+    let sib = topOfCaret()?.nextElementSibling || null
+    while (sib && isJunk(sib)) { const next = sib.nextElementSibling; sib.remove(); sib = next }
+  }
+  const leadBreak = hasBefore ? '<div class="page-break"></div>' : ''
+  const tailBreak = hasAfter ? '<div class="page-break"></div>' : ''
+  insertBlocksHtml(leadBreak + t.body + tailBreak + (tailBreak ? '' : '<p></p>'), { fallback: 'start', caretAt: 'start' })
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Chủ sửa các chỗ … trực tiếp trên trang.')
 }
 
@@ -502,6 +1141,8 @@ function onInput() {
     const text = editor()?.innerText || ''
     wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
     charCount.value = text.length
+    charNoSpace.value = text.replace(/\s/g, '').length
+    paraCount.value = editor()?.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length || 0
   }, 200)
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
@@ -512,12 +1153,15 @@ function save(manual = false) {
       title: docTitle.value, html: cleanHtml(),
       paper: paper.value, orientation: orientation.value, marginPreset: marginPreset.value,
       fontName: fontName.value, lineHeight: lineHeight.value, headerText: headerText.value, footerText: footerText.value,
+      columns: columns.value, watermarkOn: watermarkOn.value, watermarkText: watermarkText.value, watermarkOpacity: watermarkOpacity.value,
+      pageNumOn: pageNumOn.value, pageNumPos: pageNumPos.value, firstPageDifferent: firstPageDifferent.value,
+      comments: comments.value, footnotes: footnotes.value,
     }))
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     if (manual) flash('Đã lưu văn bản trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy tải DOCX để giữ bản sao.') }
 }
-watch([docTitle, paper, orientation, marginPreset, headerText, footerText, fontName, lineHeight], () => { save(); nextTick(() => paginate()) })
+watch([docTitle, paper, orientation, marginPreset, headerText, footerText, fontName, lineHeight, columns, watermarkOn, watermarkText, watermarkOpacity, pageNumOn, pageNumPos, firstPageDifferent], () => { save(); nextTick(() => paginate()) })
 // --- Phân trang thật: mỗi trang 1 tờ giấy, nội dung tự chảy sang trang sau ---
 // 1 editor duy nhất; chèn khoảng đệm ẩn (.auto-gap) để đẩy khối sang tờ tiếp theo,
 // đoạn văn dài bị cắt tại ranh giới trang (phần tiếp nối đánh dấu data-cont, tự gộp lại khi phân trang lại).
@@ -529,7 +1173,8 @@ function schedulePaginate() {
 function cleanHtml(): string {
   const el = editor(); if (!el) return ''
   const clone = el.cloneNode(true) as HTMLElement
-  clone.querySelectorAll('.auto-gap').forEach(n => n.remove())
+  clone.querySelectorAll('.auto-gap,.box-handle,.box-resize').forEach(n => n.remove())
+  clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
     const prev = n.previousElementSibling
     if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
@@ -652,6 +1297,7 @@ function paginate() {
     const scrollTopBefore = scrollRef.value?.scrollTop || 0
     const caretRectBefore = (() => { const sel = window.getSelection(); return sel?.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).getBoundingClientRect().top : null })()
     normalizePageBreaks(el)
+    if (columns.value > 1) { paginateColumns(el, caret); return }
     // Gộp phần tiếp nối + bỏ đệm cũ để đo lại từ đầu
     el.querySelectorAll('.auto-gap').forEach(n => n.remove())
     el.querySelectorAll('[data-cont]').forEach(n => {
@@ -684,13 +1330,16 @@ function paginate() {
         for (let p = child.previousElementSibling as HTMLElement | null; p; p = p.previousElementSibling as HTMLElement | null) {
           if (p.classList.contains('page-break') || p.classList.contains('auto-gap') || p.innerText?.trim() || p.querySelector('img,table')) { hasBefore = true; break }
         }
-        if (hasBefore || y > pageStart + 2) child.after(gapToNextPage(y))
+        // Chỉ khối rỗng đứng trước ngắt trang thì không tạo tờ trắng thừa,
+        // dù các khối rỗng đó có chiều cao đẩy y xuống dưới đầu trang.
+        if (hasBefore) child.after(gapToNextPage(y))
         child = next; continue
       }
+      if (child.classList.contains('float-box')) { child = next; continue }
       const y = child.offsetTop, h = child.offsetHeight
       const pageBottom = pageStart + contentH
       if (y + h > pageBottom + 1) {
-        const splittable = /^(P|H1|H2|H3|H4|BLOCKQUOTE|LI|DIV|UL|OL)$/.test(child.tagName) && !child.querySelector('table,img')
+        const splittable = /^(P|H1|H2|H3|H4|BLOCKQUOTE|LI|DIV|UL|OL)$/.test(child.tagName) && !child.querySelector('table,img') && !child.classList.contains('toc') && !child.classList.contains('float-box')
         const cont = splittable && pageBottom - y > 30 ? splitBlock(child, pageBottom) : null
         if (cont) {
           child.after(gapToNextPage(child.offsetTop + child.offsetHeight), cont)
@@ -714,6 +1363,7 @@ function paginate() {
     pageCount.value = Math.max(1, pages)
     if (activePage.value > pageCount.value) activePage.value = pageCount.value
     restoreCaret(caret)
+    refreshFootnotes()
     // Giữ nguyên vị trí nhìn: bù độ dịch của con trỏ sau khi đệm trang thay đổi
     if (scrollRef.value && caretRectBefore !== null) {
       const sel = window.getSelection()
@@ -744,7 +1394,7 @@ async function openTextFile(ev: Event) {
     if (!el) return
     el.innerHTML = /\.html?$/i.test(file.name) ? text : textToHtml(text)
     docTitle.value = file.name.replace(/\.[^.]+$/, '')
-    onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate() })
+    decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
     flash('Đã mở file ' + file.name + '.')
   }).catch(() => flash('Không đọc được file này.'))
 }
@@ -884,7 +1534,7 @@ async function importDocx(file: File) {
     }
     el.innerHTML = html || '<p></p>'
     docTitle.value = file.name.replace(/\.docx$/i, '')
-    onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); save() })
+    decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
     flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
   } catch (err) {
     flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
@@ -932,6 +1582,21 @@ function runsXml(node: Node, style: RunStyle): string {
     const rid = exportLinks.get(href)
     return rid ? `<w:hyperlink r:id="${rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${inner}</w:hyperlink>` : inner
   }
+  if (el.classList.contains('fn-ref')) {
+    const idx = footnotes.value.findIndex(f => f.id === el.dataset.fn)
+    return idx >= 0 ? `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${idx + 1}"/></w:r>` : ''
+  }
+  if (el.classList.contains('comment-mark')) {
+    const idx = comments.value.findIndex(c => c.id === el.dataset.cid)
+    const inner = Array.from(el.childNodes).map(c => runsXml(c, style)).join('')
+    return idx >= 0 ? `<w:commentRangeStart w:id="${idx}"/>${inner}<w:commentRangeEnd w:id="${idx}"/><w:r><w:commentReference w:id="${idx}"/></w:r>` : inner
+  }
+  if (el.classList.contains('bookmark')) {
+    const name = escXml(el.dataset.bm || 'dau-trang')
+    const id = Math.abs([...name].reduce((a, c) => a + c.charCodeAt(0), 0)) % 100000
+    return `<w:bookmarkStart w:id="${id}" w:name="${name}"/><w:bookmarkEnd w:id="${id}"/>`
+  }
+  if (el.classList.contains('box-handle') || el.classList.contains('box-resize')) return ''
   if (tag === 's' || tag === 'strike') next.strike = true
   if (tag === 'sub') next.sub = true
   if (tag === 'sup') next.sup = true
@@ -952,13 +1617,36 @@ function paragraphXml(el: HTMLElement): string {
   const jc = align ? `<w:jc w:val="${align === 'justify' ? 'both' : align}"/>` : ''
   const styleId = tag === 'h1' ? 'Heading1' : tag === 'h2' ? 'Heading2' : tag === 'h3' ? 'Heading3' : ''
   const pStyle = styleId ? `<w:pStyle w:val="${styleId}"/>` : ''
-  const spacing = `<w:spacing w:line="${Math.round(lineHeight.value * 240)}" w:lineRule="auto" w:after="120"/>`
-  return `<w:p><w:pPr>${pStyle}${jc}${spacing}</w:pPr>${runsXml(el, {})}</w:p>`
+  const st = el.getAttribute('style') || ''
+  const ptVal = (re: RegExp) => { const m = st.match(re); return m ? Math.round(Number(m[1]) * 20) : null }
+  const before = ptVal(/margin-top:\s*([\d.]+)pt/), after = ptVal(/margin-bottom:\s*([\d.]+)pt/)
+  const spacing = `<w:spacing w:line="${Math.round(lineHeight.value * 240)}" w:lineRule="auto" w:before="${before ?? 0}" w:after="${after ?? 120}"/>`
+  const ti = st.match(/text-indent:\s*(-?[\d.]+)cm/)
+  const pl = st.match(/padding-left:\s*([\d.]+)cm/)
+  const ind = ti || pl ? `<w:ind ${pl ? `w:left="${Math.round(Number(pl[1]) * 567)}" ` : ''}${ti ? (Number(ti[1]) >= 0 ? `w:firstLine="${Math.round(Number(ti[1]) * 567)}"` : `w:hanging="${Math.round(Math.abs(Number(ti[1])) * 567)}"`) : ''}/>` : ''
+  let numPr = ''
+  if (tag === 'li') {
+    const list = el.closest('ul,ol')
+    let level = 0, anc = el.parentElement
+    while (anc) { if (/^(UL|OL)$/.test(anc.tagName)) level++; anc = anc.parentElement }
+    numPr = `<w:numPr><w:ilvl w:val="${Math.min(8, Math.max(0, level - 1))}"/><w:numId w:val="${list?.tagName === 'OL' ? 2 : 1}"/></w:numPr>`
+  }
+  return `<w:p><w:pPr>${pStyle}${numPr}${jc}${spacing}${ind}</w:pPr>${runsXml(el, {})}</w:p>`
 }
 function tableXml(table: HTMLElement): string {
   const rows = Array.from(table.querySelectorAll('tr')).map(tr => {
-    const cells = Array.from(tr.querySelectorAll('td,th')).map(td =>
-      `<w:tc><w:tcPr><w:tcBorders>${['top', 'left', 'bottom', 'right'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="B0B0B0"/>`).join('')}</w:tcBorders></w:tcPr>${paragraphXml(td as HTMLElement)}</w:tc>`).join('')
+    const cells = Array.from(tr.querySelectorAll('td,th')).map(td => {
+      const c = td as HTMLTableCellElement
+      const bg = (c.getAttribute('style') || '').match(/background(?:-color)?:\s*#([0-9a-fA-F]{6})/)?.[1]
+      const wpx = (c.getAttribute('style') || '').match(/width:\s*([\d.]+)px/)?.[1]
+      const props = [
+        c.colSpan > 1 ? `<w:gridSpan w:val="${c.colSpan}"/>` : '',
+        c.rowSpan > 1 ? '<w:vMerge w:val="restart"/>' : '',
+        bg ? `<w:shd w:val="clear" w:fill="${bg.toUpperCase()}"/>` : '',
+        wpx ? `<w:tcW w:w="${Math.round(Number(wpx) * 15)}" w:type="dxa"/>` : '',
+      ].join('')
+      return `<w:tc><w:tcPr><w:tcBorders>${['top', 'left', 'bottom', 'right'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="B0B0B0"/>`).join('')}</w:tcBorders>${props}</w:tcPr>${paragraphXml(c)}</w:tc>`
+    }).join('')
     return `<w:tr>${cells}</w:tr>`
   }).join('')
   return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr>${rows}</w:tbl><w:p/>`
@@ -1016,6 +1704,20 @@ async function exportDocx() {
       const child = node as HTMLElement
       const tag = child.tagName.toLowerCase()
       if (child.classList.contains('auto-gap')) return
+      if (child.classList.contains('float-box')) {
+        const txt = (child.querySelector('.box-text') as HTMLElement | null)?.innerText || child.innerText
+        blocks.push(`<w:p><w:pPr><w:pBdr>${['top', 'left', 'bottom', 'right'].map(b => `<w:${b} w:val="single" w:sz="6" w:color="808080"/>`).join('')}</w:pBdr><w:shd w:val="clear" w:fill="F8FAFC"/></w:pPr>${runsXml(document.createTextNode(txt), {})}</w:p>`)
+        return
+      }
+      if (child.classList.contains('toc')) {
+        Array.from(child.querySelectorAll('.toc-title,.toc-row')).forEach(r => {
+          const row = r as HTMLElement
+          const spans = Array.from(row.querySelectorAll('span')).map(x => x.textContent || '')
+          const txt = row.classList.contains('toc-title') ? row.innerText : `${spans[0] || ''} .......... ${spans[2] || ''}`
+          blocks.push(`<w:p>${runsXml(document.createTextNode(txt), { bold: row.classList.contains('toc-title') })}</w:p>`)
+        })
+        return
+      }
       if ((child as HTMLElement).dataset.cont && blocks.length && blocks[blocks.length - 1].endsWith('</w:p>')) {
         blocks[blocks.length - 1] = blocks[blocks.length - 1].slice(0, -6) + runsXml(child, {}) + '</w:p>'
       }
@@ -1030,8 +1732,32 @@ async function exportDocx() {
     }
     Array.from(el.childNodes).forEach(walk)
     const mmToTwip = (mm: number) => Math.round(mm * 56.7)
+    const pageField = '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>'
+    const numAlign = pageNumPos.value.endsWith('right') ? 'right' : pageNumPos.value.endsWith('left') ? 'left' : 'center'
+    const hfPara = (text: string, withNum: boolean, align = 'center') =>
+      `<w:p><w:pPr><w:jc w:val="${align}"/></w:pPr>${text ? runsXml(document.createTextNode(text), { sizePt: 11, color: '555555' }) : ''}${withNum ? (text ? runsXml(document.createTextNode('  '), {}) : '') + pageField : ''}</w:p>`
+    const wmXml = watermarkOn.value && watermarkText.value
+      ? `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" id="wm" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:420pt;height:90pt;rotation:315;z-index:-251657216" fillcolor="#c0c0c0" stroked="f"><v:textpath style="font-family:&quot;${escXml(fontName.value)}&quot;;font-size:44pt" string="${escXml(watermarkText.value)}"/></v:shape></w:pict></w:r></w:p>` : ''
+    const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${wmXml}${hfPara(headerText.value, pageNumOn.value && pageNumPos.value.startsWith('top'), pageNumPos.value.startsWith('top') ? numAlign : 'center')}</w:hdr>`
+    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${hfPara(footerText.value, pageNumOn.value && pageNumPos.value.startsWith('bottom'), pageNumPos.value.startsWith('bottom') ? numAlign : 'center')}</w:ftr>`
+    const firstHeaderXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${wmXml}<w:p/></w:hdr>`
+    const firstFooterXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:ftr>`
+    const footnotesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${footnotes.value.map((f, i) => `<w:footnote w:id="${i + 1}"><w:p>${runsXml(document.createTextNode(f.text), { sizePt: 11 })}</w:p></w:footnote>`).join('')}</w:footnotes>`
+    const commentsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${comments.value.map((c, i) => `<w:comment w:id="${i}" w:author="Office Tiếng Việt"><w:p>${runsXml(document.createTextNode(c.text), {})}</w:p></w:comment>`).join('')}</w:comments>`
+    const numberingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:abstractNum w:abstractNumId="0">${[0, 1, 2].map(l => `<w:lvl w:ilvl="${l}"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${['•', '○', '■'][l]}"/><w:pPr><w:ind w:left="${720 * (l + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join('')}</w:abstractNum>
+<w:abstractNum w:abstractNumId="1">${[0, 1, 2].map(l => `<w:lvl w:ilvl="${l}"><w:start w:val="1"/><w:numFmt w:val="${['decimal', 'lowerLetter', 'lowerRoman'][l]}"/><w:lvlText w:val="%${l + 1}."/><w:pPr><w:ind w:left="${720 * (l + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join('')}</w:abstractNum>
+<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`
+    const sectPr = `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><w:footerReference w:type="default" r:id="rIdFooter" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/>${firstPageDifferent.value ? '<w:headerReference w:type="first" r:id="rIdHeaderFirst" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><w:footerReference w:type="first" r:id="rIdFooterFirst" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><w:titlePg/>' : ''}<w:pgSz w:w="${mmToTwip(paperSize.value[0])}" w:h="${mmToTwip(paperSize.value[1])}"${orientation.value === 'landscape' ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mmToTwip(margins.value.top)}" w:right="${mmToTwip(margins.value.right)}" w:bottom="${mmToTwip(margins.value.bottom)}" w:left="${mmToTwip(margins.value.left)}"/>${columns.value > 1 ? `<w:cols w:num="${columns.value}" w:space="425"/>` : ''}</w:sectPr>`
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocks.join('') || '<w:p/>'}<w:sectPr><w:pgSz w:w="${mmToTwip(paperSize.value[0])}" w:h="${mmToTwip(paperSize.value[1])}"${orientation.value === 'landscape' ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mmToTwip(margins.value.top)}" w:right="${mmToTwip(margins.value.right)}" w:bottom="${mmToTwip(margins.value.bottom)}" w:left="${mmToTwip(margins.value.left)}"/></w:sectPr></w:body></w:document>`
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocks.join('') || '<w:p/>'}${sectPr}</w:body></w:document>`
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${escXml(fontName.value)}" w:hAnsi="${escXml(fontName.value)}"/><w:sz w:val="26"/></w:rPr></w:rPrDefault></w:docDefaults>
@@ -1042,21 +1768,28 @@ async function exportDocx() {
 </w:styles>`
     const zip = new JSZip()
     zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`)
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/headerFirst.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footerFirst.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>${footnotes.value.length ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''}${comments.value.length ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>' : ''}</Types>`)
     zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`)
     zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${extraRels.join('')}</Relationships>`)
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer.xml"/><Relationship Id="rIdHeaderFirst" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="headerFirst.xml"/><Relationship Id="rIdFooterFirst" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footerFirst.xml"/><Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${footnotes.value.length ? '<Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>' : ''}${comments.value.length ? '<Relationship Id="rIdComments" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>' : ''}${extraRels.join('')}</Relationships>`)
     mediaFiles.forEach(m => zip.file('word/' + m.name, m.data))
     zip.file('word/document.xml', documentXml)
     zip.file('word/styles.xml', stylesXml)
+    zip.file('word/header.xml', headerXml)
+    zip.file('word/footer.xml', footerXml)
+    zip.file('word/headerFirst.xml', firstHeaderXml)
+    zip.file('word/footerFirst.xml', firstFooterXml)
+    zip.file('word/numbering.xml', numberingXml)
+    if (footnotes.value.length) zip.file('word/footnotes.xml', footnotesXml)
+    if (comments.value.length) zip.file('word/comments.xml', commentsXml)
     const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = (docTitle.value || 'van-ban').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.docx'
     a.click()
     URL.revokeObjectURL(a.href)
-    flash(`Đã tải DOCX: chữ, định dạng cơ bản, bảng, ${mediaFiles.length} ảnh nhúng${skippedImgs ? ` (${skippedImgs} ảnh từ link ngoài bị chặn nên bỏ qua)` : ''}.`)
+    flash(`Đã tải DOCX: chữ, bảng, ${mediaFiles.length} ảnh, đầu/cuối trang, số trang${columns.value > 1 ? ', cột báo' : ''}${watermarkOn.value ? ', hình mờ' : ''}${footnotes.value.length ? ', chú thích' : ''}${comments.value.length ? ', bình luận' : ''}${skippedImgs ? ` (${skippedImgs} ảnh link ngoài bị chặn)` : ''}. Hộp chữ/hình khối xuất thành đoạn có khung.`)
   } catch (err) {
     flash('Xuất DOCX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
   } finally { docxBusy.value = false }
@@ -1077,6 +1810,15 @@ onMounted(() => {
       lineHeight.value = saved.lineHeight || 1.5
       headerText.value = saved.headerText || ''
       footerText.value = saved.footerText || ''
+      columns.value = saved.columns || 1
+      watermarkOn.value = !!saved.watermarkOn
+      watermarkText.value = saved.watermarkText || 'BẢN NHÁP'
+      watermarkOpacity.value = saved.watermarkOpacity || 12
+      pageNumOn.value = saved.pageNumOn !== false
+      pageNumPos.value = saved.pageNumPos || 'bottom-center'
+      firstPageDifferent.value = !!saved.firstPageDifferent
+      comments.value = Array.isArray(saved.comments) ? saved.comments : []
+      footnotes.value = Array.isArray(saved.footnotes) ? saved.footnotes : []
     } else {
       el.innerHTML = `${quocHieu}${diaDanh}<p style="text-align:center"><b>VĂN BẢN MỚI</b></p><p>Bấm vào đây và bắt đầu soạn thảo. Chèn mẫu hành chính, AI viết văn bản và kiểm tra chính tả ở cột bên phải.</p>`
     }
@@ -1084,7 +1826,7 @@ onMounted(() => {
     el.innerHTML = '<p>Bắt đầu soạn thảo…</p>'
   }
   onInput()
-  nextTick(() => { insertBreaksBeforeQuocHieu(); paginate() })
+  decorateBoxes(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
 })
 </script>
 
@@ -1154,6 +1896,41 @@ onMounted(() => {
 .panel-note{font-size:12px;color:#64748b;line-height:1.55}
 .word-status{min-height:32px;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:22px;align-items:center;padding:4px 14px;font-size:13px;color:#475569;flex-wrap:wrap}
 .print-head,.print-foot{display:none}
+.print-wm{display:none}
+.hint{font-size:12.5px;color:#64748b}
+.mini-num{width:58px;padding:6px;border:1px solid #d7dde8;border-radius:7px}
+.ribbon-row button.on{background:#dbeafe;border-color:#93c5fd;color:#0037b0;font-weight:700}
+.mini-btn{padding:4px 9px;border:1px solid #d7dde8;background:#fff;border-radius:7px;cursor:pointer;font-size:12.5px;margin-right:5px}
+.comment-card{border:1px solid #e2e8f0;border-left:4px solid #facc15;border-radius:9px;padding:9px 11px;margin-bottom:8px;cursor:pointer;font-size:13.5px}
+.comment-card.active{background:#fefce8;border-color:#facc15}
+.comment-card p{margin:5px 0 8px;white-space:pre-wrap}
+.sheet-wrap{position:relative}
+.sheet{position:relative}
+.page-overlay{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none;z-index:3}
+.pg-head,.pg-foot{position:absolute;text-align:center;font-size:11pt;color:#555;font-family:'Times New Roman',serif}
+.pg-num{position:absolute;font-size:12pt;color:#333;font-family:'Times New Roman',serif}
+.pg-fn{position:absolute;border-top:1px solid #94a3b8;padding-top:4px;font-size:10.5pt;color:#333;font-family:'Times New Roman',serif;line-height:1.35}
+.wm{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:64pt;font-weight:800;color:#64748b;white-space:nowrap;letter-spacing:.04em;font-family:'Segoe UI',Arial,sans-serif}
+.sheet :deep(.col-gap){column-span:all}
+.sheet :deep(.toc){border:1px solid #e2e8f0;border-radius:8px;padding:14px 20px;margin:0 0 12pt;background:#fff}
+.sheet :deep(.toc-title){text-align:center;font-size:16pt;margin:0 0 10pt}
+.sheet :deep(.toc-row){display:flex;align-items:baseline;gap:6px;margin:0 0 4pt;cursor:pointer}
+.sheet :deep(.toc-row:hover){color:#0037b0}
+.sheet :deep(.toc-dots){flex:1;border-bottom:2px dotted #94a3b8}
+.sheet :deep(.toc-l2){padding-left:22px}.sheet :deep(.toc-l3){padding-left:44px}
+.sheet :deep(.fn-ref){color:#0037b0;cursor:pointer;font-weight:700}
+.sheet :deep(.comment-mark){background:#fef08a;border-bottom:2px solid #eab308;cursor:pointer}
+.sheet :deep(.comment-mark.active){background:#fde047}
+.sheet :deep(.bookmark){font-size:11pt;cursor:default}
+.sheet :deep(.float-box){position:absolute;border:1.5px solid #64748b;background:#f8fafc;padding:16px 14px 14px;box-sizing:border-box;z-index:2;overflow:hidden}
+.sheet :deep(.shape-ellipse){border-radius:50%;text-align:center;padding:28px 34px}
+.sheet :deep(.shape-round){border-radius:22px}
+.sheet :deep(.shape-rect){background:#dbeafe}
+.sheet :deep(.box-handle){position:absolute;top:0;left:0;right:0;height:15px;background:#e2e8f0;color:#64748b;font-size:11px;line-height:15px;text-align:center;cursor:move;user-select:none}
+.sheet :deep(.box-resize){position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#94a3b8 50%)}
+.sheet :deep(img.sel-img){outline:2.5px solid #2563eb;outline-offset:2px}
+.sheet :deep(ul),.sheet :deep(ol){margin:0 0 6pt;padding-left:28px}
+.sheet :deep(li){margin:0 0 3pt}
 @media(max-width:900px){
   .word-pages,.word-panel{display:none}.saved{display:none}.word-title{min-width:130px}
   .ribbon-group{padding:0 8px}
@@ -1168,6 +1945,10 @@ onMounted(() => {
   .sheet :deep(.page-break){page-break-after:always;break-after:page}
   .print-head{display:block;text-align:center;font-size:11pt;color:#555}
   .print-foot{display:block;text-align:center;font-size:11pt;color:#555}
+  .page-overlay{display:none}
+  .print-wm{display:block;position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:64pt;font-weight:800;color:#64748b;white-space:nowrap}
+  .sheet :deep(.box-handle),.sheet :deep(.box-resize){display:none}
+  .sheet :deep(.comment-mark){background:none;border-bottom:none}
   @page{size:A4;margin:18mm 16mm 18mm 28mm}
 }
 </style>
