@@ -2439,4 +2439,47 @@ main{flex:1;display:flex;min-height:0;min-width:0}
   .panel{width:auto}
 }
 @media print{.text-ribbon{display:none!important}}
+
+/* --- Font / cỡ chữ / màu chữ / màu icon giống bản cũ ---
+   Font hệ thống gọn, thanh công cụ + panel 13px, chữ đen/xám,
+   tab đang chọn xanh, icon xám đen nét mảnh, hover xanh nhạt.
+   Chỉ áp cho giao diện, không đụng cỡ/màu chữ trên slide. */
+.app{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif;font-size:13px;color:#333}
+.app button,.app input,.app select,.app textarea{font-family:inherit}
+.ms{font-variation-settings:'wght' 300}
+.topbar,.tabrow,.toolbar,.text-ribbon{font-size:13px;color:#333}
+.deck-title{font-size:13px;color:#333}
+.brand{font-size:13px;color:#333}
+.saved{font-size:12px;color:#999}
+.ai-text{font-size:13px;color:#4182e0}
+.deck-tab{font-size:13px;color:#333}
+.tb-add,.tb-action,.tool-add,.tool-text,.zoom-val{font-size:13px;color:#333}
+.tb-zoom>button{font-size:13px;color:#555}
+.tr-label,.tr-font,.tr-size,.tr-case,.tr-insert{font-size:13px}
+.tr-label{color:#4182e0}
+.tr-font,.tr-size{color:#333}
+.tr-btn{font-size:13px;color:#444}
+.notes-head{font-size:13px;color:#333}
+.notes-area textarea{font-size:13px;color:#555}
+.panel{font-size:13px;color:#333}
+.panel-tabs>button{font-size:13px;color:#444}
+.panel-tabs>button.on{color:#4182e0;font-weight:600;box-shadow:inset 0 -2px 0 #4182e0}
+.panel-head h2{font-size:13px;color:#333}
+.panel label{font-size:13px;color:#555}
+.panel h3,.panel h3.sec{font-size:13px;color:#333}
+.panel input,.panel textarea,.panel select{font-size:13px;color:#333}
+.hint,.master-note,.sec-more,.ratio-row span{font-size:13px;color:#888}
+.btn{font-size:13px;color:#333}
+.ctx-menu,.list-menu>button,.list-menu>.menu-item,.menu-head,.dialog label,.version-row{font-size:13px;color:#333}
+.dialog h3{font-size:14px;color:#333}
+.layer-main b{font-size:13px;color:#333}
+.layer-main small{color:#888}
+/* Icon: xám đen, nét mảnh; hover/chọn mới xanh nhạt */
+.tb-btn,.tb-action,.tr-btn,.tr-color,.topbar .icon-btn,.home-btn,.tool-text,.layer-btn{color:#444}
+.tb-ico,.tr-btn svg{stroke-width:1.5}
+.tb-caret{color:#999}
+.tb-btn:hover:not(:disabled),.tb-btn.on,.tb-action:hover,.tb-action.on,.tr-btn:hover,.tr-btn.on,.tr-color:hover,.topbar .icon-btn:hover:not(:disabled),.topbar .icon-btn.on,.home-btn:hover,.tool-text:hover,.layer-btn:hover:not(:disabled),.tb-add:hover,.tb-add-caret:hover,.tb-add-caret.on,.tb-zoom>button:hover{color:#4182e0;background:#eaf2fd}
+.tb-btn:disabled{color:#c8c8c8}
+.shape-icon{stroke:#999}
+.shape-grid button:hover .shape-icon{stroke:#4182e0;fill:rgba(65,130,224,.08)}
 </style>
