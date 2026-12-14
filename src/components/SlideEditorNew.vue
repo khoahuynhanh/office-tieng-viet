@@ -157,20 +157,34 @@
         <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson;openMenu=''" /></label>
         <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord;openMenu=''" /></label>
       </div>
-      <button @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
-      <button @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
-      <button @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
-      <button @click="driveToggleAuto">{{ driveAuto ? "✓" : "○" }} Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
-      <button @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
-      <button @click="openMenu='';driveOpen()">📂 Mở từ Drive</button><hr>
-      <button @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
-      <button @click="openMenu='';translateDeck('vi')">文 Nhật → Việt</button>
-      <button @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button><hr>
-      <button @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
-      <button @click="openMenu='';dialog='master'">▦ Slide Master</button>
-      <button @click="openMenu='';newDeck()">+ Bài mới</button>
-      <button @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
-      <button @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
+      <div class="menu-row">
+        <button @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
+        <button @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
+        <button @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
+      </div>
+      <div class="menu-row">
+        <button class="wide" @click="driveToggleAuto">{{ driveAuto ? "✓" : "○" }} Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
+      </div>
+      <div class="menu-row">
+        <button @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
+        <button @click="openMenu='';driveOpen()">📂 Mở từ Drive</button>
+      </div>
+      <hr>
+      <div class="menu-row">
+        <button @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
+        <button @click="openMenu='';translateDeck('vi')">文 Nhật → Việt</button>
+        <button @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button>
+      </div>
+      <hr>
+      <div class="menu-row">
+        <button @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
+        <button @click="openMenu='';dialog='master'">▦ Slide Master</button>
+        <button @click="openMenu='';newDeck()">+ Bài mới</button>
+      </div>
+      <div class="menu-row">
+        <button @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
+        <button @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
+      </div>
     </div>
     <div v-else-if="openMenu==='export'" class="tool-menu list-menu export-menu" @click.stop>
       <div class="menu-head">Xuất file</div>
@@ -2825,7 +2839,12 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .symbol-grid button{aspect-ratio:1;border:none;background:none;font-size:20px;cursor:pointer;border-radius:4px;color:#444}
 .symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
 
-.main-menu{left:46px;top:50px;transform:none;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;z-index:63}
+.main-menu{left:46px;top:50px;transform:none;width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;z-index:63}
+.main-menu .menu-row{display:flex;gap:6px;padding:3px 8px;flex-wrap:wrap}
+.main-menu .menu-row button{flex:none;border:1px solid #d7dde8;background:#fff;border-radius:6px;padding:6px 10px;font-size:12.5px;color:#333;cursor:pointer;white-space:nowrap;line-height:1.3}
+.main-menu .menu-row button:hover{border-color:#4182e0;color:#4182e0;background:#eaf2fd}
+.main-menu .menu-row button.wide{flex:1;text-align:left}
+.main-menu hr{border:none;border-top:1px solid #e8e8e8;margin:6px 8px}
 .export-menu{right:70px;left:auto;top:50px;transform:none;z-index:63}
 .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
 .import-card{border:1px solid #d7dde8;border-radius:10px;padding:16px 4px;text-align:center;cursor:pointer;font-size:12px}
