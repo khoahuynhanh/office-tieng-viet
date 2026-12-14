@@ -78,7 +78,7 @@
 <div id="stage" class="rounded-xl bg-[#091540] text-white p-6 md:p-8 min-h-80 flex flex-col justify-between gap-4"></div>
 <div class="rounded-lg border bg-[#F3F2FE] p-4 flex flex-col gap-4 text-sm">
 <div class="grid sm:grid-cols-2 gap-4"><label>Sửa tiêu đề slide<input id="editTitle" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></label>
-<label>Đổi bố cục<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"><option value="cover">Slide mở đầu</option><option value="split">Một ảnh lớn + Nội dung</option><option value="two">Hai ảnh song song</option><option value="gallery">Ba ảnh Gallery</option><option value="grid4">Bốn ảnh (2×2)</option><option value="grid5">Năm ảnh (2+3)</option><option value="grid6">Sáu ảnh (3+3)</option><option value="grid7">Bảy ảnh (4+3)</option><option value="grid8">Tám ảnh (4+4)</option><option value="grid9">Chín ảnh (5+4)</option><option value="grid10">Mười ảnh (5+5)</option><option value="closing">Slide kết thúc</option></select></label></div>
+<label>Đổi bố cục (AI tự sinh nhiều kiểu)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
 <label>Sửa nội dung (dùng **từ khóa** để in đậm)<textarea id="editBody" rows="2" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></textarea></label>
 <div class="flex flex-wrap justify-between gap-2"><div class="flex gap-2"><button id="swapPhoto" class="rounded-full border bg-white px-3 py-1.5 text-[#0037B0]">Đổi ảnh khác</button><button id="moveUp" class="rounded-full border bg-white px-3 py-1.5">Lên</button><button id="moveDown" class="rounded-full border bg-white px-3 py-1.5">Xuống</button></div><button id="delSlide" class="rounded-full bg-[#FFDAD6] px-3 py-1.5">Xóa slide</button></div>
 </div></div></div>
@@ -116,8 +116,48 @@ const layouts=['cover','split','two','gallery','split','closing'];
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<strong class="text-[#38BDF8]">$1</strong>')}
 function clean(n){return n.replace(/^\d+[\.\-\s_]*/,'').trim()||n}
 function gridRows(n){return{1:[1],2:[2],3:[3],4:[2,2],5:[2,3],6:[3,3],7:[4,3],8:[4,4],9:[5,4],10:[5,5]}[Math.max(1,Math.min(10,n))]}
-function autoLayout(n,i,total){const c=Math.min(n,10);if(c>=4)return'grid'+c;if(c==3)return'gallery';if(c==2)return'two';if(i==0)return'cover';if(i==total-1&&total>1)return'closing';return'split'}
-function splitSlides(){slides=slides.flatMap(s=>{if(!s.images||s.images.length<=10)return[s];const out=[];for(let j=0;j<s.images.length;j+=10){const chunk=s.images.slice(j,j+10);out.push({...s,folder:s.folder+(j?' · phần '+(j/10+1):''),title:j?s.title+' (TIẾP THEO)':s.title,layout:autoLayout(chunk.length,1,2),images:chunk})}return out})}
+function autoLayout(n,i,total){return 0}
+
+/* ===== Layout Engine tự viết =====
+   Học nguyên lý từ: react-photo-album / react-photo-gallery (justified rows,
+   Knuth-Plass line breaking + Dijkstra chọn cách ngắt hàng ít lệch chiều cao
+   mục tiêu nhất), masonry Pinterest (thả ảnh vào cột ngắn nhất), lưới đều.
+   Viết lại riêng cho slide: cùng số hình sinh NHIỀU layout khác nhau
+   (ngắt hàng khác nhau, hero trái/phải/trên, cột, masonry, dải), chấm điểm
+   theo tỉ lệ ảnh thật để chọn kiểu ít cắt ảnh nhất. */
+function compositions(n,maxRows=3,maxPer=5){const out=[];const rec=(rem,rows)=>{if(rem==0){if(rows.length)out.push([...rows]);return}if(rows.length>=maxRows)return;for(let c=1;c<=Math.min(maxPer,rem);c++){rows.push(c);rec(rem-c,rows);rows.pop()}};rec(n,[]);return out}
+function rowsRects(rows,weights){const rects=[];const gap=.015;const totW=weights?weights.reduce((a,b)=>a+b,0):rows.length;let y=0;rows.forEach((c,r)=>{const h=(weights?weights[r]/totW:1/rows.length)-gap*(rows.length-1)/rows.length;let x=0;const w=(1-gap*(c-1))/c;for(let i=0;i<c;i++){rects.push({x,y,w,h});x+=w+gap}y+=h+gap});return rects}
+function colsRects(cols,weights){const rects=[];const gap=.015;const totW=weights?weights.reduce((a,b)=>a+b,0):cols.length;let x=0;cols.forEach((c,ci)=>{const w=(weights?weights[ci]/totW:1/cols.length)-gap*(cols.length-1)/cols.length;let y=0;const h=(1-gap*(c-1))/c;for(let i=0;i<c;i++){rects.push({x,y,w,h});y+=h+gap}x+=w+gap});return rects}
+function heroRects(n,side){const gap=.015;if(n==1)return[{x:0,y:0,w:1,h:1}];const rest=n-1;const cols=rest<=2?1:rest<=4?2:3;const rowsArr=[];let rem=rest;while(rem>0){const c=Math.min(cols,rem);rowsArr.push(c);rem-=c}
+ if(side=='top'){const sub=rowsRects(rowsArr);return[{x:0,y:0,w:1,h:.52},...sub.map(r=>({x:r.x,y:.535+r.y*.465,w:r.w,h:r.h*.465}))]}
+ const sub=rowsRects(rowsArr);const heroW=.52,subW=1-heroW-gap;
+ if(side=='left')return[{x:0,y:0,w:heroW,h:1},...sub.map(r=>({x:heroW+gap+r.x*subW,y:r.y,w:r.w*subW,h:r.h}))];
+ return[...sub.map(r=>({x:r.x*subW,y:r.y,w:r.w*subW,h:r.h})),{x:subW+gap,y:0,w:heroW,h:1}]}
+function masonryRects(n,cols){const gap=.015;const heights=Array(cols).fill(0);const rects=[];const w=(1-gap*(cols-1))/cols;const pat=[1.25,.8,1.05,.7,1.35,.9,1.15,.75,1.2,.85];
+ for(let i=0;i<n;i++){let c=0;for(let j=1;j<cols;j++)if(heights[j]<heights[c])c=j;const h=pat[i%pat.length]/cols;rects.push({x:c*(w+gap),y:heights[c],w,h});heights[c]+=h+gap}
+ const maxH=Math.max(...heights)-gap;return rects.map(r=>({x:r.x,y:r.y/maxH,w:r.w,h:r.h/maxH}))}
+const variantCache={};
+function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])return variantCache[n];
+ const vars=[];const seen=new Set();
+ const add=(name,rects,textPos='top')=>{if(rects.length!=n)return;const sig=textPos+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(2)).join(',')).join('|');if(seen.has(sig))return;seen.add(sig);vars.push({name,rects,textPos})};
+ if(n==1){add('Chữ trái · ảnh phải',[{x:.58,y:0,w:.42,h:1}],'left');add('Ảnh trái · chữ phải',[{x:0,y:0,w:.42,h:1}],'right');add('Ảnh toàn cảnh dưới',[{x:0,y:.38,w:1,h:.62}],'top');add('Ảnh lớn giữa',[{x:.18,y:.12,w:.64,h:.88}],'top')}
+ else{
+  const rowsAll=compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2).sort((a,b)=>(Math.max(...a)-Math.min(...a))-(Math.max(...b)-Math.min(...b))||a.length-b.length);
+  if(rowsAll[0])add('Hàng '+rowsAll[0].join('+'),rowsRects(rowsAll[0]));
+  add('Ảnh chính trái',heroRects(n,'left'));add('Ảnh chính phải',heroRects(n,'right'));add('Ảnh chính trên',heroRects(n,'top'));
+  if(n>=3){add('Masonry 2 cột',masonryRects(n,2));add('Masonry 3 cột',masonryRects(n,Math.min(3,n)))}
+  rowsAll.slice(1).forEach(rows=>add('Hàng '+rows.join('+'),rowsRects(rows)));
+  compositions(n).filter(r=>r.length==2).forEach(rows=>add('Hàng lệch '+rows.join('+'),rowsRects(rows,[1.5,1])));
+  compositions(n,3,4).filter(r=>r.length>=2).forEach(cols=>add('Cột '+cols.join('+'),colsRects(cols)));
+  if(n<=5)add('Dải dọc',colsRects(Array(n).fill(1)));
+  if(n>=4)add('Chữ trái · lưới phải',rowsRects(compositions(n)[0]||[n]).map(r=>({x:.34+r.x*.66,y:r.y,w:r.w*.66,h:r.h})),'left');
+ }
+ variantCache[n]=vars.slice(0,16);return variantCache[n]}
+function slideVariant(s){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);let v=s.variant|0;if(v<0||v>=vars.length)v=0;return{vars,variant:vars[v],index:v,n}}
+function variantScore(s,variant){let score=0;variant.rects.forEach((r,i)=>{const m=imgMeta[s.images[i]];if(!m)return;const ar=m.w/m.h,cell=(r.w*16)/(r.h*7);score+=Math.abs(Math.log(ar/cell))});return score}
+function bestVariant(s,offset=0){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);const ranked=vars.map((v,i)=>({i,score:variantScore(s,v)})).sort((a,b)=>a.score-b.score);return ranked[Math.min(offset,ranked.length-1)].i}
+
+function splitSlides(){slides=slides.flatMap(s=>{if(!s.images||s.images.length<=10)return[s];const out=[];for(let j=0;j<s.images.length;j+=10){const chunk=s.images.slice(j,j+10);out.push({...s,folder:s.folder+(j?' · phần '+(j/10+1):''),title:j?s.title+' (TIẾP THEO)':s.title,variant:0,images:chunk})}return out})}
 function bodyFor(k,n){const lang=$('cfgLang').value,d=$('cfgDensity').value,name=clean(k);
  if(lang=='English')return d=='Ngắn gọn'?`**${n} photos** · ${name}.`:`A selection of **${n} photos** from **${name}**, arranged in a balanced layout.`+(d=='Chi tiết'?' Key moments are highlighted for a clear, professional presentation.':'');
  if(lang=='Japanese')return d=='Ngắn gọn'?`**${n}枚** · ${name}。`:`**${name}** の **${n}枚** の写真を、見やすいレイアウトでまとめました。`+(d=='Chi tiết'?' 重要な場面を分かりやすく紹介します。':'');
@@ -130,10 +170,10 @@ function makeSlides(groups,parent){
   slides=[];const treeRows=[];
   keys.forEach((k,i)=>{const imgs=groups[k],chunks=[];if(!imgs.length)chunks.push([]);for(let j=0;j<imgs.length;j+=10)chunks.push(imgs.slice(j,j+10));
     const start=slides.length+1;
-    chunks.forEach((chunk,ci)=>slides.push({folder:k+(ci?' · phần '+(ci+1):''),title:(ci?clean(k)+' (tiếp theo)':i==0?$('cfgTitle').value:clean(k)).toUpperCase(),body:bodyFor(k,chunk.length),layout:autoLayout(chunk.length,slides.length,keys.length),images:chunk}));
+    chunks.forEach((chunk,ci)=>slides.push({folder:k+(ci?' · phần '+(ci+1):''),title:(ci?clean(k)+' (tiếp theo)':i==0?$('cfgTitle').value:clean(k)).toUpperCase(),body:bodyFor(k,chunk.length),variant:0,images:chunk}));
     treeRows.push(`<div class="rounded-md bg-white border px-3 py-2 flex justify-between gap-2"><span>${k}</span><span class="text-[#0037B0] text-xs">${imgs.length} ảnh · S${start}${chunks.length>1?'–S'+(start+chunks.length-1):''}</span></div>`)});
-  if(slides.length>1&&slides[slides.length-1].images.length<=1)slides[slides.length-1].layout='closing';
-  active=0;$('folderName').textContent=parent;$('folderCount').textContent=keys.length+' thư mục con = '+slides.length+' slide (tối đa 10 hình/slide)';
+  if(slides.length>1&&slides[slides.length-1].images.length<=1)slides[slides.length-1].variant=0;
+  slides.forEach((sl,j)=>sl.variant=bestVariant(sl,j%3));active=0;$('folderName').textContent=parent;$('folderCount').textContent=keys.length+' thư mục con = '+slides.length+' slide (tối đa 10 hình/slide)';
   $('tree').innerHTML=treeRows.join('');
   render();
 }
@@ -149,14 +189,15 @@ function render(){
   $('stage').style.background='#'+$('cfgColor').value;$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
   const head=`<div class="flex justify-between text-xs"><span class="text-[#38BDF8] uppercase">${s.folder}</span><span class="text-[#B8C7F0]">Slide ${active+1}/${slides.length}</span></div>`;
   const foot=`<div class="flex justify-between border-t border-[#253D8F] pt-3 text-xs text-[#B8C7F0]"><span>${$('cfgOrg').value} · AI PowerPoint Studio</span><span class="text-[#38BDF8]">Office Tiếng Việt</span></div>`;
-  let mid='';
-  if(layoutCount(s.layout)>=2){const n=layoutCount(s.layout),rows=gridRows(n),h=rows.length==1?(n==2?'h-36':'h-32'):n<=4?'h-32':'h-24';let idx=0;
-    const gridHtml=rows.map(c=>`<div class="grid gap-2" style="grid-template-columns:repeat(${c},1fr)">${Array.from({length:c},()=>imgTag(s,'w-full '+h,idx++)).join('')}</div>`).join('');
-    const extra=s.images.length>n?`<p class="text-[#38BDF8] text-xs mt-2">+${s.images.length-n} hình nữa trên slide này — xuất PPTX vẫn giữ đủ (tối đa 10 hình/slide).</p>`:'';
-    mid=`<div><h4 class="font-display text-2xl">${s.title}</h4><p class="text-[#B8C7F0] mt-1 ${n>=7?'text-sm':''}">${esc(s.body)}</p><div class="flex flex-col gap-2 mt-3">${gridHtml}</div>${extra}</div>`}
-  else mid=`<div class="grid md:grid-cols-12 gap-5 items-center"><div class="md:col-span-7"><h4 class="font-display text-3xl leading-tight">${s.title}</h4><p class="text-[#B8C7F0] mt-3">${esc(s.body)}</p></div><div class="md:col-span-5">${imgTag(s,'w-full h-44')}</div></div>`;
+  let mid='';const {variant,index:vi,vars}=slideVariant(s);const n=Math.min(10,s.images.length);
+  const box=(r,i)=>`<div style="position:absolute;left:${r.x*100}%;top:${r.y*100}%;width:${r.w*100}%;height:${r.h*100}%">${imgTag(s,'w-full h-full',i)}</div>`;
+  const gallery=`<div class="relative w-full" style="height:${n<=2?'240px':n<=6?'300px':'340px'}">${variant.rects.map((r,i)=>box(r,i)).join('')}</div>`;
+  const titleBlock=`<div><h4 class="font-display text-2xl leading-tight">${s.title}</h4><p class="text-[#B8C7F0] mt-2 ${n>=7?'text-sm':''}">${esc(s.body)}</p><p class="text-[#38BDF8] text-xs mt-2">Bố cục ${vi+1}/${vars.length}: ${variant.name} · ${n} hình — bấm AI thiết kế lại để đổi kiểu khác</p></div>`;
+  if(variant.textPos=='left'&&n==1)mid=`<div class="relative">${titleBlock}<div class="relative w-full" style="height:280px">${variant.rects.map((r,i)=>box(r,i)).join('')}</div></div>`;
+  else if(variant.textPos=='left')mid=`<div class="grid md:grid-cols-12 gap-4"><div class="md:col-span-4">${titleBlock}</div><div class="md:col-span-8">${gallery}</div></div>`;
+  else mid=`<div class="flex flex-col gap-3">${titleBlock}${gallery}</div>`;
   $('stage').innerHTML=head+mid+foot+(logoData?`<img src="${logoData}" class="absolute top-4 right-4 h-10 rounded bg-white/90 p-1">`:'');$('stage').classList.add('relative');queueSave();
-  $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').value=s.layout;
+  $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
 }
 async function readFiles(fileList,byFolder){
   const files=[...fileList].filter(f=>f.type.startsWith('image/'));if(!files.length)return;
@@ -171,40 +212,36 @@ function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(b=>{b.
  const steps=['Phân tích ảnh thật trong thư mục...','Loại ảnh trùng, đếm ảnh nhỏ...','Viết nội dung theo ngôn ngữ & mật độ...','Dàn layout 1–10 hình mỗi slide...','Hoàn tất · Sẵn sàng xuất PPTX'];let i=0;
  const t=setInterval(()=>{$('pipeText').textContent=steps[i]+' '+((i+1)*20)+'%';$('pipeBar').style.width=((i+1)*20)+'%';
   if(i==2)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
-  if(i==3)slides.forEach((s,j)=>{s.layout=autoLayout(s.images.length,j,slides.length)});
+  if(i==3)slides.forEach((s,j)=>{s.variant=bestVariant(s,j%3)});
   if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});render();$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
 ['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value]}render()});$('cfgOrg').oninput=render;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();render()};$('logoInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{logoData=fr.result;render()};fr.readAsDataURL(f)};
 $('editTitle').oninput=e=>{slides[active].title=e.target.value;render()};
 $('editBody').oninput=e=>{slides[active].body=e.target.value;render()};
-$('editLayout').onchange=e=>{slides[active].layout=e.target.value;render()};
+$('editLayout').onchange=e=>{slides[active].variant=+e.target.value;render()};
 $('cfgColor').onchange=render;$('cfgOrg').oninput=render;
 $('swapPhoto').onclick=()=>{const s=slides[active];if(s.images.length>1)s.images.push(s.images.shift());render()};
 $('moveUp').onclick=()=>{if(active>0){[slides[active-1],slides[active]]=[slides[active],slides[active-1]];active--;render()}};
 $('moveDown').onclick=()=>{if(active<slides.length-1){[slides[active+1],slides[active]]=[slides[active],slides[active+1]];active++;render()}};
-$('addSlide').onclick=()=>{slides.push({folder:'Slide bổ sung',title:'NỘI DUNG MỚI',body:'Mô tả ngắn gọn và **từ khóa trọng tâm**.',layout:'split',images:[]});active=slides.length-1;render()};
+$('addSlide').onclick=()=>{slides.push({folder:'Slide bổ sung',title:'NỘI DUNG MỚI',body:'Mô tả ngắn gọn và **từ khóa trọng tâm**.',variant:0,images:[]});active=slides.length-1;render()};
 $('delSlide').onclick=()=>{if(slides.length>1){slides.splice(active,1);active=Math.max(0,active-1);render()}};
-const cycle=['split','two','gallery','grid4','grid5','grid6','grid7','grid8','grid9','grid10','cover'];
-function suitable(s){const need=Math.min(s.images.length,10);const list=cycle.filter(l=>layoutCount(l)>=need);return list.length?list:['grid10']}
-$('redesignOne').onclick=()=>{const s=slides[active],list=suitable(s);s.layout=list[(list.indexOf(s.layout)+1)%list.length];render()};
-$('redesignAll').onclick=()=>{slides.forEach((s,i)=>{if(i>0&&i<slides.length-1){const list=suitable(s);s.layout=list[(i+1)%list.length]}});render()};
+$('redesignOne').onclick=()=>{const s=slides[active];const {vars,index}=slideVariant(s);s.variant=(index+1)%vars.length;$('pipeText').textContent='AI đổi bố cục: '+vars[s.variant].name+' ('+(s.variant+1)+'/'+vars.length+')';render()};
+$('redesignAll').onclick=()=>{slides.forEach((s,i)=>{const {vars,index}=slideVariant(s);s.variant=(index+1+(i%3))%vars.length});$('pipeText').textContent='AI đã đổi bố cục toàn bài, mỗi slide một kiểu khác nhau';render()};
 $('exportPptx').onclick=async()=>{splitSlides();
   const pptx=new PptxGenJS();const W=$('cfgRatio').value=='4:3'?10:13.33,H=7.5;pptx.defineLayout({name:'W',width:W,height:H});pptx.layout='W';pptx.author='Huỳnh Anh Khoa — Office Tiếng Việt';pptx.title=$('cfgTitle').value;
   slides.forEach(s=>{const sl=pptx.addSlide();sl.background={color:$('cfgColor').value};
     sl.addText(s.folder,{x:.5,y:.3,w:8,h:.4,fontSize:12,color:'38BDF8',bold:true});
-    sl.addText(s.title,{x:.5,y:Math.max(layoutCount(s.layout),Math.min(10,s.images.length))>2?.75:1,w:Math.max(layoutCount(s.layout),Math.min(10,s.images.length))>2?W-1:7,h:1.2,fontSize:32,bold:true,color:'FFFFFF',fontFace:'Arial'});
-    sl.addText(s.body.replace(/\*\*/g,''),{x:.5,y:Math.max(layoutCount(s.layout),Math.min(10,s.images.length))>2?1.85:2.8,w:Math.max(layoutCount(s.layout),Math.min(10,s.images.length))>2?W-1:6.8,h:.8,fontSize:18,color:'B8C7F0',fontFace:'Arial'});
-    const n=Math.min(10,s.images.length);
-    if(n==1)sl.addImage({data:s.images[0],x:W-5.5,y:1.1,w:5,h:4.2});
-    else if(n>1){const rows=gridRows(n),gh=(4.1-(rows.length-1)*.2)/rows.length;let j=0;rows.forEach((c,r)=>{const gw=(W-1-(c-1)*.2)/c;for(let col=0;col<c;col++,j++)sl.addImage({data:s.images[j],x:.5+col*(gw+.2),y:2.65+r*(gh+.2),w:gw,h:gh})})}
+    const {variant}=slideVariant(s);const n=Math.min(10,s.images.length);
+    sl.addText(s.title,{x:.5,y:.7,w:W-1,h:.9,fontSize:30,bold:true,color:'FFFFFF',fontFace:'Arial'});
+    sl.addText(s.body.replace(/\*\*/g,''),{x:.5,y:1.55,w:W-1,h:.6,fontSize:16,color:'B8C7F0',fontFace:'Arial'});
+    variant.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])sl.addImage({data:s.images[j],x:.5+r.x*(W-1),y:2.25+r.y*4.45,w:r.w*(W-1),h:r.h*4.45})});
     if(logoData)sl.addImage({data:logoData,x:W-1.3,y:.25,w:.8,h:.5});
     sl.addText($('cfgOrg').value+' · Office Tiếng Việt',{x:.5,y:6.9,w:10,h:.3,fontSize:11,color:'B8C7F0'});});
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';
 };
 $('openSlide').onclick=()=>{splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
- const els=(s)=>{const n=Math.min(10,s.images.length);const out=[{id:uid(),type:'text',text:s.title,x:48,y:36,w:n>2?864:520,h:90,fontSize:40,bold:true,color:'#ffffff',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:48,y:n>2?130:210,w:n>2?864:500,h:90,fontSize:22,color:'#b8c7f0',align:'left',opacity:1,rotate:0}];
-  if(n==1)out.push({id:uid(),type:'image',src:s.images[0],x:600,y:80,w:312,h:300,opacity:1,rotate:0});
-  else if(n>1){const rows=gridRows(n),gh=(H-250-(rows.length-1)*12)/rows.length;let j=0;rows.forEach((c,r)=>{const gw=(864-(c-1)*12)/c;for(let col=0;col<c;col++,j++)out.push({id:uid(),type:'image',src:s.images[j],x:48+col*(gw+12),y:225+r*(gh+12),w:gw,h:gh,opacity:1,rotate:0})})}
+ const els=(s)=>{const n=Math.min(10,s.images.length);const {variant}=slideVariant(s);const out=[{id:uid(),type:'text',text:s.title,x:48,y:30,w:864,h:70,fontSize:38,bold:true,color:'#ffffff',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:48,y:105,w:864,h:60,fontSize:20,color:'#b8c7f0',align:'left',opacity:1,rotate:0}];
+  variant.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:s.images[j],x:48+r.x*864,y:175+r.y*(H-235),w:r.w*864,h:r.h*(H-235),opacity:1,rotate:0})});
   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:852,y:20,w:64,h:40,opacity:1,rotate:0});return out};
  localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
  localStorage.setItem('office-slides-new-title',$('cfgTitle').value);localStorage.setItem('office-slides-ratio',$('cfgRatio').value);location.href='./?app=slideapp'};
