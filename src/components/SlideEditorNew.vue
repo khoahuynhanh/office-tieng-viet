@@ -2,7 +2,7 @@
   <div class="app">
     <header class="topbar">
       <button class="icon-btn" @click="$emit('home')" title="Về trang chủ"><span class="ms">home</span></button>
-      <button class="icon-btn" @click="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · Drive chưa lưu</span>
       <span class="spacer"></span>
@@ -10,7 +10,7 @@
       <button class="icon-btn" @click="dialog='settings'" title="Cài đặt / AI"><span class="ms">settings</span></button>
       <button class="ai-text" @click="showAi = !showAi" title="AI tạo slide">AI</button>
       <button class="icon-btn" @click="designFix" title="AI sửa thiết kế một chạm"><span class="ms">auto_fix_high</span></button>
-      <button class="icon-btn" @click="toggleMenu('export')" title="Xuất file"><span class="ms">download</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='export'}" aria-haspopup="menu" :aria-expanded="openMenu==='export'" @click.stop="toggleMenu('export')" title="Xuất file"><span class="ms">download</span></button>
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
@@ -228,25 +228,19 @@
       <!-- Panel phải định dạng -->
       <aside class="panel" :class="{ open: showPanel }">
         <div class="panel-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design'">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style'">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position'">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout'">Layout</button><button class="icon-btn panel-close" @click="showPanel = false" title="Đóng panel"><span class="ms">close</span></button></div><div class="panel-body">
-        <div v-show="panelTab==='layout'" class="panel-tab-actions">
-          <button class="btn wide" @click="addSlide()">+ Slide mới</button>
-          <button class="btn wide" @click="duplicateSlide">⧉ Nhân bản slide</button>
-          <button class="btn wide danger" @click="deleteSlide">🗑 Xóa slide</button>
-          <h3>Tệp</h3>
-          <label class="btn wide file-btn">Mở PPTX<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden @change="openPptx" /></label>
-          <button class="btn wide" :disabled="pptxBusy" @click="exportPptx">{{ pptxBusy ? 'Đang xuất…' : 'Xuất PPTX' }}</button>
-          <label class="btn wide file-btn">Nhập Word<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden @change="importWord" /></label>
-          <button class="btn wide" @click="exportJson">Xuất JSON</button>
-          <label class="btn wide file-btn">Nhập JSON<input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
-          <button class="btn wide" @click="exportImage">Xuất ảnh PNG</button>
-          <button class="btn wide" @click="printPdf">In / PDF</button>
-          <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
-          <h3>Phím tắt</h3>
-          <p class="hint shortcuts">Ctrl+Z/Y hoàn tác/làm lại · Ctrl+S lưu · Ctrl+D nhân bản · Ctrl+C/X/V chép/cắt/dán · Ctrl+M slide mới · Delete xóa · ←↑→↓ di chuyển (Shift: nhanh) · Ctrl+↑/↓ đổi lớp · Ctrl+L khóa · F5 trình chiếu · Esc bỏ chọn</p>
-        </div>
-        <div v-show="panelTab==='style'" class="panel-tab-actions">
-          <label>Loại hình<select v-model="shapeKind"><option value="rect">▭ Chữ nhật</option><option value="round">▢ Bo góc</option><option value="circle">● Tròn</option><option value="triangle">▲ Tam giác</option><option value="line">─ Đường kẻ</option><option value="arrow">➜ Mũi tên</option></select></label>
-          <button class="btn wide" @click="addShape">+ Thêm hình</button>
+        <div v-show="panelTab==='layout'" class="layer-panel">
+          <h3 class="sec">Danh sách lớp</h3>
+          <p class="hint">Lớp trên cùng nằm đầu danh sách. Bấm một lớp để chọn, dùng ↑ ↓ để đổi thứ tự.</p>
+          <div v-if="slide.els.length" class="layer-list">
+            <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="layer-row" :class="{on:e.id===selId}" @click="selId=e.id">
+              <span class="layer-index">{{ slide.els.length-i }}</span>
+              <span class="layer-main"><b>{{ typeName(e.type) }}</b><small>{{ e.text ? e.text.slice(0,36) : (e.type==='shape' ? e.shape : e.type==='image' ? 'Ảnh' : '') }}</small></span>
+              <span v-if="e.locked" class="layer-lock" title="Đang khóa">🔒</span>
+              <button class="layer-btn" title="Đưa lớp lên" :disabled="i===0" @click.stop="selId=e.id;layer(1)">↑</button>
+              <button class="layer-btn" title="Đưa lớp xuống" :disabled="i===slide.els.length-1" @click.stop="selId=e.id;layer(-1)">↓</button>
+            </div>
+          </div>
+          <p v-else class="hint">Slide chưa có phần tử nào.</p>
         </div>
         <div v-show="panelTab==='design'">
         <h3 class="sec">Bố cục slide</h3>
@@ -260,7 +254,7 @@
         <div class="ratio-row"><select v-model="deckRatio"><option value="16:9">Màn rộng 16 : 9</option><option value="4:3">4 : 3</option><option value="16:10">16 : 10</option><option value="1:1">1 : 1</option></select><span>{{ ratioSize }}</span></div>
         <p class="master-note">Bố cục 1 · Master 1 · Mặc định</p>
         <label>Tên slide<input v-model="slide.title" /></label>
-        <h3 class="sec">Chủ đề toàn cục <button class="sec-more" @click="panelTab='layout'">Thêm ›</button></h3>
+        <h3 class="sec">Chủ đề toàn cục <button class="sec-more" @click="panelTab='style'">Thêm ›</button></h3>
         <label>Font chữ:<select v-model="globalFont"><option v-for="f in fonts" :key="f" :value="f">{{ f === 'Segoe UI' ? 'Font mặc định' : f }}</option></select></label>
         <label class="color-row">Màu chữ: <input type="color" v-model="globalText" /></label>
         <label class="color-row">Màu nền: <input type="color" v-model="globalBg" /></label>
@@ -280,21 +274,11 @@
         <div v-if="issues.length" class="issues"><b>{{ issues.length }} điểm cần xem:</b><ul><li v-for="(it,i) in issues" :key="i" @click="cur=it.slide">{{ it.text }}</li></ul></div>
         <p v-else-if="checked" class="hint">Không phát hiện lỗi rõ ràng.</p>
         </div>
-        <div v-show="panelTab==='style'" class="panel-tab-actions">
-          <button class="btn wide" @click="addText(false)">+ Hộp chữ</button>
-          <button class="btn wide" @click="addText(true)">+ Tiêu đề</button>
-          <button class="btn wide" @click="addTable">+ Bảng</button>
-          <button class="btn wide" @click="addChart">+ Biểu đồ</button>
-        </div>
-        <div v-show="panelTab==='style'" class="panel-tab-actions">
-          <label class="btn wide file-btn">+ Ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile" /></label>
-          <button class="btn wide" @click="addImageUrl">+ Ảnh từ link</button>
-          <button class="btn wide" @click="addShape">+ Hình khối</button>
-        </div>
         <template v-if="selected && (panelTab==='style' || panelTab==='position')">
-          <h3>Phần tử đang chọn — {{ typeName(selected.type) }}</h3>
-          <div class="row"><button class="btn" :class="{ on: selected.locked }" @click="toggleLock">{{ selected.locked ? '🔓 Mở khóa phần tử' : '🔒 Khóa phần tử' }}</button></div>
+          <h3>{{ panelTab==='style' ? 'Kiểu' : 'Vị trí' }} — {{ typeName(selected.type) }}</h3>
+          <div v-if="panelTab==='position'" class="row"><button class="btn" :class="{ on: selected.locked }" @click="toggleLock">{{ selected.locked ? '🔓 Mở khóa phần tử' : '🔒 Khóa phần tử' }}</button></div>
           <div :class="{ 'locked-panel': selected.locked }">
+          <template v-if="panelTab==='style'">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
@@ -315,6 +299,8 @@
           <label class="color-row">Màu tô / nhấn <input type="color" v-model="selected.fill" /></label>
           <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="selected.fill = c"></button></div>
           <label>Độ mờ {{ Math.round(selected.opacity * 100) }}%<input type="range" min="10" max="100" :value="selected.opacity * 100" @input="selected.opacity = Number(($event.target as HTMLInputElement).value) / 100" /></label>
+          </template>
+          <template v-else>
           <label>Xoay {{ selected.rotate }}°<input type="range" min="-180" max="180" v-model.number="selected.rotate" /></label>
           <div class="grid2">
             <label>Rộng<input type="number" v-model.number="selected.w" /></label>
@@ -322,11 +308,15 @@
             <label>X<input type="number" v-model.number="selected.x" /></label>
             <label>Y<input type="number" v-model.number="selected.y" /></label>
           </div>
+          </template>
+          <template v-if="panelTab==='style'">
           <h3>Viền &amp; bóng</h3>
           <label class="color-row">Màu viền <input type="color" v-model="selected.borderColor" /></label>
           <label>Độ dày viền {{ selected.borderWidth }}px<input type="range" min="0" max="12" step="0.5" v-model.number="selected.borderWidth" /></label>
           <label>Kiểu viền<select v-model="selected.borderStyle"><option value="solid">Liền</option><option value="dashed">Đứt nét</option><option value="dotted">Chấm</option><option value="double">Đôi</option></select></label>
           <div class="row"><button class="btn" :class="{ on: selected.shadow }" @click="selected.shadow = !selected.shadow">{{ selected.shadow ? '✓ Bóng đổ đang bật' : 'Bật bóng đổ' }}</button></div>
+          </template>
+          <template v-if="panelTab==='position'">
           <h3>Căn hàng trên slide</h3>
           <div class="align-grid">
             <button class="btn" title="Căn trái" @click="alignElement('left')">⇤ Trái</button>
@@ -346,9 +336,11 @@
             <button class="btn" @click="layerTo(-1)">Xuống dưới cùng</button>
             <button class="btn danger" @click="deleteElement">🗑 Xóa phần tử</button>
           </div>
+          </template>
           </div>
         </template>
-        <p v-else-if="panelTab==='style' || panelTab==='position'" class="hint">Bấm vào một phần tử trên slide để đổi màu, cỡ, font, vị trí…</p>
+        <p v-else-if="panelTab==='style'" class="hint">Bấm vào một phần tử trên slide để đổi font, màu, viền và bóng.</p>
+        <p v-else-if="panelTab==='position'" class="hint">Bấm vào một phần tử trên slide để đổi vị trí, kích thước, góc xoay và thứ tự lớp.</p>
       </div></aside>
     </main>
 
@@ -1929,10 +1921,10 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .menu-head{background:#f0f0f0;color:#555;font-size:13px;padding:5px 10px;margin:8px 0 8px;border-left:3px solid #c9c9c9}
 .menu-head:first-child{margin-top:0}
 .shape-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
-.shape-grid button{aspect-ratio:1;border:none;background:none;cursor:pointer;display:grid;place-items:center;border-radius:4px;padding:5px}
+.shape-grid button{min-height:40px;aspect-ratio:1;border:none;background:none;cursor:pointer;display:grid;place-items:center;border-radius:4px;padding:5px}
 .shape-grid button:hover{background:#eaf2fd}
-.shape-icon{display:block;width:24px;height:24px;background:#fff;border:1.6px solid #9a9a9a;box-sizing:border-box}
-.shape-grid button:hover .shape-icon{border-color:#4182e0;background:#dbeafe}
+.shape-icon{display:block;width:27px;height:27px;background:#334155;border:2px solid #111827;box-sizing:border-box;filter:drop-shadow(0 1px 1px rgba(15,23,42,.35))}
+.shape-grid button:hover .shape-icon{border-color:#0b3d91;background:#1559b8}
 .list-menu{width:min(280px,94vw);display:flex;flex-direction:column}
 .list-menu>button,.list-menu>.menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;padding:9px 10px;font-size:14px;color:#333;cursor:pointer;border-radius:4px;box-sizing:border-box}
 .list-menu>button:hover,.list-menu>.menu-item:hover{background:#eaf2fd;color:#1559b8}
@@ -1944,8 +1936,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .symbol-grid button{aspect-ratio:1;border:none;background:none;font-size:20px;cursor:pointer;border-radius:4px;color:#444}
 .symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
 
-.main-menu{left:44px;top:48px;width:360px;max-height:82vh;overflow:auto}
-.export-menu{right:70px;left:auto;top:48px}
+.main-menu{left:46px;top:50px;transform:none;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;z-index:63}
+.export-menu{right:70px;left:auto;top:50px;transform:none;z-index:63}
 .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
 .import-card{border:1px solid #d7dde8;border-radius:10px;padding:16px 4px;text-align:center;cursor:pointer;font-size:12px}
 .import-card:hover{border-color:#4182e0;color:#4182e0}
@@ -1960,4 +1952,20 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .version-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
 .library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}
 .ai-bar textarea{flex:1;min-width:220px;padding:8px;border:1px solid #d7dde8;border-radius:8px}
+.topbar,.toolbar{position:relative;z-index:62}
+.topbar .icon-btn.on{background:#eaf2fd;color:#1559b8}
+.layer-panel .hint{margin:0 0 12px}
+.layer-list{display:flex;flex-direction:column;gap:6px}
+.layer-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e3e3e3;border-radius:6px;background:#fff;cursor:pointer}
+.layer-row:hover{border-color:#a9c6ee;background:#f5f9ff}
+.layer-row.on{border-color:#4182e0;background:#eaf2fd;box-shadow:inset 3px 0 0 #4182e0}
+.layer-index{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#eef2f7;color:#555;font-size:11.5px;font-weight:700}
+.layer-row.on .layer-index{background:#4182e0;color:#fff}
+.layer-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.layer-main b{font-size:13px;color:#333}
+.layer-main small{font-size:11.5px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer-lock{flex:none;font-size:12px}
+.layer-btn{flex:none;width:26px;height:26px;border:1px solid #d9d9d9;border-radius:4px;background:#fff;color:#444;cursor:pointer}
+.layer-btn:hover:not(:disabled){border-color:#4182e0;color:#1559b8;background:#eaf2fd}
+.layer-btn:disabled{opacity:.35;cursor:default}
 </style>
