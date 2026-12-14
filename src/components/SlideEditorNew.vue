@@ -2595,7 +2595,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 
 /* --- Thanh Chèn chữ gọn như bản cũ: chỉ hiện khi bấm T, nổi ngay dưới thanh
    công cụ, không đẩy canvas/panel xuống, nút chèn nằm sát nhóm định dạng --- */
-.text-ribbon{position:absolute;top:128px;left:12px;z-index:63;width:max-content;max-width:calc(100vw - 24px);height:42px;padding:0 8px;gap:4px;border:1px solid #e3e6eb;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.text-ribbon{position:absolute;top:128px;left:0;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.text-ribbon>*{flex:none}
 .tr-label{color:#2f6fd0;font-weight:600;margin-right:6px}
 .tr-btn{width:28px;height:28px}
 .tr-font{min-width:118px;height:28px}
