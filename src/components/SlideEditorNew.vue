@@ -177,14 +177,15 @@
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
           <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''" @contextmenu.prevent="openCtx($event, null)">
             <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId, locked: e.locked }"
-              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)" @contextmenu.prevent.stop="openCtx($event, e)">
-              <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
+              <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
               <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
-                <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
+                <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
               <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+              <input v-if="e.type === 'chart' && editingId === e.id" class="chart-title-editor" :data-el-id="e.id" :value="e.text" :style="{ color: e.color, fontFamily: e.fontFamily }" aria-label="Tiêu đề biểu đồ" @pointerdown.stop @dblclick.stop @keydown="onChartTitleKeydown($event, e)" @blur="commitChartTitle(e, $event)" />
               <template v-if="e.id === selId">
                 <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span>
                 <template v-else>
@@ -364,6 +365,15 @@
         <button class="btn primary wide" @click="tagSlide">Gắn nhãn</button></template>
       <template v-else-if="dialog==='shortcuts'"><h3>Thao tác nhanh / phím tắt</h3>
         <p class="hint shortcuts">Ctrl+Z/Y hoàn tác/làm lại · Ctrl+S lưu · Ctrl+D nhân bản · Ctrl+C/X/V chép/cắt/dán · Ctrl+M slide mới · Ctrl+F tìm &amp; thay · Ctrl+A chọn phần tử đầu · Delete xóa · PageUp/Down chuyển slide · F5 trình chiếu · Esc đóng</p></template>
+      <template v-else-if="dialog==='imageUrl'"><h3>Ảnh từ link</h3>
+        <form @submit.prevent="submitImageUrl"><label>Link ảnh<input v-model="urlInput" type="url" placeholder="https://…" autofocus /></label>
+        <button class="btn primary wide" type="submit">Thêm ảnh</button></form></template>
+      <template v-else-if="dialog==='mediaUrl'"><h3>Video / âm thanh từ link</h3>
+        <form @submit.prevent="submitMediaUrl"><label>Link video hoặc âm thanh<input v-model="urlInput" type="url" placeholder="https://…" autofocus /></label>
+        <button class="btn primary wide" type="submit">Chèn vào slide</button></form></template>
+      <template v-else-if="dialog==='latex'"><h3>Nhập công thức LaTeX</h3>
+        <form @submit.prevent="submitLatex"><label>Công thức<input v-model="latexInput" placeholder="Ví dụ: \frac{a}{b} + \sqrt{x}" autofocus /></label>
+        <button class="btn primary wide" type="submit">Chèn công thức</button></form></template>
       <template v-else-if="dialog==='library'"><h3>Thư viện ảnh</h3>
         <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
     </div></div>
@@ -431,7 +441,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 defineEmits<{ home: [] }>()
 
@@ -544,6 +554,9 @@ const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
 const dialog = ref('')
+const editingId = ref('')
+const urlInput = ref('')
+const latexInput = ref('')
 const findText = ref(''); const replaceText = ref('')
 const aiLong = ref(''); const aiMode = ref('topic')
 const aiSettings = ref({ provider:'free', model:'AI miễn phí (Pollinations)', key:'', tone:'chuyên nghiệp' })
@@ -919,10 +932,11 @@ function addImageFile(ev: Event) {
   reader.readAsDataURL(file)
   ;(ev.target as HTMLInputElement).value = ''
 }
-function addImageUrl() {
-  const url = prompt('Dán link ảnh (https://…)')
-  if (url && /^https?:\/\//.test(url)) addEl(mkEl({ type: 'image', src: url, x: 240, y: 90, w: 480, h: 340 }))
-  else if (url) flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
+function addImageUrl() { urlInput.value = ''; dialog.value = 'imageUrl' }
+function submitImageUrl() {
+  const url = urlInput.value.trim()
+  if (/^https?:\/\//.test(url)) { dialog.value = ''; addEl(mkEl({ type: 'image', src: url, x: 240, y: 90, w: 480, h: 340 })) }
+  else flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
 }
 function addTable() {
   addEl(mkEl({
@@ -984,13 +998,111 @@ function addChartPreset(k: string) {
 }
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
 function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
-function editElement(e: El) {
+// Sửa chữ trực tiếp trên slide (contenteditable), không dùng hộp thoại trình duyệt.
+let inlineCancelled = false
+async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'text' || e.type === 'chart') {
-    const t = prompt('Sửa nội dung', e.text)
-    if (t !== null) { pushHistory(); e.text = t }
-  } else flash('Sửa dữ liệu ở cột bên phải.')
+  if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
+  inlineCancelled = false
+  editingId.value = e.id
+  await nextTick()
+  const root = canvasRef.value
+  if (!root) return
+  if (e.type === 'chart') {
+    const input = root.querySelector<HTMLInputElement>(`.chart-title-editor[data-el-id="${CSS.escape(e.id)}"]`)
+    input?.focus(); input?.select(); return
+  }
+  if (e.type === 'table') {
+    const td = (ev?.target as HTMLElement | null)?.closest?.('td') as HTMLElement | null
+    const cell = td && root.contains(td) ? td : root.querySelector<HTMLElement>('.table-el td')
+    cell?.focus()
+    if (cell) selectAllText(cell)
+    return
+  }
+  const el = root.querySelector<HTMLElement>(`.text-el[data-el-id="${CSS.escape(e.id)}"]`)
+  if (!el) return
+  el.focus()
+  // Đặt con trỏ đúng chỗ bấm đúp; mở từ menu chuột phải thì chọn hết để gõ thay.
+  if (!ev || !placeCaretAtPoint(el, ev.clientX, ev.clientY)) selectAllText(el)
+}
+function selectAllText(el: HTMLElement) {
+  const range = document.createRange(); range.selectNodeContents(el)
+  const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(range)
+}
+function placeCaretAtPoint(el: HTMLElement, x: number, y: number): boolean {
+  const doc = document as any
+  let range: Range | null = null
+  if (doc.caretRangeFromPoint) range = doc.caretRangeFromPoint(x, y)
+  else if (doc.caretPositionFromPoint) {
+    const pos = doc.caretPositionFromPoint(x, y)
+    if (pos) { range = document.createRange(); range.setStart(pos.offsetNode, pos.offset); range.collapse(true) }
+  }
+  if (!range || !el.contains(range.startContainer)) return false
+  const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(range)
+  return true
+}
+function onInlinePointerDown(ev: PointerEvent, e: El) {
+  // Đang sửa thì để chuột đặt con trỏ/chọn chữ, không kéo phần tử.
+  if (editingId.value === e.id) ev.stopPropagation()
+}
+function cleanInlineText(t: string) { return t.replace(/\u00a0/g, ' ').replace(/\n+$/, '') }
+function commitInlineEdit(e: El, ev: FocusEvent) {
+  if (editingId.value !== e.id) return
+  const t = cleanInlineText((ev.target as HTMLElement).innerText || '')
+  editingId.value = ''
+  if (!inlineCancelled && t !== e.text) { pushHistory(); e.text = t }
+  inlineCancelled = false
+}
+function onInlineKeydown(ev: KeyboardEvent, e: El) {
+  ev.stopPropagation()
+  if (ev.key === 'Escape') {
+    ev.preventDefault(); inlineCancelled = true
+    ;(ev.target as HTMLElement).textContent = e.text
+    ;(ev.target as HTMLElement).blur()
+  } else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+    ev.preventDefault(); (ev.target as HTMLElement).blur()
+  }
+}
+function commitInlineCell(e: El, r: number, c: number, ev: FocusEvent) {
+  const t = cleanInlineText((ev.target as HTMLElement).innerText || '').trim()
+  if (!inlineCancelled && e.rows[r] && t !== e.rows[r][c]) { pushHistory(); e.rows[r][c] = t }
+  inlineCancelled = false
+  // Rời hẳn bảng mới tắt chế độ sửa (chuyển ô bằng Tab vẫn sửa tiếp).
+  const next = ev.relatedTarget as HTMLElement | null
+  if (!next || !next.closest('.table-el')) editingId.value = ''
+}
+function onInlineCellKeydown(ev: KeyboardEvent, e: El, r: number, c: number) {
+  ev.stopPropagation()
+  if (ev.key === 'Escape') {
+    ev.preventDefault(); inlineCancelled = true
+    ;(ev.target as HTMLElement).textContent = e.rows[r]?.[c] || ''
+    ;(ev.target as HTMLElement).blur()
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault(); (ev.target as HTMLElement).blur()
+  }
+}
+function onInlinePaste(ev: ClipboardEvent) {
+  ev.preventDefault()
+  const text = ev.clipboardData?.getData('text/plain') || ''
+  document.execCommand('insertText', false, text)
+}
+function commitChartTitle(e: El, ev: FocusEvent) {
+  if (editingId.value !== e.id) return
+  const t = (ev.target as HTMLInputElement).value.trim()
+  editingId.value = ''
+  if (!inlineCancelled && t !== e.text) { pushHistory(); e.text = t }
+  inlineCancelled = false
+}
+function onChartTitleKeydown(ev: KeyboardEvent, e: El) {
+  ev.stopPropagation()
+  if (ev.key === 'Escape') {
+    ev.preventDefault(); inlineCancelled = true
+    ;(ev.target as HTMLInputElement).value = e.text
+    ;(ev.target as HTMLInputElement).blur()
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault(); (ev.target as HTMLInputElement).blur()
+  }
 }
 function deleteElement() {
   if (!selected.value) return
@@ -1105,7 +1217,7 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
 function startDrag(ev: PointerEvent, e: El) {
   selId.value = e.id
   ctx.value = null
-  if (e.locked || ev.button === 2) return
+  if (e.locked || ev.button === 2 || editingId.value === e.id) return
   const ox = e.x, oy = e.y
   let moved = false
   pointerTrack(ev, (dx, dy) => {
@@ -1653,8 +1765,10 @@ function applyMaster(){pushHistory();slides.value.forEach((s,i)=>{s.els=s.els.fi
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
 function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
-function addMediaUrl(){const u=prompt('Dán link video/âm thanh:');if(u)addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)$/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:338}))}
-function addLatex(){const f=prompt('Nhập LaTeX, ví dụ: \\frac{a}{b} + \\sqrt{x}');if(f)addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
+function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
+function submitMediaUrl(){const u=urlInput.value.trim();if(!/^https?:\/\//.test(u)){flash('Link chưa đúng, cần bắt đầu bằng https://');return}dialog.value='';addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?70:338}))}
+function addLatex(){latexInput.value='';dialog.value='latex'}
+function submitLatex(){const f=latexInput.value.trim();if(!f){flash('Nhập công thức trước.');return}dialog.value='';addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
 function mergeShapes(){const shapes=slide.value.els.filter(e=>e.type==='shape');if(shapes.length<2){flash('Cần ít nhất 2 hình trên slide để hợp nhất.');return}pushHistory();const x=Math.min(...shapes.map(e=>e.x)),y=Math.min(...shapes.map(e=>e.y)),r=Math.max(...shapes.map(e=>e.x+e.w)),b=Math.max(...shapes.map(e=>e.y+e.h));slide.value.els=slide.value.els.filter(e=>e.type!=='shape');addEl(mkEl({type:'shape',shape:shapes[0].shape,x,y,w:r-x,h:b-y,fill:shapes[0].fill})) ;flash('Đã hợp nhất '+shapes.length+' hình thành một khối.')}
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
@@ -1685,7 +1799,7 @@ function presentPrev() { if (cur.value > 0) cur.value-- }
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement)?.tagName
-  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable
   if (present.value) {
     if (e.key === 'Escape') present.value = false
     else if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); presentNext() }
@@ -1796,6 +1910,10 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .el{position:absolute;cursor:move;touch-action:none}
 .el.selected{outline:2px solid #38bdf8;outline-offset:2px}
 .text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.28;overflow:hidden}
+.text-el.editing{outline:2px solid #2563eb;outline-offset:3px;cursor:text;overflow:auto;user-select:text;background:rgba(37,99,235,.06)}
+.table-el td.editing{cursor:text;user-select:text}
+.table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
+.chart-title-editor{position:absolute;top:2%;left:8%;width:84%;box-sizing:border-box;text-align:center;font-size:2.3cqw;font-weight:700;padding:.35em .5em;border:2px solid #2563eb;border-radius:8px;background:rgba(255,255,255,.94);outline:none;z-index:6}
 .shape-el{width:100%;height:100%}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
