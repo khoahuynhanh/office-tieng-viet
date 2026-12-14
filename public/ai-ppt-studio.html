@@ -21,6 +21,15 @@
 .stage-gallery{position:absolute;overflow:hidden}
 .stage-cell{position:absolute;overflow:hidden;border-radius:8px}
 .stage-cell img,.stage-cell>div{width:100%;height:100%;display:block;object-fit:cover}
+#stage.bw{color:#262626;font-family:Inter,Arial,sans-serif}
+#stage.bw:before{content:"";position:absolute;left:0;top:0;bottom:0;width:1.8%;background:#3062DC}
+#stage.bw .stage-title{font-family:Inter,Arial,sans-serif;font-weight:700;letter-spacing:-.02em;color:#262626}
+#stage.bw .stage-body{color:#515151}
+#stage.bw .stage-meta{color:#3062DC}
+#stage.bw .stage-foot{border-top-color:#D9E2F5}
+#stage.bw .stage-cell{border-radius:0}
+#stage.bw .stage-cell img{border-radius:0!important;border-color:#D9E2F5!important}
+.bw-rule{position:absolute;height:2px;background:#3062DC}
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>
 </head><body>
 <div class="bg-[#091540] grid-bg text-white">
@@ -71,9 +80,9 @@
 <label>Tên đơn vị tổ chức<input id="cfgOrg" value="Trung tâm Nông nghiệp Công nghệ cao" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"></label>
 <label>Tỷ lệ slide<select id="cfgRatio" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option>16:9</option><option>4:3</option></select></label>
 <label>Ngôn ngữ<select id="cfgLang" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option>Tiếng Việt</option><option>English</option><option>Japanese</option></select></label>
-<label>Phong cách<select id="cfgStyle" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option>AI tự chọn phù hợp chủ đề</option><option>Corporate Professional</option><option>Modern Minimalist</option><option>Premium Business</option><option>Agriculture &amp; Sustainability</option></select></label>
+<label>Phong cách<select id="cfgStyle" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option>AI tự chọn phù hợp chủ đề</option><option>Corporate Professional</option><option>Modern Minimalist</option><option>Premium Business</option><option>Agriculture &amp; Sustainability</option><option>Báo cáo Xanh–Trắng hiện đại</option></select></label>
 <label>Mật độ nội dung<select id="cfgDensity" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option>Ngắn gọn</option><option selected>Tiêu chuẩn</option><option>Chi tiết</option></select></label>
-<label>Màu chủ đạo<select id="cfgColor" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option value="091540">AI · Xanh Cobalt</option><option value="0B2A5B">Xanh Navy</option><option value="0E7490">Xanh Băng</option></select></label>
+<label>Màu chủ đạo<select id="cfgColor" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option value="091540">AI · Xanh Cobalt</option><option value="0B2A5B">Xanh Navy</option><option value="0E7490">Xanh Băng</option><option value="FFFFFF">Trắng · nhấn Xanh #3062DC</option></select></label>
 <label>Logo<input id="logoInput" type="file" accept="image/*" class="w-full mt-1 text-sm"></label>
 </div>
 <button id="genBtn2" class="w-full rounded-xl bg-[#0037B0] text-white py-3.5"><span class="material-symbols-outlined">auto_awesome</span> TẠO PPT NGAY — TỰ ĐỘNG TỪ A ĐẾN Z</button>
@@ -138,7 +147,7 @@ function showPanel(k){renderNav(k);const p=$('sidePanel');if(k=='create'){p.clas
  if(k=='overview')body=`<div class="grid grid-cols-3 gap-4 text-center">${[[slides.length,'slide'],[totalPhotos,'ảnh thư mục'],[all.length,'ảnh đang dùng']].map(x=>`<div class="rounded-lg bg-[#F3F2FE] p-4"><div class="font-display text-3xl">${x[0]}</div><div class="text-sm text-gray-500">${x[1]}</div></div>`).join('')}</div>`;
  if(k=='projects')body=`<div class="rounded-lg border bg-[#F3F2FE] p-4"><b>${esc($('cfgTitle').value)}</b><p class="text-sm text-gray-600">${slides.length} slide · ${$('cfgRatio').value} · tự lưu trên máy này</p><button class="mt-2 text-[#0037B0]" onclick="showPanel('create')">Mở dự án</button></div>`;
  if(k=='library')body=all.length?`<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">${all.map(src=>`<img src="${prevSrc(src)}" loading="lazy" decoding="async" class="w-full h-24 object-cover rounded-lg border">`).join('')}</div>`:'<p class="text-gray-600">Chưa có ảnh thật. Chọn thư mục ở mục Tạo PPT bằng AI.</p>';
- if(k=='templates')body=`<div class="grid sm:grid-cols-3 gap-3">${[['Corporate Professional','091540'],['Modern Minimalist','0E7490'],['Premium Business','0B2A5B']].map(t=>`<button class="rounded-lg border p-5 text-left hover:border-[#0037B0]" onclick="applyTemplate('${t[0]}','${t[1]}')"><b>${t[0]}</b><span class="block h-8 rounded mt-3" style="background:#${t[1]}"></span></button>`).join('')}</div>`;
+ if(k=='templates')body=`<div class="grid sm:grid-cols-3 gap-3">${[['Corporate Professional','091540'],['Modern Minimalist','0E7490'],['Premium Business','0B2A5B'],['Báo cáo Xanh–Trắng hiện đại','FFFFFF']].map(t=>`<button class="rounded-lg border p-5 text-left hover:border-[#0037B0]" onclick="applyTemplate('${t[0]}','${t[1]}')"><b>${t[0]}</b><span class="block h-8 rounded mt-3" style="background:#${t[1]}"></span></button>`).join('')}</div>`;
  if(k=='history')body=hist.length?hist.map(h=>`<p class="border-b py-2 text-sm">${h}</p>`).join(''):'<p class="text-gray-600">Chưa xuất file nào.</p>';
  if(k=='settings')body=`<label class="flex gap-2 items-center"><input type="checkbox" id="autoSaveChk" ${localStorage.getItem('ai-ppt-autosave')!='0'?'checked':''}> Tự lưu bài trên máy này</label><div class="mt-4 rounded-lg border bg-[#F3F2FE] p-4"><b>AI học layout</b><p class="text-sm text-gray-600 mt-1">Đã ghi nhớ ${layoutLearningCount()} lựa chọn/thích bố cục trên máy này. AI dùng gu này cùng nguyên tắc lưới căn hàng, phân cấp, tương phản, khoảng trắng, nhóm gần và lặp nhịp đều để xếp hạng, luân phiên bố cục và sinh biến thể mới (tự viết lại, không sao chép mẫu).</p><button class="mt-3 rounded-full border bg-white px-4 py-2" onclick="resetLayoutLearning()">Xóa gu layout đã học</button></div><button class="mt-4 rounded-full border px-4 py-2" onclick="localStorage.removeItem('ai-ppt-studio-v1');location.reload()">Xóa bản tự lưu, tạo lại từ đầu</button>`;
  p.innerHTML=`<h3 class="font-display text-2xl mb-4">${titles[k]}</h3>`+body;
@@ -148,6 +157,7 @@ function applyTemplate(style,color){$('cfgStyle').value=[...$('cfgStyle').option
 let slides=[],active=0,totalPhotos=0,logoData='',imgMeta={},previewMap={},imgFingerprint={},removedSimilar=0,dedupeReport={};
 const prevSrc=src=>previewMap[src]||src;
 const layouts=['cover','split','two','gallery','split','closing'];
+const isBlueWhite=()=>$('cfgStyle').value.includes('Xanh–Trắng')||$('cfgColor').value=='FFFFFF';
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<strong class="text-[#38BDF8]">$1</strong>')}
 function clean(n){return n.replace(/^\d+[\.\-\s_]*/,'').trim()||n}
 function gridRows(n){return{1:[1],2:[2],3:[3],4:[2,2],5:[2,3],6:[3,3],7:[4,3],8:[4,4],9:[5,4],10:[5,5]}[Math.max(1,Math.min(10,n))]}
@@ -161,6 +171,12 @@ function autoLayout(n,i,total){return 0}
    (proximity), lặp nhịp/gutter đều (repetition) và luân phiên bố cục
    giữa các slide để không nhàm. CHỈ học nguyên lý rồi tự viết thuật toán,
    không sao chép mẫu/thiết kế của Canva.
+   Học thêm kiểu báo cáo doanh nghiệp xanh-trắng từ file mẫu chủ gửi
+   (phân tích 10 slide): nền trắng, nhấn xanh #3062DC, chữ #262626/#515151,
+   font Inter, tiêu đề rất lớn căn trái, nhãn/ thương hiệu nhỏ góc phải,
+   gạch xanh mảnh dưới tiêu đề, dải dọc mép trái, ảnh khối chữ nhật sắc cạnh,
+   số liệu % lớn kèm nhãn nhỏ xếp lưới 2x2/3 cột, nhiều khoảng trắng.
+   Chỉ học nguyên lý màu/font/bố cục, tự viết lại, không dùng ảnh/chữ của mẫu.
    Học nguyên lý từ: react-photo-album / react-photo-gallery (justified rows,
    Knuth-Plass line breaking + Dijkstra chọn cách ngắt hàng ít lệch chiều cao
    mục tiêu nhất), masonry Pinterest (thả ảnh vào cột ngắn nhất), lưới đều.
@@ -271,8 +287,18 @@ function clusterRects(n,vertical=true){
  const h=(1-gap)/2;
  return[...a.map(r=>({x:r.x,y:r.y*h,w:r.w,h:r.h*h})),
         ...b.map(r=>({x:r.x,y:h+gap+r.y*h,w:r.w,h:r.h*h}))]}
+function blueWhiteVariants(n){
+ const out=[];const push=(name,rects,textPos='top')=>{if(validRects(rects,n))out.push({name,rects,textPos})};
+ if(n==1){push('Báo cáo xanh–trắng · ảnh phải, tiêu đề trái',[{x:.08,y:.04,w:.84,h:.92}],'left');
+  push('Báo cáo xanh–trắng · ảnh trái, tiêu đề phải',[{x:.08,y:.04,w:.84,h:.92}],'right');
+  push('Báo cáo xanh–trắng · ảnh lớn dưới tiêu đề',[{x:.02,y:.06,w:.96,h:.88}]);return out}
+ push('Báo cáo xanh–trắng · ảnh trái, lưới số liệu phải',heroRects(n,'left',.42));
+ push('Báo cáo xanh–trắng · lưới 2 cột thoáng',insetRects(rowsRects(compositions(n).filter(r=>r.length==2)[0]||[Math.ceil(n/2),Math.floor(n/2)]),.018));
+ push('Báo cáo xanh–trắng · ảnh chính trên, phụ dưới',heroRects(n,'top',.55));
+ push('Báo cáo xanh–trắng · cột tạp chí sắc cạnh',colsRects(compositions(n).filter(r=>r.length>=2&&r.length<=3)[0]||[Math.ceil(n/2),Math.floor(n/2)]));
+ return out}
 function editorialVariants(n){
- const out=[];const balanced=(compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2)[0])||[n];
+ const out=[...blueWhiteVariants(n)];const balanced=(compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2)[0])||[n];
  const push=(name,rects,textPos='top')=>{if(validRects(rects,n))out.push({name,rects,textPos})};
  if(n==1){
   push('Biên tập · ảnh phải, chữ trái thoáng',[{x:.54,y:.06,w:.42,h:.88}],'left');
@@ -437,7 +463,7 @@ function rankedVariants(s,usedNames){const n=Math.max(1,Math.min(10,s.images.len
   if(usedNames&&usedNames.has(v.name+n))pen+=0.55;
   if(usedNames){const fam=v.name.split('·')[0].trim();
    for(const u of usedNames)if(u.startsWith(fam)){pen+=0.16;break}}
-  return{i,name:v.name,score:variantScore(s,v)-preferenceBonus(s,v)+pen}}).sort((a,b)=>a.score-b.score)}
+  return{i,name:v.name,score:variantScore(s,v)-preferenceBonus(s,v)+pen-(isBlueWhite()&&v.name.startsWith('Báo cáo xanh–trắng')?.35:0)}}).sort((a,b)=>a.score-b.score)}
 function bestVariant(s,offset=0,usedNames){const ranked=rankedVariants(s,usedNames);return ranked[Math.min(offset,ranked.length-1)].i}
 function assignDeckVariants(){const used=new Set();slides.forEach((s,j)=>{const v=setVariant(s,bestVariant(s,j%2,used));if(v)used.add(v.name+Math.min(10,s.images.length||1))})}
 
@@ -591,14 +617,14 @@ function render(){
   $('thumbs').innerHTML=slides.map((s,i)=>`<button data-i="${i}" class="thumb w-full rounded-lg ${i==active?'border-2 border-[#0037B0] bg-[#E6F3FF]':'border bg-[#F3F2FE]'} p-2 text-left flex items-center gap-2">${s.images[0]?`<img src="${prevSrc(s.images[0])}" loading="lazy" decoding="async" class="w-14 h-9 rounded object-cover shrink-0">`:'<span class="w-14 h-9 rounded bg-[#11225E] grid place-items-center text-[#38BDF8]"><span class="material-symbols-outlined">image</span></span>'}<span class="min-w-0"><span class="block text-xs text-[#0037B0] truncate">${esc(s.folder)}</span><span class="block text-sm font-medium truncate">${esc(s.title)}</span></span></button>`).join('');
   document.querySelectorAll('.thumb').forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
   const s=slides[active];if(!s)return;
-  $('stage').style.background='#'+$('cfgColor').value;$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
+  const bw=isBlueWhite();$('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':'#'+$('cfgColor').value;$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
   const {variant,index:vi,vars}=slideVariant(s);const z=slideZones(s);const n=z.n;
   const pct=v=>(v*100).toFixed(2)+'%';
-  const head=`<div class="stage-head"><span class="text-[#38BDF8] uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="text-[#B8C7F0] ellipsis">Slide ${active+1}/${slides.length}</span></div>`;
-  const foot=`<div class="stage-foot"><span class="text-[#B8C7F0] ellipsis" style="max-width:72%">${esc($('cfgOrg').value)} · AI PowerPoint Studio</span><span class="text-[#38BDF8] ellipsis">Office Tiếng Việt</span></div>`;
+  const head=`<div class="stage-head"><span class="${bw?'text-[#3062DC] font-semibold':'text-[#38BDF8]'} uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="${bw?'text-[#515151]':'text-[#B8C7F0]'} ellipsis">${bw?esc($('cfgOrg').value):'Slide '+(active+1)+'/'+slides.length}</span></div>`;
+  const foot=`<div class="stage-foot"><span class="${bw?'text-[#515151]':'text-[#B8C7F0]'} ellipsis" style="max-width:72%">${esc($('cfgOrg').value)} · AI PowerPoint Studio</span><span class="${bw?'text-[#3062DC] font-semibold':'text-[#38BDF8]'} ellipsis">Office Tiếng Việt</span></div>`;
   const textZone=`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}"><h4 class="stage-title">${esc(s.title)}</h4><p class="stage-body">${esc(s.body)}</p><p class="stage-meta">Bố cục ${vi+1}/${vars.length}: ${variant.name} · điểm đẹp ${variantQuality(s,variant)}/100 · ${n} hình${layoutLearningCount()?' · AI đã học '+layoutLearningCount()+' lựa chọn':''}</p></div>`;
   const gallery=`<div class="stage-gallery" style="left:${pct(z.gallery.x)};top:${pct(z.gallery.y)};width:${pct(z.gallery.w)};height:${pct(z.gallery.h)}">${z.rects.map((r,i)=>`<div class="stage-cell" style="left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}">${imgTag(s,'',i)}</div>`).join('')}</div>`;
-  $('stage').innerHTML=head+textZone+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
+  $('stage').innerHTML=head+textZone+(bw?`<div class="bw-rule" style="left:${pct(z.text.x)};top:${pct(Math.min(.96,z.text.y+z.text.h+.012))};width:${pct(Math.min(.09,z.text.w))}"></div>`:'')+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
   $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${(getLayoutLearning().scores[n+'|'+rectSig(v)]?'★ ':'')}${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
 }
 /* ===== Tối ưu ảnh: nén khi nạp, xem trước nhẹ, không treo giao diện =====
@@ -681,7 +707,7 @@ async function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(
   if(i==2)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
   if(i==3)assignDeckVariants();
   if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});render();$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
-['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value]}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512,false)).src}catch(err){logoData=await blobToDataURL(f)}render()};
+['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D','Báo cáo Xanh–Trắng hiện đại':'FFFFFF'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value];assignDeckVariants()}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512,false)).src}catch(err){logoData=await blobToDataURL(f)}render()};
 $('editTitle').oninput=e=>{slides[active].title=e.target.value;queueRender()};
 $('editBody').oninput=e=>{slides[active].body=e.target.value;queueRender()};
 $('editLayout').onchange=e=>{const s=slides[active];const v=setVariant(s,+e.target.value);learnLayout(s,v,2);
@@ -704,22 +730,22 @@ $('redesignOne').onclick=()=>{const s=slides[active];const {vars,index}=slideVar
 $('redesignAll').onclick=()=>{const used=new Set();slides.forEach((s,i)=>{const ranked=rankedVariants(s,used);const v=setVariant(s,ranked[Math.min(1+i%3,ranked.length-1)].i);if(v)used.add(v.name+Math.min(10,s.images.length||1))});$('pipeText').textContent='AI đã đổi bố cục toàn bài theo điểm đẹp + gu đã học, tránh lặp giữa các slide';render()};
 $('exportPptx').onclick=async()=>{learnDeckLayouts(.5);splitSlides();
   const pptx=new PptxGenJS();const W=$('cfgRatio').value=='4:3'?10:13.33,H=7.5;pptx.defineLayout({name:'W',width:W,height:H});pptx.layout='W';pptx.author='Huỳnh Anh Khoa — Office Tiếng Việt';pptx.title=$('cfgTitle').value;
-  slides.forEach(s=>{const sl=pptx.addSlide();sl.background={color:$('cfgColor').value};
+  const bw=isBlueWhite(),font=bw?'Inter':'Arial';slides.forEach(s=>{const sl=pptx.addSlide();sl.background={color:bw?'FFFFFF':$('cfgColor').value};if(bw)sl.addShape('rect',{x:0,y:0,w:W*.018,h:H,fill:{color:'3062DC'},line:{color:'3062DC'}});
     const z=slideZones(s),n=z.n;
-    sl.addText(s.folder,{x:W*.04,y:H*.03,w:W*(logoData?.6:.74),h:H*.055,fontSize:11,color:'38BDF8',bold:true,fontFace:'Arial',valign:'middle'});
-    sl.addText(s.title,{x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:fitFont(s.title,z.text.w<.5?25:30,15,z.text.w<.5?16:42),bold:true,color:'FFFFFF',fontFace:'Arial',valign:'top',lineSpacingMultiple:.95});
-    sl.addText(s.body.replace(/\*\*/g,''),{x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:fitFont(s.body,15,10,z.text.w<.5?30:78),color:'B8C7F0',fontFace:'Arial',valign:'top',lineSpacingMultiple:1.05});
+    sl.addText(s.folder,{x:W*.04,y:H*.03,w:W*(logoData?.6:.74),h:H*.055,fontSize:11,color:bw?'3062DC':'38BDF8',bold:true,fontFace:font,valign:'middle'});
+    sl.addText(s.title,{x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:fitFont(s.title,z.text.w<.5?25:30,15,z.text.w<.5?16:42),bold:true,color:bw?'262626':'FFFFFF',fontFace:font,valign:'top',lineSpacingMultiple:.95});if(bw)sl.addShape('rect',{x:z.text.x*W,y:Math.min(H*.96,(z.text.y+z.text.h+.012)*H),w:W*Math.min(.09,z.text.w),h:.03,fill:{color:'3062DC'},line:{color:'3062DC'}});
+    sl.addText(s.body.replace(/\*\*/g,''),{x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:fitFont(s.body,15,10,z.text.w<.5?30:78),color:bw?'515151':'B8C7F0',fontFace:font,valign:'top',lineSpacingMultiple:1.05});
     z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])sl.addImage({data:s.images[j],x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H})});
     if(logoData)sl.addImage({data:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07});
-    sl.addText($('cfgOrg').value+' · Office Tiếng Việt',{x:W*.04,y:H*.925,w:W*.72,h:H*.05,fontSize:10,color:'B8C7F0',fontFace:'Arial',valign:'middle'});});
+    sl.addText($('cfgOrg').value+' · Office Tiếng Việt',{x:W*.04,y:H*.925,w:W*.72,h:H*.05,fontSize:10,color:bw?'515151':'B8C7F0',fontFace:font,valign:'middle'});});
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';
 };
 $('openSlide').onclick=()=>{learnDeckLayouts(.5);splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
- const els=(s)=>{const z=slideZones(s),n=z.n;const out=[{id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:'#ffffff',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:'#b8c7f0',align:'left',opacity:1,rotate:0}];
+ const bw=isBlueWhite();const els=(s)=>{const z=slideZones(s),n=z.n;const out=[...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:0,y:0,w:W*.018,h:H,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),{id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:bw?'#262626':'#ffffff',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:bw?'#515151':'#b8c7f0',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0}];
   z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:s.images[j],x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});return out};
- localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
+ localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
  localStorage.setItem('office-slides-new-title',$('cfgTitle').value);localStorage.setItem('office-slides-ratio',$('cfgRatio').value);location.href='./?app=slideapp'};
 async function buildPreviewsIdle(){const all=[...new Set(slides.flatMap(x=>x.images))].filter(src=>src&&src.startsWith('data:')&&!previewMap[src]);
  for(const src of all){try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
