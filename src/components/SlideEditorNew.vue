@@ -84,8 +84,9 @@
       <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.highlight||'#fff59d'" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
       <span class="tr-sep"></span>
       <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:(fmtTarget?.align||'left')===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
-      <span class="spacer"></span>
+      <span class="tr-sep"></span>
       <button class="tr-insert" @click="insertFormattedText">+ Chèn hộp chữ</button>
+      <button class="tr-btn tr-close" title="Đóng thanh Chèn chữ" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Ảnh</div>
@@ -2400,4 +2401,42 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .menu-check{display:inline-block;width:16px;flex:none;color:#2f6fd0}
 .menu-hint{margin:2px 10px 8px;font-size:12.5px;color:#888;line-height:1.45}
 @media(max-width:1100px){.tb-center{padding:0 12px;gap:13px}.tb-action{padding:0 5px}}
+
+/* --- Thanh Chèn chữ gọn như bản cũ: chỉ hiện khi bấm T, nổi ngay dưới thanh
+   công cụ, không đẩy canvas/panel xuống, nút chèn nằm sát nhóm định dạng --- */
+.text-ribbon{position:absolute;top:128px;left:12px;z-index:63;width:max-content;max-width:calc(100vw - 24px);height:42px;padding:0 8px;gap:4px;border:1px solid #e3e6eb;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.tr-label{color:#2f6fd0;font-weight:600;margin-right:6px}
+.tr-btn{width:28px;height:28px}
+.tr-font{min-width:118px;height:28px}
+.tr-size{width:66px;height:28px}
+.tr-color{width:28px;height:28px}
+.tr-insert{height:28px;margin-left:2px;white-space:nowrap}
+.tr-close{font-size:17px;color:#888}
+
+/* --- Thanh công cụ chính: đủ Thêm slide / icon giữa / Chuyển slide /
+   Hiệu ứng / zoom / tab panel trên cùng một hàng, không cuộn mất nút --- */
+.toolbar{overflow:hidden;flex-wrap:nowrap;width:100%;box-sizing:border-box}
+.tb-left{flex:0 0 auto;gap:10px}
+.tb-center{flex:1 1 auto;min-width:0;gap:clamp(6px,1.1vw,17px);padding:0 clamp(6px,1.2vw,24px)}
+.tb-actions{flex:0 0 auto}
+.tb-tabs{flex:0 0 260px}
+@media(max-width:1280px){
+  .tb-add{padding:0 8px 0 10px}
+  .tb-left{gap:8px}.tb-gap{width:8px}
+  .tb-action{padding:0 5px;font-size:13px}
+  .tb-tabs{flex-basis:230px;width:230px}
+  .panel{width:230px}
+}
+@media(max-width:1080px){
+  .tb-tabs{flex-basis:200px;width:200px}
+  .panel{width:200px}
+  .tb-action .tb-ico{display:none}
+  .tb-zoom{margin-left:2px}
+}
+@media(max-width:900px){
+  .toolbar{overflow-x:auto}
+  .tb-center{min-width:max-content}
+  .panel{width:auto}
+}
+@media print{.text-ribbon{display:none!important}}
 </style>
