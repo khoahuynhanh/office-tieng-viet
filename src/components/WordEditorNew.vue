@@ -1,3 +1,8 @@
+<!--
+  Office Tiếng Việt — Super Word
+  Mã nguồn tự viết cho Huỳnh Anh Khoa. Không sao chép mã nguồn của bên thứ ba;
+  chỉ dùng API trình duyệt và thư viện được khai báo rõ trong từng tính năng.
+-->
 <template>
   <div class="word-app">
     <header class="word-bar">
@@ -18,6 +23,7 @@
       <span :class="{ active: ribbonTab === 'refs' }" @click="ribbonTab = 'refs'">Tham chiếu</span>
       <span :class="{ active: ribbonTab === 'table' }" @click="ribbonTab = 'table'">Bảng</span>
       <span :class="{ active: ribbonTab === 'view' }" @click="ribbonTab = 'view'">Xem</span>
+      <span :class="{ active: ribbonTab === 'super' }" @click="ribbonTab = 'super'">Super Word</span>
     </div>
 
     <div class="ribbon" v-if="ribbonTab === 'home'">
@@ -35,14 +41,14 @@
           <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')">A⌫</button>
         </div>
         <div class="ribbon-row">
-          <button class="b" title="Đậm (Ctrl+B)" @mousedown.prevent @click="exec('bold')">B</button>
-          <button class="i" title="Nghiêng (Ctrl+I)" @mousedown.prevent @click="exec('italic')">I</button>
-          <button class="u" title="Gạch chân (Ctrl+U)" @mousedown.prevent @click="exec('underline')">U</button>
+          <button class="b" :class="{on:fmt.bold}" title="Đậm (Ctrl+B)" @mousedown.prevent @click="exec('bold')">B</button>
+          <button class="i" :class="{on:fmt.italic}" title="Nghiêng (Ctrl+I)" @mousedown.prevent @click="exec('italic')">I</button>
+          <button class="u" :class="{on:fmt.underline}" title="Gạch chân (Ctrl+U)" @mousedown.prevent @click="exec('underline')">U</button>
           <button class="s" title="Gạch ngang" @mousedown.prevent @click="exec('strikeThrough')">ab</button>
           <button title="Chỉ số dưới" @mousedown.prevent @click="exec('subscript')">x₂</button>
           <button title="Chỉ số trên" @mousedown.prevent @click="exec('superscript')">x²</button>
-          <label class="color-btn" title="Màu chữ">A<input type="color" v-model="textColor" @input="exec('foreColor', textColor)" /></label>
-          <label class="color-btn hl" title="Tô sáng">A<input type="color" v-model="highlight" @input="exec('hiliteColor', highlight)" /></label>
+          <label class="color-btn" title="Màu chữ" @mousedown="saveRange"><span :style="{color:textColor}">A</span><input type="color" v-model="textColor" @input="applyColor('foreColor', textColor)" /></label>
+          <label class="color-btn hl" title="Tô sáng" @mousedown="saveRange">A<input type="color" v-model="highlight" @input="applyColor('hiliteColor', highlight)" /></label>
         </div>
         <div class="ribbon-label">Font chữ</div>
       </div>
@@ -59,10 +65,10 @@
           </select>
         </div>
         <div class="ribbon-row">
-          <button title="Căn trái" @mousedown.prevent @click="exec('justifyLeft')">☰</button>
-          <button title="Căn giữa" @mousedown.prevent @click="exec('justifyCenter')">≡</button>
-          <button title="Căn phải" @mousedown.prevent @click="exec('justifyRight')">☰</button>
-          <button title="Căn đều hai bên" @mousedown.prevent @click="exec('justifyFull')">☰</button>
+          <button title="Căn trái" :class="{on:fmt.align==='left'}" @mousedown.prevent @click="exec('justifyLeft')"><svg class="align-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18"/><path d="M3 10h13"/><path d="M3 15h18"/><path d="M3 20h10"/></svg></button>
+          <button title="Căn giữa" :class="{on:fmt.align==='center'}" @mousedown.prevent @click="exec('justifyCenter')"><svg class="align-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18"/><path d="M6 10h12"/><path d="M3 15h18"/><path d="M8 20h8"/></svg></button>
+          <button title="Căn phải" :class="{on:fmt.align==='right'}" @mousedown.prevent @click="exec('justifyRight')"><svg class="align-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18"/><path d="M8 10h13"/><path d="M3 15h18"/><path d="M11 20h10"/></svg></button>
+          <button title="Căn đều hai bên" :class="{on:fmt.align==='justify'}" @mousedown.prevent @click="exec('justifyFull')"><svg class="align-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M3 20h18"/></svg></button>
           <label class="inline">Giãn dòng
             <select v-model.number="lineHeight" @change="applyLineHeight">
               <option :value="1">1.0</option><option :value="1.15">1.15</option>
@@ -96,6 +102,11 @@
         <div class="ribbon-row">
           <button @click="findNext">Tìm tiếp</button>
           <button @click="replaceAll">Thay tất cả</button>
+          <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
+        </div>
+        <div class="ribbon-row">
+          <label class="inline"><input type="checkbox" v-model="findCase" /> Phân biệt hoa/thường</label>
+          <label class="inline"><input type="checkbox" v-model="findWhole" /> Từ nguyên vẹn</label>
         </div>
         <div class="ribbon-label">Tìm &amp; thay</div>
       </div>
@@ -103,7 +114,7 @@
 
     <div class="ribbon" v-else-if="ribbonTab === 'insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="insertTable"><b>▦</b><span>Bảng</span></button>
+        <button @click="tablePicker=!tablePicker"><b>▦</b><span>Bảng</span></button>
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
         <button @click="insertImageUrl"><b>🔗</b><span>Ảnh từ link</span></button>
         <button @click="insertLink"><b>⛓</b><span>Liên kết</span></button>
@@ -111,7 +122,14 @@
         <button @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
         <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
         <button @click="insertSignature"><b>✒</b><span>Khối ký tên</span></button>
-      </div><div class="ribbon-label">Chèn</div></div>
+      </div>
+      <div v-if="tablePicker" class="table-picker" @mouseleave="pickerHover={r:0,c:0}">
+        <div class="picker-title">{{ pickerHover.r ? pickerHover.r + ' hàng × ' + pickerHover.c + ' cột' : 'Chọn số hàng × cột' }}</div>
+        <div v-for="r in 8" :key="r" class="picker-row">
+          <button v-for="c in 10" :key="c" class="picker-cell" :class="{on:r<=pickerHover.r&&c<=pickerHover.c}" @mouseenter="pickerHover={r,c}" @click="insertTable(r,c)"></button>
+        </div>
+      </div>
+      <div class="ribbon-label">Chèn</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
         <button @click="insertTextbox"><b>▭</b><span>Hộp chữ</span></button>
         <button @click="insertShape('rect')"><b>▬</b><span>Chữ nhật</span></button>
@@ -223,7 +241,7 @@
       </div><div class="ribbon-label">Bảng (đặt con trỏ vào ô cần sửa)</div></div>
     </div>
 
-    <div class="ribbon" v-else>
+    <div class="ribbon" v-else-if="ribbonTab === 'view'">
       <div class="ribbon-group"><div class="ribbon-row">
         <label class="inline"><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
         <label class="inline">Thu phóng
@@ -241,6 +259,46 @@
       </div>
     </div>
 
+    <div class="ribbon" v-else>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <select v-model="aiAction" aria-label="Việc AI làm">
+            <option value="summary">Tóm tắt</option><option value="rewrite">Viết lại</option>
+            <option value="expand">Mở rộng</option><option value="shorten">Rút gọn</option>
+            <option value="translate-en">Dịch sang tiếng Anh</option><option value="translate-vi">Dịch sang tiếng Việt</option>
+            <option value="grammar">Sửa chính tả/ngữ pháp</option><option value="tone">Đổi giọng trang trọng</option>
+          </select>
+          <button class="btn primary" :disabled="aiToolBusy" @click="runAiTool">{{ aiToolBusy ? 'AI đang làm…' : '✦ AI xử lý đoạn chọn/toàn bài' }}</button>
+        </div>
+        <div class="ribbon-label">AI trên văn bản</div>
+      </div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="toggleDictation"><b>🎙</b><span>{{ dictating ? 'Dừng đọc' : 'Giọng nói → chữ' }}</span></button>
+        <label class="big-btn"><b>🔎</b><span>Ảnh → chữ (OCR)</span><input type="file" accept="image/*" hidden @change="ocrImage" /></label>
+        <label class="big-btn"><b>📄</b><span>PDF → chữ</span><input type="file" accept="application/pdf,.pdf" hidden @change="pdfToText" /></label>
+        <button @click="openCsvTable"><b>▦</b><span>Bảng từ CSV</span></button>
+        <button @click="openChart"><b>📊</b><span>Biểu đồ</span></button>
+      </div><div class="ribbon-label">Nhập liệu thông minh</div></div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="openMailMerge"><b>✉</b><span>Trộn thư</span></button>
+        <button @click="openFormField"><b>☑</b><span>Biểu mẫu</span></button>
+        <button @click="toggleFormLock"><b>{{ formLocked ? '🔒' : '🔓' }}</b><span>{{ formLocked ? 'Đang khóa điền' : 'Khóa điền form' }}</span></button>
+        <button @click="openSignature"><b>✍</b><span>Chữ ký</span></button>
+        <button @click="openQr"><b>▩</b><span>Mã QR</span></button>
+        <button @click="openMath"><b>∑</b><span>Công thức</span></button>
+        <button @click="openCompare"><b>⇄</b><span>So sánh bản</span></button>
+      </div><div class="ribbon-label">Super Word</div></div>
+      <div v-if="aiPreview" class="ai-preview">
+        <b>Kết quả AI — xem trước, chưa áp vào văn bản</b>
+        <p>{{ aiPreview }}</p>
+        <div class="ribbon-row">
+          <button class="btn primary" @click="applyAiPreview('replace')">{{ aiHasSelection ? 'Thay đoạn đã chọn' : 'Thay toàn bài' }}</button>
+          <button class="btn" @click="applyAiPreview('below')">Chèn phía dưới</button>
+          <button class="btn" @click="aiPreview=''">Bỏ qua</button>
+        </div>
+      </div>
+    </div>
+
     <p v-if="notice" class="notice">{{ notice }}</p>
 
     <div class="word-main">
@@ -248,15 +306,19 @@
         <div class="pages-head">Trang</div>
         <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage }" @click="goPage(n)">
           <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
-          <div class="page-sheet"><i></i><i></i><i></i><i class="short"></i></div>
+          <div class="page-sheet" :style="thumbSheetStyle">
+            <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbHtml"></div>
+            <div v-if="watermarkOn && watermarkText" class="thumb-wm">{{ watermarkText }}</div>
+            <div v-if="pageNumOn && !(firstPageDifferent && n===1)" class="thumb-pgnum">{{ n }}</div>
+          </div>
         </div>
       </aside>
 
       <div ref="scrollRef" class="word-scroll" @scroll="onScroll">
-        <div v-if="showRuler" class="ruler" :style="{ width: pageW + 'mm' }"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
-        <div class="sheet-wrap" :style="{ transform: `scale(${zoom})` }">
+        <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
+          <div v-if="showRuler" class="ruler"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
               <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
@@ -308,6 +370,36 @@
       <span class="spacer"></span>
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
+    <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
+      <button v-for="item in ctxItems" :key="item.op" @click="ctxAction(item.op)">{{ item.label }}</button>
+    </div>
+    <div v-if="dialog" class="dialog-backdrop" @click.self="closeDialog">
+      <div class="dialog-card" role="dialog" aria-modal="true">
+        <h3>{{ dialog.title }}</h3>
+        <p v-if="dialog.note" class="panel-note">{{ dialog.note }}</p>
+        <div v-if="dialog.kind==='signature'" class="sig-wrap">
+          <canvas ref="sigCanvas" width="520" height="180" class="sig-canvas"
+            @pointerdown="sigDown" @pointermove="sigMove" @pointerup="sigUp"></canvas>
+          <div class="ribbon-row"><button class="btn" @click="sigClear">Xóa nét vẽ</button></div>
+        </div>
+        <div v-if="dialog.kind==='math'" class="math-grid">
+          <button v-for="sym in mathSymbols" :key="sym" @click="insertMathSymbol(sym)">{{ sym }}</button>
+        </div>
+        <div v-if="dialog.html" class="dialog-html" v-html="dialog.html"></div>
+        <label v-for="f in dialog.fields" :key="f.key" class="dialog-field">{{ f.label }}
+          <textarea v-if="f.type==='textarea'" v-model="dialogValues[f.key]" :rows="f.rows||5" :placeholder="f.placeholder||''"></textarea>
+          <select v-else-if="f.type==='select'" v-model="dialogValues[f.key]">
+            <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog" />
+        </label>
+        <div class="dialog-actions">
+          <button class="btn" @click="closeDialog">Hủy</button>
+          <button v-if="dialog.extraLabel" class="btn" @click="submitDialog(true)">{{ dialog.extraLabel }}</button>
+          <button class="btn primary" @click="submitDialog()">{{ dialog.submitLabel || 'Đồng ý' }}</button>
+        </div>
+      </div>
+    </div>
     <div class="print-head">{{ headerText }}</div>
     <div class="print-foot">{{ footerText }}</div>
     <div v-if="watermarkOn && watermarkText" class="print-wm" :style="{ opacity: watermarkOpacity / 100 }">{{ watermarkText }}</div>
@@ -321,7 +413,7 @@ defineEmits<{ home: [] }>()
 
 const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
-const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view'>('home')
+const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
 const savedAt = ref('')
 const notice = ref('')
@@ -376,6 +468,59 @@ const footnotes = ref<FootnoteItem[]>([])
 const activeComment = ref('')
 const bookmarks = ref<string[]>([])
 const fnPlacements = ref<{ id: string; num: number; text: string; page: number }[]>([])
+// --- Trạng thái định dạng theo con trỏ + Super Word ---
+const fmt = ref({ bold: false, italic: false, underline: false, align: 'left' })
+const findCase = ref(false)
+const findWhole = ref(false)
+const tablePicker = ref(false)
+const pickerHover = ref({ r: 0, c: 0 })
+const thumbHtml = ref('')
+const aiAction = ref('summary')
+const aiToolBusy = ref(false)
+const aiPreview = ref('')
+const aiHasSelection = ref(false)
+const dictating = ref(false)
+const formLocked = ref(false)
+const ctxMenu = ref<{ x: number; y: number } | null>(null)
+const ctxItems = [
+  { op: 'rowAbove', label: 'Chèn hàng phía trên' }, { op: 'rowBelow', label: 'Chèn hàng phía dưới' },
+  { op: 'colLeft', label: 'Chèn cột bên trái' }, { op: 'colRight', label: 'Chèn cột bên phải' },
+  { op: 'delRow', label: 'Xóa hàng' }, { op: 'delCol', label: 'Xóa cột' },
+  { op: 'mergeRight', label: 'Gộp ô bên phải' }, { op: 'mergeDown', label: 'Gộp ô bên dưới' },
+  { op: 'split', label: 'Tách ô' },
+]
+interface DialogField { key: string; label: string; type?: string; rows?: number; placeholder?: string; options?: { value: string; label: string }[] }
+interface DialogState { title: string; note?: string; kind?: string; html?: string; fields: DialogField[]; submitLabel?: string; extraLabel?: string }
+const dialog = ref<DialogState | null>(null)
+const dialogValues = ref<Record<string, string>>({})
+let dialogCallback: ((v: Record<string, string>, extra: boolean) => void) | null = null
+const sigCanvas = ref<HTMLCanvasElement | null>(null)
+const mathSymbols = ['α','β','γ','π','θ','λ','μ','σ','Ω','∞','√','∑','∏','∫','∂','Δ','≈','≠','≤','≥','±','×','÷','→','⇒','∈','⊂','∪','∩','°','²','³','½','¼','¾']
+const findCount = computed(() => {
+  if (!findText.value) return 0
+  const text = editor()?.innerText || ''
+  return findMatches(text).length
+})
+function findRegex(global = true): RegExp {
+  const esc = findText.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const body = findWhole.value ? `(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])` : esc
+  return new RegExp(body, (global ? 'g' : '') + 'u' + (findCase.value ? '' : 'i'))
+}
+function findMatches(text: string): RegExpMatchArray[] {
+  if (!findText.value) return []
+  try { return Array.from(text.matchAll(findRegex(true))) } catch { return [] }
+}
+const thumbSheetStyle = computed(() => ({ aspectRatio: `${paperSize.value[0]} / ${paperSize.value[1]}` }))
+function thumbInnerStyle(n: number) {
+  const scale = 82 / (paperSize.value[0] * MM)
+  return {
+    width: paperSize.value[0] + 'mm',
+    minHeight: (pageCount.value * pageHpx.value + (pageCount.value - 1) * PAGE_GAP) + 'px',
+    padding: `${margins.value.top}mm ${margins.value.right}mm ${margins.value.bottom}mm ${margins.value.left}mm`,
+    fontFamily: `'${fontName.value}', serif`, fontSize: '13pt', lineHeight: String(lineHeight.value),
+    transform: `translateY(${-(n - 1) * (pageHpx.value + PAGE_GAP) * scale}px) scale(${scale})`,
+  }
+}
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 const paperSize = computed(() => {
@@ -441,7 +586,7 @@ function refreshFootnotes() {
   }).filter(f => f.text)
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
-const rulerMarks = computed(() => Array.from({ length: Math.floor(pageW.value / 10) }, (_, i) => i + 1))
+const rulerMarks = computed(() => Array.from({ length: Math.max(0, Math.floor((pageW.value - 1) / 10)) }, (_, i) => i + 1))
 
 function flash(msg: string) {
   notice.value = msg
@@ -450,40 +595,89 @@ function flash(msg: string) {
 function editor(): HTMLElement | null { return editorRef.value }
 function focusEditor() { editor()?.focus() }
 
-// --- Định dạng (execCommand của trình duyệt, code tự viết quanh nó) ---
+// --- Định dạng: giữ vùng chọn khi bấm ribbon/ô màu, áp đúng vùng chọn ---
+let savedRange: Range | null = null
+function saveRange() {
+  const el = editor(), sel = window.getSelection()
+  if (el && sel?.rangeCount && el.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange()
+}
+function restoreRange(): boolean {
+  const el = editor(); if (!el) return false
+  el.focus()
+  const sel = window.getSelection()
+  if (savedRange && el.contains(savedRange.startContainer)) {
+    sel?.removeAllRanges(); sel?.addRange(savedRange.cloneRange())
+    return true
+  }
+  return !!(sel?.rangeCount && el.contains(sel.anchorNode))
+}
 function exec(cmd: string, value?: string) {
-  focusEditor()
+  restoreRange()
   document.execCommand('styleWithCSS', false, 'true')
   document.execCommand(cmd, false, value)
-  onInput()
+  saveRange(); syncSelection(); onInput()
+}
+function applyColor(cmd: string, value: string) {
+  // Ô màu lấy mất tiêu điểm: khôi phục vùng chọn đã lưu rồi mới tô
+  restoreRange()
+  document.execCommand('styleWithCSS', false, 'true')
+  document.execCommand(cmd, false, value)
+  saveRange(); onInput()
 }
 function applyFontSize() {
-  // execCommand fontSize chỉ có 1-7; dùng span tự tạo để đúng pt
-  focusEditor()
+  restoreRange()
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed) { flash('Hãy bôi đen đoạn chữ cần đổi cỡ trước.'); return }
-  const span = document.createElement('span')
-  span.style.fontSize = fontPt.value + 'pt'
-  try { sel.getRangeAt(0).surroundContents(span) } catch { document.execCommand('insertHTML', false, `<span style="font-size:${fontPt.value}pt">${sel.toString()}</span>`) }
-  onInput()
+  const range = sel.getRangeAt(0)
+  const holder = document.createElement('div')
+  holder.appendChild(range.cloneContents())
+  // insertHTML giữ nguyên đậm/nghiêng/màu bên trong và hoàn tác (Ctrl+Z) được
+  document.execCommand('insertHTML', false, `<span style="font-size:${fontPt.value}pt">${holder.innerHTML}</span>`)
+  saveRange(); onInput()
 }
 function bumpSize(delta: number) {
-  fontPt.value = Math.max(8, Math.min(48, fontPt.value + delta))
+  fontPt.value = Math.max(8, Math.min(72, fontPt.value + delta))
   applyFontSize()
 }
 function applyHeading() { exec('formatBlock', heading.value) }
 function applyLineHeight() { onInput() }
 function syncSelection() {
+  saveRange()
   try {
-    if (document.queryCommandValue('fontName')) fontName.value = document.queryCommandValue('fontName').replace(/['"]/g, '')
-  } catch { /* bỏ qua */ }
+    fmt.value = {
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      underline: document.queryCommandState('underline'),
+      align: document.queryCommandState('justifyCenter') ? 'center'
+        : document.queryCommandState('justifyRight') ? 'right'
+        : document.queryCommandState('justifyFull') ? 'justify' : 'left',
+    }
+    const fn = document.queryCommandValue('fontName').replace(/['"]/g, '').split(',')[0].trim()
+    if (fn) fontName.value = fn
+  } catch { /* trình duyệt không hỗ trợ queryCommand */ }
+  const block = currentBlock()
+  if (block) {
+    const tag = block.tagName.toLowerCase()
+    heading.value = ['h1', 'h2', 'h3', 'blockquote'].includes(tag) ? tag : 'p'
+    const sel = window.getSelection()
+    const node = sel?.anchorNode
+    const host = node?.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node?.parentElement
+    if (host) {
+      const px = parseFloat(getComputedStyle(host).fontSize)
+      if (px) fontPt.value = Math.round(px * 72 / 96)
+      const ff = getComputedStyle(host).fontFamily.replace(/['"]/g, '').split(',')[0].trim()
+      if (ff) fontName.value = ff
+    }
+  }
 }
 
 // --- Chèn ---
 function insertHtml(html: string) {
-  focusEditor()
+  const scrollTop = scrollRef.value?.scrollTop || 0
+  restoreRange()
   document.execCommand('insertHTML', false, html)
-  onInput()
+  saveRange(); onInput()
+  requestAnimationFrame(() => { if (scrollRef.value) scrollRef.value.scrollTop = scrollTop })
 }
 // Chèn khối cấp cao nhất trực tiếp vào DOM (không qua execCommand insertHTML):
 // execCommand khi con trỏ nằm trong đoạn văn dễ lồng/bỏ mất khối rỗng
@@ -538,6 +732,7 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
       }
     }
   }
+  const scrollTop = scrollRef.value?.scrollTop || 0
   focusEditor()
   // Con trỏ không đặt vào khối ngắt trang rỗng
   const usable = nodes.filter(n => !(n as HTMLElement).classList?.contains('page-break'))
@@ -547,20 +742,34 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
     r.setStart(target, 0); r.collapse(true)
     sel.removeAllRanges(); sel.addRange(r)
   }
-  onInput()
+  saveRange(); onInput()
   // Phân trang ngay (không chờ debounce) để ngắt trang tạo tờ riêng tức thì
-  requestAnimationFrame(() => paginate())
+  requestAnimationFrame(() => { paginate(); if (scrollRef.value) scrollRef.value.scrollTop = scrollTop })
 }
-function insertTable() {
-  const rows = Math.min(20, Math.max(1, Number(prompt('Số hàng của bảng', '3')) || 0))
-  const cols = Math.min(10, Math.max(1, Number(prompt('Số cột của bảng', '3')) || 0))
-  if (!rows || !cols) return
+// --- Hộp nhập trong app (thay prompt của trình duyệt) ---
+function openDialog(state: DialogState, values: Record<string, string>, cb: (v: Record<string, string>, extra: boolean) => void) {
+  saveRange()
+  dialog.value = state
+  dialogValues.value = { ...values }
+  dialogCallback = cb
+  if (state.kind === 'signature') nextTick(() => sigClear())
+}
+function closeDialog() { dialog.value = null; dialogCallback = null; restoreRange() }
+function submitDialog(extra = false) {
+  const cb = dialogCallback, values = { ...dialogValues.value }
+  dialog.value = null; dialogCallback = null
+  restoreRange()
+  cb?.(values, extra)
+}
+function insertTable(rows = 3, cols = 3) {
+  tablePicker.value = false; pickerHover.value = { r: 0, c: 0 }
+  rows = Math.min(30, Math.max(1, rows)); cols = Math.min(12, Math.max(1, cols))
   let html = '<table class="doc-table"><tbody>'
   for (let r = 0; r < rows; r++) {
     html += '<tr>' + Array.from({ length: cols }, (_, c) =>
       `<td>${r === 0 ? `<b>Tiêu đề ${c + 1}</b>` : '&nbsp;'}</td>`).join('') + '</tr>'
   }
-  insertHtml(html + '</tbody></table><p></p>')
+  insertBlocksHtml(html + '</tbody></table><p></p>', { fallback: 'end', caretAt: 'end' })
 }
 function insertImageFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
@@ -571,24 +780,35 @@ function insertImageFile(ev: Event) {
   ;(ev.target as HTMLInputElement).value = ''
 }
 function insertImageUrl() {
-  const url = prompt('Dán link ảnh (https://…)')
-  if (url && /^https?:\/\//.test(url)) insertHtml(`<p style="text-align:center"><img src="${url}" style="max-width:100%" alt=""/></p><p></p>`)
-  else if (url) flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
+  openDialog({ title: 'Ảnh từ link', fields: [{ key: 'url', label: 'Link ảnh', placeholder: 'https://…' }], submitLabel: 'Chèn ảnh' }, { url: '' }, v => {
+    const url = v.url.trim()
+    if (/^https?:\/\//.test(url)) insertBlocksHtml(`<p style="text-align:center"><img src="${escHtml(url)}" style="max-width:100%" alt="Ảnh từ link"/></p><p></p>`, { fallback: 'end', caretAt: 'end' })
+    else flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
+  })
 }
 function insertLink() {
-  const url = prompt('Dán địa chỉ liên kết (https://…)')
-  if (!url) return
-  const sel = window.getSelection()
-  if (sel && !sel.isCollapsed) exec('createLink', url)
-  else insertHtml(`<a href="${url}">${url}</a>&nbsp;`)
+  const selText = window.getSelection()?.toString() || ''
+  openDialog({ title: 'Chèn liên kết', note: selText ? 'Liên kết sẽ gắn vào đoạn chữ đang bôi đen.' : 'Chưa bôi đen chữ: địa chỉ sẽ hiện thành chữ liên kết.',
+    fields: [{ key: 'url', label: 'Địa chỉ liên kết', placeholder: 'https://…' }], submitLabel: 'Chèn liên kết' }, { url: '' }, v => {
+    let url = v.url.trim()
+    if (!url) return
+    if (!/^(https?:|mailto:)/i.test(url)) url = 'https://' + url
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed) exec('createLink', url)
+    else insertHtml(`<a href="${escHtml(url)}">${escHtml(url)}</a>&nbsp;`)
+  })
 }
 function insertPageBreak() { insertBlocksHtml('<div class="page-break"></div><p></p>', { fallback: 'end', caretAt: 'end' }) }
 function insertDate() {
   const d = new Date()
-  insertHtml(`ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}&nbsp;`)
+  // Thêm khoảng cách nếu chữ ngay trước con trỏ chưa có khoảng trắng
+  const sel = window.getSelection()
+  const before = sel?.anchorNode?.textContent?.slice(0, sel.anchorOffset) || ''
+  const lead = before && !/\s$/.test(before) ? ' ' : ''
+  insertHtml(`${lead}ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}&nbsp;`)
 }
 function insertSignature() {
-  insertHtml('<table class="sign-table"><tbody><tr><td style="width:55%"></td><td style="text-align:center"><i>…, ngày … tháng … năm …</i><br/><b>NGƯỜI KÝ</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>……………………</b></td></tr></tbody></table><p></p>')
+  insertBlocksHtml('<table class="sign-table"><tbody><tr><td style="width:55%"></td><td style="text-align:center"><i>…, ngày … tháng … năm …</i><br/><b>NGƯỜI KÝ</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>……………………</b></td></tr></tbody></table><p></p>', { fallback: 'end', caretAt: 'end' })
 }
 
 
@@ -627,8 +847,45 @@ function applyListStyle() {
   onInput()
 }
 function onEditorKeydown(ev: KeyboardEvent) {
-  if (ev.key !== 'Tab') return
   const sel = window.getSelection()
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Home') {
+    ev.preventDefault()
+    const el = editor(); if (!el) return
+    const r = document.createRange(); r.setStart(el, 0); r.collapse(true)
+    sel?.removeAllRanges(); sel?.addRange(r)
+    scrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  if (ev.key === 'Enter' && !ev.shiftKey) {
+    // Trong ô bảng / mục danh sách để trình duyệt xử lý; còn lại xuống đoạn mới thật
+    let n: Node | null = sel?.anchorNode || null
+    let inCellOrList = false
+    while (n) { if (n instanceof HTMLElement && /^(TD|TH|LI)$/.test(n.tagName)) { inCellOrList = true; break } n = n.parentNode }
+    if (!inCellOrList) {
+      ev.preventDefault()
+      document.execCommand('defaultParagraphSeparator', false, 'p')
+      document.execCommand('insertParagraph')
+      saveRange(); onInput()
+    }
+    return
+  }
+  if (ev.key !== 'Tab') return
+  const cell = cellAtCaret()
+  if (cell) {
+    ev.preventDefault()
+    const table = cell.closest('table') as HTMLTableElement
+    const cells = Array.from(table.querySelectorAll('td,th')) as HTMLElement[]
+    const idx = cells.indexOf(cell)
+    if (ev.shiftKey) {
+      const prev = cells[idx - 1]
+      if (prev) placeCaretIn(prev, true)
+    } else if (idx === cells.length - 1) {
+      tableOp('rowBelow')
+      const all = Array.from(table.querySelectorAll('td,th')) as HTMLElement[]
+      placeCaretIn(all[idx + 1] || all[all.length - 1], false)
+    } else placeCaretIn(cells[idx + 1], false)
+    return
+  }
   let n: Node | null = sel?.anchorNode || null
   let inList = false
   while (n) { if (n instanceof HTMLElement && /^(UL|OL|LI)$/.test(n.tagName)) { inList = true; break } n = n.parentNode }
@@ -636,6 +893,20 @@ function onEditorKeydown(ev: KeyboardEvent) {
   ev.preventDefault()
   exec(ev.shiftKey ? 'outdent' : 'indent')
 }
+function placeCaretIn(el: HTMLElement, atEnd: boolean) {
+  const r = document.createRange()
+  r.selectNodeContents(el); r.collapse(!atEnd)
+  const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r)
+  saveRange()
+}
+function onEditorContextMenu(ev: MouseEvent) {
+  const cell = (ev.target as HTMLElement).closest('td,th')
+  if (!cell || (cell as HTMLElement).closest('.sign-table')) return
+  ev.preventDefault()
+  placeCaretIn(cell as HTMLElement, false)
+  ctxMenu.value = { x: Math.min(ev.clientX, window.innerWidth - 230), y: Math.min(ev.clientY, window.innerHeight - 360) }
+}
+function ctxAction(op: string) { ctxMenu.value = null; tableOp(op) }
 
 // --- Hộp chữ / hình khối kéo-thả ---
 function caretPagePos(): { x: number; y: number } {
@@ -701,8 +972,9 @@ function linkAtCaret(): HTMLAnchorElement | null {
 function editLink() {
   const a = linkAtCaret()
   if (!a) { flash('Đặt con trỏ vào liên kết cần sửa.'); return }
-  const url = prompt('Địa chỉ liên kết', a.href)
-  if (url) { a.href = url; onInput(); flash('Đã sửa liên kết.') }
+  openDialog({ title: 'Sửa liên kết', fields: [{ key: 'url', label: 'Địa chỉ liên kết' }], submitLabel: 'Lưu liên kết' }, { url: a.href }, v => {
+    if (v.url.trim()) { a.href = v.url.trim(); onInput(); flash('Đã sửa liên kết.') }
+  })
 }
 function removeLink() {
   const a = linkAtCaret()
@@ -711,11 +983,14 @@ function removeLink() {
   onInput(); flash('Đã xóa liên kết, giữ nguyên chữ.')
 }
 function insertBookmark() {
-  const name = prompt('Tên dấu trang (không dấu cách)', 'muc-' + (bookmarks.value.length + 1))?.trim().replace(/\s+/g, '-')
-  if (!name) return
-  if (bookmarks.value.includes(name)) { flash('Dấu trang "' + name + '" đã có.'); return }
-  insertHtml(`<span class="bookmark" data-bm="${escHtml(name)}" title="Dấu trang ${escHtml(name)}">🔖</span>`)
-  refreshFootnotes()
+  openDialog({ title: 'Chèn dấu trang', fields: [{ key: 'name', label: 'Tên dấu trang (không dấu cách)' }], submitLabel: 'Chèn dấu trang' },
+    { name: 'muc-' + (bookmarks.value.length + 1) }, v => {
+      const name = v.name.trim().replace(/\s+/g, '-')
+      if (!name) return
+      if (bookmarks.value.includes(name)) { flash('Dấu trang "' + name + '" đã có.'); return }
+      insertHtml(`<span class="bookmark" data-bm="${escHtml(name)}" title="Dấu trang ${escHtml(name)}">🔖</span>`)
+      refreshFootnotes()
+    })
 }
 function goBookmark(name: string) {
   const el = editor()?.querySelector(`.bookmark[data-bm="${CSS.escape(name)}"]`) as HTMLElement | null
@@ -756,17 +1031,19 @@ function updateToc() {
 
 // --- Chú thích chân trang ---
 function insertFootnote() {
-  const text = prompt('Nội dung chú thích chân trang')
-  if (!text?.trim()) return
-  const id = uid()
-  footnotes.value.push({ id, text: text.trim() })
-  insertHtml(`<sup class="fn-ref" data-fn="${id}" title="Chú thích: ${escHtml(text.trim())}">${footnotes.value.length}</sup>`)
-  requestAnimationFrame(() => { paginate(); refreshFootnotes() })
+  openDialog({ title: 'Chú thích chân trang', fields: [{ key: 'text', label: 'Nội dung chú thích', type: 'textarea', rows: 3 }], submitLabel: 'Chèn chú thích' }, { text: '' }, v => {
+    const text = v.text.trim(); if (!text) return
+    const id = uid()
+    footnotes.value.push({ id, text })
+    insertHtml(`<sup class="fn-ref" data-fn="${id}" title="Chú thích: ${escHtml(text)}">${footnotes.value.length}</sup>`)
+    requestAnimationFrame(() => { paginate(); refreshFootnotes() })
+  })
 }
 function editFootnote(id: string) {
   const f = footnotes.value.find(x => x.id === id); if (!f) return
-  const text = prompt('Sửa chú thích chân trang', f.text)
-  if (text?.trim()) { f.text = text.trim(); refreshFootnotes(); save() }
+  openDialog({ title: 'Sửa chú thích chân trang', fields: [{ key: 'text', label: 'Nội dung chú thích', type: 'textarea', rows: 3 }], submitLabel: 'Lưu chú thích' }, { text: f.text }, v => {
+    if (v.text.trim()) { f.text = v.text.trim(); refreshFootnotes(); save() }
+  })
 }
 function deleteFootnote(id: string) {
   footnotes.value = footnotes.value.filter(f => f.id !== id)
@@ -779,16 +1056,20 @@ function addComment() {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !editor()?.contains(sel.anchorNode)) { flash('Bôi đen đoạn chữ cần bình luận trước.'); return }
   const quote = sel.toString().trim().slice(0, 80)
-  const text = prompt('Bình luận cho đoạn: "' + quote + '"')
-  if (!text?.trim()) return
+  const range = sel.getRangeAt(0).cloneRange()
+  openDialog({ title: 'Bình luận', note: 'Đoạn: “' + quote + '”', fields: [{ key: 'text', label: 'Nội dung bình luận', type: 'textarea', rows: 3 }], submitLabel: 'Thêm bình luận' }, { text: '' }, v => {
+  const text = v.text.trim(); if (!text) return
   const id = uid()
+  const sel2 = window.getSelection(); sel2?.removeAllRanges(); sel2?.addRange(range)
+  const sel = sel2
   const mark = document.createElement('span')
   mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
   try { sel.getRangeAt(0).surroundContents(mark) }
   catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel.toString())}</span>`) }
-  comments.value.push({ id, quote, text: text.trim() })
+  comments.value.push({ id, quote, text })
   activeComment.value = id
   onInput(); save()
+  })
 }
 function goComment(id: string) {
   activeComment.value = id
@@ -899,7 +1180,23 @@ function applyImgWrap() {
   onInput(); requestAnimationFrame(() => paginate())
 }
 function onEditorMousedown(ev: MouseEvent) {
+  ctxMenu.value = null
   const t = ev.target as HTMLElement
+  if (t === editor()) {
+    // Bấm vùng trống của tờ (lề trên/dưới, khoảng giữa các tờ): đặt con trỏ
+    // vào khối gần nhất theo chiều dọc để gõ được ngay tại đó.
+    ev.preventDefault(); focusEditor()
+    const el = editor()!
+    const y = (ev.clientY - el.getBoundingClientRect().top) / zoom.value
+    const blocks = Array.from(el.children).filter(c => { const h = c as HTMLElement; return !h.classList.contains('auto-gap') && !h.classList.contains('float-box') && !h.classList.contains('page-break') }) as HTMLElement[]
+    let target: HTMLElement | null = null, atEnd = false
+    for (const b of blocks) {
+      if (y < b.offsetTop) { target = b; atEnd = false; break }
+      target = b; atEnd = true
+    }
+    if (target) placeCaretIn(target, atEnd)
+    return
+  }
   if (t.tagName !== 'IMG') return
   const img = t as HTMLImageElement
   selectImage(img)
@@ -993,6 +1290,7 @@ function paginateColumns(el: HTMLElement, caret: { start: number; end: number } 
   })
   pageCount.value = Math.max(1, pages)
   if (activePage.value > pageCount.value) activePage.value = pageCount.value
+  thumbHtml.value = cleanHtml()
   restoreCaret(caret)
   refreshFootnotes()
 }
@@ -1049,37 +1347,80 @@ function insertTemplate(t: { name: string; body: string }) {
     let sib = topOfCaret()?.nextElementSibling || null
     while (sib && isJunk(sib)) { const next = sib.nextElementSibling; sib.remove(); sib = next }
   }
+  // Dọn tờ trắng thừa sẵn có quanh điểm chèn: ngắt trang liên tiếp + khối rỗng
+  // ở đầu/cuối tài liệu không được biến thành trang trắng khi chèn mẫu.
+  const pruneEdgeJunk = () => {
+    let changed = true
+    while (changed) {
+      changed = false
+      while (el.firstElementChild && isJunk(el.firstElementChild)) { el.firstElementChild.remove(); changed = true }
+      while (el.lastElementChild && isJunk(el.lastElementChild)) { el.lastElementChild.remove(); changed = true }
+      let prevBreak: Element | null = null
+      for (const child of Array.from(el.children)) {
+        if (child.classList.contains('page-break')) {
+          if (prevBreak) { child.remove(); changed = true; continue }
+          prevBreak = child
+        } else if (!isJunk(child)) prevBreak = null
+      }
+    }
+  }
+  pruneEdgeJunk()
   const leadBreak = hasBefore ? '<div class="page-break"></div>' : ''
   const tailBreak = hasAfter ? '<div class="page-break"></div>' : ''
   insertBlocksHtml(leadBreak + t.body + tailBreak + (tailBreak ? '' : '<p></p>'), { fallback: 'start', caretAt: 'start' })
-  flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Chủ sửa các chỗ … trực tiếp trên trang.')
+  flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Sửa các chỗ … trực tiếp trên trang.')
 }
 
-// --- Tìm & thay ---
+// --- Tìm & thay nâng cao: hoa/thường, từ nguyên vẹn, đếm chỗ ---
 function findNext() {
   if (!findText.value) return
-  focusEditor()
-  const found = (window as any).find?.(findText.value, false, false, true)
-  if (!found) flash('Không tìm thấy "' + findText.value + '".')
+  const el = editor(); if (!el) return
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
+  const sel = window.getSelection()
+  let startNode = 0, startOff = 0
+  if (sel?.rangeCount && el.contains(sel.anchorNode)) {
+    const idx = nodes.indexOf(sel.anchorNode as Text)
+    if (idx >= 0) { startNode = idx; startOff = sel.focusOffset }
+  }
+  const re = findRegex(false)
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = pass === 0 ? startNode : 0; i < nodes.length; i++) {
+      const text = nodes[i].data
+      const from = pass === 0 && i === startNode ? startOff : 0
+      const m = re.exec(text.slice(from))
+      if (m) {
+        const r = document.createRange()
+        r.setStart(nodes[i], from + m.index); r.setEnd(nodes[i], from + m.index + m[0].length)
+        focusEditor(); sel?.removeAllRanges(); sel?.addRange(r); saveRange()
+        const host = nodes[i].parentElement
+        if (host) goPage(Math.floor(host.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
+        return
+      }
+    }
+  }
+  flash('Không tìm thấy "' + findText.value + '".')
 }
 function replaceAll() {
   const el = editor()
   if (!el || !findText.value) return
-  const before = el.innerHTML
-  const count = el.innerText.split(findText.value).length - 1
-  if (!count) { flash('Không tìm thấy "' + findText.value + '" để thay.'); return }
-  // Thay trên text node để không phá định dạng
+  let count = 0
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text)
-  nodes.forEach(n => { if (n.data.includes(findText.value)) n.data = n.data.split(findText.value).join(replaceText.value) })
-  if (el.innerHTML !== before) { onInput(); flash('Đã thay ' + count + ' chỗ.') }
+  while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
+  nodes.forEach(n => {
+    const matches = findMatches(n.data)
+    if (matches.length) { count += matches.length; n.data = n.data.replace(findRegex(true), replaceText.value) }
+  })
+  if (count) { onInput(); flash('Đã thay ' + count + ' chỗ.') }
+  else flash('Không tìm thấy "' + findText.value + '" để thay.')
 }
 
 // --- AI viết + chính tả (Pollinations miễn phí, không cần key) ---
-async function askAi(prompt: string): Promise<string> {
+async function askAi(prompt: string, timeoutMs = 90000): Promise<string> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 90000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   const res = await fetch('https://text.pollinations.ai/openai', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
@@ -1105,7 +1446,7 @@ async function aiWrite() {
     insertHtml(textToHtml(text))
     flash('AI đã viết và chèn vào văn bản.')
   } catch {
-    flash('AI miễn phí đang bận, chưa viết được. Chủ thử lại sau ít phút, hoặc chèn mẫu hành chính ở cột phải rồi sửa.')
+    flash('AI miễn phí đang bận, chưa viết được. Hãy thử lại sau ít phút, hoặc chèn mẫu hành chính ở cột phải rồi sửa.')
   } finally { aiBusy.value = false }
 }
 const commonTypos: [RegExp, string][] = [
@@ -1120,11 +1461,12 @@ async function spellCheck() {
   spellBusy.value = true
   spellResult.value = 'Đang kiểm tra…'
   try {
-    const result = await askAi(`Kiểm tra lỗi chính tả tiếng Việt trong văn bản sau. Liệt kê từng lỗi theo dạng: "sai" → "đúng" kèm câu chứa lỗi. Nếu không có lỗi, trả lời đúng một câu: Không phát hiện lỗi chính tả. Văn bản:\n\n${text.slice(0, 6000)}`)
-    spellResult.value = result || 'AI không trả kết quả, chủ thử lại.'
-  } catch {
+    const result = await askAi(`Kiểm tra lỗi chính tả tiếng Việt trong văn bản sau. Liệt kê từng lỗi theo dạng: "sai" → "đúng" kèm câu chứa lỗi. Nếu không có lỗi, trả lời đúng một câu: Không phát hiện lỗi chính tả. Văn bản:\n\n${text.slice(0, 6000)}`, 35000)
+    spellResult.value = result || 'AI không trả kết quả, hãy thử lại.'
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'AbortError'
     const found = commonTypos.filter(([re]) => re.test(text)).map(([re, fix]) => `Có thể sai: "${text.match(re)?.[0]}" → "${fix}"`)
-    spellResult.value = 'AI đang bận, em kiểm tra nhanh bằng từ điển tại máy:\n' + (found.length ? found.join('\n') : 'Chưa thấy lỗi phổ biến. Kết quả này chưa đầy đủ, chủ thử lại khi AI hết bận.')
+    spellResult.value = (timedOut ? 'Kiểm tra chính tả quá thời gian chờ (35 giây). ' : 'AI đang bận. ') + 'Kết quả kiểm tra nhanh bằng từ điển tại máy:\n' + (found.length ? found.join('\n') : 'Chưa thấy lỗi phổ biến. Kết quả này chưa đầy đủ, hãy thử lại khi AI hết bận.')
   } finally { spellBusy.value = false }
 }
 
@@ -1173,6 +1515,15 @@ function schedulePaginate() {
 function cleanHtml(): string {
   const el = editor(); if (!el) return ''
   const clone = el.cloneNode(true) as HTMLElement
+  // Ghi giá trị ô biểu mẫu đã điền vào thuộc tính để lưu/xuất không mất
+  const liveFields = Array.from(el.querySelectorAll('.form-field input,.form-field select'))
+  clone.querySelectorAll('.form-field input,.form-field select').forEach((node, i) => {
+    const live = liveFields[i] as HTMLInputElement | undefined, copy = node as HTMLInputElement
+    if (!live) return
+    if (live.type === 'checkbox') { if (live.checked) copy.setAttribute('checked', ''); else copy.removeAttribute('checked') }
+    else copy.setAttribute('value', live.value)
+    copy.removeAttribute('disabled'); copy.removeAttribute('readonly')
+  })
   clone.querySelectorAll('.auto-gap,.box-handle,.box-resize').forEach(n => n.remove())
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
@@ -1362,6 +1713,7 @@ function paginate() {
     }
     pageCount.value = Math.max(1, pages)
     if (activePage.value > pageCount.value) activePage.value = pageCount.value
+    thumbHtml.value = cleanHtml()
     restoreCaret(caret)
     refreshFootnotes()
     // Giữ nguyên vị trí nhìn: bù độ dịch của con trỏ sau khi đệm trang thay đổi
@@ -1378,7 +1730,7 @@ function onScroll() {
   const sc = scrollRef.value
   if (!sc) return
   const pagePx = (pageHpx.value + PAGE_GAP) * zoom.value
-  activePage.value = Math.min(pageCount.value, Math.max(1, Math.floor((sc.scrollTop + 40) / pagePx) + 1))
+  activePage.value = Math.min(pageCount.value, Math.max(1, Math.floor((sc.scrollTop + sc.clientHeight / 3) / pagePx) + 1))
 }
 function goPage(n: number) {
   activePage.value = n
@@ -1569,6 +1921,17 @@ function runsXml(node: Node, style: RunStyle): string {
   const el = node as HTMLElement
   const tag = el.tagName.toLowerCase()
   if (tag === 'br') return '<w:r><w:br/></w:r>'
+  if (tag === 'input' || tag === 'select') {
+    const input = el as HTMLInputElement
+    const text = input.type === 'checkbox' ? (input.checked ? '☑ ' : '☐ ') : (input.value || input.getAttribute('value') || '')
+    return text ? runsXml(document.createTextNode(text), style) : ''
+  }
+  if (el.classList.contains('math-frac')) {
+    const parts = Array.from(el.children).map(c => c.textContent || '')
+    return runsXml(document.createTextNode(`(${parts[0] || ''}/${parts[1] || ''})`), style)
+  }
+  if (tag === 'del') return Array.from(el.childNodes).map(c => runsXml(c, { ...style, strike: true, color: 'DC2626' })).join('')
+  if (tag === 'ins') return Array.from(el.childNodes).map(c => runsXml(c, { ...style, underline: true, color: '16A34A' })).join('')
   const next: RunStyle = { ...style }
   if (tag === 'img') {
     const info = exportImages.get(el as HTMLImageElement)
@@ -1795,6 +2158,412 @@ async function exportDocx() {
   } finally { docxBusy.value = false }
 }
 
+// ============================================================
+// Super Word — tiện ích tự viết: AI đoạn chọn, giọng nói, OCR,
+// PDF→chữ, bảng CSV, biểu đồ, trộn thư, biểu mẫu, chữ ký,
+// QR, công thức, so sánh phiên bản.
+// ============================================================
+let aiSourceRange: Range | null = null
+async function runAiTool() {
+  if (aiToolBusy.value) return
+  const sel = window.getSelection()
+  const selected = sel && !sel.isCollapsed && editor()?.contains(sel.anchorNode) ? sel.toString().trim() : ''
+  aiSourceRange = selected && sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null
+  aiHasSelection.value = !!selected
+  const source = (selected || editor()?.innerText.trim() || '').slice(0, 6000)
+  if (!source) { flash('Văn bản đang trống.'); return }
+  const tasks: Record<string, string> = {
+    summary: 'Tóm tắt ngắn gọn, giữ ý chính và số liệu quan trọng',
+    rewrite: 'Viết lại mạch lạc, tự nhiên hơn, giữ nguyên ý và dữ kiện',
+    expand: 'Mở rộng thêm chi tiết, ví dụ hợp lý, không bịa số liệu cụ thể',
+    shorten: 'Rút gọn tối đa mà vẫn đủ ý chính',
+    'translate-en': 'Dịch sang tiếng Anh tự nhiên, đúng thuật ngữ hành chính',
+    'translate-vi': 'Dịch sang tiếng Việt tự nhiên, đúng thuật ngữ hành chính',
+    grammar: 'Sửa lỗi chính tả và ngữ pháp tiếng Việt, giữ nguyên giọng văn; chỉ trả văn bản đã sửa',
+    tone: 'Đổi sang giọng trang trọng, lịch sự kiểu văn bản hành chính',
+  }
+  aiToolBusy.value = true; aiPreview.value = ''
+  try {
+    const out = await askAi(`${tasks[aiAction.value]}. Chỉ trả kết quả, không giải thích, không markdown:\n\n${source}`, 60000)
+    if (!out) throw new Error('trống')
+    aiPreview.value = out.replace(/\*\*(.*?)\*\*/g, '$1')
+  } catch (err) {
+    flash(err instanceof Error && err.name === 'AbortError'
+      ? 'AI quá thời gian chờ (60 giây), hãy thử lại với đoạn ngắn hơn.'
+      : 'AI miễn phí đang bận, chưa xử lý được. Hãy thử lại sau ít phút.')
+  } finally { aiToolBusy.value = false }
+}
+function applyAiPreview(mode: 'replace' | 'below') {
+  if (!aiPreview.value) return
+  const html = textToHtml(aiPreview.value)
+  if (mode === 'replace' && !aiHasSelection.value && editor()) {
+    editor()!.innerHTML = html
+    onInput(); requestAnimationFrame(() => paginate())
+  } else if (mode === 'replace' && aiSourceRange && editor()?.contains(aiSourceRange.startContainer)) {
+    const sel = window.getSelection()
+    sel?.removeAllRanges(); sel?.addRange(aiSourceRange)
+    document.execCommand('insertHTML', false, html)
+    saveRange(); onInput()
+  } else {
+    insertBlocksHtml(html, { fallback: 'end', caretAt: 'end' })
+  }
+  aiPreview.value = ''; aiSourceRange = null
+  flash('Đã áp kết quả AI vào văn bản.')
+}
+
+// Giọng nói → chữ (Web Speech API của trình duyệt)
+let recognizer: any = null
+function toggleDictation() {
+  const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+  if (!SR) { flash('Trình duyệt này không hỗ trợ nhận giọng nói. Hãy dùng Chrome/Edge và cho phép micro.'); return }
+  if (dictating.value) { recognizer?.stop(); return }
+  saveRange()
+  recognizer = new SR()
+  recognizer.lang = 'vi-VN'; recognizer.continuous = true; recognizer.interimResults = false
+  recognizer.onresult = (ev: any) => {
+    let text = ''
+    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) text += ev.results[i][0].transcript
+    if (text.trim()) insertHtml(escHtml(text.trim()) + ' ')
+  }
+  recognizer.onerror = (ev: any) => { dictating.value = false; flash('Nhận giọng nói lỗi: ' + (ev.error === 'not-allowed' ? 'chưa cấp quyền micro' : ev.error || 'không rõ')) }
+  recognizer.onend = () => { dictating.value = false }
+  try { recognizer.start(); dictating.value = true; flash('Đang nghe… nói tiếng Việt, chữ sẽ chèn tại con trỏ. Bấm lại để dừng.') }
+  catch { flash('Không khởi động được micro.') }
+}
+
+// Tải thư viện CDN một lần (OCR / PDF), lỗi thì báo rõ
+const loadedScripts = new Map<string, Promise<void>>()
+function loadScript(src: string): Promise<void> {
+  if (!loadedScripts.has(src)) {
+    loadedScripts.set(src, new Promise((resolve, reject) => {
+      const sc = document.createElement('script')
+      sc.src = src; sc.onload = () => resolve(); sc.onerror = () => { loadedScripts.delete(src); reject(new Error(src)) }
+      document.head.appendChild(sc)
+    }))
+  }
+  return loadedScripts.get(src)!
+}
+async function ocrImage(ev: Event) {
+  const file = (ev.target as HTMLInputElement).files?.[0]
+  ;(ev.target as HTMLInputElement).value = ''
+  if (!file) return
+  flash('Đang nhận chữ từ ảnh (OCR tiếng Việt), lần đầu tải bộ nhận dạng có thể lâu…')
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js')
+    const Tesseract = (window as any).Tesseract
+    if (!Tesseract) throw new Error('thiếu Tesseract')
+    const { data } = await Tesseract.recognize(file, 'vie+eng')
+    const text = String(data?.text || '').trim()
+    if (!text) { flash('OCR không đọc được chữ nào trong ảnh này.'); return }
+    insertBlocksHtml(textToHtml(text), { fallback: 'end', caretAt: 'end' })
+    flash('Đã chèn chữ OCR từ ảnh. Hãy rà soát lại dấu tiếng Việt.')
+  } catch { flash('OCR chưa chạy được (mạng/CDN hoặc ảnh quá lớn). Hãy thử ảnh rõ nét, nhỏ hơn.') }
+}
+async function pdfToText(ev: Event) {
+  const file = (ev.target as HTMLInputElement).files?.[0]
+  ;(ev.target as HTMLInputElement).value = ''
+  if (!file) return
+  flash('Đang trích chữ từ PDF…')
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js')
+    const pdfjs = (window as any).pdfjsLib
+    if (!pdfjs) throw new Error('thiếu pdf.js')
+    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+    const pages: string[] = []
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i)
+      const tc = await page.getTextContent()
+      let line = '', lastY: number | null = null
+      const lines: string[] = []
+      for (const item of tc.items) {
+        const y = Math.round(item.transform[5])
+        if (lastY !== null && Math.abs(y - lastY) > 2) { lines.push(line); line = '' }
+        line += item.str + (item.hasEOL ? '\n' : ' ')
+        lastY = y
+      }
+      if (line.trim()) lines.push(line)
+      pages.push(lines.join('\n'))
+    }
+    const text = pages.join('\n\n').trim()
+    if (!text) { flash('PDF này không có lớp chữ (có thể là PDF scan) — hãy dùng Ảnh → chữ (OCR).'); return }
+    insertBlocksHtml(textToHtml(text), { fallback: 'end', caretAt: 'end' })
+    flash(`Đã trích chữ từ ${pdf.numPages} trang PDF và chèn vào văn bản.`)
+  } catch { flash('Không trích được chữ từ PDF này (file hỏng, có mật khẩu hoặc mạng/CDN lỗi).') }
+}
+
+// Bảng từ CSV / dữ liệu dán (phẩy, chấm phẩy hoặc Tab)
+function parseDelimited(text: string): string[][] {
+  const lines = text.split(/\r?\n/).filter(l => l.trim())
+  if (!lines.length) return []
+  const delim = lines[0].includes('\t') ? '\t' : lines[0].includes(';') ? ';' : ','
+  return lines.map(line => {
+    const cells: string[] = []; let cur = '', inQ = false
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]
+      if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++ } else inQ = !inQ }
+      else if (ch === delim && !inQ) { cells.push(cur.trim()); cur = '' }
+      else cur += ch
+    }
+    cells.push(cur.trim()); return cells
+  })
+}
+function rowsToTableHtml(rows: string[][]): string {
+  if (!rows.length) return ''
+  const cols = Math.max(...rows.map(r => r.length))
+  const body = rows.map((r, ri) => '<tr>' + Array.from({ length: cols }, (_, c) =>
+    `<td>${ri === 0 ? `<b>${escHtml(r[c] || '')}</b>` : escHtml(r[c] || '&nbsp;')}</td>`).join('') + '</tr>').join('')
+  return `<table class="doc-table"><tbody>${body}</tbody></table><p></p>`
+}
+function openCsvTable() {
+  openDialog({ title: 'Tạo bảng từ dữ liệu dán vào', note: 'Mỗi dòng một hàng; cột cách nhau bằng dấu phẩy, chấm phẩy hoặc Tab. Dòng đầu là tiêu đề.',
+    fields: [{ key: 'data', label: 'Dữ liệu', type: 'textarea', rows: 8, placeholder: 'Họ tên, Điểm\nNguyễn Văn A, 9\nTrần Thị B, 8' }],
+    submitLabel: 'Chèn bảng' }, { data: '' }, v => {
+    const rows = parseDelimited(v.data)
+    if (rows.length < 1) { flash('Chưa có dữ liệu để tạo bảng.'); return }
+    insertBlocksHtml(rowsToTableHtml(rows), { fallback: 'end', caretAt: 'end' })
+    flash(`Đã tạo bảng ${rows.length} hàng × ${Math.max(...rows.map(r => r.length))} cột.`)
+  })
+}
+
+// Biểu đồ cột/đường/tròn vẽ bằng canvas tự viết, chèn thành ảnh
+function openChart() {
+  openDialog({ title: 'Chèn biểu đồ', note: 'Mỗi dòng: Nhãn, Giá trị. Ví dụ: Tháng 1, 120',
+    fields: [
+      { key: 'type', label: 'Loại biểu đồ', type: 'select', options: [
+        { value: 'bar', label: 'Cột' }, { value: 'line', label: 'Đường' }, { value: 'pie', label: 'Tròn' }] },
+      { key: 'title', label: 'Tiêu đề biểu đồ', placeholder: 'Doanh thu theo tháng' },
+      { key: 'data', label: 'Số liệu', type: 'textarea', rows: 6, placeholder: 'Tháng 1, 120\nTháng 2, 180\nTháng 3, 150' }],
+    submitLabel: 'Chèn biểu đồ' }, { type: 'bar', title: '', data: '' }, v => {
+    const rows = parseDelimited(v.data)
+      .map(r => ({ label: r[0] || '', value: parseFloat(String(r[1] || '').replace(/\./g, '').replace(',', '.')) }))
+      .filter(r => r.label && Number.isFinite(r.value))
+    if (!rows.length) { flash('Số liệu chưa đúng dạng "Nhãn, Giá trị".'); return }
+    const src = drawChart(v.type, v.title.trim(), rows)
+    insertBlocksHtml(`<p style="text-align:center"><img src="${src}" style="max-width:100%;width:560px" alt="Biểu đồ ${escHtml(v.title)}"/></p><p></p>`, { fallback: 'end', caretAt: 'end' })
+    flash('Đã chèn biểu đồ.')
+  })
+}
+function drawChart(type: string, title: string, rows: { label: string; value: number }[]): string {
+  const W = 880, H = 520, canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const ctx = canvas.getContext('2d')!
+  const colors = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d']
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#111827'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center'
+  if (title) ctx.fillText(title, W / 2, 42)
+  const max = Math.max(...rows.map(r => r.value), 1)
+  if (type === 'pie') {
+    const total = rows.reduce((a, r) => a + Math.max(0, r.value), 0) || 1
+    let angle = -Math.PI / 2
+    rows.forEach((r, i) => {
+      const sweep = Math.max(0, r.value) / total * Math.PI * 2
+      ctx.beginPath(); ctx.moveTo(330, 290)
+      ctx.arc(330, 290, 180, angle, angle + sweep); ctx.closePath()
+      ctx.fillStyle = colors[i % colors.length]; ctx.fill()
+      angle += sweep
+      ctx.fillStyle = colors[i % colors.length]; ctx.fillRect(560, 110 + i * 34, 18, 18)
+      ctx.fillStyle = '#111827'; ctx.font = '20px Arial'; ctx.textAlign = 'left'
+      ctx.fillText(`${r.label}: ${r.value} (${Math.round(r.value / total * 100)}%)`, 588, 126 + i * 34)
+    })
+  } else {
+    const left = 80, right = W - 40, top = 80, bottom = H - 80
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1
+    for (let i = 0; i <= 4; i++) {
+      const y = bottom - (bottom - top) * i / 4
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke()
+      ctx.fillStyle = '#64748b'; ctx.font = '16px Arial'; ctx.textAlign = 'right'
+      ctx.fillText(String(Math.round(max * i / 4)), left - 8, y + 5)
+    }
+    const step = (right - left) / rows.length
+    if (type === 'bar') {
+      rows.forEach((r, i) => {
+        const h = (bottom - top) * Math.max(0, r.value) / max
+        ctx.fillStyle = colors[i % colors.length]
+        ctx.fillRect(left + step * i + step * 0.18, bottom - h, step * 0.64, h)
+        ctx.fillStyle = '#111827'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center'
+        ctx.fillText(String(r.value), left + step * i + step / 2, bottom - h - 8)
+        ctx.font = '17px Arial'; ctx.fillText(r.label, left + step * i + step / 2, bottom + 28)
+      })
+    } else {
+      ctx.strokeStyle = colors[0]; ctx.lineWidth = 4; ctx.beginPath()
+      rows.forEach((r, i) => {
+        const x = left + step * i + step / 2, y = bottom - (bottom - top) * Math.max(0, r.value) / max
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+      })
+      ctx.stroke()
+      rows.forEach((r, i) => {
+        const x = left + step * i + step / 2, y = bottom - (bottom - top) * Math.max(0, r.value) / max
+        ctx.fillStyle = colors[0]; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#111827'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center'
+        ctx.fillText(String(r.value), x, y - 14)
+        ctx.font = '17px Arial'; ctx.fillText(r.label, x, bottom + 28)
+      })
+    }
+  }
+  return canvas.toDataURL('image/png')
+}
+
+// Trộn thư: trường {{ten}} trong văn bản + CSV dữ liệu
+function openMailMerge() {
+  const fields = Array.from(new Set(Array.from((editor()?.innerText || '').matchAll(/\{\{\s*([\p{L}\p{N}_ ]+?)\s*\}\}/gu)).map(m => m[1].trim())))
+  openDialog({ title: 'Trộn thư', note: fields.length
+      ? `Trường trong văn bản: ${fields.map(f => '{{' + f + '}}').join(' ')}. Dán CSV: dòng đầu là tên trường, mỗi dòng sau tạo một bản riêng nối tiếp theo trang.`
+      : 'Chưa thấy trường {{ten}} nào trong văn bản. Hãy viết ví dụ: Kính gửi {{ho_ten}}, rồi trộn thư với CSV có cột ho_ten.',
+    fields: [{ key: 'data', label: 'Dữ liệu CSV', type: 'textarea', rows: 8, placeholder: 'ho_ten, dia_chi\nNguyễn Văn A, Hà Nội\nTrần Thị B, Đà Nẵng' }],
+    submitLabel: 'Tạo các bản trộn thư' }, { data: '' }, v => {
+    const rows = parseDelimited(v.data)
+    if (rows.length < 2) { flash('CSV cần dòng tiêu đề và ít nhất một dòng dữ liệu.'); return }
+    const headers = rows[0].map(h => h.trim())
+    const template = cleanHtml()
+    const copies = rows.slice(1).map(r => {
+      let html = template
+      headers.forEach((h, i) => {
+        html = html.replace(new RegExp('\\{\\{\\s*' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\}\\}', 'gu'), escHtml(r[i] || ''))
+      })
+      return html
+    })
+    insertBlocksHtml('<div class="page-break"></div>' + copies.join('<div class="page-break"></div>') + '<p></p>', { fallback: 'end', caretAt: 'start' })
+    flash(`Đã tạo ${copies.length} bản trộn thư nối tiếp theo trang. Tải DOCX để giữ toàn bộ.`)
+  })
+}
+
+// Biểu mẫu điền được + khóa/mở khóa
+function openFormField() {
+  openDialog({ title: 'Chèn ô biểu mẫu', fields: [
+      { key: 'type', label: 'Loại ô', type: 'select', options: [
+        { value: 'text', label: 'Ô nhập chữ' }, { value: 'checkbox', label: 'Ô đánh dấu' },
+        { value: 'date', label: 'Ngày tháng' }, { value: 'select', label: 'Danh sách chọn' }] },
+      { key: 'label', label: 'Nhãn / gợi ý', placeholder: 'Ví dụ: Họ và tên' },
+      { key: 'options', label: 'Lựa chọn (nếu danh sách, cách nhau dấu phẩy)', placeholder: 'Nam, Nữ, Khác' }],
+    submitLabel: 'Chèn ô biểu mẫu' }, { type: 'text', label: '', options: '' }, v => {
+    const label = escHtml(v.label.trim() || 'Điền vào đây')
+    let html = ''
+    if (v.type === 'checkbox') html = `<label class="form-field" contenteditable="false"><input type="checkbox"/> ${label}</label>&nbsp;`
+    else if (v.type === 'date') html = `<span class="form-field" contenteditable="false"><input type="date" aria-label="${label}"/></span>&nbsp;`
+    else if (v.type === 'select') {
+      const opts = v.options.split(',').map(o => o.trim()).filter(Boolean)
+      html = `<span class="form-field" contenteditable="false"><select aria-label="${label}">${(opts.length ? opts : ['Chọn…']).map(o => `<option>${escHtml(o)}</option>`).join('')}</select></span>&nbsp;`
+    } else html = `<span class="form-field" contenteditable="false"><input type="text" placeholder="${label}" aria-label="${label}"/></span>&nbsp;`
+    insertHtml(html)
+    applyFormLock()
+    flash('Đã chèn ô biểu mẫu, bấm vào ô để điền.')
+  })
+}
+function applyFormLock() {
+  editor()?.querySelectorAll('.form-field input,.form-field select').forEach(el => {
+    const input = el as HTMLInputElement
+    if (input.type === 'checkbox' || input.tagName === 'SELECT') input.disabled = formLocked.value
+    else input.readOnly = formLocked.value
+  })
+}
+function toggleFormLock() {
+  formLocked.value = !formLocked.value
+  applyFormLock()
+  flash(formLocked.value ? 'Đã khóa điền biểu mẫu.' : 'Đã mở khóa điền biểu mẫu.')
+}
+
+// Chữ ký vẽ tay / ký tên chữ
+let sigDrawing = false, sigLast: { x: number; y: number } | null = null
+function openSignature() {
+  openDialog({ title: 'Chữ ký', kind: 'signature', note: 'Vẽ chữ ký trong khung, hoặc gõ họ tên rồi bấm "Ký bằng chữ".',
+    fields: [{ key: 'name', label: 'Họ tên (ký bằng chữ)', placeholder: 'Nguyễn Văn A' }],
+    submitLabel: 'Chèn chữ ký vẽ tay', extraLabel: 'Ký bằng chữ' }, { name: '' }, (v, extra) => {
+    if (extra) {
+      const name = v.name.trim()
+      if (!name) { flash('Hãy gõ họ tên để ký bằng chữ.'); return }
+      insertBlocksHtml(`<p style="text-align:right;font-family:'Segoe Script','Brush Script MT',cursive;font-size:22pt">${escHtml(name)}</p><p></p>`, { fallback: 'end', caretAt: 'end' })
+      return
+    }
+    const canvas = sigCanvas.value
+    if (!canvas) return
+    insertBlocksHtml(`<p style="text-align:right"><img src="${canvas.toDataURL('image/png')}" style="width:240px" alt="Chữ ký"/></p><p></p>`, { fallback: 'end', caretAt: 'end' })
+    flash('Đã chèn chữ ký.')
+  })
+}
+function sigClear() {
+  const canvas = sigCanvas.value; if (!canvas) return
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'
+}
+function sigPos(ev: PointerEvent) {
+  const rect = sigCanvas.value!.getBoundingClientRect()
+  return { x: (ev.clientX - rect.left) * sigCanvas.value!.width / rect.width, y: (ev.clientY - rect.top) * sigCanvas.value!.height / rect.height }
+}
+function sigDown(ev: PointerEvent) { sigDrawing = true; sigLast = sigPos(ev) }
+function sigMove(ev: PointerEvent) {
+  if (!sigDrawing || !sigLast || !sigCanvas.value) return
+  const ctx = sigCanvas.value.getContext('2d')!, pos = sigPos(ev)
+  ctx.beginPath(); ctx.moveTo(sigLast.x, sigLast.y); ctx.lineTo(pos.x, pos.y); ctx.stroke()
+  sigLast = pos
+}
+function sigUp() { sigDrawing = false; sigLast = null }
+
+// Mã QR + công thức toán cơ bản
+function openQr() {
+  openDialog({ title: 'Chèn mã QR', fields: [{ key: 'text', label: 'Nội dung / địa chỉ', placeholder: 'https://…' }],
+    submitLabel: 'Chèn mã QR' }, { text: '' }, v => {
+    const text = v.text.trim(); if (!text) return
+    const src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(text)
+    insertBlocksHtml(`<p style="text-align:center"><img src="${src}" style="width:150px" alt="Mã QR: ${escHtml(text)}"/></p><p></p>`, { fallback: 'end', caretAt: 'end' })
+    flash('Đã chèn mã QR.')
+  })
+}
+function openMath() {
+  openDialog({ title: 'Công thức toán', kind: 'math', note: 'Bấm ký hiệu để chèn tại con trỏ, hoặc nhập phân số/căn ở dưới.',
+    fields: [
+      { key: 'num', label: 'Tử số', placeholder: 'a' },
+      { key: 'den', label: 'Mẫu số', placeholder: 'b' },
+      { key: 'root', label: 'Căn bậc hai của', placeholder: 'x' }],
+    submitLabel: 'Chèn phân số', extraLabel: 'Chèn căn' }, { num: '', den: '', root: '' }, (v, extra) => {
+    if (extra) {
+      if (!v.root.trim()) { flash('Hãy nhập biểu thức dưới căn.'); return }
+      insertHtml(`√<span class="math-root">${escHtml(v.root.trim())}</span>&nbsp;`)
+    } else {
+      if (!v.num.trim() || !v.den.trim()) { flash('Hãy nhập đủ tử số và mẫu số.'); return }
+      insertHtml(`<span class="math-frac"><span>${escHtml(v.num.trim())}</span><span>${escHtml(v.den.trim())}</span></span>&nbsp;`)
+    }
+  })
+}
+function insertMathSymbol(sym: string) {
+  dialog.value = null; dialogCallback = null
+  restoreRange(); insertHtml(escHtml(sym) + '&nbsp;')
+}
+
+// So sánh hai phiên bản theo từ (LCS tự viết, giới hạn kích thước)
+function openCompare() {
+  openDialog({ title: 'So sánh với bản cũ', note: 'Dán nội dung bản cũ; phần thêm hiện xanh, phần bị xóa hiện đỏ gạch ngang.',
+    fields: [{ key: 'old', label: 'Nội dung bản cũ', type: 'textarea', rows: 9 }],
+    submitLabel: 'So sánh', extraLabel: 'Chèn kết quả vào cuối văn bản' }, { old: '' }, (v, extra) => {
+    const oldWords = v.old.trim().split(/\s+/).filter(Boolean).slice(0, 1200)
+    const newWords = (editor()?.innerText.trim() || '').split(/\s+/).filter(Boolean).slice(0, 1200)
+    if (!oldWords.length || !newWords.length) { flash('Cần có cả bản cũ và nội dung hiện tại.'); return }
+    const html = diffWordsHtml(oldWords, newWords)
+    if (extra) {
+      insertBlocksHtml(`<div class="page-break"></div><p style="text-align:center"><b>SO SÁNH PHIÊN BẢN</b></p><p>${html}</p>`, { fallback: 'end', caretAt: 'start' })
+      flash('Đã chèn kết quả so sánh ở trang cuối.')
+    } else {
+      openDialog({ title: 'Kết quả so sánh', html: `<p class="diff-box">${html}</p>`, fields: [], submitLabel: 'Đóng' }, {}, () => {})
+    }
+  })
+}
+function diffWordsHtml(a: string[], b: string[]): string {
+  const m = a.length, n = b.length
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--)
+    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  let i = 0, j = 0, out = ''
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { out += escHtml(a[i]) + ' '; i++; j++ }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { out += `<del>${escHtml(a[i])}</del> `; i++ }
+    else { out += `<ins>${escHtml(b[j])}</ins> `; j++ }
+  }
+  while (i < m) out += `<del>${escHtml(a[i++])}</del> `
+  while (j < n) out += `<ins>${escHtml(b[j++])}</ins> `
+  return out
+}
+
 onMounted(() => {
   const el = editor()
   if (!el) return
@@ -1825,8 +2594,14 @@ onMounted(() => {
   } catch {
     el.innerHTML = '<p>Bắt đầu soạn thảo…</p>'
   }
+  document.execCommand('defaultParagraphSeparator', false, 'p')
+  document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection()
+    if (sel?.rangeCount && el.contains(sel.anchorNode)) syncSelection()
+  })
+  document.addEventListener('click', () => { ctxMenu.value = null })
   onInput()
-  decorateBoxes(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
+  decorateBoxes(); applyFormLock(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
 })
 </script>
 
@@ -1852,7 +2627,7 @@ onMounted(() => {
 .ribbon-row select{padding:6px;border:1px solid #d7dde8;border-radius:7px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;font-size:13px}
 .ribbon-row.big b{font-size:20px}
-.ribbon-label{text-align:center;font-size:11px;color:#94a3b8;padding:2px 0 4px;text-transform:uppercase;letter-spacing:.05em}
+.ribbon-label{text-align:center;font-size:11px;color:#94a3b8;padding:2px 0 4px;letter-spacing:.03em}
 .b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
 .color-btn{position:relative;padding:6px 10px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
 .color-btn.hl{border-bottom-color:#facc15}
@@ -1867,11 +2642,16 @@ onMounted(() => {
 .page-thumb{border:2px solid #e5e7eb;border-radius:10px;padding:7px;margin-bottom:10px;cursor:pointer;background:#fff}
 .page-thumb.active{border-color:#0037b0}
 .page-num{font-size:12px;font-weight:700;color:#0037b0}
-.page-sheet{aspect-ratio:210/297;border:1px solid #e5e7eb;border-radius:4px;padding:12% 14%;display:flex;flex-direction:column;gap:7%;margin-top:5px}
-.page-sheet i{display:block;height:4px;background:#cbd5e1;border-radius:2px}
-.page-sheet i.short{width:55%}
+.page-sheet{position:relative;overflow:hidden;border:1px solid #e5e7eb;border-radius:4px;margin-top:5px;background:#fff}
+.thumb-inner{position:absolute;top:0;left:0;transform-origin:top left;pointer-events:none;color:#111;box-sizing:border-box}
+.thumb-inner :deep(p){margin:0 0 6pt}
+.thumb-inner :deep(.doc-table){width:100%;border-collapse:collapse}
+.thumb-inner :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt}
+.thumb-inner :deep(.auto-gap),.thumb-inner :deep(.page-break){display:none}
+.thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
+.thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
 .word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
-.ruler{position:relative;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;flex:none}
+.ruler{position:relative;width:100%;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
 .ruler span{position:absolute;top:2px;transform:translateX(-50%)}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
@@ -1884,7 +2664,7 @@ onMounted(() => {
 .sheet :deep(.page-break){height:0;margin:0;page-break-after:always}
 .sheet :deep(.auto-gap){margin:0;padding:0;user-select:none}
 .sheet :deep(img){max-width:100%}
-.word-panel{width:264px;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto}
+.word-panel{width:264px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto;overflow-wrap:break-word;word-break:normal}
 .word-panel h4{margin:18px 0 9px;font-size:13px;color:#0037b0;letter-spacing:.03em}
 .word-panel h4:first-child{margin-top:0}
 .word-panel textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d7dde8;border-radius:9px;font:inherit;resize:vertical}
@@ -1931,6 +2711,40 @@ onMounted(() => {
 .sheet :deep(img.sel-img){outline:2.5px solid #2563eb;outline-offset:2px}
 .sheet :deep(ul),.sheet :deep(ol){margin:0 0 6pt;padding-left:28px}
 .sheet :deep(li){margin:0 0 3pt}
+
+.align-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+.ribbon{position:relative}
+.table-picker{position:absolute;top:64px;left:12px;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px #0f172a33;padding:10px}
+.picker-title{font-size:13px;font-weight:700;color:#0037b0;margin-bottom:7px;text-align:center}
+.picker-row{display:flex;gap:3px;margin-bottom:3px}
+.picker-cell{width:20px;height:20px;border:1px solid #cbd5e1;border-radius:3px;background:#fff;cursor:pointer;padding:0}
+.picker-cell.on{background:#bfdbfe;border-color:#2563eb}
+.ai-preview{flex-basis:100%;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;margin:4px 0 8px}
+.ai-preview p{white-space:pre-wrap;line-height:1.55;margin:8px 0;max-height:180px;overflow:auto}
+.ctx-menu{position:fixed;z-index:10000;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 16px 40px #0f172a33;padding:6px;min-width:210px}
+.ctx-menu button{display:block;width:100%;text-align:left;padding:8px 11px;border:none;background:none;border-radius:7px;cursor:pointer;font-size:14px}
+.ctx-menu button:hover{background:#eef2ff;color:#0037b0}
+.dialog-backdrop{position:fixed;inset:0;z-index:10001;background:#0f172a66;display:flex;align-items:center;justify-content:center;padding:18px}
+.dialog-card{background:#fff;border-radius:16px;box-shadow:0 24px 60px #0005;padding:22px;width:min(620px,100%);max-height:90vh;overflow:auto}
+.dialog-card h3{margin:0 0 10px;font-size:19px;color:#091540}
+.dialog-field{display:block;font-size:14px;color:#334155;margin:12px 0}
+.dialog-field input,.dialog-field textarea,.dialog-field select{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
+.dialog-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.dialog-html{line-height:1.6}
+.diff-box del{color:#dc2626;background:#fee2e2}
+.diff-box ins{color:#16a34a;background:#dcfce7;text-decoration:underline}
+.sig-canvas{width:100%;height:180px;border:1.5px dashed #94a3b8;border-radius:10px;touch-action:none;background:#fff}
+.math-grid{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.math-grid button{min-width:42px;padding:8px;border:1px solid #d7dde8;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:17px}
+.sheet :deep(.form-field input[type=text]),.sheet :deep(.form-field input[type=date]),.sheet :deep(.form-field select){font:inherit;padding:3px 8px;border:1px solid #94a3b8;border-radius:6px;background:#fffbeb;min-width:150px}
+.sheet :deep(.form-field input[type=checkbox]){width:17px;height:17px;vertical-align:-3px}
+.sheet :deep(.math-frac){display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;margin:0 3px;line-height:1.15}
+.sheet :deep(.math-frac>span:first-child){border-bottom:1.5px solid currentColor;padding:0 6px}
+.sheet :deep(.math-root){border-top:1.5px solid currentColor;padding:0 3px}
+.sheet :deep(del){color:#dc2626;background:#fee2e2}
+.sheet :deep(ins){color:#16a34a;background:#dcfce7}
+@media print{.ctx-menu,.dialog-backdrop,.table-picker,.ai-preview{display:none!important}}
+
 @media(max-width:900px){
   .word-pages,.word-panel{display:none}.saved{display:none}.word-title{min-width:130px}
   .ribbon-group{padding:0 8px}
