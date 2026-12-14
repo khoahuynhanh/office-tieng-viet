@@ -36,7 +36,12 @@ const PdfEditor = lazy(() => import('@/components/PdfEditor.vue'))
 const ToolsEditor = lazy(() => import('@/components/ToolsEditor.vue'))
 
 type AppMode = 'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'tools' | 'slideapp' | 'wordapp' | 'sheetapp' | 'pdfapp'
-const appMode = ref<AppMode>(new URLSearchParams(location.search).get('app') === 'slideapp' ? 'slideapp' : 'home')
+const requestedApp = new URLSearchParams(location.search).get('app')
+const appMode = ref<AppMode>(
+  requestedApp && ['slide', 'word', 'sheet', 'pdf', 'tools', 'slideapp', 'wordapp', 'sheetapp', 'pdfapp'].includes(requestedApp)
+    ? (requestedApp as AppMode)
+    : 'home',
+)
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 // Khi máy rảnh sau khi trang chủ hiện, nạp trước các trang con nhỏ
