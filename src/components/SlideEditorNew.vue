@@ -48,7 +48,7 @@
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
@@ -78,11 +78,11 @@
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''">
         <div class="canvas-wrap">
-          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''">
-            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId }"
-              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)">
+          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''" @contextmenu.prevent="openCtx($event, null)">
+            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId, locked: e.locked }"
+              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
               <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" />
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
@@ -97,7 +97,14 @@
                   </div>
                 </div>
               </div>
-              <span v-if="e.id === selId" class="resize" @pointerdown.stop="startResize($event, e)"></span>
+              <template v-if="e.id === selId">
+                <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span>
+                <template v-else>
+                  <span class="rotate-stem"></span>
+                  <span class="rotate-handle" title="Kéo để xoay (giữ Shift: từng 15°)" @pointerdown.stop="startRotate($event, e)">↻</span>
+                  <span v-for="hd in handles" :key="hd" class="node" :class="'node-' + hd" :title="'Kéo để đổi cỡ'" @pointerdown.stop="startResize($event, e, hd)"></span>
+                </template>
+              </template>
             </div>
             <p v-if="!slide.els.length" class="empty">Slide trống — thêm chữ, hình, ảnh, bảng hoặc biểu đồ ở menu trái.</p>
           </div>
@@ -108,7 +115,7 @@
           <span class="status-sep">·</span>
           <span class="status-sel">{{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
           <span class="spacer"></span>
-          <span class="status-hint">Kéo để di chuyển · bấm đúp chữ để sửa</span>
+          <span class="status-hint">Kéo node để đổi cỡ · ↻ xoay · chuột phải mở menu · bấm đúp sửa chữ</span>
           <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
         </div>
       </section>
@@ -129,6 +136,8 @@
           <button class="btn wide" @click="exportImage">Xuất ảnh PNG</button>
           <button class="btn wide" @click="printPdf">In / PDF</button>
           <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
+          <h3>Phím tắt</h3>
+          <p class="hint shortcuts">Ctrl+Z/Y hoàn tác/làm lại · Ctrl+S lưu · Ctrl+D nhân bản · Ctrl+C/X/V chép/cắt/dán · Ctrl+M slide mới · Delete xóa · ←↑→↓ di chuyển (Shift: nhanh) · Ctrl+↑/↓ đổi lớp · Ctrl+L khóa · F5 trình chiếu · Esc bỏ chọn</p>
         </div>
         <div v-show="panelTab==='shape'" class="panel-tab-actions">
           <label>Loại hình<select v-model="shapeKind"><option value="rect">▭ Chữ nhật</option><option value="round">▢ Bo góc</option><option value="circle">● Tròn</option><option value="triangle">▲ Tam giác</option><option value="line">─ Đường kẻ</option><option value="arrow">➜ Mũi tên</option></select></label>
@@ -181,7 +190,9 @@
           <button class="btn wide" @click="addShape">+ Hình khối</button>
         </div>
         <template v-if="selected">
-          <h3>Phần tử đang chọn</h3>
+          <h3>Phần tử đang chọn — {{ typeName(selected.type) }}</h3>
+          <div class="row"><button class="btn" :class="{ on: selected.locked }" @click="toggleLock">{{ selected.locked ? '🔓 Mở khóa phần tử' : '🔒 Khóa phần tử' }}</button></div>
+          <div :class="{ 'locked-panel': selected.locked }">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
@@ -209,22 +220,73 @@
             <label>X<input type="number" v-model.number="selected.x" /></label>
             <label>Y<input type="number" v-model.number="selected.y" /></label>
           </div>
+          <h3>Viền &amp; bóng</h3>
+          <label class="color-row">Màu viền <input type="color" v-model="selected.borderColor" /></label>
+          <label>Độ dày viền {{ selected.borderWidth }}px<input type="range" min="0" max="12" step="0.5" v-model.number="selected.borderWidth" /></label>
+          <label>Kiểu viền<select v-model="selected.borderStyle"><option value="solid">Liền</option><option value="dashed">Đứt nét</option><option value="dotted">Chấm</option><option value="double">Đôi</option></select></label>
+          <div class="row"><button class="btn" :class="{ on: selected.shadow }" @click="selected.shadow = !selected.shadow">{{ selected.shadow ? '✓ Bóng đổ đang bật' : 'Bật bóng đổ' }}</button></div>
+          <h3>Căn hàng trên slide</h3>
+          <div class="align-grid">
+            <button class="btn" title="Căn trái" @click="alignElement('left')">⇤ Trái</button>
+            <button class="btn" title="Căn giữa ngang" @click="alignElement('centerH')">↔ Giữa</button>
+            <button class="btn" title="Căn phải" @click="alignElement('right')">⇥ Phải</button>
+            <button class="btn" title="Căn trên" @click="alignElement('top')">⤒ Trên</button>
+            <button class="btn" title="Căn giữa dọc" @click="alignElement('middle')">↕ Giữa dọc</button>
+            <button class="btn" title="Căn dưới" @click="alignElement('bottom')">⤓ Dưới</button>
+          </div>
+          <h3>Lớp &amp; thao tác</h3>
           <div class="row wrap">
             <button class="btn" @click="duplicateElement">⧉ Nhân bản</button>
+            <button class="btn" @click="copyElement()">Sao chép</button>
             <button class="btn" @click="layer(1)">Đưa lên lớp</button>
             <button class="btn" @click="layer(-1)">Đưa xuống lớp</button>
+            <button class="btn" @click="layerTo(1)">Lên trên cùng</button>
+            <button class="btn" @click="layerTo(-1)">Xuống dưới cùng</button>
             <button class="btn danger" @click="deleteElement">🗑 Xóa phần tử</button>
+          </div>
           </div>
         </template>
         <p v-else class="hint">Bấm vào một phần tử trên slide để đổi màu, cỡ, font, vị trí…</p>
       </aside>
     </main>
 
+    <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
+    <div v-if="ctx" class="ctx-menu" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
+      <template v-if="ctx.elId && selected">
+        <button @click="ctx = null; editElement(selected)">✎ Sửa nội dung</button>
+        <button @click="ctx = null; duplicateElement()">⧉ Nhân bản <small>Ctrl+D</small></button>
+        <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl+C</small></button>
+        <button @click="ctx = null; copyElement(true)">Cắt <small>Ctrl+X</small></button>
+        <hr />
+        <button @click="ctx = null; layer(1)">Đưa lên một lớp</button>
+        <button @click="ctx = null; layer(-1)">Đưa xuống một lớp</button>
+        <button @click="ctx = null; layerTo(1)">Đưa lên trên cùng</button>
+        <button @click="ctx = null; layerTo(-1)">Đưa xuống dưới cùng</button>
+        <hr />
+        <button @click="ctx = null; alignElement('centerH')">Căn giữa ngang</button>
+        <button @click="ctx = null; alignElement('middle')">Căn giữa dọc</button>
+        <button @click="ctx = null; toggleLock()">{{ selected.locked ? '🔓 Mở khóa' : '🔒 Khóa phần tử' }}</button>
+        <hr />
+        <button class="ctx-danger" @click="ctx = null; deleteElement()">🗑 Xóa phần tử <small>Delete</small></button>
+      </template>
+      <template v-else>
+        <button @click="ctx = null; addText(false)">+ Thêm hộp chữ</button>
+        <button @click="ctx = null; addText(true)">+ Thêm tiêu đề</button>
+        <button @click="ctx = null; addShape()">+ Thêm hình khối</button>
+        <button @click="ctx = null; addTable()">+ Thêm bảng</button>
+        <button @click="ctx = null; addChart()">+ Thêm biểu đồ</button>
+        <hr />
+        <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán phần tử <small>Ctrl+V</small></button>
+        <button @click="ctx = null; addSlide()">+ Thêm slide mới <small>Ctrl+M</small></button>
+        <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button>
+      </template>
+    </div>
+
     <div v-if="present" class="present" @click="presentNext">
       <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
         <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's' }">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
           <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el"><div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div><div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap"><span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span><div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div><span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span></div></div></div>
@@ -241,7 +303,7 @@
       <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
           <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el"><div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div><div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap"><span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span><div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div><span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span></div></div></div>
@@ -264,6 +326,7 @@ interface El {
   fontSize: number; fontFamily: string; bold: boolean; italic: boolean
   underline: boolean; align: 'left' | 'center' | 'right'
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
+  borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
 }
 type Transition = 'none' | 'fade' | 'push' | 'wipe' | 'zoom' | 'split'
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
@@ -286,6 +349,7 @@ function mkEl(partial: Partial<El>): El {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
+    borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
     ...partial,
   }
 }
@@ -381,6 +445,10 @@ function setBgImage(ev: Event) {
   ;(ev.target as HTMLInputElement).value = ''
 }
 const canvasRef = ref<HTMLElement | null>(null)
+const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
+type Handle = typeof handles[number]
+const ctx = ref<{ x: number; y: number; elId: string | null } | null>(null)
+const clipboard = ref<El | null>(null)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
 
@@ -395,6 +463,16 @@ function elStyle(e: El) {
     left: (e.x / W * 100) + '%', top: (e.y / H * 100) + '%',
     width: (e.w / W * 100) + '%', height: (e.h / H * 100) + '%',
     opacity: e.opacity, transform: `rotate(${e.rotate}deg)`,
+    border: e.type !== 'shape' && e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
+    filter: e.shadow ? 'drop-shadow(0 1.04cqw 2.08cqw rgba(0,0,0,.35))' : undefined,
+  }
+}
+function shapeStyle(e: El) {
+  return {
+    background: e.fill,
+    borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px',
+    border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
+    boxSizing: 'border-box' as const,
   }
 }
 function miniStyle(e: El) {
@@ -574,6 +652,7 @@ function addChart() {
 }
 function editElement(e: El) {
   selId.value = e.id
+  if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
   if (e.type === 'text' || e.type === 'chart') {
     const t = prompt('Sửa nội dung', e.text)
     if (t !== null) { pushHistory(); e.text = t }
@@ -581,6 +660,7 @@ function editElement(e: El) {
 }
 function deleteElement() {
   if (!selected.value) return
+  if (selected.value.locked) { flash('Phần tử đang khóa, không xóa được. Mở khóa trước đã.'); return }
   pushHistory()
   slide.value.els = slide.value.els.filter(e => e.id !== selId.value)
   selId.value = ''
@@ -589,7 +669,7 @@ function duplicateElement() {
   if (!selected.value) return
   pushHistory()
   const copy: El = JSON.parse(JSON.stringify(selected.value))
-  copy.id = uid(); copy.x += 28; copy.y += 28
+  copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
   slide.value.els.push(copy); selId.value = copy.id
 }
 function layer(dir: number) {
@@ -599,6 +679,59 @@ function layer(dir: number) {
   pushHistory()
   const [e] = slide.value.els.splice(i, 1)
   slide.value.els.splice(j, 0, e)
+}
+function layerTo(dir: number) {
+  const i = slide.value.els.findIndex(e => e.id === selId.value)
+  if (i < 0) return
+  if (dir > 0 && i === slide.value.els.length - 1) return
+  if (dir < 0 && i === 0) return
+  pushHistory()
+  const [e] = slide.value.els.splice(i, 1)
+  if (dir > 0) slide.value.els.push(e); else slide.value.els.unshift(e)
+}
+function toggleLock() {
+  if (!selected.value) return
+  pushHistory()
+  selected.value.locked = !selected.value.locked
+  flash(selected.value.locked ? 'Đã khóa phần tử: không kéo, đổi cỡ, xoay hay xóa được.' : 'Đã mở khóa phần tử.')
+}
+function copyElement(cut = false) {
+  if (!selected.value) return
+  clipboard.value = JSON.parse(JSON.stringify(selected.value))
+  if (cut) {
+    if (selected.value.locked) { flash('Phần tử đang khóa, không cắt được.'); return }
+    pushHistory()
+    slide.value.els = slide.value.els.filter(e => e.id !== selId.value)
+    selId.value = ''
+    flash('Đã cắt phần tử, Ctrl+V để dán.')
+  } else flash('Đã sao chép phần tử, Ctrl+V để dán.')
+}
+function pasteElement() {
+  if (!clipboard.value) return
+  pushHistory()
+  const copy: El = JSON.parse(JSON.stringify(clipboard.value))
+  copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
+  slide.value.els.push(copy); selId.value = copy.id
+}
+function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom') {
+  const e = selected.value
+  if (!e) return
+  if (e.locked) { flash('Phần tử đang khóa, không căn hàng được.'); return }
+  pushHistory()
+  if (mode === 'left') e.x = 0
+  else if (mode === 'centerH') e.x = Math.round((W - e.w) / 2)
+  else if (mode === 'right') e.x = W - e.w
+  else if (mode === 'top') e.y = 0
+  else if (mode === 'middle') e.y = Math.round((H - e.h) / 2)
+  else e.y = H - e.h
+}
+function openCtx(ev: MouseEvent, e: El | null) {
+  if (e) selId.value = e.id
+  ctx.value = {
+    x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 236)),
+    y: Math.max(4, Math.min(ev.clientY, window.innerHeight - 440)),
+    elId: e ? e.id : null,
+  }
 }
 function setTableText(text: string) {
   if (!selected.value) return
@@ -627,6 +760,8 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
 }
 function startDrag(ev: PointerEvent, e: El) {
   selId.value = e.id
+  ctx.value = null
+  if (e.locked || ev.button === 2) return
   const ox = e.x, oy = e.y
   let moved = false
   pointerTrack(ev, (dx, dy) => {
@@ -635,13 +770,52 @@ function startDrag(ev: PointerEvent, e: El) {
     e.y = Math.round(Math.max(0, Math.min(H - 24, oy + dy)))
   })
 }
-function startResize(ev: PointerEvent, e: El) {
-  const ow = e.w, oh = e.h
-  pushHistory()
+function startResize(ev: PointerEvent, e: El, hd: Handle = 'se') {
+  if (e.locked) return
+  selId.value = e.id
+  const ow = e.w, oh = e.h, ocx = e.x + e.w / 2, ocy = e.y + e.h / 2
+  const rad = (e.rotate || 0) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
+  let moved = false
   pointerTrack(ev, (dx, dy) => {
-    e.w = Math.round(Math.max(40, Math.min(W, ow + dx)))
-    e.h = Math.round(Math.max(24, Math.min(H, oh + dy)))
+    if (!moved && Math.abs(dx) + Math.abs(dy) > 2) { pushHistory(); moved = true }
+    // Đổi delta chuột sang hệ tọa độ riêng của phần tử (đã xoay)
+    const lx = dx * cos + dy * sin, ly = -dx * sin + dy * cos
+    let nw = ow, nh = oh
+    if (hd.includes('e')) nw = ow + lx
+    if (hd.includes('w')) nw = ow - lx
+    if (hd === 'n' || hd === 'ne' || hd === 'nw') nh = oh - ly
+    if (hd === 's' || hd === 'se' || hd === 'sw') nh = oh + ly
+    nw = Math.max(30, Math.min(W, nw)); nh = Math.max(20, Math.min(H, nh))
+    if (ev.shiftKey && hd.length === 2) { // Shift + kéo góc: giữ tỉ lệ
+      const ratio = ow / oh
+      if (Math.abs(nw - ow) > Math.abs(nh - oh) * ratio) nh = nw / ratio; else nw = nh * ratio
+    }
+    const dw = nw - ow, dh = nh - oh
+    // Tâm dịch chuyển để cạnh đối diện đứng yên (trong hệ riêng rồi quay về màn hình)
+    const shiftX = hd.includes('e') ? dw / 2 : hd.includes('w') ? -dw / 2 : 0
+    const shiftY = (hd === 's' || hd === 'se' || hd === 'sw') ? dh / 2 : (hd === 'n' || hd === 'ne' || hd === 'nw') ? -dh / 2 : 0
+    const ncx = ocx + shiftX * cos - shiftY * sin
+    const ncy = ocy + shiftX * sin + shiftY * cos
+    e.w = Math.round(nw); e.h = Math.round(nh)
+    e.x = Math.round(ncx - nw / 2); e.y = Math.round(ncy - nh / 2)
   })
+}
+function startRotate(ev: PointerEvent, e: El) {
+  if (e.locked) return
+  selId.value = e.id
+  const rect = canvasRef.value?.getBoundingClientRect()
+  if (!rect) return
+  const cx = rect.left + (e.x + e.w / 2) / W * rect.width
+  const cy = rect.top + (e.y + e.h / 2) / H * rect.height
+  let moved = false
+  const move = (m: PointerEvent) => {
+    if (!moved) { pushHistory(); moved = true }
+    let deg = Math.atan2(m.clientY - cy, m.clientX - cx) * 180 / Math.PI + 90
+    if (m.shiftKey) deg = Math.round(deg / 15) * 15
+    e.rotate = Math.round(((deg + 540) % 360) - 180)
+  }
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+  addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
 // --- AI miễn phí ---
@@ -1126,14 +1300,33 @@ function onKey(e: KeyboardEvent) {
     return
   }
   if (typing) return
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo() }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(true) }
+  const mod = e.ctrlKey || e.metaKey
+  const k = e.key.toLowerCase()
+  if (e.key === 'Escape') { ctx.value = null; selId.value = '' }
+  else if (e.key === 'F5') { e.preventDefault(); startPresent() }
+  else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
+  else if (mod && k === 'z') { e.preventDefault(); undo() }
+  else if (mod && k === 'y') { e.preventDefault(); redo() }
+  else if (mod && k === 's') { e.preventDefault(); save(true) }
+  else if (mod && k === 'd') { e.preventDefault(); duplicateElement() }
+  else if (mod && k === 'c' && selected.value) { e.preventDefault(); copyElement() }
+  else if (mod && k === 'x' && selected.value) { e.preventDefault(); copyElement(true) }
+  else if (mod && k === 'v') { e.preventDefault(); pasteElement() }
+  else if (mod && k === 'm') { e.preventDefault(); addSlide() }
+  else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
+  else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
+  else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selId.value) deleteElement()
-  else if (e.key === 'ArrowDown' && selected.value) selected.value.y += 4
-  else if (e.key === 'ArrowUp' && selected.value) selected.value.y -= 4
-  else if (e.key === 'ArrowLeft' && selected.value) selected.value.x -= 4
-  else if (e.key === 'ArrowRight' && selected.value) selected.value.x += 4
+  else if (e.key === 'PageDown') { e.preventDefault(); selectSlide(Math.min(slides.value.length - 1, cur.value + 1)) }
+  else if (e.key === 'PageUp') { e.preventDefault(); selectSlide(Math.max(0, cur.value - 1)) }
+  else if (e.key.startsWith('Arrow') && selected.value && !selected.value.locked) {
+    e.preventDefault()
+    const step = e.shiftKey ? 10 : 1
+    if (e.key === 'ArrowDown') selected.value.y += step
+    else if (e.key === 'ArrowUp') selected.value.y -= step
+    else if (e.key === 'ArrowLeft') selected.value.x -= step
+    else if (e.key === 'ArrowRight') selected.value.x += step
+  }
 }
 onMounted(() => addEventListener('keydown', onKey))
 onBeforeUnmount(() => removeEventListener('keydown', onKey))
@@ -1367,4 +1560,32 @@ main{flex:1;display:flex;min-height:0;min-width:0}
   .canvas{width:min(1120px,100%,max(280px,calc((100dvh - 300px)*1.7778)))}
 }
 @media print{.toolrail{display:none!important}}
+
+/* --- Khung node 8 điểm + xoay + menu chuột phải kiểu PPTist --- */
+.stage .canvas{overflow:visible}
+.el{box-sizing:border-box}
+.el.selected.locked{outline:1.5px dashed #f59e0b}
+.node{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #4182e0;border-radius:2px;transform:translate(-50%,-50%);z-index:5;touch-action:none;box-sizing:border-box}
+.node-nw{left:0;top:0;cursor:nwse-resize}.node-n{left:50%;top:0;cursor:ns-resize}
+.node-ne{left:100%;top:0;cursor:nesw-resize}.node-e{left:100%;top:50%;cursor:ew-resize}
+.node-se{left:100%;top:100%;cursor:nwse-resize}.node-s{left:50%;top:100%;cursor:ns-resize}
+.node-sw{left:0;top:100%;cursor:nesw-resize}.node-w{left:0;top:50%;cursor:ew-resize}
+.node:hover{background:#4182e0}
+.rotate-stem{position:absolute;left:50%;top:-26px;width:1.5px;height:26px;background:#4182e0;transform:translateX(-50%);z-index:4;pointer-events:none}
+.rotate-handle{position:absolute;left:50%;top:-38px;width:20px;height:20px;border-radius:50%;background:#fff;border:1.5px solid #4182e0;color:#4182e0;font-size:14px;line-height:18px;text-align:center;transform:translate(-50%,-50%);cursor:grab;z-index:5;touch-action:none;user-select:none}
+.rotate-handle:active{cursor:grabbing;background:#eaf2fd}
+.lock-badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-size:15px;z-index:5;pointer-events:none}
+.ctx-backdrop{position:fixed;inset:0;z-index:9990}
+.ctx-menu{position:fixed;z-index:9991;width:228px;max-height:calc(100dvh - 8px);overflow-y:auto;background:#fff;border:1px solid #d9d9d9;border-radius:6px;box-shadow:0 10px 32px #0003;padding:5px 0;font-size:13.5px;color:#333}
+.ctx-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;padding:8px 14px;cursor:pointer;font:inherit}
+.ctx-menu button:hover:not(:disabled){background:#eaf2fd;color:#4182e0}
+.ctx-menu button:disabled{opacity:.4;cursor:default}
+.ctx-menu button small{color:#999;font-size:11.5px}
+.ctx-menu hr{border:none;border-top:1px solid #eee;margin:5px 0}
+.ctx-menu .ctx-danger:hover{background:#fef2f2;color:#dc2626}
+.align-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.align-grid .btn{justify-content:center;padding:7px 2px}
+.locked-panel{opacity:.5;pointer-events:none}
+.shortcuts{line-height:1.7}
+@media print{.node,.rotate-handle,.rotate-stem,.lock-badge,.ctx-menu,.ctx-backdrop{display:none!important}}
 </style>
