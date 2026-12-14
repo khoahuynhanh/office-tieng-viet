@@ -1,0 +1,14 @@
+Office Tiếng Việt
+Copyright (c) 2026 Huỳnh Anh Khoa. All rights reserved.
+
+Toàn bộ mã nguồn ứng dụng Office Tiếng Việt trong kho này (giao diện trang
+chủ, các trang giới thiệu, trình soạn Slide, Văn bản, Bảng tính, PDF và
+Công cụ) là tài sản của Huỳnh Anh Khoa. Mọi quyền được bảo lưu. Không sao
+chép, sửa đổi, phân phối lại hay dùng cho mục đích thương mại khi chưa có
+sự cho phép bằng văn bản của Huỳnh Anh Khoa.
+
+Thư viện bên thứ ba được dùng kèm vẫn thuộc bản quyền của tác giả của
+chúng và tuân theo giấy phép riêng của từng thư viện, gồm: Vue (MIT),
+JSZip (MIT), PptxGenJS (MIT), pdf-lib (MIT, tải qua CDN), PDF.js
+(Apache-2.0, tải qua CDN), Material Symbols (Apache-2.0). Việc dùng các
+thư viện này không chuyển quyền sở hữu đối với mã nguồn Office Tiếng Việt.
