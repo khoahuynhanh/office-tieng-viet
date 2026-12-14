@@ -28,7 +28,7 @@
       <button class="tb-btn" @click="dialog='find'" title="Tìm & thay"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
       </div>
       <div class="tb-center">
-      <span class="tb-split"><button class="tb-btn" :class="{on:drawKind==='text'}" title="Kéo để vẽ hộp chữ" @click.stop="startTextDraw"><span class="tb-letter">T</span></button><button class="tb-btn tb-caret-btn" :class="{on:openMenu==='text'}" title="Thanh Chèn chữ" @click.stop="toggleMenu('text')"><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button></span>
+      <button class="tb-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tb-letter">T</span><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" :class="{on:['shapebar','shape'].includes(openMenu)||!!drawKind}" title="Thêm hình" @click.stop="toggleMenu('shapebar')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" @click="cropSelected" title="Cắt ảnh / khung"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
@@ -44,7 +44,7 @@
       <div class="tb-actions">
         <button class="tb-action" :class="{on:openMenu==='transition'}" @click.stop="toggleMenu('transition')" title="Hiệu ứng chuyển slide"><svg class="tb-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="13" height="14" rx="1"/><path d="M18 5h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-3"/></svg>Chuyển slide</button>
         <button class="tb-action" :class="{on:openMenu==='effect'}" @click.stop="toggleMenu('effect')" title="Hiệu ứng phần tử"><svg class="tb-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Hiệu ứng</button>
-        <span class="tb-zoom"><button @click="zoom=Math.max(40,zoom-10)" title="Thu nhỏ (Ctrl+−)">−</button><button class="zoom-val" @click.stop="toggleMenu('zoom')" title="Chọn tỉ lệ zoom">{{ zoom }}%</button><button @click="zoom=Math.min(200,zoom+10)" title="Phóng to (Ctrl+=)">+</button></span>
+        <span class="tb-zoom"><button @click="zoom=Math.max(40,zoom-10)" title="Thu nhỏ">−</button><button class="zoom-val" @click="zoom=84" title="Đặt lại 84%">{{ zoom }}%</button><button @click="zoom=Math.min(150,zoom+10)" title="Phóng to">+</button></span>
         <button class="tb-btn" @click="toggleFullscreen" title="Toàn màn hình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
       </div>
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
@@ -54,15 +54,14 @@
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
       <span class="tr-label">Chèn hình</span><span class="tr-sep"></span>
       <button class="sub-btn" @click="openMenu='shape'"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg>Hình có sẵn</button>
-      <button class="sub-btn" @click="startPathDraw"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg>Vẽ đường</button>
+      <button class="sub-btn" @click="openMenu='line'"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg>Vẽ đường</button>
       <button class="sub-btn" @click="startFreeDraw"><svg viewBox="0 0 24 24"><path d="m12 20 7-7 3 3-7 7-4 1z"/><path d="m18 13-3-3"/></svg>Vẽ tự do</button>
       <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='mergebar'" class="sub-ribbon" @click.stop>
       <span class="tr-label">Hợp nhất hình dạng</span><span class="tr-sep"></span>
-      <button class="sub-btn" :disabled="!canMerge" @click="openMenu='';mergeShapes()"><svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Hợp nhất</button>
-      <button class="sub-btn" :disabled="!canSplit" @click="openMenu='';unmergeShapes()"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>Chia nhỏ</button>
-      <button class="sub-btn" :disabled="!selected || (selected.type !== 'shape' && selected.type !== 'path') || allSel" @click="openMenu='';startSplitRegion()"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/></svg>Vẽ vùng chọn</button>
+      <button class="sub-btn" @click="openMenu='';mergeShapes()"><svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Hợp nhất</button>
+      <button class="sub-btn" :disabled="!(selected?.shape==='merged'&&selected?.parts?.length)" @click="openMenu='';unmergeShapes()"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>Chia nhỏ</button>
       <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='shape'" class="tool-menu shape-menu sub-menu-left" @click.stop>
@@ -75,32 +74,30 @@
     </div>
     <div v-else-if="openMenu==='text'" class="text-ribbon" @click.stop>
       <span class="tr-label">Chèn chữ</span>
-      <button class="tr-btn" :class="{on:fmtView.dir==='vertical'}" title="Hướng chữ dọc/ngang" @click="toggleTextDir"><svg viewBox="0 0 24 24"><path d="M5 4h14M12 4v13M8 13l4 4 4-4"/></svg></button>
-      <button class="tr-btn" :class="{on:fmtView.list==='bullet'}" title="Danh sách dấu đầu dòng" @click="toggleTextList('bullet')"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
-      <button class="tr-btn" :class="{on:fmtView.list==='number'}" title="Danh sách đánh số" @click="toggleTextList('number')"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 6h2M3 11h2l-2 3h2M3 17h2l-2 3h2"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtTarget?.dir==='vertical'}" title="Hướng chữ dọc/ngang" @click="toggleTextDir"><svg viewBox="0 0 24 24"><path d="M5 4h14M12 4v13M8 13l4 4 4-4"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtTarget?.list==='bullet'}" title="Danh sách dấu đầu dòng" @click="toggleTextList('bullet')"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtTarget?.list==='number'}" title="Danh sách đánh số" @click="toggleTextList('number')"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 6h2M3 11h2l-2 3h2M3 17h2l-2 3h2"/></svg></button>
       <span class="tr-sep"></span>
-      <input class="tr-font" list="font-list" :value="fmtView.fontFamily" @change="setTextFont(($event.target as HTMLInputElement).value)" title="Font chữ (gõ để tìm)" />
-      <datalist id="font-list"><option v-for="f in fonts" :key="f" :value="f" /></datalist>
-      <input class="tr-size" list="size-list" :value="fmtView.fontSize" @change="commitSizeText($event)" @keydown.enter.prevent="commitSizeText($event);($event.target as HTMLInputElement).blur()" title="Cỡ chữ 1–1000px (gõ số rồi Enter)" />
-      <datalist id="size-list"><option v-for="n in [12,14,16,18,20,24,28,32,36,40,48,60,72,96,120]" :key="n" :value="n" /></datalist>
+      <select class="tr-font" :value="fmtTarget?.fontFamily||'Segoe UI'" @change="setTextFont(($event.target as HTMLSelectElement).value)" title="Font chữ">
+        <option value="Segoe UI">Font mặc định</option><option>Arial</option><option>Times New Roman</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Calibri</option>
+      </select>
+      <select class="tr-size" :value="fmtTarget?.fontSize||16" @change="setTextSize(Number(($event.target as HTMLSelectElement).value))" title="Cỡ chữ">
+        <option v-for="n in [12,14,16,18,20,24,28,32,36,40,48,60,72]" :key="n" :value="n">{{ n }}px</option>
+      </select>
       <span class="tr-sep"></span>
-      <button class="tr-btn tr-b" :class="{on:fmtView.bold}" title="Đậm" @click="toggleTextFmt('bold')">B</button>
-      <button class="tr-btn tr-i" :class="{on:fmtView.italic}" title="Nghiêng" @click="toggleTextFmt('italic')">I</button>
-      <button class="tr-btn tr-u" :class="{on:fmtView.underline}" title="Gạch chân" @click="toggleTextFmt('underline')">U</button>
-      <button class="tr-btn tr-s" :class="{on:fmtView.strike}" title="Gạch ngang" @click="toggleTextFmt('strike')">S</button>
+      <button class="tr-btn tr-b" :class="{on:fmtTarget?.bold}" title="Đậm" @click="toggleTextFmt('bold')">B</button>
+      <button class="tr-btn tr-i" :class="{on:fmtTarget?.italic}" title="Nghiêng" @click="toggleTextFmt('italic')">I</button>
+      <button class="tr-btn tr-u" :class="{on:fmtTarget?.underline}" title="Gạch chân" @click="toggleTextFmt('underline')">U</button>
+      <button class="tr-btn tr-s" :class="{on:fmtTarget?.strike}" title="Gạch ngang" @click="toggleTextFmt('strike')">S</button>
       <span class="tr-sep"></span>
       <button class="tr-btn tr-case" title="CHỮ HOA" @click="setTextCase(true)">AA</button>
       <button class="tr-btn tr-case small" title="chữ thường" @click="setTextCase(false)">aa</button>
       <span class="tr-sep"></span>
-      <label class="tr-color" title="Màu chữ"><span class="tr-a">A</span><input type="color" :value="fmtView.color" @input="setTextColor(($event.target as HTMLInputElement).value)" /></label>
-      <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtView.highlight||'#fff59d'" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
+      <label class="tr-color" title="Màu chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.color||'#1a1b23'" @input="setTextColor(($event.target as HTMLInputElement).value)" /></label>
+      <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.highlight||'#fff59d'" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
       <span class="tr-sep"></span>
-      <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:(fmtView.align||'left')===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
+      <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:(fmtTarget?.align||'left')===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
       <span class="tr-sep"></span>
-      <select class="tr-preset" title="Chèn chữ mẫu" @change="addTextPreset(($event.target as HTMLSelectElement).value);($event.target as HTMLSelectElement).value=''">
-        <option value="">Chữ mẫu…</option><option value="title">Tiêu đề</option><option value="subtitle">Tiêu đề phụ</option><option value="body">Nội dung</option><option value="bullet">Ý chính</option><option value="caption">Chú thích</option><option value="quote">Trích dẫn</option>
-      </select>
-      <button class="tr-insert" @click="dialog='dummy'">Text dummy</button>
       <button class="tr-insert" @click="insertFormattedText">+ Chèn hộp chữ</button>
       <button class="tr-btn tr-close" title="Đóng thanh Chèn chữ" @click="openMenu=''">×</button>
     </div>
@@ -108,22 +105,16 @@
       <div class="menu-head">Ảnh</div>
       <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
       <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
-      <button @click="openMenu='';dialog='imageSearch'">Tìm ảnh online…</button>
-      <button @click="openMenu='';dialog='icons'">Thư viện icon…</button>
-      <button @click="openMenu='';dialog='aiImage'">Tạo ảnh AI…</button>
       <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
     </div>
     <div v-else-if="openMenu==='line'" class="tool-menu list-menu sub-menu-left" @click.stop>
       <div class="menu-head">Đường kẻ</div>
-      <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview-svg" v-html="linePreviewSvg(l)"></span>{{ l.label }}</button>
+      <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
     </div>
     <div v-else-if="openMenu==='table'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Bảng {{ tableHover.r }} × {{ tableHover.c }}</div>
       <div class="table-grid"><button v-for="i in 100" :key="i" :class="{on:Math.ceil(i/10)<=tableHover.r && ((i-1)%10)+1<=tableHover.c}" @mouseenter="tableHover={r:Math.ceil(i/10),c:((i-1)%10)+1}" @click="addTableSize(tableHover.r,tableHover.c)"></button></div>
       <button v-for="t in tableSizes" :key="t.label" @click="addTableSize(t.r,t.c)"><span class="ms">table_chart</span> {{ t.label }}</button>
-      <hr>
-      <div class="menu-custom-row"><label>Hàng <input type="number" min="1" max="20" v-model.number="tableCustom.r" /></label><label>Cột <input type="number" min="1" max="20" v-model.number="tableCustom.c" /></label></div>
-      <div class="menu-custom-row"><button @click="openMenu=''">Hủy</button><button class="btn primary" @click="addTableSize(tableCustom.r, tableCustom.c)">Tạo bảng</button></div>
     </div>
     <div v-else-if="openMenu==='chart'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Biểu đồ</div>
@@ -131,28 +122,14 @@
     </div>
     <div v-else-if="openMenu==='formula'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Công thức</div>
-      <button @click="openMenu='';addLatex()">LaTeX… nhập công thức</button><button v-for="f in formulaItems" :key="f" @click="addFormula(f)"><span v-html="renderLatex(f, false)"></span></button>
+      <button @click="openMenu='';addLatex()">LaTeX… nhập công thức</button><button v-for="f in formulaItems" :key="f" @click="addFormula(f)"><i>{{ f }}</i></button>
     </div>
     <div v-else-if="openMenu==='symbol'" class="tool-menu symbol-menu" @click.stop>
       <div class="menu-head">Ký tự đặc biệt</div>
-      <div class="symbol-tabs"><button v-for="g in symbolGroups" :key="g.k" :class="{on:symbolTab===g.k}" @click="symbolTab=g.k">{{ g.label }}</button></div>
-      <div class="symbol-grid"><button v-for="ch in (symbolGroups.find(g=>g.k===symbolTab)?.chars || [])" :key="ch" :title="ch" @mousedown.prevent @click="addSymbol(ch)">{{ ch }}</button></div>
+      <div class="symbol-grid"><button v-for="ch in symbolItems" :key="ch" :title="ch" @click="addSymbol(ch)">{{ ch }}</button></div>
     </div>
 
 
-    <div v-else-if="drawKind==='path'" class="sub-ribbon" @click.stop>
-      <span class="tr-label">Vẽ đường: {{ pathDraft.length }} điểm</span><span class="tr-sep"></span>
-      <span class="hint-inline">Bấm từng điểm trên slide, bấm đúp hoặc Enter để xong</span>
-      <label class="check-inline"><input type="checkbox" v-model="pathClosed" /> Khép kín (tô màu)</label>
-      <button class="sub-btn" :disabled="pathDraft.length < 2" @click="finishPathDraw">✓ Xong</button>
-      <button class="tr-btn tr-close" title="Hủy" @click="drawKind='';pathDraft=[]">×</button>
-    </div>
-    <div v-else-if="cropMode" class="sub-ribbon" @click.stop>
-      <span class="tr-label">Đang cắt ảnh</span><span class="tr-sep"></span>
-      <span class="hint-inline">Kéo một khung trên ảnh để giữ lại phần trong khung</span>
-      <button class="sub-btn" @click="resetCrop">Đặt lại (0%)</button>
-      <button class="sub-btn" @click="cropMode=false">✓ Xong</button>
-    </div>
     <div v-if="openMenu==='addslide'" class="tool-menu list-menu addslide-menu" @click.stop>
       <div class="menu-head">Thêm slide</div>
       <button @click="openMenu='';addSlide()">+ Slide mới</button>
@@ -170,17 +147,7 @@
     <div v-else-if="openMenu==='effect'" class="tool-menu list-menu effect-menu" @click.stop>
       <div class="menu-head">Hiệu ứng phần tử</div>
       <p v-if="!selected" class="menu-hint">Chọn một phần tử trên slide trước, rồi chọn hiệu ứng.</p>
-      <button :disabled="!selected" :class="{sel:selected?.anim==='none'}" @click="setAnim('none');openMenu=''"><span class="menu-check">{{ selected?.anim==='none' ? '✓' : '' }}</span>Không hiệu ứng</button>
-      <template v-for="g in animGroups" :key="g.key">
-        <div class="menu-head">{{ g.label }}</div>
-        <button v-for="a in g.items" :key="a.value" :disabled="!selected" :class="{sel:selected?.anim===a.value}" @mouseenter="previewAnim=a.value" @mouseleave="previewAnim=''" @click="setAnim(a.value);previewAnim='';openMenu=''"><span class="menu-check">{{ selected?.anim===a.value ? '✓' : '' }}</span>{{ a.label }}</button>
-      </template>
-      <hr><button :disabled="!selected" @click="previewAnimOnce()">▶ Chạy thử hiệu ứng</button>
-    </div>
-    <div v-else-if="openMenu==='zoom'" class="tool-menu list-menu zoom-menu" @click.stop>
-      <div class="menu-head">Tỉ lệ zoom</div>
-      <button v-for="z in [200,150,125,100,75,50]" :key="z" :class="{sel:zoom===z}" @click="zoom=z;openMenu=''"><span class="menu-check">{{ zoom===z ? '✓' : '' }}</span>{{ z }}%</button>
-      <hr><button @click="fitZoom();openMenu=''">Vừa màn hình (Ctrl+0)</button>
+      <button v-for="a in animations" :key="a.value" :disabled="!selected" :class="{sel:selected?.anim===a.value}" @click="setAnim(a.value);openMenu=''"><span class="menu-check">{{ selected?.anim===a.value ? '✓' : '' }}</span>{{ a.label }}</button>
     </div>
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
@@ -242,13 +209,8 @@
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" v-html="shapeSvg(e)"></div>
-                <div v-else-if="e.type === 'line'" class="shape-el" v-html="lineSvg(e)"></div>
-                <div v-else-if="e.type === 'path'" class="shape-el" v-html="pathSvg(e)"></div>
-                <div v-else-if="e.type === 'formula'" class="formula-el" :style="{fontSize:fs(e.fontSize),color:e.color}" v-html="e.formulaHtml"></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
-                <video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src"></video>
-                <span v-else-if="e.type==='media'" class="audio-badge mini">🔊</span>
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
                 </table>
@@ -273,21 +235,14 @@
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
           <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
             <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId || allSel, locked: e.locked }"
-              :style="elStylePreview(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
+              :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
-              <div v-else-if="e.type === 'shape'" class="shape-el" v-html="shapeSvg(e)"></div>
-              <div v-else-if="e.type === 'line'" class="shape-el" v-html="lineSvg(e)"></div>
-              <div v-else-if="e.type === 'path'" class="shape-el" v-html="pathSvg(e)"></div>
-              <div v-else-if="e.type === 'formula'" class="formula-el" :style="{fontSize:fs(e.fontSize),color:e.color}" v-html="e.formulaHtml"></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" />
-              <video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls :autoplay="e.autoplay" :loop="e.loop" :muted="e.autoplay"></video>
-              <button v-else-if="e.type==='media'" class="audio-badge" :class="{playing:playingAudioId===e.id}" title="Phát / dừng âm thanh" @click.stop="toggleAudio(e)">{{ playingAudioId===e.id ? '⏸' : '🔊' }}</button>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
               <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
-              <div v-if="cropMode && cropRect && e.type === 'image' && e.id === selId" class="crop-overlay" :style="cropOverlayStyle"></div>
-              <template v-if="e.type === 'path' && pathEditId === e.id"><span v-for="(pt,i) in e.points" :key="i" class="path-vertex" :style="{left:(pt.x*100)+'%',top:(pt.y*100)+'%'}" @pointerdown.stop="startVertexDrag($event,e,i)"></span></template>
               <input v-if="e.type === 'chart' && editingId === e.id" class="chart-title-editor" :data-el-id="e.id" :value="e.text" :style="{ color: e.color, fontFamily: e.fontFamily }" aria-label="Tiêu đề biểu đồ" @pointerdown.stop @dblclick.stop @keydown="onChartTitleKeydown($event, e)" @blur="commitChartTitle(e, $event)" />
               <template v-if="e.id === selId">
                 <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span>
@@ -358,7 +313,7 @@
         <h3 class="sec">Chuyển slide &amp; hiệu ứng</h3>
         <label>Hiệu ứng chuyển slide<select v-model="slide.transition"><option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option></select></label>
         <button class="btn wide" @click="applyTransitionAll">Áp hiệu ứng cho toàn bài</button>
-        <label>Hiệu ứng phần tử<select :disabled="!selected" :value="selected?.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option value="none">Không hiệu ứng</option><optgroup v-for="g in animGroups" :key="g.key" :label="g.label"><option v-for="a in g.items" :key="a.value" :value="a.value">{{ a.label }}</option></optgroup></select></label>
+        <label>Hiệu ứng phần tử<select :disabled="!selected" :value="selected?.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
         <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
         <div v-if="issues.length" class="issues"><b>{{ issues.length }} điểm cần xem:</b><ul><li v-for="(it,i) in issues" :key="i" @click="cur=it.slide">{{ it.text }}</li></ul></div>
         <p v-else-if="checked" class="hint">Không phát hiện lỗi rõ ràng.</p>
@@ -372,27 +327,6 @@
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <label v-if="selected.type === 'chart'">Loại biểu đồ<select :value="chartKind(selected)" @change="setChartKind(($event.target as HTMLSelectElement).value)"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
-          <button v-if="selected.type === 'chart'" class="btn wide" @click="openChartData">Sửa dữ liệu biểu đồ…</button>
-          <template v-if="selected.type === 'line'">
-            <h3>Đường kẻ</h3>
-            <label>Loại đường<select v-model="selected.lineKind"><option value="straight">Thẳng</option><option value="elbow">Gấp khúc</option><option value="curved">Cong</option><option value="cubic">Cong bậc 3</option></select></label>
-            <label>Kiểu nét<select v-model="selected.dash"><option value="solid">Liền</option><option value="dashed">Đứt nét</option><option value="dotted">Chấm</option></select></label>
-            <label>Điểm đầu<select v-model="selected.startMark"><option value="none">Không</option><option value="arrow">Mũi tên</option><option value="dot">Chấm tròn</option></select></label>
-            <label>Điểm cuối<select v-model="selected.endMark"><option value="none">Không</option><option value="arrow">Mũi tên</option><option value="dot">Chấm tròn</option></select></label>
-            <label>Độ dày {{ selected.borderWidth || 2 }}px<input type="range" min="1" max="12" v-model.number="selected.borderWidth" /></label>
-            <label class="color-row">Màu đường <input type="color" v-model="selected.fill" /></label>
-          </template>
-          <template v-if="selected.type === 'path'">
-            <label class="check-row"><input type="checkbox" v-model="selected.closed" /> Khép kín (tô màu)</label>
-            <div class="row"><button class="btn" @click="pathEditId = pathEditId === selected.id ? '' : selected.id">{{ pathEditId === selected.id ? 'Xong sửa điểm' : 'Sửa điểm neo' }}</button><button class="btn" @click="smoothElement()">Làm mượt</button></div>
-          </template>
-          <template v-if="selected.type === 'formula'">
-            <button class="btn wide" @click="addLatex(selected)">Sửa công thức LaTeX…</button>
-          </template>
-          <template v-if="selected.type === 'media'">
-            <label class="check-row"><input type="checkbox" v-model="selected.autoplay" /> Tự phát khi trình chiếu</label>
-            <label class="check-row"><input type="checkbox" v-model="selected.loop" /> Lặp lại</label>
-          </template>
           <template v-if="selected.type === 'image'">
             <h3>Cắt ảnh (%)</h3>
             <label>Cắt trên {{ Math.round(selected.cropTop || 0) }}%<input type="range" min="0" max="90" :value="selected.cropTop || 0" @input="setCrop('cropTop', $event)" /></label>
@@ -401,11 +335,7 @@
             <label>Cắt phải {{ Math.round(selected.cropRight || 0) }}%<input type="range" min="0" max="90" :value="selected.cropRight || 0" @input="setCrop('cropRight', $event)" /></label>
             <button class="btn wide" @click="resetCrop">Đặt lại cắt ảnh (0%)</button>
           </template>
-          <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option value="none">Không hiệu ứng</option><optgroup v-for="g in animGroups" :key="g.key" :label="g.label"><option v-for="a in g.items" :key="a.value" :value="a.value">{{ a.label }}</option></optgroup></select></label>
-          <label>Thời lượng {{ selected.animDur || 0.7 }} giây<input type="range" min="0.3" max="2" step="0.1" :value="selected.animDur || 0.7" @input="setAnimDur(Number(($event.target as HTMLInputElement).value))" /></label>
-          <label>Kích hoạt<select :value="selected.animTrigger || 'auto'" @change="setAnimTrigger(($event.target as HTMLSelectElement).value as 'auto' | 'click')"><option value="auto">Tự chạy khi chiếu</option><option value="click">Khi nhấp vào</option></select></label>
-          <div v-if="(selected.animSeq || []).length" class="anim-seq"><span v-for="(a, i) in selected.animSeq" :key="i" class="anim-chip">{{ (animations.find(x => x.value === a)?.label || a) }} <button @click="removeAnimSeq(i)" title="Bỏ">×</button></span></div>
-          <div class="row"><select class="anim-add" @change="addAnimSeq(($event.target as HTMLSelectElement).value);($event.target as HTMLSelectElement).value=''"><option value="">+ Thêm hiệu ứng tiếp theo…</option><option v-for="a in animations.filter(x => x.value !== 'none')" :key="a.value" :value="a.value">{{ a.label }}</option></select><button class="btn" @click="previewAnimOnce()">▶ Chạy thử</button></div>
+          <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
             <select v-model="selected.fontFamily"><option v-for="f in fonts" :key="f" :value="f">{{ f }}</option></select>
           </label>
@@ -500,8 +430,7 @@
         <button class="btn primary wide" type="submit">Thêm ảnh</button></form></template>
       <template v-else-if="dialog==='mediaUrl'"><h3>Video / âm thanh từ link</h3>
         <form @submit.prevent="submitMediaUrl"><label>Link video hoặc âm thanh<input v-model="urlInput" type="url" placeholder="https://…" autofocus /></label>
-        <button class="btn primary wide" type="submit">Chèn vào slide</button></form>
-        <div class="row"><button class="btn" @click="urlInput=SAMPLE_VIDEO">Dùng video mẫu</button><button class="btn" @click="urlInput=SAMPLE_AUDIO">Dùng âm thanh mẫu</button></div></template>
+        <button class="btn primary wide" type="submit">Chèn vào slide</button></form></template>
       <template v-else-if="dialog==='latex'"><h3>Nhập công thức LaTeX</h3>
         <form @submit.prevent="submitLatex"><label>Công thức<input v-model="latexInput" placeholder="Ví dụ: \frac{a}{b} + \sqrt{x}" autofocus /></label>
         <button class="btn primary wide" type="submit">Chèn công thức</button></form></template>
@@ -510,27 +439,6 @@
         <button class="btn primary wide" type="submit">Lưu liên kết</button></form></template>
       <template v-else-if="dialog==='library'"><h3>Thư viện ảnh</h3>
         <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
-      <template v-else-if="dialog==='dummy'"><h3>Text dummy</h3>
-        <label>Chủ đề<select v-model="dummyTopic"><option v-for="t in DUMMY_TOPICS" :key="t.value" :value="t.value">{{ t.label }}</option></select></label>
-        <label>Số câu<input type="number" min="1" max="10" v-model.number="dummyCount" /></label>
-        <button class="btn primary wide" @click="addDummyText">Chèn text mẫu</button></template>
-      <template v-else-if="dialog==='chartData'"><h3>Sửa dữ liệu biểu đồ</h3>
-        <label>Tiêu đề<input v-model="chartDraft.text" /></label>
-        <label>Loại biểu đồ<select v-model="chartDraft.kind"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
-        <label>Tên các chuỗi (cách nhau dấu phẩy)<input v-model="chartDraft.series" placeholder="Năm nay, Năm trước" /></label>
-        <label>Dữ liệu (mỗi dòng: Nhãn: số, số…)<textarea v-model="chartDraft.data" rows="6"></textarea></label>
-        <button class="btn primary wide" @click="saveChartData">Lưu dữ liệu</button></template>
-      <template v-else-if="dialog==='imageSearch'"><h3>Tìm ảnh online</h3>
-        <form @submit.prevent="searchImages"><label>Từ khóa<input v-model="searchQuery" placeholder="Ví dụ: hoa sen, biển, lớp học" autofocus /></label>
-        <button class="btn primary wide" type="submit" :disabled="searching">{{ searching ? 'Đang tìm…' : 'Tìm ảnh' }}</button></form>
-        <div class="library-grid"><button v-for="r in searchResults" :key="r.url" @click="addLibraryImage(r.url)"><img :src="r.thumb" alt="Ảnh tìm được"></button></div>
-        <p v-if="!searching && searchQuery && !searchResults.length" class="hint">Chưa có kết quả — thử từ khóa khác.</p></template>
-      <template v-else-if="dialog==='icons'"><h3>Thư viện icon</h3>
-        <div class="library-grid"><button v-for="ic in ICONS" :key="ic.name" :title="ic.name" @click="addIcon(ic)"><span class="icon-cell" v-html="ic.svg"></span></button></div></template>
-      <template v-else-if="dialog==='aiImage'"><h3>Tạo ảnh AI (miễn phí, không cần key)</h3>
-        <form @submit.prevent="generateAiImage"><label>Mô tả ảnh<input v-model="aiImgPrompt" placeholder="Ví dụ: hoa sen nở trên mặt hồ lúc bình minh" autofocus /></label>
-        <button class="btn primary wide" type="submit" :disabled="aiImgBusy">{{ aiImgBusy ? 'Đang tạo…' : 'Tạo ảnh' }}</button></form>
-        <p class="hint">Ảnh tạo bằng Pollinations (miễn phí). Chèn vào slide dưới dạng ảnh thường.</p></template>
     </div></div>
     <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
     <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
@@ -599,9 +507,8 @@
         <hr />
         <button @click="ctx = null; openLinkDialog()">Đặt liên kết</button>
         <button @click="ctx = null; openMenu = 'effect'">Hiệu ứng</button>
-        <button v-if="selected.type === 'shape' || selected.type === 'path'" @click="ctx = null; smoothElement()">Làm mượt hình dạng</button>
-        <button v-if="selected.type === 'shape' || selected.type === 'path'" @click="ctx = null; startSplitRegion()">Vẽ vùng chọn — tách hình</button>
-        <button v-if="canSplit" @click="ctx = null; unmergeShapes()">Chia nhỏ hình</button>
+        <button @click="ctx = null; smoothElement()">{{ selected.smooth ? 'Bỏ làm mượt' : 'Làm mượt' }}</button>
+        <button v-if="selected.shape === 'merged' && selected.parts?.length" @click="ctx = null; unmergeShapes()">Tách hình đã hợp nhất</button>
         <button @click="ctx = null; selectAllElements()">Chọn tất cả <small>Ctrl + A</small></button>
         <button @click="ctx = null; toggleLock()">{{ selected.locked ? 'Mở khóa' : 'Khóa' }} <small>Ctrl + L</small></button>
         <button class="ctx-danger" @click="ctx = null; deleteElement()">Xóa <small>Delete</small></button>
@@ -620,16 +527,11 @@
     </div>
 
     <div v-if="present" class="present" @click="presentNext">
-      <div :key="cur + presentTrans" class="canvas present-canvas" :class="'trans-' + presentTrans" :style="slideStyle(slide)">
-        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :style="presentElStyle(e, ei)" @click="onPresentElClick($event, e)">
+      <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
+        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" v-html="shapeSvg(e)"></div>
-          <div v-else-if="e.type === 'line'" class="shape-el" v-html="lineSvg(e)"></div>
-          <div v-else-if="e.type === 'path'" class="shape-el" v-html="pathSvg(e)"></div>
-          <div v-else-if="e.type === 'formula'" class="formula-el" :style="{fontSize:fs(e.fontSize),color:e.color}" v-html="e.formulaHtml"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls :autoplay="e.autoplay" :loop="e.loop" :muted="e.autoplay"></video>
-          <button v-else-if="e.type==='media'" class="audio-badge" :class="{playing:playingAudioId===e.id}" title="Phát / dừng âm thanh" @click.stop="toggleAudio(e)">{{ playingAudioId===e.id ? '⏸' : '🔊' }}</button>
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
@@ -645,13 +547,8 @@
       <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" v-html="shapeSvg(e)"></div>
-          <div v-else-if="e.type === 'line'" class="shape-el" v-html="lineSvg(e)"></div>
-          <div v-else-if="e.type === 'path'" class="shape-el" v-html="pathSvg(e)"></div>
-          <div v-else-if="e.type === 'formula'" class="formula-el" :style="{fontSize:fs(e.fontSize),color:e.color}" v-html="e.formulaHtml"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src"></video>
-          <span v-else-if="e.type==='media'" class="audio-badge mini">🔊</span>
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
@@ -662,36 +559,28 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import paper from 'paper'
-import katex from 'katex'
 
 defineEmits<{ home: [] }>()
 
-type ElType = 'text' | 'shape' | 'image' | 'table' | 'chart' | 'media' | 'line' | 'path' | 'formula'
-type LineKind = 'straight' | 'elbow' | 'curved' | 'cubic'
-type Dash = 'solid' | 'dashed' | 'dotted'
-type Mark = 'none' | 'arrow' | 'dot'
-interface ChartDatum { label: string; value: number; values?: number[] }
+type ElType = 'text' | 'shape' | 'image' | 'table' | 'chart' | 'media'
+interface ChartDatum { label: string; value: number }
 interface El {
   id: string; type: ElType; x: number; y: number; w: number; h: number
   text: string; src: string; shape: string; fill: string; color: string
   fontSize: number; fontFamily: string; bold: boolean; italic: boolean
   underline: boolean; strike?: boolean; highlight?: string; dir?: 'horizontal'|'vertical'; list?: 'none'|'bullet'|'number'; align: 'left' | 'center' | 'right' | 'justify'
-  rows: string[][]; data: ChartDatum[]; series?: string[]; opacity: number; rotate: number; anim: string
-  animSeq?: string[]; animDur?: number; animTrigger?: 'auto' | 'click'
+  rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; points?: { x: number; y: number }[]
-  parts?: El[]; mergeId?: string
-  lineKind?: LineKind; dash?: Dash; startMark?: Mark; endMark?: Mark; closed?: boolean
-  latex?: string; formulaHtml?: string; autoplay?: boolean; loop?: boolean
+  link?: string; smooth?: boolean; points?: { x: number; y: number }[]
+  parts?: El[]
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string }
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
-const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Calibri', 'Courier New', 'Be Vietnam Pro', 'Noto Sans', 'Roboto', 'Open Sans', 'Montserrat', 'Inter', 'Lato', 'Poppins', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'IBM Plex Sans', 'Cambria', 'Palatino Linotype', 'Comic Sans MS', 'Impact', 'Consolas']
+const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Courier New']
 const palette = ['#091540', '#0037b0', '#38bdf8', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#ec4899', '#ffffff', '#f8fafc', '#1a1b23', '#64748b']
 const themes = [
   { name: 'Cobalt', bg: '#091540', text: '#ffffff', accent: '#38bdf8' },
@@ -702,7 +591,7 @@ const themes = [
   { name: 'Tối sang', bg: '#111827', text: '#f9fafb', accent: '#d4af37' },
 ]
 
-const CHART_KINDS = ['bar', 'column', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo', 'funnel']
+const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo']
 function clampCrop(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 0 }
 function mkEl(partial: Partial<El>): El {
   return {
@@ -710,9 +599,7 @@ function mkEl(partial: Partial<El>): El {
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', points: [], parts: [], mergeId: '',
-    lineKind: 'straight', dash: 'solid', startMark: 'none', endMark: 'none', closed: false,
-    latex: '', formulaHtml: '', animSeq: [], animDur: 0.7, animTrigger: 'auto', series: [], autoplay: false, loop: false,
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [],
     ...partial,
   }
 }
@@ -724,7 +611,6 @@ function bodyEl(lines: string[], color = '#e2e8f0'): El {
 }
 const transitions: { value: Transition; label: string }[] = [
   ['none','Không hiệu ứng'],['fade','Mờ dần (Fade)'],['push','Đẩy ngang (Push)'],['wipe','Lau màn (Wipe)'],['zoom','Phóng to (Zoom)'],['split','Tách đôi (Split)'],['cover','Che phủ (Cover)'],['uncover','Mở ra (Uncover)'],['blinds','Mành sáo (Blinds)'],['checker','Ô cờ (Checkerboard)'],['circle','Vòng tròn (Circle)'],['diamond','Kim cương (Diamond)'],['dissolve','Tan biến (Dissolve)'],['randomBar','Thanh ngẫu nhiên'],['wheel','Bánh xe (Wheel)'],['wedge','Nêm (Wedge)'],
-  ['random','Ngẫu nhiên'],['slide3d','Trượt ngang (3D)'],['slide3dV','Trượt dọc (3D)'],['rotate','Xoay'],['openV','Mở dọc'],['openH','Mở ngang'],['zoomIn','Phóng to'],['zoomOut','Thu nhỏ'],['wipeH','Lau ngang'],['wipeV','Lau dọc'],['revealH','Mở màn ngang từ giữa'],['revealV','Mở màn dọc từ giữa'],['flipH','Lật ngang'],['flipV','Lật dọc'],['diagDR','Trượt chéo ↘'],['diagDL','Trượt chéo ↙'],
 ].map(([value,label])=>({value,label}))
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
   return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '' }
@@ -746,24 +632,14 @@ function normalize(raw: unknown): Slide[] | null {
   if (!Array.isArray(raw) || !raw.length) return null
   try {
     return raw.map((s: any) => {
-      const els = (Array.isArray(s?.els) ? s.els : []).map((e: any) => {
-        // Deck cũ: đường là shape 'line', vẽ tự do là shape 'freehand' — đổi sang type riêng.
-        const type: ElType = e?.type === 'shape' && e?.shape === 'line' ? 'line'
-          : e?.type === 'shape' && e?.shape === 'freehand' ? 'path'
-          : (['text', 'shape', 'image', 'table', 'chart', 'media', 'line', 'path', 'formula'] as ElType[]).includes(e?.type) ? e.type : 'text'
-        return mkEl({
-          ...e, id: String(e?.id || uid()), type,
-          shape: e?.type === 'chart' ? (CHART_KINDS.includes(e?.shape) ? e.shape : 'bar') : (e?.shape || 'rect'),
-          lineKind: type === 'line' ? 'straight' : (e?.lineKind || 'straight'),
-          dash: type === 'line' ? (e?.borderStyle === 'dashed' ? 'dashed' : 'solid') : (e?.dash || 'solid'),
-          cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
-          rows: Array.isArray(e?.rows) ? e.rows.map((r: any) => (Array.isArray(r) ? r.map(String) : [String(r)])) : [],
-          data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0, ...(Array.isArray(d?.values) ? { values: d.values.map(Number) } : {}) })) : [],
-          series: Array.isArray(e?.series) ? e.series.map(String) : [],
-          animSeq: Array.isArray(e?.animSeq) ? e.animSeq.filter((a: unknown) => typeof a === 'string') : [],
-          parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
-        })
-      })
+      const els = (Array.isArray(s?.els) ? s.els : []).map((e: any) => mkEl({
+        ...e, id: String(e?.id || uid()),
+        shape: e?.type === 'chart' ? (CHART_KINDS.includes(e?.shape) ? e.shape : 'bar') : (e?.shape || 'rect'),
+        cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
+        rows: Array.isArray(e?.rows) ? e.rows.map((r: any) => (Array.isArray(r) ? r.map(String) : [String(r)])) : [],
+        data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
+        parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
+      }))
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
       slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || ''); slide.section = String(s?.section || '')
       if (transitions.some(t => t.value === s?.transition)) slide.transition = s.transition
@@ -804,25 +680,8 @@ const driveAuto = ref(localStorage.getItem('office-drive-auto')==='1')
 const driveEmail = ref(localStorage.getItem('pptist_drive_account_hint')||'')
 const driveFiles = ref<{id:string;name:string;modifiedTime:string}[]>([])
 const shapeKind = ref('rect')
-const drawKind = ref('') // '' | tên shape | 'line' | 'text' | 'path' | 'splitRegion' | 'freehand': đang chờ kéo vẽ trên slide
+const drawKind = ref('') // '' | tên shape | 'line' | 'freehand': đang chờ kéo vẽ trên slide
 const drawLineKind = ref('line')
-const drawLine = ref(lineItems[0])
-const cropMode = ref(false)
-const cropRect = ref<{ x: number; y: number; w: number; h: number } | null>(null)
-const cropOverlayStyle = computed(() => cropRect.value ? { left: (cropRect.value.x * 100) + '%', top: (cropRect.value.y * 100) + '%', width: (cropRect.value.w * 100) + '%', height: (cropRect.value.h * 100) + '%' } : {})
-const pathDraft = ref<{ x: number; y: number }[]>([])
-const pathClosed = ref(false)
-const pathEditId = ref('')
-const previewAnim = ref('')
-const playedAnims = ref<Set<string>>(new Set())
-const latexTarget = ref('')
-const tableCustom = ref({ r: 3, c: 3 })
-const searchQuery = ref(''); const searchResults = ref<{ thumb: string; url: string }[]>([]); const searching = ref(false)
-const aiImgPrompt = ref(''); const aiImgBusy = ref(false)
-const chartDraft = ref({ text: '', kind: 'bar', data: '', series: '' })
-const dummyTopic = ref('vi-giaoduc'); const dummyCount = ref(3)
-const playingAudioId = ref('')
-let audioPlayer: HTMLAudioElement | null = null
 const allSel = ref(false)
 const dialog = ref('')
 const editingId = ref('')
@@ -850,7 +709,7 @@ const shapeGroups = [
     ['smiley','Mặt cười'],['heart','Trái tim'],['lightning','Tia sét'],['sun','Mặt trời'],['moon','Mặt trăng'],['cloud','Đám mây'],['star4','Sao 4 cánh'],['star5','Sao 5 cánh'],['star6','Sao 6 cánh'],
     ['cross','Chữ thập'],['plus','Dấu cộng'],['minus','Dấu trừ'],['multiply','Dấu nhân'],['divide','Dấu chia'],['equal','Dấu bằng'],['notEqual','Khác'],['prohibit','Cấm'],['donut2','Vòng tròn'],
     ['pentagonRegular','Ngũ giác đều'],['heptagon','Thất giác'],['decagon','Thập giác'],['dodecagon','Mười hai giác'],['star7','Sao 7 cánh'],['star8','Sao 8 cánh'],['star12','Sao 12 cánh'],['star16','Sao 16 cánh'],['star24','Sao 24 cánh'],
-    ['frame2','Khung đôi'],['corner2','Góc đôi'],['plaque2','Bảng tên đôi'],['teardrop2','Giọt nước ngược'],['diagCross','Chéo góc'],['rightAngle','Góc vuông'],['trapezoid2','Hình thang ngược'],['parallelogram2','Bình hành ngược'],['diamondThin','Kim cương mỏng'],['drum','Trống từ'],['halfCircle','Nửa tròn'],
+    ['frame2','Khung đôi'],['corner2','Góc đôi'],['plaque2','Bảng tên đôi'],['teardrop2','Giọt nước ngược'],['diagCross','Chéo góc'],['rightAngle','Góc vuông'],['trapezoid2','Hình thang ngược'],['parallelogram2','Bình hành ngược'],['diamondThin','Kim cương mỏng'],
   ].map(([k,label])=>({k,label})) },
   { name: 'Mũi tên', items: [
     ['arrowUp','Lên'],['arrowDown','Xuống'],['arrowLeft','Trái'],['arrow','Phải'],['arrowLR','Trái phải'],['arrowUD','Lên xuống'],['arrow4','Bốn hướng'],['arrowBent','Cong'],['arrowUTurn','Quay đầu'],
@@ -860,7 +719,6 @@ const shapeGroups = [
   { name: 'Hình khác', items: [
     ['callout','Hộp thoại'],['calloutRound','Thoại bo góc'],['calloutOval','Thoại bầu dục'],['calloutCloud','Thoại mây'],['wave','Sóng'],['doubleWave','Sóng đôi'],['scrollH','Cuộn ngang'],['scrollV','Cuộn dọc'],['ribbon','Ruy băng'],
     ['calloutLine','Thoại đường kẻ'],['calloutDown','Thoại xuống'],['calloutRight','Thoại phải'],['explosion','Nổ'],['burst','Tỏa sáng'],['ribbon2','Ruy băng đôi'],['wave2','Sóng dọc'],['scrollDiag','Cuộn chéo'],['banner','Băng rôn'],
-    ['calloutLeft','Thoại trái'],['calloutUp','Thoại lên'],['calloutCloudDown','Thoại mây xuống'],['ribbonDown','Ruy băng dọc'],['ribbonFold','Ruy băng gấp'],['wave3','Sóng ba'],['zigzag','Răng cưa'],['bracketL','Ngoặc ['],['bracketR','Ngoặc ]'],['tag','Thẻ tag'],['ticket','Vé'],['bookmark','Đánh dấu'],['flag','Cờ'],['cone','Hình nón'],['pyramid','Kim tự tháp'],['gear','Bánh răng'],['notchedRect','Chữ nhật khuyết'],['leaf','Lá'],
   ].map(([k,label])=>({k,label})) },
 ]
 const shapeClips: Record<string,string> = {
@@ -877,66 +735,14 @@ const shapeClips: Record<string,string> = {
   frame2:'polygon(0 0,100% 0,100% 100%,0 100%,0 0,10% 10%,10% 90%,90% 90%,90% 10%,10% 10%,10% 10,20% 20%,20% 80%,80% 80%,80% 20%,20% 20%)', corner2:'polygon(0 0,58% 0,58% 42%,100% 42%,100% 100%,0 100%,0 0,18% 18%,18% 82%,82% 82%,82% 60%,40% 60%,40% 18%,18% 18%)', plaque2:'polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%,14% 14%,86% 14%,86% 86%,14% 86%)', teardrop2:'polygon(50% 100%,0 45%,18% 0,82% 0,100% 45%)', diagCross:'polygon(0 0,22% 0,50% 28%,78% 0,100% 0,100% 22%,72% 50%,100% 78%,100% 100%,78% 100%,50% 72%,22% 100%,0 100%,0 78%,28% 50%,0 22%)', rightAngle:'polygon(0 0,36% 0,36% 64%,100% 64%,100% 100%,0 100%)', trapezoid2:'polygon(0 0,100% 0,78% 100%,22% 100%)', parallelogram2:'polygon(0 0,78% 0,100% 100%,22% 100%)', diamondThin:'polygon(50% 0,72% 50%,50% 100%,28% 50%)',
   arrowDiagUp:'polygon(18% 82%,62% 38%,44% 38%,82% 0,100% 44%,62% 44%,36% 82%)', arrowDiagDown:'polygon(18% 18%,62% 62%,44% 62%,82% 100%,100% 56%,62% 56%,36% 18%)', arrowLeftUp:'polygon(82% 82%,38% 38%,56% 38%,18% 0,0 44%,38% 44%,64% 82%)', arrowRightDown:'polygon(18% 18%,62% 62%,44% 62%,82% 100%,100% 56%,62% 56%,36% 18%)', arrowUpRight:'polygon(18% 100%,18% 38%,0 38%,38% 0,76% 38%,58% 38%,58% 62%,100% 62%,100% 100%)', arrowDownLeft:'polygon(82% 0,82% 62%,100% 62%,62% 100%,24% 62%,42% 62%,42% 38%,0 38%,0 0)', arrowSplit:'polygon(38% 100%,38% 58%,14% 34%,0 48%,38% 8%,62% 48%,48% 34%,62% 58%,62% 100%)', arrowMerge:'polygon(38% 0,62% 0,62% 42%,86% 66%,100% 52%,62% 92%,24% 52%,38% 66%)', arrowLoop:'polygon(72% 6%,94% 34%,70% 34%,58% 20%,32% 30%,28% 66%,56% 82%,88% 68%,96% 96%,38% 96%,6% 66%,18% 20%)',
   calloutLine:'polygon(0 0,100% 0,100% 70%,30% 70%,12% 100%,14% 70%,0 70%)', calloutDown:'polygon(0 0,100% 0,100% 72%,62% 72%,50% 100%,38% 72%,0 72%)', calloutRight:'polygon(0 0,76% 0,76% 38%,100% 50%,76% 62%,76% 100%,0 100%)', explosion:'polygon(50% 0,58% 26%,84% 8%,74% 34%,100% 38%,80% 54%,98% 76%,70% 68%,72% 98%,54% 76%,38% 100%,36% 70%,8% 84%,24% 58%,0 44%,28% 38%,14% 12%,40% 28%)', burst:'polygon(50% 0,57% 30%,80% 12%,70% 40%,100% 50%,70% 60%,80% 88%,57% 70%,50% 100%,43% 70%,20% 88%,30% 60%,0 50%,30% 40%,20% 12%,43% 30%)', ribbon2:'polygon(0 16%,20% 28%,20% 12%,80% 12%,80% 28%,100% 16%,90% 50%,100% 84%,80% 72%,80% 88%,20% 88%,20% 72%,0 84%,10% 50%)', wave2:'polygon(34% 0,52% 22%,34% 44%,16% 66%,34% 88%,44% 100%,78% 100%,62% 78%,78% 56%,94% 34%,78% 12%,66% 0)', scrollDiag:'polygon(16% 4%,92% 16%,84% 92%,8% 80%)', banner:'polygon(0 18%,100% 18%,88% 50%,100% 82%,0 82%,12% 50%)',
-  drum:'polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%)', halfCircle:'polygon(0 100%,0 50%,50% 0,100% 50%,100% 100%)',
-  calloutLeft:'polygon(22% 0,100% 0,100% 100%,22% 100%,22% 72%,0 50%,22% 28%)', calloutUp:'polygon(0 28%,38% 28%,50% 0,62% 28%,100% 28%,100% 100%,0 100%)', calloutCloudDown:'polygon(24% 78%,6% 58%,18% 36%,40% 30%,56% 12%,80% 22%,92% 46%,82% 78%,62% 78%,50% 100%,38% 78%)', ribbonDown:'polygon(18% 0,82% 0,82% 78%,50% 100%,18% 78%)', ribbonFold:'polygon(0 16%,22% 28%,22% 12%,78% 12%,78% 28%,100% 16%,88% 50%,100% 84%,78% 72%,78% 88%,22% 88%,22% 72%,0 84%,12% 50%)', wave3:'polygon(0 24%,16% 10%,32% 24%,48% 38%,64% 24%,80% 10%,100% 24%,100% 76%,84% 62%,68% 76%,52% 90%,36% 76%,20% 62%,0 76%)', zigzag:'polygon(0 22%,20% 0,40% 22%,60% 0,80% 22%,100% 0,100% 100%,0 100%)', bracketL:'polygon(0 0,32% 0,32% 16%,14% 16%,14% 84%,32% 84%,32% 100%,0 100%)', bracketR:'polygon(68% 0,100% 0,100% 100%,68% 100%,68% 84%,86% 84%,86% 16%,68% 16%)', tag:'polygon(0 0,74% 0,100% 50%,74% 100%,0 100%)', ticket:'polygon(0 0,100% 0,100% 38%,90% 50%,100% 62%,100% 100%,0 100%,0 62%,10% 50%,0 38%)', bookmark:'polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)', flag:'polygon(6% 0,16% 0,16% 100%,6% 100%,6% 14%,100% 2%,100% 42%,6% 28%)', cone:'polygon(50% 0,100% 80%,50% 100%,0 80%)', pyramid:'polygon(36% 0,64% 0,100% 100%,0 100%)', gear:'polygon(50% 0,56% 12%,68% 6%,70% 18%,84% 16%,80% 28%,94% 32%,86% 42%,98% 50%,86% 58%,94% 68%,80% 72%,84% 84%,70% 82%,68% 94%,56% 88%,50% 100%,44% 88%,32% 94%,30% 82%,16% 84%,20% 72%,6% 68%,14% 58%,2% 50%,14% 42%,6% 32%,20% 28%,16% 16%,30% 18%,32% 6%,44% 12%)', notchedRect:'polygon(0 0,100% 0,100% 38%,84% 50%,100% 62%,100% 100%,0 100%)', leaf:'polygon(50% 0,88% 20%,100% 60%,64% 100%,22% 88%,0 40%)',
 }
+function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRadius: k==='round'||k==='round1'||k==='round2'||k==='calloutRound' ? '28%' : ['circle','ellipse','oval','smiley'].includes(k) ? '50%' : '2px' } }
 function shapeIconPoints(k: string) { const c = shapeClips[k] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return '8,8 92,8 92,92 8,92'; return m[1].split(',').map(pt => pt.trim().replace(/%/g,'').split(/\s+/).join(',')).join(' ') }
-// --- paper.js: boolean hình học thật (hợp nhất / chia nhỏ / làm mượt / tách theo vùng) ---
-let paperReady = false
-function paperScope() { if (!paperReady) { paper.setup(new paper.Size(W, H)); paperReady = true } return paper }
-function shapePolyPoints(k: string): [number, number][] {
-  const m = (shapeClips[k] || '').match(/polygon\(([^)]+)\)/)
-  if (!m) return [[0, 0], [100, 0], [100, 100], [0, 100]]
-  return m[1].split(',').map(pt => { const [a, b] = pt.trim().split(/\s+/).map(Number); return [a || 0, b || 0] as [number, number] })
-}
-function elToPaper(e: El): paper.Path | null {
-  const p = paperScope()
-  let path: paper.Path | null = null
-  if (e.type === 'path' && e.points?.length) {
-    path = new p.Path({ segments: e.points.map(pt => new p.Point(e.x + pt.x * e.w, e.y + pt.y * e.h)), closed: !!e.closed })
-  } else if (e.type === 'shape' && e.shape !== 'merged') {
-    if (['circle', 'smiley', 'ellipse', 'oval'].includes(e.shape)) path = new p.Path.Ellipse(new p.Rectangle(e.x, e.y, e.w, e.h))
-    else path = new p.Path({ segments: shapePolyPoints(e.shape).map(([px, py]) => new p.Point(e.x + px / 100 * e.w, e.y + py / 100 * e.h)), closed: true })
-  }
-  if (!path) return null
-  if (e.rotate) path.rotate(e.rotate, new p.Point(e.x + e.w / 2, e.y + e.h / 2))
-  return path
-}
-function paperPieces(item: paper.PathItem): paper.Path[] {
-  if (item instanceof paper.CompoundPath) return item.children.filter((c): c is paper.Path => c instanceof paper.Path)
-  return item instanceof paper.Path ? [item] : []
-}
-function paperPathToEl(path: paper.Path, fill: string): El | null {
-  const flat = path.clone(); flat.flatten(1.5)
-  if (flat.segments.length < 3 || Math.abs(flat.area) < 4) { flat.remove(); return null }
-  const b = flat.bounds
-  const pts = flat.segments.map(s => ({ x: (s.point.x - b.x) / b.width, y: (s.point.y - b.y) / b.height }))
-  flat.remove()
-  return mkEl({ type: 'path', x: Math.round(b.x), y: Math.round(b.y), w: Math.max(4, Math.round(b.width)), h: Math.max(4, Math.round(b.height)), fill, points: pts, closed: true })
-}
-const lineItems = [
-  { k: 'line', label: 'Đường thẳng', kind: 'straight' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'none' as Mark },
-  { k: 'dashed', label: 'Đường đứt nét', kind: 'straight' as LineKind, dash: 'dashed' as Dash, start: 'none' as Mark, end: 'none' as Mark },
-  { k: 'arrowLine', label: 'Mũi tên', kind: 'straight' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-  { k: 'dashedArrow', label: 'Đứt nét + mũi tên', kind: 'straight' as LineKind, dash: 'dashed' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-  { k: 'dotLine', label: 'Chấm tròn cuối', kind: 'straight' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'dot' as Mark },
-  { k: 'elbow', label: 'Gấp khúc + mũi tên', kind: 'elbow' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-  { k: 'elbow2', label: 'Gấp khúc 2 đoạn + mũi tên', kind: 'elbow' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-  { k: 'curved', label: 'Cong + mũi tên', kind: 'curved' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-  { k: 'cubic', label: 'Cong bậc 3 + mũi tên', kind: 'cubic' as LineKind, dash: 'solid' as Dash, start: 'none' as Mark, end: 'arrow' as Mark },
-]
+const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
-const chartItems = [{k:'bar',label:'Cột dọc',icon:'bar_chart'},{k:'column',label:'Cột (Column)',icon:'bar_chart'},{k:'hbar',label:'Cột ngang',icon:'align_horizontal_left'},{k:'line',label:'Đường',icon:'show_chart'},{k:'area',label:'Vùng',icon:'area_chart'},{k:'pie',label:'Tròn',icon:'pie_chart'},{k:'donut',label:'Vành khuyên',icon:'donut_large'},{k:'scatter',label:'Phân tán',icon:'scatter_plot'},{k:'radar',label:'Radar',icon:'radar'},{k:'funnel',label:'Phễu',icon:'filter_list'},{k:'combo',label:'Kết hợp cột + đường',icon:'stacked_bar_chart'}]
-const formulaItems = ['E = mc^2', 'a^2 + b^2 = c^2', 'x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a}', 'S = \\pi r^2', '\\int f(x)\\,dx', '\\sum \\frac{x_i}{n}', 'v = \\frac{s}{t}', 'F = m \\times a']
-const symbolGroups = [
-  { k: 'letters', label: 'Chữ cái', chars: 'Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω α β γ δ ε ζ η θ ι κ λ μ ν ξ π ρ σ τ υ φ χ ψ ω à á â ã è é ê ì í ò ó ô õ ù ú ý Ă Â Ê Ô Ơ Ư Đ' },
-  { k: 'numbers', label: 'Số', chars: '⓪ ① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ½ ¼ ¾ ⅓ ⅔ ⅛ ⅜ ⅝ ⅞ ⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉ № ℅' },
-  { k: 'math', label: 'Toán học', chars: '+ − × ÷ = ≠ ≈ ≤ ≥ < > ± ∓ ∞ ∑ ∏ ∫ ∮ √ ∛ ∜ ∂ ∇ ∀ ∃ ∈ ∉ ⊂ ⊃ ∪ ∩ ∧ ∨ ¬ ∠ ⊥ ∥ ° ′ ″ ‰ ∴ ∵ ∝ ∼ ≡ ≢ ≪ ≫' },
-  { k: 'arrows', label: 'Mũi tên', chars: '→ ← ↑ ↓ ↔ ↕ ↗ ↘ ↙ ↖ ⇒ ⇐ ⇑ ⇓ ⇔ ➔ ➜ ➤ ⬆ ⬇ ⬅ ➡ ⤴ ⤵ ↩ ↪ ⇦ ⇧ ⇨ ⇩ ⤢ ⤡' },
-  { k: 'graph', label: 'Đồ thị', chars: '● ○ ■ □ ▲ △ ▼ ▽ ◆ ◇ ★ ☆ ✚ ✖ ✔ ✗ ⚠ ♦ ♠ ♣ ♥ ◐ ◑ ◒ ◓ ⬛ ⬜ 🔺 🔻' },
-  { k: 'emoji', label: 'Emoji', chars: '😀 😁 😂 😊 😍 🤔 😎 😢 😡 👍 👏 🙏 🎉 🔥 ⭐ 💡 📌 ✅ ❌ ⚡ ☀ ☁ 🌧 ❄ 🎵 📚 ✏️ 🚀 🎯 💯 ❤️' },
-].map(g => ({ ...g, chars: g.chars.split(' ') }))
-const symbolTab = ref('letters')
+const chartItems = [{k:'bar',label:'Cột dọc',icon:'bar_chart'},{k:'hbar',label:'Cột ngang',icon:'align_horizontal_left'},{k:'line',label:'Đường',icon:'show_chart'},{k:'area',label:'Vùng',icon:'area_chart'},{k:'pie',label:'Tròn',icon:'pie_chart'},{k:'donut',label:'Vành khuyên',icon:'donut_large'},{k:'scatter',label:'Phân tán',icon:'scatter_plot'},{k:'radar',label:'Radar',icon:'radar'},{k:'combo',label:'Kết hợp cột + đường',icon:'stacked_bar_chart'}]
+const formulaItems = ['E = mc²','a² + b² = c²','x = (−b ± √Δ) / 2a','S = πr²','∫ f(x) dx','∑ xᵢ / n','v = s / t','F = m × a']
+const symbolItems = 'Ω π √ ∞ ∑ ∫ Δ α β γ θ λ μ σ φ ° ± × ÷ ≤ ≥ ≠ ≈ → ← ↑ ↓ ↔ ★ ♥ ● ■ ▲ ◆ ✓ ✗ ☀ ☁ ⚡ ✈ ☎ ✉ ⚙'.split(' ')
 const pptxBusy = ref(false)
 const showPanel = ref(false)
 const panelTab = ref('design')
@@ -959,59 +765,19 @@ const deckRatio = ref(localStorage.getItem('office-slides-ratio') || '16:9')
 const issues = ref<{ slide: number; text: string }[]>([])
 const checked = ref(false)
 const animations = [
-  ['none','Không hiệu ứng',''],['fade','Hiện dần','in'],['fly','Bay vào','in'],['zoom','Phóng to','in'],['bounce','Nảy lên','in'],['wipeIn','Lau vào','in'],['splitIn','Tách vào','in'],
-  ['fadeUp','Hiện dần từ dưới','in'],['fadeDown','Hiện dần từ trên','in'],['fadeLeft','Hiện dần từ trái','in'],['fadeRight','Hiện dần từ phải','in'],
-  ['slideLeft','Trượt vào từ trái','in'],['slideRight','Trượt vào từ phải','in'],['slideUp','Trượt vào từ dưới','in'],['slideDown','Trượt vào từ trên','in'],
-  ['rotateIn','Xoay vào','in'],['flipIn','Lật vào','in'],['rollIn','Lăn vào','in'],['lightSpeed','Bay nhanh vào','in'],['bounceIn','Nảy vào','in'],['backIn','Lùi vào','in'],
-  ['pulse','Nhịp đập','emphasis'],['spin','Xoay','emphasis'],['grow','Lớn dần','emphasis'],['teeter','Lắc nhẹ','emphasis'],['flash','Nhấp nháy','emphasis'],
-  ['fadeOut','Mờ đi','out'],['flyOut','Bay ra','out'],['shrink','Thu nhỏ','out'],['sink','Chìm xuống','out'],
-  ['fadeOutUp','Mờ đi lên trên','out'],['fadeOutDown','Mờ đi xuống dưới','out'],['fadeOutLeft','Mờ đi sang trái','out'],['fadeOutRight','Mờ đi sang phải','out'],
-  ['zoomOut','Thu nhỏ ra','out'],['rotateOut','Xoay ra','out'],['flipOut','Lật ra','out'],['rollOut','Lăn ra','out'],
-].map(([value,label,group])=>({value,label,group}))
-const animGroups = computed(() => [
-  { key: 'in', label: 'Vào', items: animations.filter(a => a.group === 'in') },
-  { key: 'emphasis', label: 'Nhấn mạnh', items: animations.filter(a => a.group === 'emphasis') },
-  { key: 'out', label: 'Ra', items: animations.filter(a => a.group === 'out') },
-])
-// Tên keyframe CSS tương ứng từng hiệu ứng (dùng cho trình chiếu + xem trước).
-const ANIM_KEYFRAMES: Record<string, string> = {
-  fade: 'elFade', fly: 'elFly', zoom: 'elZoom', bounce: 'elBounce', wipeIn: 'elWipeIn', splitIn: 'elSplitIn',
-  fadeUp: 'elFadeUp', fadeDown: 'elFadeDown', fadeLeft: 'elFadeLeft', fadeRight: 'elFadeRight',
-  slideLeft: 'elSlideLeft', slideRight: 'elSlideRight', slideUp: 'elSlideUp', slideDown: 'elSlideDown',
-  rotateIn: 'elRotateIn', flipIn: 'elFlipIn', rollIn: 'elRollIn', lightSpeed: 'elLightSpeed', bounceIn: 'elBounceIn', backIn: 'elBackIn',
-  pulse: 'elPulse', spin: 'elSpin', grow: 'elGrow', teeter: 'elTeeter', flash: 'elFlash',
-  fadeOut: 'elFadeOut', flyOut: 'elFlyOut', shrink: 'elShrink', sink: 'elSink',
-  fadeOutUp: 'elFadeOutUp', fadeOutDown: 'elFadeOutDown', fadeOutLeft: 'elFadeOutLeft', fadeOutRight: 'elFadeOutRight',
-  zoomOut: 'elZoomOut', rotateOut: 'elRotateOut', flipOut: 'elFlipOut', rollOut: 'elRollOut',
-}
+  ['none','Không hiệu ứng'],['fade','Vào: Hiện dần'],['fly','Vào: Bay vào'],['zoom','Vào: Phóng to'],['bounce','Vào: Nảy lên'],['wipeIn','Vào: Lau vào'],['splitIn','Vào: Tách vào'],
+  ['pulse','Nhấn mạnh: Nhịp đập'],['spin','Nhấn mạnh: Xoay'],['grow','Nhấn mạnh: Lớn dần'],['teeter','Nhấn mạnh: Lắc nhẹ'],['flash','Nhấn mạnh: Nhấp nháy'],
+  ['fadeOut','Ra: Mờ đi'],['flyOut','Ra: Bay ra'],['shrink','Ra: Thu nhỏ'],['sink','Ra: Chìm xuống'],
+].map(([value,label])=>({value,label}))
 const ratioNum = computed(() => ({ '16:9': 16/9, '4:3': 4/3, '16:10': 16/10, '1:1': 1 } as Record<string, number>)[deckRatio.value] || 16/9)
 function slideStyle(s: Slide) {
   return { background: s.bg, backgroundImage: s.bgImage ? `url(${s.bgImage})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', aspectRatio: String(ratioNum.value) }
 }
 function setAnim(v: string) { if (selected.value) { pushHistory(); selected.value.anim = v } }
-function addAnimSeq(v: string) {
-  const e = selected.value; if (!e || !v || v === 'none') return
-  pushHistory()
-  e.animSeq = [...(e.animSeq || []), v]
-}
-function removeAnimSeq(i: number) {
-  const e = selected.value; if (!e) return
-  pushHistory()
-  e.animSeq = (e.animSeq || []).filter((_, j) => j !== i)
-}
-function setAnimDur(v: number) { const e = selected.value; if (!e) return; e.animDur = Math.min(2, Math.max(0.3, v || 0.7)) }
-function setAnimTrigger(v: 'auto' | 'click') { const e = selected.value; if (!e) return; pushHistory(); e.animTrigger = v }
-let previewTimer = 0
-function previewAnimOnce() {
-  const e = selected.value; if (!e || !e.anim || e.anim === 'none') return
-  window.clearTimeout(previewTimer)
-  previewAnim.value = e.anim
-  previewTimer = window.setTimeout(() => { previewAnim.value = '' }, Math.min(2, Math.max(0.3, e.animDur || 0.7)) * 1000 + 150)
-}
 function setBgImage(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]; if (!file) return
+  const r = new FileReader(); r.onload = () => { pushHistory(); slide.value.bgImage = String(r.result) }; r.readAsDataURL(file)
   ;(ev.target as HTMLInputElement).value = ''
-  compressImageFile(file).then(src => { if (!src) return; pushHistory(); slide.value.bgImage = src })
 }
 const canvasRef = ref<HTMLElement | null>(null)
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
@@ -1026,15 +792,9 @@ const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
 
 const slide = computed(() => slides.value[Math.min(cur.value, slides.value.length - 1)])
-// 'random': chọn 1 kiểu cố định theo slide (đổi kiểu mỗi slide, không đổi khi xem lại).
-const presentTrans = computed(() => {
-  if (slide.value.transition !== 'random') return slide.value.transition
-  const pool = transitions.map(t => t.value).filter(v => v !== 'none' && v !== 'random')
-  return pool[(cur.value * 7 + slide.value.els.length) % pool.length]
-})
 const selected = computed(() => slide.value.els.find(e => e.id === selId.value) || null)
 const tableText = computed(() => selected.value?.rows.map(r => r.join(' | ')).join('\n') || '')
-const chartText = computed(() => selected.value?.data.map(d => d.values?.length ? `${d.label}: ${d.values.join(', ')}` : `${d.label}: ${d.value}`).join('\n') || '')
+const chartText = computed(() => selected.value?.data.map(d => `${d.label}: ${d.value}`).join('\n') || '')
 
 const fs = (px: number) => (px / 9.6) + 'cqw'
 function elStyle(e: El) {
@@ -1046,99 +806,36 @@ function elStyle(e: El) {
     filter: e.shadow ? 'drop-shadow(0 1.04cqw 2.08cqw rgba(0,0,0,.35))' : undefined,
   }
 }
-// --- Render hình / đường / công thức bằng SVG thật (dùng chung thumbnail, canvas, trình chiếu, in) ---
-function shapeSvg(e: El): string {
-  if (e.shape === 'freehand') return pathSvg(e)
-  const esc = (t: string) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-  const strokeOf = (o: El) => (o.borderWidth || 0) > 0 ? ` stroke="${esc(o.borderColor || '#333333')}" stroke-width="${o.borderWidth}" vector-effect="non-scaling-stroke" stroke-dasharray="${o.borderStyle === 'dashed' ? '6 4' : o.borderStyle === 'dotted' ? '2 4' : 'none'}"` : ''
-  const poly = (pts: [number, number][], f: string, o: El) => `<polygon points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="${esc(f)}"${strokeOf(o)}/>`
-  const fill = e.fill || '#0037b0'
-  if (e.shape === 'merged' && e.parts?.length) {
-    const parts = e.parts.map(part => poly(shapePolyPoints(part.shape).map(([px, py]) => [part.x * 100 + px * part.w, part.y * 100 + py * part.h] as [number, number]), part.fill, part)).join('')
-    return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${parts}</svg>`
+function partStyle(part: El) {
+  return {
+    left: (part.x * 100) + '%', top: (part.y * 100) + '%',
+    width: (part.w * 100) + '%', height: (part.h * 100) + '%',
+    background: part.fill, clipPath: shapeClips[part.shape], opacity: part.opacity,
+    borderRadius: ['round','round1','round2','calloutRound'].includes(part.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(part.shape) ? '50%' : '2px',
+    border: part.borderWidth > 0 ? `${part.borderWidth / 9.6}cqw ${part.borderStyle || 'solid'} ${part.borderColor || '#333333'}` : undefined,
+    boxSizing: 'border-box' as const, transform: `rotate(${part.rotate}deg)`,
   }
-  if (e.shape === 'rect') return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="0" y="0" width="100" height="100" fill="${esc(fill)}"${strokeOf(e)}/></svg>`
-  if (e.shape === 'round') return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="0" y="0" width="100" height="100" rx="18" fill="${esc(fill)}"${strokeOf(e)}/></svg>`
-  if (['circle', 'smiley'].includes(e.shape)) return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><circle cx="50" cy="50" r="50" fill="${esc(fill)}"${strokeOf(e)}/></svg>`
-  if (['ellipse', 'oval'].includes(e.shape)) return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="50" cy="50" rx="50" ry="50" fill="${esc(fill)}"${strokeOf(e)}/></svg>`
-  if (e.shape === 'drum') return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M14 0 H86 A14 50 0 0 1 86 100 H14 A14 50 0 0 1 14 0 Z" fill="${esc(fill)}"${strokeOf(e)}/></svg>`
-  return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${poly(shapePolyPoints(e.shape), fill, e)}</svg>`
 }
-function lineSvg(e: El): string {
-  const pts = (e.points?.length ? e.points : [{ x: 0, y: 0 }, { x: 1, y: 1 }]).map(p => [+(p.x * 100).toFixed(1), +(p.y * 100).toFixed(1)] as [number, number])
-  const d = e.lineKind === 'curved' && pts.length >= 3 ? `M${pts[0]} Q${pts[1]} ${pts[2]}`
-    : e.lineKind === 'cubic' && pts.length >= 4 ? `M${pts[0]} C${pts[1]} ${pts[2]} ${pts[3]}`
-    : 'M' + pts.map(p => p.join(',')).join(' L')
-  const color = e.fill || '#4182e0'
-  const dash = e.dash === 'dashed' ? ' stroke-dasharray="8 5"' : e.dash === 'dotted' ? ' stroke-dasharray="2 5"' : ''
-  const markUrl = (m: Mark | undefined, side: string) => m === 'arrow' ? ` marker-${side}="url(#arr-${e.id})"` : m === 'dot' ? ` marker-${side}="url(#dot-${e.id})"` : ''
-  return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>` +
-    `<marker id="arr-${e.id}" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="${color}"/></marker>` +
-    `<marker id="dot-${e.id}" markerWidth="8" markerHeight="8" refX="4" refY="4"><circle cx="4" cy="4" r="3" fill="${color}"/></marker></defs>` +
-    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${Math.max(1, e.borderWidth || 2)}" stroke-linecap="round" vector-effect="non-scaling-stroke"${dash}${markUrl(e.startMark, 'start')}${markUrl(e.endMark, 'end')}/></svg>`
+function freehandPoints(e: El) { return (e.points || []).map(pt => (pt.x * 100).toFixed(1) + ',' + (pt.y * 100).toFixed(1)).join(' ') }
+function shapeStyle(e: El) {
+  if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
+  if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
+  return {
+    background: e.fill,
+    clipPath: shapeClips[e.shape],
+    borderRadius: e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
+    border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
+    boxSizing: 'border-box' as const,
+  }
 }
-function pathSvg(e: El): string {
-  const pts = (e.points || []).map(p => [+(p.x * 100).toFixed(1), +(p.y * 100).toFixed(1)] as [number, number])
-  if (pts.length < 2) return ''
-  const points = pts.map(p => p.join(',')).join(' ')
-  if (e.closed) return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${points}" fill="${e.fill}" stroke="${e.borderColor || '#333333'}" stroke-width="${e.borderWidth || 0}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`
-  return `<svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${points}" fill="none" stroke="${e.fill}" stroke-width="${Math.max(1, e.borderWidth || 2)}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
+function miniStyle(e: El) {
+  return {
+    left: (e.x / W * 100) + '%', top: (e.y / H * 100) + '%',
+    width: (e.w / W * 100) + '%', height: (e.h / H * 100) + '%',
+    background: e.type === 'shape' || e.type === 'chart' ? e.fill : e.type === 'image' ? '#cbd5e1' : 'transparent',
+    color: e.color, fontSize: '5px', fontWeight: e.bold ? '700' : '400', overflow: 'hidden', lineHeight: '1.2',
+  }
 }
-function linePreviewSvg(l: (typeof lineItems)[number]): string {
-  return lineSvg({ id: 'pv-' + l.k, type: 'line', lineKind: l.kind, dash: l.dash, startMark: l.start, endMark: l.end, points: linePointsFor(l.k, 1, 1), borderWidth: 2, fill: '#555' } as El)
-}
-function renderLatex(src: string, display = true): string {
-  try { return katex.renderToString(src, { output: 'mathml', throwOnError: false, displayMode: display }) }
-  catch { return '' }
-}
-// Chuỗi animation cho trình chiếu: nhiều hiệu ứng nối tiếp, mỗi hiệu ứng animDur giây, lệch ei*0.15s theo thứ tự.
-function animShorthand(e: El, stagger = 0): string | undefined {
-  const seq = [e.anim, ...(e.animSeq || [])].filter(a => a && a !== 'none')
-  if (!seq.length) return undefined
-  const dur = Math.min(2, Math.max(0.3, e.animDur || 0.7))
-  return seq.map((a, i) => `${ANIM_KEYFRAMES[a] || 'elFade'} ${dur}s ease ${(stagger + i * dur).toFixed(2)}s both`).join(', ')
-}
-function presentElStyle(e: El, ei: number) {
-  const base = { ...elStyle(e), cursor: e.link ? 'pointer' : undefined }
-  if (e.animTrigger === 'click' && !playedAnims.value.has(e.id)) return { ...base, opacity: 0 }
-  const sh = animShorthand(e, ei * 0.15)
-  return sh ? { ...base, animation: sh } : base
-}
-function elStylePreview(e: El) {
-  const base = elStyle(e) as Record<string, unknown>
-  if (previewAnim.value && e.id === selId.value) base.animation = `${ANIM_KEYFRAMES[previewAnim.value] || 'elFade'} 0.7s ease both`
-  return base
-}
-// Điểm neo tương đối (0..1) của đường theo hướng kéo (sx, sy = dấu của dx, dy).
-function linePointsFor(k: string, sx: number, sy: number): { x: number; y: number }[] {
-  const x0 = sx < 0 ? 1 : 0, y0 = sy < 0 ? 1 : 0, x1 = 1 - x0, y1 = 1 - y0
-  if (k === 'elbow') return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }]
-  if (k === 'elbow2') return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
-  if (k === 'curved') return [{ x: x0, y: y0 }, { x: 0.5, y: y0 }, { x: x1, y: y1 }]
-  if (k === 'cubic') return [{ x: x0, y: y0 }, { x: 0.33, y: y0 }, { x: 0.66, y: y1 }, { x: x1, y: y1 }]
-  return [{ x: x0, y: y0 }, { x: x1, y: y1 }]
-}
-// Nén ảnh trước khi chèn: dài nhất 1920px, JPEG 85% (PNG giữ PNG); lỗi thì trả '' để dùng ảnh gốc.
-function compressImageFile(file: File): Promise<string> {
-  return new Promise(res => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      try {
-        const k = Math.min(1, 1920 / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.max(1, Math.round(img.width * k)); canvas.height = Math.max(1, Math.round(img.height * k))
-        const g = canvas.getContext('2d'); if (!g) return res('')
-        g.drawImage(img, 0, 0, canvas.width, canvas.height)
-        res(file.type === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85))
-      } catch { res('') }
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); res('') }
-    img.src = url
-  })
-}
-function fitZoom() { zoom.value = 100 }
 function textStyle(e: El) {
   return {
     fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color,
@@ -1169,22 +866,9 @@ function chartSvg(e: El): string {
   const palette = [fill, '#ea580c', '#16a34a', '#7c3aed', '#ec4899', '#0891b2', '#ca8a04', '#dc2626', '#65a30d', '#9333ea']
     .filter((c, i, a) => a.findIndex(x => x.toLowerCase() === c.toLowerCase()) === i)
   const colorAt = (i: number) => palette[i % palette.length]
-  const data = (e.data?.length ? e.data : [{ label: '', value: 0 }]).map(d => ({ label: String(d.label ?? ''), value: Number(d.value) || 0, values: Array.isArray(d.values) ? d.values.map(v => Number(v) || 0) : undefined }))
-  const seriesOf = (d: { value: number; values?: number[] }) => (d.values?.length ? d.values : [d.value]).map(v => Math.max(0, v))
-  const seriesCount = Math.max(1, ...data.map(d => seriesOf(d).length))
-  const seriesNames = (e.series?.length ? e.series : Array.from({ length: seriesCount }, (_, i) => 'Chuỗi ' + (i + 1))).slice(0, seriesCount)
-  const vals = data.map(d => seriesOf(d)[0])
-  const max = Math.max(...data.flatMap(seriesOf), 1)
-  const legend = seriesCount > 1 ? (() => {
-    const widths = seriesNames.map(n => n.length * 8 + 26)
-    const total = widths.reduce((a, b) => a + b, 0)
-    let x = 320 - total / 2
-    return seriesNames.map((name, s) => {
-      const out = `<rect x="${r2(x)}" y="336" width="14" height="14" rx="3" fill="${colorAt(s)}"/>` + txt(x + 20, 347, name, 'start', 13)
-      x += widths[s]
-      return out
-    }).join('')
-  })() : ''
+  const data = (e.data?.length ? e.data : [{ label: '', value: 0 }]).map(d => ({ label: String(d.label ?? ''), value: Number(d.value) || 0 }))
+  const vals = data.map(d => Math.max(0, d.value))
+  const max = Math.max(...vals, 1)
   const kind = chartKind(e)
   const r2 = (n: number) => Math.round(n * 100) / 100
   const txt = (x: number, y: number, t: unknown, anchor = 'middle', size = 15, bold = false) =>
@@ -1200,41 +884,32 @@ function chartSvg(e: El): string {
   }))
   const catLabels = pts.map(p => txt(p.x, y1 + 24, short(p.d.label, 12))).join('')
   const valLabels = pts.map(p => txt(p.x, p.y - 10, p.d.value, 'middle', 15, true)).join('')
-  if (kind === 'bar' || kind === 'column' || kind === 'combo') {
-    const slot = (x1 - x0) / data.length, bw = Math.min(86, slot * 0.58 / seriesCount)
+  const linePath = pts.map((p, i) => `${i ? 'L' : 'M'}${r2(p.x)},${r2(p.y)}`).join(' ')
+  if (kind === 'bar' || kind === 'combo') {
+    const slot = (x1 - x0) / data.length, bw = Math.min(86, slot * 0.58)
     body += grid + data.map((d, i) => {
-      const cx = x0 + slot * (i + 0.5)
-      return seriesOf(d).map((v, s) => {
-        const h = Math.max(3, v / max * (y1 - y0 - 18)), bx = cx + (s - (seriesCount - 1) / 2) * bw
-        return `<rect x="${r2(bx - bw / 2)}" y="${r2(y1 - h)}" width="${r2(bw)}" height="${r2(h)}" rx="5" fill="${colorAt(s)}"/>` +
-          (seriesCount === 1 ? txt(bx, y1 - h - 8, v, 'middle', 15, true) : '')
-      }).join('') + txt(cx, y1 + 24, short(d.label, 12))
-    }).join('') + axis + legend
+      const h = Math.max(3, vals[i] / max * (y1 - y0 - 18)), cx = x0 + slot * (i + 0.5)
+      return `<rect x="${r2(cx - bw / 2)}" y="${r2(y1 - h)}" width="${r2(bw)}" height="${r2(h)}" rx="5" fill="${fill}"/>` +
+        txt(cx, y1 - h - 8, d.value, 'middle', 15, true) + txt(cx, y1 + 24, short(d.label, 12))
+    }).join('') + axis
     if (kind === 'combo') {
       const lp = data.map((d, i) => ({ x: x0 + slot * (i + 0.5), y: y1 - vals[i] / max * (y1 - y0 - 18) }))
       body += `<polyline points="${lp.map(p => `${r2(p.x)},${r2(p.y)}`).join(' ')}" fill="none" stroke="#ea580c" stroke-width="3.5" stroke-linejoin="round"/>` +
         lp.map(p => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="5.5" fill="#ea580c" stroke="#fff" stroke-width="2"/>`).join('')
     }
   } else if (kind === 'hbar') {
-    const top = 56, rowH = Math.min(52, (322 - top) / data.length), bh = Math.min(30, rowH * 0.58 / seriesCount)
+    const top = 56, rowH = Math.min(52, (322 - top) / data.length), bh = Math.min(30, rowH * 0.58)
     body += data.map((d, i) => {
-      const cy = top + rowH * (i + 0.5)
-      return txt(118, cy + 5, short(d.label, 13), 'end') + seriesOf(d).map((v, s) => {
-        const by = cy + (s - (seriesCount - 1) / 2) * bh, w = Math.max(3, v / max * 372)
-        return `<rect x="128" y="${r2(by - bh / 2)}" width="${r2(w)}" height="${r2(bh)}" rx="5" fill="${colorAt(s)}"/>` +
-          (seriesCount === 1 ? txt(136 + w, by + 5, v, 'start', 15, true) : '')
-      }).join('')
-    }).join('') + `<line x1="128" y1="${top}" x2="128" y2="${r2(top + rowH * data.length)}" stroke="${ink}" stroke-opacity="0.45"/>` + legend
+      const cy = top + rowH * (i + 0.5), w = Math.max(3, vals[i] / max * 372)
+      return txt(118, cy + 5, short(d.label, 13), 'end') +
+        `<rect x="128" y="${r2(cy - bh / 2)}" width="${r2(w)}" height="${r2(bh)}" rx="5" fill="${fill}"/>` +
+        txt(136 + w, cy + 5, d.value, 'start', 15, true)
+    }).join('') + `<line x1="128" y1="${top}" x2="128" y2="${r2(top + rowH * data.length)}" stroke="${ink}" stroke-opacity="0.45"/>`
   } else if (kind === 'line' || kind === 'area') {
-    body += grid
-    for (let s = 0; s < seriesCount; s++) {
-      const sp = data.map((d, i) => ({ x: pts[i].x, y: y1 - (seriesOf(d)[s] || 0) / max * (y1 - y0 - 18) }))
-      const lp = sp.map((p, i) => `${i ? 'L' : 'M'}${r2(p.x)},${r2(p.y)}`).join(' ')
-      if (kind === 'area' && s === 0) body += `<path d="${lp} L${r2(sp[sp.length - 1].x)},${y1} L${r2(sp[0].x)},${y1} Z" fill="${colorAt(s)}" fill-opacity="0.32"/>`
-      body += `<polyline points="${sp.map(p => `${r2(p.x)},${r2(p.y)}`).join(' ')}" fill="none" stroke="${colorAt(s)}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>` +
-        sp.map(p => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="5.5" fill="${colorAt(s)}" stroke="#fff" stroke-width="2"/>`).join('')
-    }
-    body += axis + (seriesCount === 1 ? valLabels : '') + catLabels + legend
+    body += grid + (kind === 'area' ? `<path d="${linePath} L${r2(pts[pts.length - 1].x)},${y1} L${r2(pts[0].x)},${y1} Z" fill="${fill}" fill-opacity="0.32"/>` : '') +
+      `<polyline points="${pts.map(p => `${r2(p.x)},${r2(p.y)}`).join(' ')}" fill="none" stroke="${fill}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+      pts.map(p => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="5.5" fill="${fill}" stroke="#fff" stroke-width="2"/>`).join('') +
+      axis + valLabels + catLabels
   } else if (kind === 'scatter') {
     body += grid + pts.map((p, i) => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="8" fill="${colorAt(i)}" fill-opacity="0.88" stroke="#fff" stroke-width="2"/>`).join('') +
       axis + valLabels + catLabels
@@ -1272,19 +947,11 @@ function chartSvg(e: El): string {
       `<polygon points="${dp.map(p => p.map(r2).join(',')).join(' ')}" fill="${fill}" fill-opacity="0.35" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>` +
       dp.map(p => `<circle cx="${r2(p[0])}" cy="${r2(p[1])}" r="5" fill="${fill}" stroke="#fff" stroke-width="2"/>`).join('') +
       data.map((d, i) => { const [x, y] = vtx(i, 1.18); return txt(Math.min(612, Math.max(28, x)), Math.min(348, Math.max(52, y + 5)), `${short(d.label, 10)}: ${d.value}`) }).join('')
-  } else if (kind === 'funnel') {
-    const cx = 320, top = 66, rowH = Math.min(54, 252 / data.length)
-    body += data.map((d, i) => {
-      const wTop = Math.max(24, vals[i] / max * 460), wBot = Math.max(24, (i + 1 < data.length ? vals[i + 1] : vals[i] * 0.4) / max * 460)
-      const y = top + rowH * i
-      return `<polygon points="${r2(cx - wTop / 2)},${r2(y)} ${r2(cx + wTop / 2)},${r2(y)} ${r2(cx + wBot / 2)},${r2(y + rowH - 6)} ${r2(cx - wBot / 2)},${r2(y + rowH - 6)}" fill="${colorAt(i)}"/>` +
-        `<text x="${cx}" y="${r2(y + rowH / 2 + 5)}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" font-family="Segoe UI, Arial, sans-serif">${esc(short(d.label, 16) + ': ' + d.value)}</text>`
-    }).join('')
   }
   return `<svg class="chart-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(e.text || 'Biểu đồ')}">${body}</svg>`
 }
 function typeName(t: ElType) {
-  return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ', media: 'Video/âm thanh', line: 'Đường kẻ', path: 'Đường tự do', formula: 'Công thức' }[t]
+  return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ', media: 'Video/âm thanh' }[t]
 }
 function flash(msg: string) {
   notice.value = msg
@@ -1516,8 +1183,8 @@ function applyTheme(t: typeof themes[number]) {
   slides.value.forEach(s => {
     s.bg = t.bg
     s.els.forEach(e => {
-      if (e.type === 'text' || e.type === 'table' || e.type === 'chart' || e.type === 'formula') e.color = t.text
-      if (e.type === 'shape' || e.type === 'chart' || e.type === 'table' || e.type === 'line' || e.type === 'path') e.fill = t.accent
+      if (e.type === 'text' || e.type === 'table' || e.type === 'chart') e.color = t.text
+      if (e.type === 'shape' || e.type === 'chart' || e.type === 'table') e.fill = t.accent
     })
   })
   flash('Đã áp tông màu ' + t.name + ' cho toàn bài.')
@@ -1540,11 +1207,10 @@ function addShape() {
 function addImageFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => addEl(mkEl({ type: 'image', src: String(reader.result), x: 240, y: 90, w: 480, h: 340 }))
+  reader.readAsDataURL(file)
   ;(ev.target as HTMLInputElement).value = ''
-  compressImageFile(file).then(src => {
-    if (src) addEl(mkEl({ type: 'image', src, x: 240, y: 90, w: 480, h: 340 }))
-    else { const reader = new FileReader(); reader.onload = () => addEl(mkEl({ type: 'image', src: String(reader.result), x: 240, y: 90, w: 480, h: 340 })); reader.readAsDataURL(file) }
-  })
 }
 function addImageUrl() { urlInput.value = ''; dialog.value = 'imageUrl' }
 function submitImageUrl() {
@@ -1567,21 +1233,18 @@ function addChart() {
 
 const textDefaults = ref({ fontFamily:'Segoe UI', fontSize:16, bold:false, italic:false, underline:false, strike:false, color:'#1a1b23', highlight:'', align:'left' as El['align'], dir:'horizontal' as const, list:'none' as const })
 const fmtTarget = computed(() => selected.value && ['text','shape','table','chart'].includes(selected.value.type) ? selected.value : null)
-// Giá trị hiển thị trên thanh Chèn chữ: phần tử đang chọn, hoặc mặc định cho lần chèn sau.
-const fmtView = computed(() => fmtTarget.value || textDefaults.value)
+function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value }); addEl(e); return e }
 function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:e.fontFamily,fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
-// Định dạng chỉ áp lên text đang chọn; chưa chọn gì thì chỉ đổi mặc định, không tự tạo hộp chữ.
-function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ const e=fmtTarget.value; if(!e){ (textDefaults.value as any)[k]=!(textDefaults.value as any)[k]; return } pushHistory(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
-function setTextFont(v:string){ const e=fmtTarget.value; if(!e){ textDefaults.value.fontFamily=v; return } pushHistory(); e.fontFamily=v; syncDefaults(e) }
-function setTextSize(v:number){ const size=Math.min(1000,Math.max(1,Math.round(v)||16)); const e=fmtTarget.value; if(!e){ textDefaults.value.fontSize=size; return } pushHistory(); e.fontSize=size; syncDefaults(e) }
-function commitSizeText(ev:Event){ const inp=ev.target as HTMLInputElement; setTextSize(Number(String(inp.value).replace(/px/i,'').trim())||16); inp.value=String(fmtView.value.fontSize) }
-function setTextColor(v:string){ const e=fmtTarget.value; if(!e){ textDefaults.value.color=v; return } e.color=v; syncDefaults(e) }
-function setTextHighlight(v:string){ const e=fmtTarget.value; if(!e){ textDefaults.value.highlight=v; return } e.highlight=v; syncDefaults(e) }
-function setTextAlign(v:El['align']){ const e=fmtTarget.value; if(!e){ textDefaults.value.align=v; return } pushHistory(); e.align=v; syncDefaults(e) }
-function toggleTextDir(){ const e=fmtTarget.value; if(!e){ textDefaults.value.dir=textDefaults.value.dir==='vertical'?'horizontal':'vertical'; return } pushHistory(); e.dir=e.dir==='vertical'?'horizontal':'vertical'; if(e.dir==='vertical'){const w=e.w;e.w=Math.min(160,e.h+40);e.h=Math.max(220,w/2)} syncDefaults(e) }
+function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ pushHistory(); const e=ensureTextTarget(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
+function setTextFont(v:string){ pushHistory(); const e=ensureTextTarget(); e.fontFamily=v; syncDefaults(e) }
+function setTextSize(v:number){ pushHistory(); const e=ensureTextTarget(); e.fontSize=v; syncDefaults(e) }
+function setTextColor(v:string){ const e=ensureTextTarget(); e.color=v; syncDefaults(e) }
+function setTextHighlight(v:string){ const e=ensureTextTarget(); e.highlight=v; syncDefaults(e) }
+function setTextAlign(v:El['align']){ pushHistory(); const e=ensureTextTarget(); e.align=v; syncDefaults(e) }
+function toggleTextDir(){ pushHistory(); const e=ensureTextTarget(); e.dir=e.dir==='vertical'?'horizontal':'vertical'; if(e.dir==='vertical'){const w=e.w;e.w=Math.min(160,e.h+40);e.h=Math.max(220,w/2)} syncDefaults(e) }
 function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d+[.)])\s+/,'')).join('\n') }
-function toggleTextList(kind:'bullet'|'number'){ const e=fmtTarget.value; if(!e){ textDefaults.value.list=textDefaults.value.list===kind?'none':kind; return } pushHistory(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
-function setTextCase(upper:boolean){ const e=fmtTarget.value; if(!e) return; pushHistory(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
+function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
+function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
 function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
@@ -1600,14 +1263,14 @@ function addTextPreset(kind: string) {
   addEl(mkEl(presets[kind] || presets.body))
 }
 function addLineKind(k: string) {
-  openMenu.value = ''
-  drawLine.value = lineItems.find(l => l.k === k) || lineItems[0]
+  openMenu.value=''
+  if (k==='arrowLine') return addShapeKind('arrow')
+  if (k==='elbow') return addShapeKind('corner')
   drawLineKind.value = k; drawKind.value = 'line'
   flash('Kéo chuột trên slide để vẽ đường dài/ngắn tùy ý (Esc: hủy).')
 }
 function addTableSize(r: number, c: number) {
-  openMenu.value = ''
-  r = Math.min(20, Math.max(1, Math.round(r) || 1)); c = Math.min(20, Math.max(1, Math.round(c) || 1))
+  openMenu.value=''
   const rows = Array.from({length:r},(_,i)=>Array.from({length:c},(_,j)=> i===0 ? 'Cột '+(j+1) : ''))
   addEl(mkEl({ type:'table', x:110, y:120, w:740, h:Math.min(400,70*r), fontSize:22, color:'#1a1b23', fill:'#0037b0', rows }))
 }
@@ -1616,9 +1279,8 @@ function addChartPreset(k: string) {
   const kind = CHART_KINDS.includes(k) ? k : 'bar'
   const quarterly = [{label:'Q1',value:40},{label:'Q2',value:65},{label:'Q3',value:55},{label:'Q4',value:90}]
   const monthly = [{label:'T1',value:20},{label:'T2',value:35},{label:'T3',value:55},{label:'T4',value:80},{label:'T5',value:110}]
-  const presets: Record<string, { text: string; data: ChartDatum[]; series?: string[] }> = {
+  const presets: Record<string,{text:string,data:{label:string,value:number}[]}> = {
     bar:{text:'Doanh thu theo quý',data:quarterly},
-    column:{text:'Doanh thu theo quý',data:[{label:'Q1',value:40,values:[40,32]},{label:'Q2',value:65,values:[65,48]},{label:'Q3',value:55,values:[55,61]},{label:'Q4',value:90,values:[90,74]}],series:['Năm nay','Năm trước']},
     hbar:{text:'Doanh thu theo quý',data:quarterly},
     line:{text:'Tăng trưởng theo tháng',data:monthly},
     area:{text:'Tăng trưởng theo tháng',data:monthly},
@@ -1626,49 +1288,18 @@ function addChartPreset(k: string) {
     donut:{text:'Tỉ trọng các nhóm (%)',data:[{label:'Nhóm A',value:45},{label:'Nhóm B',value:30},{label:'Nhóm C',value:25}]},
     scatter:{text:'Phân tán theo tháng',data:monthly},
     radar:{text:'Đánh giá các tiêu chí',data:[{label:'Chất lượng',value:85},{label:'Giá',value:65},{label:'Dịch vụ',value:75},{label:'Tốc độ',value:55},{label:'Uy tín',value:90}]},
-    funnel:{text:'Phễu chuyển đổi',data:[{label:'Truy cập',value:1000},{label:'Đăng ký',value:640},{label:'Dùng thử',value:320},{label:'Trả phí',value:120}]},
     combo:{text:'Doanh thu theo quý',data:quarterly},
   }
   const p = presets[kind]
-  addEl(mkEl({ type:'chart', shape:kind, text:p.text, data:p.data, series:p.series || [], x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
+  addEl(mkEl({ type:'chart', shape:kind, text:p.text, data:p.data, x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
 }
-function addFormula(latex: string) {
-  openMenu.value = ''
-  const html = renderLatex(latex)
-  if (!html) { flash('Không đọc được công thức này, kiểm tra lại cú pháp LaTeX.'); return }
-  addEl(mkEl({ type: 'formula', latex, formulaHtml: html, x: 280, y: 240, w: 400, h: 80, fontSize: 40, align: 'center', color: '#1a1b23' }))
-}
-function addSymbol(ch: string) {
-  openMenu.value = ''
-  if (insertAtCaret(ch)) return
-  addEl(mkEl({ text: ch, x: 380, y: 245, w: 200, h: 50, fontSize: 32, align: 'center', color: '#4182e0' }))
-}
-// Chèn ký tự vào vị trí con trỏ của text đang sửa (hộp chữ / ô bảng); không sửa gì thì trả false.
-function insertAtCaret(ch: string): boolean {
-  if (!editingId.value) return false
-  const sel = getSelection()
-  if (!sel?.rangeCount) return false
-  const anchor = sel.anchorNode as Node | null
-  if (!anchor) return false
-  const host = (anchor.nodeType === 3 ? anchor.parentElement : anchor as HTMLElement)?.closest?.('[contenteditable="true"]') as HTMLElement | null
-  if (!host || !canvasRef.value?.contains(host)) return false
-  const range = sel.getRangeAt(0)
-  range.deleteFromDocument()
-  const node = document.createTextNode(ch)
-  range.insertNode(node)
-  range.setStart(node, ch.length); range.collapse(true)
-  sel.removeAllRanges(); sel.addRange(range)
-  return true
-}
-function startTextDraw() { openMenu.value = ''; drawKind.value = 'text'; flash('Kéo chuột trên slide để vẽ hộp chữ, thả ra rồi gõ chữ (Esc: hủy).') }
-function startPathDraw() { openMenu.value = ''; drawKind.value = 'path'; pathDraft.value = []; flash('Bấm từng điểm để vẽ đường, bấm đúp hoặc Enter để xong, Esc để hủy.') }
+function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
+function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
 // Sửa chữ trực tiếp trên slide (contenteditable), không dùng hộp thoại trình duyệt.
 let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'formula') { addLatex(e); return }
-  if (e.type === 'path') { pathEditId.value = pathEditId.value === e.id ? '' : e.id; return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
@@ -1913,31 +1544,13 @@ function setTableText(text: string) {
   pushHistory()
   selected.value.rows = text.split('\n').filter(l => l.trim()).map(l => l.split('|').map(c => c.trim()))
 }
-function parseChartText(text: string): ChartDatum[] {
-  return text.split('\n').filter(l => l.trim()).map(l => {
-    const [label, rest] = l.split(':')
-    const nums = (rest || '').split(',').map(v => Number(v.replace(/[^\d.-]/g, '')) || 0)
-    return { label: (label || '').trim(), value: nums[0] || 0, ...(nums.length > 1 ? { values: nums } : {}) }
-  })
-}
 function setChartText(text: string) {
   if (!selected.value) return
   pushHistory()
-  selected.value.data = parseChartText(text)
-}
-function openChartData() {
-  const e = selected.value; if (!e || e.type !== 'chart') return
-  chartDraft.value = { text: e.text, kind: chartKind(e), data: chartText.value, series: (e.series || []).join(', ') }
-  dialog.value = 'chartData'
-}
-function saveChartData() {
-  const e = selected.value; if (!e || e.type !== 'chart') { dialog.value = ''; return }
-  pushHistory()
-  e.text = chartDraft.value.text.trim()
-  if (CHART_KINDS.includes(chartDraft.value.kind)) e.shape = chartDraft.value.kind
-  e.series = chartDraft.value.series.split(',').map(s => s.trim()).filter(Boolean)
-  e.data = parseChartText(chartDraft.value.data)
-  dialog.value = ''
+  selected.value.data = text.split('\n').filter(l => l.trim()).map(l => {
+    const [label, value] = l.split(':')
+    return { label: (label || '').trim(), value: Number((value || '').replace(/[^\d.-]/g, '')) || 0 }
+  })
 }
 
 // --- Kéo thả / đổi cỡ (chuột + cảm ứng) ---
@@ -1980,23 +1593,14 @@ function onCanvasPointerDown(ev: PointerEvent) {
   ev.preventDefault(); ev.stopPropagation()
   const kind = drawKind.value
   const p0 = canvasPoint(ev)
-  // Vẽ đường path: bấm từng điểm neo, bấm đúp / Enter để xong.
-  if (kind === 'path') {
-    if (ev.detail === 2) { finishPathDraw(); return }
-    pathDraft.value = [...pathDraft.value, p0]
-    return
-  }
-  const splitTarget = kind === 'splitRegion' ? selected.value : null
   pushHistory()
   const e = kind === 'freehand'
-    ? mkEl({ type: 'path', x: p0.x, y: p0.y, w: 1, h: 1, fill: '#4182e0', points: [{ x: 0, y: 0 }] })
+    ? mkEl({ type: 'shape', shape: 'freehand', x: p0.x, y: p0.y, w: 1, h: 1, fill: '#4182e0', points: [{ x: 0, y: 0 }] })
     : kind === 'line'
-      ? mkEl({ type: 'line', lineKind: drawLine.value.kind, dash: drawLine.value.dash, startMark: drawLine.value.start, endMark: drawLine.value.end, x: p0.x, y: p0.y, w: 1, h: 1, fill: '#4182e0', borderWidth: 2, points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] })
-      : kind === 'text'
-        ? mkEl({ x: p0.x, y: p0.y, w: 1, h: 1, ...textDefaults.value })
-        : kind === 'splitRegion'
-          ? mkEl({ type: 'shape', shape: 'rect', x: p0.x, y: p0.y, w: 1, h: 1, fill: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: '#4182e0' })
-          : mkEl({ type: 'shape', shape: kind, x: p0.x, y: p0.y, w: 1, h: 1, fill: '#38bdf8' })
+      ? mkEl({ type: 'shape', shape: 'line', x: p0.x, y: p0.y, w: 1, h: drawLineKind.value === 'double' ? 18 : 8,
+          fill: '#4182e0', borderWidth: drawLineKind.value === 'dashed' ? 3 : 0,
+          borderStyle: drawLineKind.value === 'dashed' ? 'dashed' : 'solid', borderColor: '#ffffff' })
+      : mkEl({ type: 'shape', shape: kind, x: p0.x, y: p0.y, w: 1, h: 1, fill: '#38bdf8' })
   slide.value.els.push(e); selId.value = e.id; allSel.value = false
   const raw: { x: number; y: number }[] = [{ ...p0 }]
   let raf = 0, lastEv: PointerEvent | null = null
@@ -2013,11 +1617,11 @@ function onCanvasPointerDown(ev: PointerEvent) {
       e.points = raw.map(q => ({ x: (q.x - e.x) / e.w, y: (q.y - e.y) / e.h }))
     } else {
       let w = p.x - p0.x, h = p.y - p0.y
-      if (lastEv.shiftKey && kind !== 'line' && kind !== 'text') { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m }
+      if (lastEv.shiftKey && kind !== 'line') { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m }
       e.x = Math.round(Math.min(p0.x, p0.x + w)); e.y = Math.round(Math.min(p0.y, p0.y + h))
-      e.w = Math.max(kind === 'line' ? 4 : 1, Math.round(Math.abs(w)))
-      e.h = Math.max(kind === 'line' ? 4 : 1, Math.round(Math.abs(h)))
-      if (kind === 'line') e.points = linePointsFor(drawLineKind.value, Math.sign(w), Math.sign(h))
+      e.w = Math.max(1, Math.round(Math.abs(w)))
+      e.h = kind === 'line' ? (drawLineKind.value === 'double' ? 18 : 8) : Math.max(1, Math.round(Math.abs(h)))
+      if (kind === 'line') e.y = Math.round(p0.y)
     }
   }
   const move = (m: PointerEvent) => { lastEv = m; if (!raf) raf = requestAnimationFrame(apply) }
@@ -2026,55 +1630,18 @@ function onCanvasPointerDown(ev: PointerEvent) {
     if (raf) cancelAnimationFrame(raf)
     apply()
     drawKind.value = ''
-    if (kind === 'splitRegion') { splitShapeByRegion(splitTarget, e); return }
-    const tooSmall = kind === 'freehand' ? raw.length < 3 : kind === 'line' ? Math.hypot(e.w, e.h) < 12 : (e.w < 12 || e.h < 12)
+    const tooSmall = kind === 'freehand' ? raw.length < 3 : kind === 'line' ? e.w < 12 : (e.w < 12 || e.h < 12)
     if (tooSmall) {
       slide.value.els = slide.value.els.filter(x => x.id !== e.id)
       selId.value = ''; undoStack.value.pop()
       flash('Chưa vẽ được hình — chọn hình rồi kéo chuột trên slide để vẽ lớn/nhỏ tùy ý.')
-    } else if (kind === 'text') {
-      openMenu.value = 'text'
-      editElement(e)
     }
   }
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
-function finishPathDraw() {
-  const pts = pathDraft.value
-  pathDraft.value = []
-  drawKind.value = ''
-  if (pts.length < 2) { flash('Vẽ đường cần ít nhất 2 điểm.'); return }
-  const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
-  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(8, Math.max(...xs) - x), h = Math.max(8, Math.max(...ys) - y)
-  addEl(mkEl({ type: 'path', x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), fill: '#38bdf8', borderWidth: 2, points: pts.map(p => ({ x: (p.x - x) / w, y: (p.y - y) / h })), closed: pathClosed.value }))
-  pathClosed.value = false
-}
 // --- Chuột phải phần tử: mục như bản cũ ---
 function selectAllElements() { allSel.value = slide.value.els.length > 0; if (!selId.value) selId.value = slide.value.els[0]?.id || ''; flash('Đã chọn tất cả ' + slide.value.els.length + ' phần tử trên slide.') }
-function smoothElement() {
-  const e = selected.value
-  if (!e) return
-  if (e.type !== 'shape' && e.type !== 'path') { flash('Chỉ làm mượt được hình khối và đường tự do.'); return }
-  const path = elToPaper(e)
-  if (!path) { flash('Không đọc được đường path của hình này.'); return }
-  const before = path.segments.length
-  if (before < 4) { path.remove(); flash('Hình có quá ít điểm để làm mượt.'); return }
-  const hadCurves = path.segments.some(s => s.handleIn.length > 0.01 || s.handleOut.length > 0.01)
-  path.simplify(2.5)
-  const simplified = path.segments.length
-  path.smooth()
-  const flat = path.clone(); flat.flatten(1.5)
-  path.remove()
-  if (simplified >= before && hadCurves) { flat.remove(); flash('Hình này đã mượt rồi.'); return }
-  const next = paperPathToEl(flat, e.fill)
-  flat.remove()
-  if (!next) { flash('Không đọc được đường path của hình này.'); return }
-  next.borderWidth = e.borderWidth; next.borderColor = e.borderColor; next.borderStyle = e.borderStyle; next.opacity = e.opacity
-  pushHistory()
-  slide.value.els.splice(slide.value.els.indexOf(e), 1, next)
-  selId.value = next.id
-  flash(`Đã làm mượt hình: ${before} điểm → ${simplified} điểm.`)
-}
+function smoothElement() { const e = selected.value; if (!e) return; pushHistory(); e.smooth = !e.smooth; flash(e.smooth ? 'Đã làm mượt góc phần tử.' : 'Đã bỏ làm mượt.') }
 function openLinkDialog() { urlInput.value = selected.value?.link || ''; dialog.value = 'link' }
 function submitLink() {
   const e = selected.value; if (!e) { dialog.value = ''; return }
@@ -2084,11 +1651,6 @@ function submitLink() {
   flash(u ? 'Đã đặt liên kết cho phần tử (bấm khi trình chiếu để mở).' : 'Đã gỡ liên kết.')
 }
 function onPresentElClick(ev: MouseEvent, e: El) {
-  if (e.animTrigger === 'click' && !playedAnims.value.has(e.id)) {
-    ev.stopPropagation()
-    playedAnims.value.add(e.id)
-    return
-  }
   if (!e.link) return
   ev.stopPropagation()
   window.open(e.link, '_blank', 'noopener')
@@ -2102,12 +1664,8 @@ async function saveElementImage() {
   const loadImg = (src: string) => new Promise<HTMLImageElement | null>(res => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src })
   if (e.type === 'image' && e.src) { const img = await loadImg(e.src); if (img) g.drawImage(img, 0, 0, cw, ch) }
   else if (e.type === 'chart') { const u = URL.createObjectURL(new Blob([chartSvg(e)], { type: 'image/svg+xml;charset=utf-8' })); const img = await loadImg(u); if (img) g.drawImage(img, 0, 0, cw, ch); URL.revokeObjectURL(u) }
-  else if (e.type === 'path' && e.points?.length) {
-    g.strokeStyle = e.fill; g.fillStyle = e.fill; g.lineWidth = 3 * scale; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath()
-    e.points.forEach((pt, i) => i ? g.lineTo(pt.x * cw, pt.y * ch) : g.moveTo(pt.x * cw, pt.y * ch))
-    if (e.closed) { g.closePath(); g.fill() } else g.stroke()
-  } else if (e.type === 'line' && e.points?.length) {
-    g.strokeStyle = e.fill; g.lineWidth = Math.max(1, e.borderWidth || 2) * scale; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath()
+  else if (e.type === 'shape' && e.shape === 'freehand' && e.points?.length) {
+    g.strokeStyle = e.fill; g.lineWidth = 3 * scale; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath()
     e.points.forEach((pt, i) => i ? g.lineTo(pt.x * cw, pt.y * ch) : g.moveTo(pt.x * cw, pt.y * ch)); g.stroke()
   } else if (e.type === 'shape') {
     g.fillStyle = e.fill
@@ -2116,14 +1674,11 @@ async function saveElementImage() {
     else if (clip) {
       const pts = clip.replace(/^polygon\(|\)$/g, '').split(',').map(t => t.trim().split(/\s+/).map(v => parseFloat(v) / 100))
       g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px * cw, py * ch) : g.moveTo(px * cw, py * ch)); g.closePath(); g.fill()
-    } else if (e.shape === 'round') { g.beginPath(); g.roundRect(0, 0, cw, ch, Math.min(cw, ch) * 0.18); g.fill() }
+    } else if (e.shape === 'round' || e.smooth) { g.beginPath(); g.roundRect(0, 0, cw, ch, Math.min(cw, ch) * 0.18); g.fill() }
     else g.fillRect(0, 0, cw, ch)
   } else if (e.type === 'text') {
     g.fillStyle = e.color; g.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
     e.text.split('\n').forEach((line, i) => g.fillText(line, 0, (i + 1) * e.fontSize * 1.28 * scale, cw))
-  } else if (e.type === 'formula') {
-    g.fillStyle = e.color; g.font = `${e.fontSize * scale}px ${e.fontFamily}`
-    g.fillText(e.latex || e.text, 0, e.fontSize * scale, cw)
   } else { g.fillStyle = e.fill; g.fillRect(0, 0, cw, ch) }
   const a = document.createElement('a')
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
@@ -2134,8 +1689,6 @@ function startDrag(ev: PointerEvent, e: El) {
   thumbFocus.value = false
   ctx.value = null
   if (e.locked || ev.button === 2 || editingId.value === e.id) return
-  if (cropMode.value && e.type === 'image') { startCropDrag(ev, e); return }
-  if (e.type === 'text') openMenu.value = 'text'
   const ox = e.x, oy = e.y
   let moved = false
   pointerTrack(ev, (dx, dy) => {
@@ -2325,12 +1878,6 @@ async function exportPptx() {
             }
           } else if (e.type === 'shape') {
             sl.addShape(shapeMap[e.shape] || 'rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
-          } else if (e.type === 'line') {
-            sl.addShape('line', { ...box, h: Math.max(sy(6), 0.05), fill: { color: hex(e.fill) }, line: { color: hex(e.fill), width: Math.max(1, e.borderWidth || 2), dashType: e.dash === 'dashed' ? 'dash' : e.dash === 'dotted' ? 'dot' : 'solid' } })
-          } else if (e.type === 'path') {
-            sl.addShape('rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
-          } else if (e.type === 'formula') {
-            sl.addText(e.latex || e.text, { ...box, fontSize: Math.max(8, Math.round(e.fontSize * 0.75)), fontFace: e.fontFamily, color: hex(e.color), italic: true, align: 'center', valign: 'middle', margin: 0 })
           } else if (e.type === 'image' && e.src) {
             const ct = clampCrop(e.cropTop) / 100, cr = clampCrop(e.cropRight) / 100, cb = clampCrop(e.cropBottom) / 100, cl = clampCrop(e.cropLeft) / 100
             const cropOpts = (ct || cr || cb || cl)
@@ -2345,10 +1892,7 @@ async function exportPptx() {
             sl.addTable(rows, { x: box.x, y: box.y, w: box.w, h: box.h, border: { type: 'solid', color: 'CBD5E1', pt: 1 } })
           } else if (e.type === 'chart' && e.data.length) {
             const kind = chartKind(e)
-            const multi = e.data.some(d => d.values?.length && d.values.length > 1)
-            const series = multi
-              ? Array.from({ length: Math.max(...e.data.map(d => d.values?.length || 1)) }, (_, s) => ({ name: e.series?.[s] || 'Chuỗi ' + (s + 1), labels: e.data.map(d => d.label), values: e.data.map(d => d.values?.[s] ?? d.value) }))
-              : [{ name: e.text || 'Dữ liệu', labels: e.data.map(d => d.label), values: e.data.map(d => d.value) }]
+            const series = [{ name: e.text || 'Dữ liệu', labels: e.data.map(d => d.label), values: e.data.map(d => d.value) }]
             const sliceColors = [e.fill, '#ea580c', '#16a34a', '#7c3aed', '#ec4899', '#0891b2', '#ca8a04', '#dc2626'].map(hex)
             const base = { x: box.x, y: box.y, w: box.w, h: box.h, chartColors: [hex(e.fill)], showTitle: !!e.text, title: e.text, titleColor: hex(e.color), titleFontSize: 16, showLegend: false, showValue: true, dataLabelColor: hex(e.color), catAxisLabelColor: hex(e.color), valAxisLabelColor: hex(e.color) }
             if (kind === 'combo') {
@@ -2362,10 +1906,10 @@ async function exportPptx() {
                 { name: e.text || 'Dữ liệu', values: e.data.map(d => d.value) },
               ], { ...base, chartColors: sliceColors, showLegend: false })
             } else {
-              const typeMap: Record<string, string> = { bar: 'bar', column: 'bar', hbar: 'bar', line: 'line', area: 'area', pie: 'pie', donut: 'doughnut', radar: 'radar', funnel: 'bar' }
+              const typeMap: Record<string, string> = { bar: 'bar', hbar: 'bar', line: 'line', area: 'area', pie: 'pie', donut: 'doughnut', radar: 'radar' }
               sl.addChart(pptx.ChartType[typeMap[kind] || 'bar'], series, {
                 ...base,
-                ...(kind === 'bar' || kind === 'column' || kind === 'hbar' ? { barDir: kind === 'hbar' ? 'bar' : 'col' } : {}),
+                ...(kind === 'bar' || kind === 'hbar' ? { barDir: kind === 'hbar' ? 'bar' : 'col' } : {}),
                 ...(kind === 'pie' || kind === 'donut' ? { chartColors: sliceColors, showLegend: true, showPercent: true } : {}),
                 ...(kind === 'donut' ? { holeSize: 55 } : {}),
                 ...(kind === 'line' || kind === 'area' ? { lineSize: 3 } : {}),
@@ -2665,19 +2209,6 @@ async function exportImage(format:'png'|'jpeg'='png') {
       const img = await loadImg(svgUrl)
       if (img) ctx.drawImage(img, 0, 0, e.w * kx, e.h * ky)
       URL.revokeObjectURL(svgUrl)
-    } else if (e.type === 'line' && e.points?.length) {
-      ctx.strokeStyle = e.fill; ctx.lineWidth = Math.max(1, e.borderWidth || 2) * scale; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-      ctx.beginPath()
-      e.points.forEach((pt, i) => { const px = pt.x * e.w * kx, py = pt.y * e.h * ky; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py) })
-      ctx.stroke()
-    } else if (e.type === 'path' && e.points?.length) {
-      ctx.fillStyle = e.fill; ctx.strokeStyle = e.fill; ctx.lineWidth = 3 * scale; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-      ctx.beginPath()
-      e.points.forEach((pt, i) => { const px = pt.x * e.w * kx, py = pt.y * e.h * ky; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py) })
-      if (e.closed) { ctx.closePath(); ctx.fill() } else ctx.stroke()
-    } else if (e.type === 'formula') {
-      ctx.fillStyle = e.color; ctx.font = `${e.fontSize * scale}px ${e.fontFamily}`
-      ctx.fillText(e.latex || e.text, 0, e.fontSize * scale)
     } else if (e.type === 'text') {
       ctx.fillStyle = e.color
       ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
@@ -2703,83 +2234,6 @@ async function exportImage(format:'png'|'jpeg'='png') {
 }
 
 const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800','https://images.unsplash.com/photo-1552664730-d307ca884978?w=800','https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800','https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800']
-// Text mẫu cho Text dummy (chủ đề + số câu), chèn 1 hộp 800px căn giữa ngang.
-const DUMMY_TOPICS = [
-  { value: 'vi-giaoduc', label: 'Giáo dục (Tiếng Việt)', sentences: ['Giáo dục là nền tảng của sự phát triển bền vững.', 'Mỗi bài học đều mở ra một cánh cửa tri thức mới.', 'Học sinh học tốt nhất khi được khơi gợi sự tò mò.', 'Thầy cô là người dẫn đường tận tâm trên hành trình học tập.', 'Kiến thức hôm nay là hành trang cho ngày mai.'] },
-  { value: 'vi-moitruong', label: 'Môi trường (Tiếng Việt)', sentences: ['Bảo vệ môi trường là trách nhiệm của mỗi người.', 'Một cây xanh được trồng hôm nay sẽ cho bóng mát ngày mai.', 'Tiết kiệm nước và điện là hành động nhỏ mang ý nghĩa lớn.', 'Rác thải nhựa đang đe dọa đại dương và sinh vật biển.', 'Không khí trong lành bắt đầu từ những thói quen xanh.'] },
-  { value: 'vi-congnghe', label: 'Công nghệ (Tiếng Việt)', sentences: ['Công nghệ đang thay đổi cách chúng ta học tập và làm việc.', 'Trí tuệ nhân tạo mở ra nhiều cơ hội mới cho mọi ngành nghề.', 'Dữ liệu là tài nguyên quý giá của thời đại số.', 'An toàn thông tin cần được quan tâm ngay từ hôm nay.', 'Đổi mới sáng tạo là động lực của tăng trưởng.'] },
-  { value: 'vi-suckhoe', label: 'Sức khỏe (Tiếng Việt)', sentences: ['Sức khỏe là tài sản quý giá nhất của mỗi người.', 'Tập thể dục đều đặn giúp cơ thể dẻo dai và tinh thần minh mẫn.', 'Giấc ngủ đủ giấc là liều thuốc tốt nhất cho não bộ.', 'Ăn uống cân bằng giúp phòng ngừa nhiều bệnh tật.', 'Đi bộ mỗi ngày là thói quen đơn giản mà hiệu quả.'] },
-  { value: 'vi-dulich', label: 'Du lịch (Tiếng Việt)', sentences: ['Du lịch giúp chúng ta mở rộng tầm mắt và hiểu thêm về thế giới.', 'Mỗi vùng đất đều có câu chuyện riêng đáng khám phá.', 'Ẩm thực địa phương là một phần không thể thiếu của chuyến đi.', 'Du lịch bền vững giữ gìn vẻ đẹp cho thế hệ sau.', 'Một chuyến đi tốt bắt đầu từ sự chuẩn bị chu đáo.'] },
-  { value: 'ja-kyoiku', label: '教育 (Tiếng Nhật)', sentences: ['教育は持続可能な発展の基盤です。', '学ぶことは新しい世界への扉を開きます。', '好奇心は最高の先生です。', '毎日の小さな努力が大きな成果を生みます。', '知識は未来への大切な財産です。'] },
-  { value: 'ja-kankyo', label: '環境 (Tiếng Nhật)', sentences: ['環境を守ることは私たち一人ひとりの責任です。', '今日植えた一本の木が明日の木陰になります。', '水と電気を大切に使うことは小さな一歩です。', 'プラスチックごみは海の生き物を脅かしています。', 'きれいな空気は緑の習慣から始まります。'] },
-  { value: 'ja-gijutsu', label: '技術 (Tiếng Nhật)', sentences: ['技術は私たちの学び方と働き方を変えています。', '人工知能はあらゆる分野に新しい機会をもたらします。', 'データはデジタル時代の貴重な資源です。', '情報セキュリティは今日から考えるべき課題です。', 'イノベーションは成長の原動力です。'] },
-]
-function addDummyText() {
-  const topic = DUMMY_TOPICS.find(t => t.value === dummyTopic.value) || DUMMY_TOPICS[0]
-  const n = Math.min(10, Math.max(1, dummyCount.value || 1))
-  const lines: string[] = []
-  for (let i = 0; i < n; i++) lines.push(topic.sentences[i % topic.sentences.length])
-  const text = lines.join(' ')
-  const fontSize = 24, charsPerLine = Math.max(20, Math.floor(800 / (fontSize * 0.52)))
-  const rows = Math.max(1, Math.ceil(text.length / charsPerLine))
-  const h = Math.max(56, Math.round(rows * fontSize * 1.28 + 16))
-  dialog.value = ''
-  addEl(mkEl({ text, x: 80, y: Math.round(270 - h / 2), w: 800, h, fontSize, color: '#1a1b23' }))
-}
-// Thư viện icon SVG (chèn dạng ảnh SVG, không cần file ngoài).
-const ICONS: { name: string; svg: string }[] = [
-  { name: 'Trang chủ', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>' },
-  { name: 'Tìm kiếm', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' },
-  { name: 'Ngôi sao', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#333"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg>' },
-  { name: 'Trái tim', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#333"><path d="M12 21C7 16.5 2 13 2 8.5 2 5.5 4.5 3 7.5 3c2 0 3.5 1 4.5 2.5C13 4 14.5 3 16.5 3 19.5 3 22 5.5 22 8.5c0 4.5-5 8-10 12.5z"/></svg>' },
-  { name: 'Đúng', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg>' },
-  { name: 'Sai', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg>' },
-  { name: 'Cộng', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' },
-  { name: 'Mũi tên phải', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>' },
-  { name: 'Biểu đồ', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><path d="M5 20v-6M11 20V6M17 20v-9"/></svg>' },
-  { name: 'Tài liệu', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 12h6M9 16h6"/></svg>' },
-  { name: 'Ảnh', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>' },
-  { name: 'Video', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>' },
-  { name: 'Âm nhạc', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>' },
-  { name: 'Lịch', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' },
-  { name: 'Thư', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6L22 7"/></svg>' },
-  { name: 'Điện thoại', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg>' },
-  { name: 'Người dùng', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>' },
-  { name: 'Cài đặt', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/></svg>' },
-  { name: 'Khóa', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' },
-  { name: 'Bóng đèn', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>' },
-  { name: 'Tên lửa', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 2 4.5 5.5 4.5 9l2.5 3-3 .5c-.8 1.5-2.3 2.5-4 2.5s-3.2-1-4-2.5l-3-.5L7.5 11C7.5 7.5 9 4 12 2z"/><circle cx="12" cy="9" r="2"/><path d="M9 18c-1 1-2 3-2 4 2 0 3.5-1 4-2M15 18c1 1 2 3 2 4-2 0-3.5-1-4-2"/></svg>' },
-  { name: 'Sách', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg>' },
-]
-function addIcon(icon: { name: string; svg: string }) {
-  dialog.value = ''
-  addEl(mkEl({ type: 'image', src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(icon.svg), x: 420, y: 240, w: 120, h: 120 }))
-}
-async function searchImages() {
-  const q = searchQuery.value.trim()
-  if (!q) { flash('Nhập từ khóa để tìm ảnh.'); return }
-  searching.value = true
-  try {
-    const res = await fetch('https://api.openverse.org/v1/images/?q=' + encodeURIComponent(q) + '&page_size=12&license_type=all')
-    const json = await res.json()
-    searchResults.value = (json.results || []).map((r: any) => ({ thumb: r.thumbnail || r.url, url: r.url })).filter((r: any) => r.url)
-    if (!searchResults.value.length) flash('Không tìm thấy ảnh cho từ khóa này.')
-  } catch { flash('Không tìm được ảnh online, kiểm tra mạng rồi thử lại.') }
-  searching.value = false
-}
-async function generateAiImage() {
-  const prompt = aiImgPrompt.value.trim()
-  if (!prompt) { flash('Nhập mô tả ảnh muốn tạo.'); return }
-  aiImgBusy.value = true
-  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=960&height=540&nologo=true'
-  try {
-    const img = new Image()
-    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('load')); img.src = url })
-    dialog.value = ''
-    addEl(mkEl({ type: 'image', src: url, x: 180, y: 110, w: 600, h: 338 }))
-  } catch { flash('Không tạo được ảnh AI, thử lại sau.') }
-  aiImgBusy.value = false
-}
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
@@ -2854,193 +2308,49 @@ function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function applyMaster(){pushHistory();slides.value.forEach((s,i)=>{s.els=s.els.filter(e=>!(e.y===500&&e.fontSize===14));s.els.push(mkEl({text:master.value.footer+(master.value.showNumber?' · '+(i+1):''),x:64,y:500,w:700,h:28,fontSize:14,color:'#64748b'}))});dialog.value='';flash('Đã áp Slide Master cho toàn bài.')}
-function cropSelected() {
-  const e = selected.value
-  if (!e || e.type !== 'image') { flash('Chọn một ảnh trước rồi bấm cắt.'); return }
-  cropMode.value = !cropMode.value
-  if (cropMode.value) { showPanel.value = true; panelTab.value = 'style'; flash('Đang cắt ảnh: kéo một khung trên ảnh để giữ lại phần trong khung, Esc để xong.') }
-  else flash('Đã xong cắt ảnh.')
-}
-function startCropDrag(ev: PointerEvent, e: El) {
-  const p0 = canvasPoint(ev)
-  const rel = { x: (p0.x - e.x) / e.w, y: (p0.y - e.y) / e.h }
-  cropRect.value = { x: rel.x, y: rel.y, w: 0, h: 0 }
-  let moved = false
-  pointerTrack(ev, (dx, dy) => {
-    if (!moved && Math.abs(dx) + Math.abs(dy) > 3) { pushHistory(); moved = true }
-    const p = { x: Math.max(0, Math.min(1, rel.x + dx / e.w)), y: Math.max(0, Math.min(1, rel.y + dy / e.h)) }
-    cropRect.value = { x: Math.min(rel.x, p.x), y: Math.min(rel.y, p.y), w: Math.abs(p.x - rel.x), h: Math.abs(p.y - rel.y) }
-  })
-  const up = () => {
-    removeEventListener('pointerup', up)
-    const r = cropRect.value
-    cropRect.value = null
-    if (!r || r.w < 0.04 || r.h < 0.04) return
-    e.cropLeft = Math.round(r.x * 100); e.cropRight = Math.round((1 - r.x - r.w) * 100)
-    e.cropTop = Math.round(r.y * 100); e.cropBottom = Math.round((1 - r.y - r.h) * 100)
-    flash('Đã cắt ảnh theo khung vừa kéo.')
-  }
-  addEventListener('pointerup', up)
-}
-function startVertexDrag(ev: PointerEvent, e: El, i: number) {
-  if (e.locked || !e.points?.length) return
-  ev.stopPropagation()
-  const k = scaleFactor()
-  const pt = e.points[i]
-  let lx = ev.clientX, ly = ev.clientY, moved = false
-  const move = (m: PointerEvent) => {
-    if (!moved) { pushHistory(); moved = true }
-    pt.x = Math.max(0, Math.min(1, pt.x + (m.clientX - lx) * k / e.w))
-    pt.y = Math.max(0, Math.min(1, pt.y + (m.clientY - ly) * k / e.h))
-    lx = m.clientX; ly = m.clientY
-  }
-  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
-  addEventListener('pointermove', move); addEventListener('pointerup', up)
-}
+function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
-function addMediaFile(ev: Event, kind: string) {
-  const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return
-  ;(ev.target as HTMLInputElement).value = ''
-  addEl(mkEl({ type: 'media', shape: kind, src: URL.createObjectURL(f), x: 180, y: 100, w: kind === 'video' ? 500 : 56, h: kind === 'video' ? 300 : 56 }))
-}
+function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
 function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
-function submitMediaUrl() {
-  const u = urlInput.value.trim()
-  if (!/^https?:\/\//.test(u)) { flash('Link chưa đúng, cần bắt đầu bằng https://'); return }
-  dialog.value = ''
-  const audio = /\.(mp3|wav|ogg)(\?|$)/i.test(u)
-  addEl(mkEl({ type: 'media', shape: audio ? 'audio' : 'video', src: u, x: 180, y: 100, w: audio ? 56 : 500, h: audio ? 56 : 300 }))
-}
-const SAMPLE_VIDEO = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-const SAMPLE_AUDIO = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
-function toggleAudio(e: El) {
-  if (playingAudioId.value === e.id) { audioPlayer?.pause(); playingAudioId.value = ''; return }
-  audioPlayer?.pause()
-  audioPlayer = new Audio(e.src)
-  audioPlayer.loop = !!e.loop
-  audioPlayer.onended = () => { playingAudioId.value = '' }
-  audioPlayer.play().catch(() => flash('Không phát được âm thanh này.'))
-  playingAudioId.value = e.id
-}
-function addLatex(target?: El) { latexTarget.value = target?.id || ''; latexInput.value = target?.latex || ''; dialog.value = 'latex' }
-function submitLatex() {
-  const f = latexInput.value.trim()
-  if (!f) { flash('Nhập công thức trước.'); return }
-  if (!renderLatex(f)) { flash('Không đọc được công thức này, kiểm tra lại cú pháp LaTeX.'); return }
-  dialog.value = ''
-  const target = latexTarget.value ? slide.value.els.find(e => e.id === latexTarget.value) : null
-  latexTarget.value = ''
-  if (target && target.type === 'formula') { pushHistory(); target.latex = f; target.formulaHtml = renderLatex(f); flash('Đã cập nhật công thức.') }
-  else addFormula(f)
-}
-// Hình đang chọn để hợp nhất: Ctrl+A chọn tất cả, hoặc 1 hình đang chọn (cần ≥2).
-const mergeTargets = computed(() => {
-  const pool = allSel.value ? slide.value.els : (selected.value ? [selected.value] : [])
-  return pool.filter(e => (e.type === 'shape' || e.type === 'path') && !e.locked)
-})
-const canMerge = computed(() => mergeTargets.value.length >= 2)
-const canSplit = computed(() => {
-  const e = selected.value
-  if (!e) return false
-  if (e.type === 'shape' && e.shape === 'merged' && e.parts?.length) return true
-  if (e.type === 'path' && e.mergeId && e.parts?.length) return true
-  if (allSel.value) return slide.value.els.filter(x => (x.type === 'shape' || x.type === 'path') && !x.locked).length === 2
-  return false
-})
+function submitMediaUrl(){const u=urlInput.value.trim();if(!/^https?:\/\//.test(u)){flash('Link chưa đúng, cần bắt đầu bằng https://');return}dialog.value='';addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?70:338}))}
+function addLatex(){latexInput.value='';dialog.value='latex'}
+function submitLatex(){const f=latexInput.value.trim();if(!f){flash('Nhập công thức trước.');return}dialog.value='';addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
 function mergeShapes() {
-  const shapes = mergeTargets.value
-  if (shapes.length < 2) { flash('Chọn ít nhất 2 hình (Ctrl+A để chọn tất cả trên slide) rồi bấm Hợp nhất.'); return }
-  const paths = shapes.map(elToPaper)
-  if (paths.some(p => !p)) { flash('Có hình không hợp nhất được (chỉ hợp nhất hình khối và đường tự do).'); return }
+  const shapes = slide.value.els.filter(e => e.type === 'shape' && !e.locked)
+  if (shapes.length < 2) { flash('Cần ít nhất 2 hình chưa khóa trên slide để hợp nhất.'); return }
   pushHistory()
-  const mergeId = uid()
-  const originals = shapes.map(e => JSON.parse(JSON.stringify(e)) as El)
-  let acc: paper.PathItem = paths[0] as paper.Path
-  for (let i = 1; i < paths.length; i++) acc = acc.unite(paths[i] as paper.Path)
-  const pieces = paperPieces(acc).map(p => paperPathToEl(p, shapes[0].fill)).filter((x): x is El => !!x)
-  paths.forEach(p => p?.remove()); acc.remove()
-  if (!pieces.length) { undoStack.value.pop(); flash('Không hợp nhất được các hình này.'); return }
+  const x = Math.min(...shapes.map(e => e.x)), y = Math.min(...shapes.map(e => e.y))
+  const w = Math.max(...shapes.map(e => e.x + e.w)) - x, h = Math.max(...shapes.map(e => e.y + e.h)) - y
+  // Giữ nguyên từng hình con (vị trí tương đối 0..1 trong khối) thay vì biến thành một khối bao ngoài.
+  const parts: El[] = []
+  for (const e of shapes) {
+    if (e.shape === 'merged' && e.parts?.length) {
+      for (const part of e.parts) parts.push(mkEl({ ...part, id: uid(), type: 'shape', parts: [],
+        x: (e.x + part.x * e.w - x) / w, y: (e.y + part.y * e.h - y) / h,
+        w: part.w * e.w / w, h: part.h * e.h / h, rotate: (e.rotate || 0) + (part.rotate || 0), opacity: e.opacity * part.opacity }))
+    } else {
+      parts.push(mkEl({ ...e, id: uid(), type: 'shape', parts: [],
+        x: (e.x - x) / w, y: (e.y - y) / h, w: e.w / w, h: e.h / h }))
+    }
+  }
   const insertAt = Math.max(...shapes.map(e => slide.value.els.indexOf(e)))
+  const merged = mkEl({ type: 'shape', shape: 'merged', x, y, w, h, fill: shapes[0].fill, parts })
   slide.value.els = slide.value.els.filter(e => !shapes.includes(e))
-  pieces.forEach(p => { p.mergeId = mergeId; p.parts = originals.map(o => mkEl({ ...o, id: uid(), parts: [] })) })
-  slide.value.els.splice(Math.min(insertAt, slide.value.els.length), 0, ...pieces)
-  selId.value = pieces[0].id
-  flash('Đã hợp nhất ' + shapes.length + ' hình thành ' + pieces.length + ' đường path. Chuột phải để tách lại.')
+  slide.value.els.splice(Math.min(insertAt, slide.value.els.length), 0, merged)
+  selId.value = merged.id
+  flash('Đã hợp nhất ' + parts.length + ' hình thành một khối, giữ nguyên hình dáng và màu từng hình. Chuột phải để tách lại.')
 }
 function unmergeShapes() {
   const e = selected.value
-  if (!e) return
-  // Khối 'merged' cũ (nhóm parts): khôi phục các phần.
-  if (e.type === 'shape' && e.shape === 'merged' && e.parts?.length) {
-    pushHistory()
-    const restored = e.parts.map(part => mkEl({ ...part, id: uid(), type: 'shape', parts: [],
-      x: e.x + part.x * e.w, y: e.y + part.y * e.h, w: part.w * e.w, h: part.h * e.h,
-      rotate: (e.rotate || 0) + (part.rotate || 0), opacity: e.opacity * part.opacity }))
-    const idx = slide.value.els.indexOf(e)
-    slide.value.els.splice(idx, 1, ...restored)
-    selId.value = restored[0]?.id || ''
-    flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
-    return
-  }
-  // Path do hợp nhất tạo ra: khôi phục hình gốc, xóa cả nhóm cùng mergeId.
-  if (e.type === 'path' && e.mergeId && e.parts?.length) {
-    pushHistory()
-    const group = slide.value.els.filter(x => x.mergeId === e.mergeId)
-    const restored = e.parts.map(part => mkEl({ ...part, id: uid(), parts: [] }))
-    const idx = Math.min(...group.map(x => slide.value.els.indexOf(x)))
-    slide.value.els = slide.value.els.filter(x => x.mergeId !== e.mergeId)
-    slide.value.els.splice(Math.min(idx, slide.value.els.length), 0, ...restored)
-    selId.value = restored[0]?.id || ''
-    flash('Đã tách hình hợp nhất thành ' + restored.length + ' hình riêng.')
-    return
-  }
-  // Fragment thật: đúng 2 hình đang chọn (Ctrl+A khi slide có đúng 2 hình) → tách theo giao nhau.
-  if (allSel.value) {
-    const shapes = slide.value.els.filter(x => (x.type === 'shape' || x.type === 'path') && !x.locked)
-    if (shapes.length === 2) {
-      const [a, b] = shapes.map(elToPaper)
-      if (!a || !b) { flash('Không tách được các hình này.'); return }
-      pushHistory()
-      const divided = a.divide(b)
-      const pieces = paperPieces(divided).map(p => paperPathToEl(p, shapes[0].fill)).filter((x): x is El => !!x)
-      a.remove(); b.remove(); divided.remove()
-      if (pieces.length < 2) { undoStack.value.pop(); flash('Hai hình không giao nhau nên không tách được mảnh.'); return }
-      const idx = Math.min(slide.value.els.indexOf(shapes[0]), slide.value.els.indexOf(shapes[1]))
-      slide.value.els = slide.value.els.filter(x => !shapes.includes(x))
-      slide.value.els.splice(Math.min(idx, slide.value.els.length), 0, ...pieces)
-      selId.value = pieces[0].id
-      flash('Đã tách thành ' + pieces.length + ' mảnh.')
-      return
-    }
-  }
-  flash('Chọn 1 hình đã hợp nhất để tách lại, hoặc chọn đúng 2 hình giao nhau để tách mảnh.')
-}
-function startSplitRegion() {
-  const e = selected.value
-  if (!e || (e.type !== 'shape' && e.type !== 'path') || allSel.value) { flash('Chọn đúng 1 hình khối trên slide rồi bấm Vẽ vùng chọn.'); return }
-  openMenu.value = ''
-  drawKind.value = 'splitRegion'
-  flash('Kéo một vùng trên hình đang chọn để tách hình theo vùng đó (Esc: hủy).')
-}
-function splitShapeByRegion(target: El | null, region: El) {
-  // region: hình chữ nhật tạm vẽ trên canvas; xong việc thì xóa nó.
-  const removeRegion = () => { slide.value.els = slide.value.els.filter(x => x.id !== region.id) }
-  if (!target || (target.type !== 'shape' && target.type !== 'path')) { removeRegion(); undoStack.value.pop(); flash('Chọn đúng 1 hình khối trước khi vẽ vùng.'); return }
-  if (region.w < 8 || region.h < 8) { removeRegion(); undoStack.value.pop(); flash('Vùng chọn quá nhỏ.'); return }
-  const p = paperScope()
-  const shapePath = elToPaper(target)
-  if (!shapePath) { removeRegion(); undoStack.value.pop(); flash('Không đọc được đường path của hình này.'); return }
-  const rect = new p.Path.Rectangle(new p.Rectangle(region.x, region.y, region.w, region.h))
-  const inside = shapePath.intersect(rect)
-  const outside = shapePath.subtract(rect)
-  const pieces = [...paperPieces(inside), ...paperPieces(outside)].map(ph => paperPathToEl(ph, target.fill)).filter((x): x is El => !!x)
-  shapePath.remove(); rect.remove(); inside.remove(); outside.remove()
-  removeRegion()
-  if (pieces.length < 2) { undoStack.value.pop(); flash('Vùng chọn không cắt qua hình (thử kéo vùng cắt ngang qua hình).'); return }
-  const idx = slide.value.els.indexOf(target)
-  slide.value.els.splice(idx, 1, ...pieces)
-  selId.value = pieces[0].id
-  flash('Đã tách hình thành ' + pieces.length + ' mảnh theo vùng chọn.')
+  if (!e || e.shape !== 'merged' || !e.parts?.length) return
+  pushHistory()
+  const restored = e.parts.map(part => mkEl({ ...part, id: uid(), type: 'shape', parts: [],
+    x: e.x + part.x * e.w, y: e.y + part.y * e.h, w: part.w * e.w, h: part.h * e.h,
+    rotate: (e.rotate || 0) + (part.rotate || 0), opacity: e.opacity * part.opacity }))
+  const idx = slide.value.els.indexOf(e)
+  slide.value.els.splice(idx, 1, ...restored)
+  selId.value = restored[0]?.id || ''
+  flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
 }
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
@@ -3069,7 +2379,6 @@ function startPresent() { present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
 function presentPrev() { if (cur.value > 0) cur.value-- }
-watch([present, cur], () => { playedAnims.value = new Set() })
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement)?.tagName
@@ -3083,9 +2392,8 @@ function onKey(e: KeyboardEvent) {
   if (typing) return
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
-  if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; pathEditId.value = ''; if (cropMode.value) cropMode.value = false; if (drawKind.value) { drawKind.value = ''; pathDraft.value = []; flash('Đã hủy vẽ hình.') } }
+  if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
   else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
-  else if (e.key === 'Enter' && drawKind.value === 'path') { e.preventDefault(); finishPathDraw() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
   else if (mod && k === 'z') { e.preventDefault(); undo() }
   else if (mod && k === 'y') { e.preventDefault(); redo() }
@@ -3098,9 +2406,6 @@ function onKey(e: KeyboardEvent) {
   else if (mod && k === 'f') { e.preventDefault(); dialog.value='find' }
   else if (mod && k === 'a') { e.preventDefault(); if (thumbFocus.value) selectAllSlides(); else selectAllElements() }
   else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
-  else if (mod && e.key === '-') { e.preventDefault(); zoom.value = Math.max(40, zoom.value - 10) }
-  else if (mod && e.key === '=') { e.preventDefault(); zoom.value = Math.min(200, zoom.value + 10) }
-  else if (mod && e.key === '0') { e.preventDefault(); fitZoom() }
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
   else if (e.key === 'Enter' && thumbFocus.value && !selected.value) { e.preventDefault(); addSlide() }
@@ -3195,6 +2500,9 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
 .chart-title-editor{position:absolute;top:2%;left:8%;width:84%;box-sizing:border-box;text-align:center;font-size:2.3cqw;font-weight:700;padding:.35em .5em;border:2px solid #2563eb;border-radius:8px;background:rgba(255,255,255,.94);outline:none;z-index:6}
 .shape-el{width:100%;height:100%;position:relative}
+.merged-part{position:absolute}
+.shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
 .img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
 .table-el{width:100%;height:100%;border-collapse:collapse;background:#fff}
 .table-el td{border:1px solid #cbd5e1;padding:.45em .6em;vertical-align:middle}
@@ -3230,86 +2538,23 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .present-bar button{padding:9px 16px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff;cursor:pointer}
 .present-notes{color:#94a3b8;margin:0;max-width:900px;text-align:center}
 .trans-fade{animation:transFade .6s ease both}.trans-push{animation:transPush .55s ease both}
-.trans-wipe,.trans-wipeH{animation:transWipe .6s ease both}.trans-zoom,.trans-zoomOut{animation:transZoom .55s ease both}
-.trans-split,.trans-openV{animation:transSplit .6s ease both}
-.trans-cover{animation:transCover .6s ease both}.trans-uncover{animation:transUncover .6s ease both}
-.trans-blinds{animation:transBlinds .6s steps(6,end) both}.trans-checker{animation:transChecker .6s steps(4,end) both}
-.trans-circle{animation:transCircle .6s ease both}.trans-diamond{animation:transDiamond .7s ease both}
-.trans-dissolve{animation:transDissolve .6s ease both}.trans-randomBar{animation:transRandomBar .6s steps(6,end) both}
-.trans-wheel{animation:transWheel .7s ease both}.trans-wedge{animation:transWedge .6s ease both}
-.trans-slide3d{animation:transSlide3d .6s ease both}.trans-slide3dV{animation:transSlide3dV .6s ease both}
-.trans-rotate{animation:transRotate .6s ease both}.trans-openH{animation:transOpenH .6s ease both}
-.trans-zoomIn{animation:transZoomIn .55s ease both}.trans-wipeV{animation:transWipeV .6s ease both}
-.trans-revealH{animation:transRevealH .6s ease both}.trans-revealV{animation:transRevealV .6s ease both}
-.trans-flipH{animation:transFlipH .6s ease both}.trans-flipV{animation:transFlipV .6s ease both}
-.trans-diagDR{animation:transDiagDR .6s ease both}.trans-diagDL{animation:transDiagDL .6s ease both}
+.trans-wipe{animation:transWipe .6s ease both}.trans-zoom{animation:transZoom .55s ease both}
+.trans-split{animation:transSplit .6s ease both}
 @keyframes transFade{from{opacity:0}to{opacity:1}}
 @keyframes transPush{from{opacity:.4;transform:translateX(70px)}to{opacity:1;transform:none}}
 @keyframes transWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes transZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
 @keyframes transSplit{from{clip-path:inset(50% 0 50% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transCover{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transUncover{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transBlinds{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transChecker{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transCircle{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(100% at 50% 50%)}}
-@keyframes transDiamond{0%{clip-path:polygon(50% 50%,50% 50%,50% 50%,50% 50%)}60%{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}100%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
-@keyframes transDissolve{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:blur(0)}}
-@keyframes transRandomBar{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transWheel{from{clip-path:polygon(50% 50%,50% 0,50% 0,50% 0,50% 0,50% 0,50% 0)}to{clip-path:polygon(50% 50%,50% 0,100% 0,100% 100%,0 100%,0 0,50% 0)}}
-@keyframes transWedge{from{clip-path:polygon(50% 0,50% 0,50% 0,50% 0)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
-@keyframes transSlide3d{from{opacity:.4;transform:perspective(900px) rotateY(55deg) translateX(60px)}to{opacity:1;transform:none}}
-@keyframes transSlide3dV{from{opacity:.4;transform:perspective(900px) rotateX(55deg) translateY(60px)}to{opacity:1;transform:none}}
-@keyframes transRotate{from{opacity:0;transform:rotate(-8deg) scale(.92)}to{opacity:1;transform:none}}
-@keyframes transOpenH{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transZoomIn{from{opacity:0;transform:scale(1.18)}to{opacity:1;transform:scale(1)}}
-@keyframes transWipeV{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transRevealH{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transRevealV{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes transFlipH{from{opacity:0;transform:perspective(900px) rotateY(90deg)}to{opacity:1;transform:none}}
-@keyframes transFlipV{from{opacity:0;transform:perspective(900px) rotateX(90deg)}to{opacity:1;transform:none}}
-@keyframes transDiagDR{from{clip-path:polygon(0 0,0 0,0 100%,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
-@keyframes transDiagDL{from{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
 .print-area{display:none}
 .issues{background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:10px 12px;margin-bottom:12px;font-size:13px}
 .issues ul{margin:6px 0 0;padding-left:16px}.issues li{cursor:pointer;margin-bottom:5px;line-height:1.45}.issues li:hover{color:#4182e0}
+.anim-fade{animation:elFade .7s ease both}.anim-fly{animation:elFly .7s ease both}
+.anim-zoom{animation:elZoom .6s ease both}.anim-spin{animation:elSpin .8s ease both}.anim-bounce{animation:elBounce .8s ease both}
 @keyframes elFade{from{opacity:0}to{opacity:1}}
 @keyframes elFly{from{opacity:0;translate:-60px 0}to{opacity:1;translate:0 0}}
 @keyframes elZoom{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
 @keyframes elSpin{from{opacity:0;rotate:-8deg}to{opacity:1;rotate:0deg}}
 @keyframes elBounce{0%{opacity:0;translate:0 40px}60%{opacity:1;translate:0 -10px}100%{translate:0 0}}
-@keyframes elWipeIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes elSplitIn{from{clip-path:inset(50% 0 50% 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes elFadeUp{from{opacity:0;translate:0 30px}to{opacity:1;translate:0 0}}
-@keyframes elFadeDown{from{opacity:0;translate:0 -30px}to{opacity:1;translate:0 0}}
-@keyframes elFadeLeft{from{opacity:0;translate:-40px 0}to{opacity:1;translate:0 0}}
-@keyframes elFadeRight{from{opacity:0;translate:40px 0}to{opacity:1;translate:0 0}}
-@keyframes elSlideLeft{from{translate:120% 0}to{translate:0 0}}
-@keyframes elSlideRight{from{translate:-120% 0}to{translate:0 0}}
-@keyframes elSlideUp{from{translate:0 120%}to{translate:0 0}}
-@keyframes elSlideDown{from{translate:0 -120%}to{translate:0 0}}
-@keyframes elRotateIn{from{opacity:0;rotate:120deg;scale:.7}to{opacity:1;rotate:0deg;scale:1}}
-@keyframes elFlipIn{from{opacity:0;transform:perspective(600px) rotateY(90deg)}to{opacity:1;transform:perspective(600px) rotateY(0deg)}}
-@keyframes elRollIn{from{opacity:0;translate:-80px 0;rotate:-120deg}to{opacity:1;translate:0 0;rotate:0deg}}
-@keyframes elLightSpeed{from{opacity:0;translate:100% 0;transform:skewX(-30deg)}to{opacity:1;translate:0 0;transform:skewX(0deg)}}
-@keyframes elBounceIn{0%{opacity:0;scale:.3}50%{opacity:1;scale:1.08}70%{scale:.96}100%{scale:1}}
-@keyframes elBackIn{0%{opacity:0;scale:.7;translate:0 40px}60%{opacity:1;scale:1.05;translate:0 -6px}100%{scale:1;translate:0 0}}
-@keyframes elPulse{0%,100%{scale:1}50%{scale:1.08}}
-@keyframes elGrow{from{scale:.8}to{scale:1}}
-@keyframes elTeeter{0%,100%{rotate:0deg}25%{rotate:-6deg}75%{rotate:6deg}}
-@keyframes elFlash{0%,50%,100%{opacity:1}25%,75%{opacity:.15}}
-@keyframes elFadeOut{from{opacity:1}to{opacity:0}}
-@keyframes elFlyOut{from{opacity:1;translate:0 0}to{opacity:0;translate:-60px 0}}
-@keyframes elShrink{from{opacity:1;scale:1}to{opacity:0;scale:.5}}
-@keyframes elSink{from{opacity:1;translate:0 0}to{opacity:0;translate:0 40px}}
-@keyframes elFadeOutUp{from{opacity:1;translate:0 0}to{opacity:0;translate:0 -30px}}
-@keyframes elFadeOutDown{from{opacity:1;translate:0 0}to{opacity:0;translate:0 30px}}
-@keyframes elFadeOutLeft{from{opacity:1;translate:0 0}to{opacity:0;translate:-40px 0}}
-@keyframes elFadeOutRight{from{opacity:1;translate:0 0}to{opacity:0;translate:40px 0}}
-@keyframes elZoomOut{from{opacity:1;scale:1}to{opacity:0;scale:1.4}}
-@keyframes elRotateOut{from{opacity:1;rotate:0deg}to{opacity:0;rotate:120deg}}
-@keyframes elFlipOut{from{opacity:1;transform:perspective(600px) rotateY(0deg)}to{opacity:0;transform:perspective(600px) rotateY(90deg)}}
-@keyframes elRollOut{from{opacity:1;translate:0 0;rotate:0deg}to{opacity:0;translate:80px 0;rotate:120deg}}
 /* --- Điện thoại / màn hình hẹp --- */
 @media(max-width:1100px){
   .brand-text{display:none}.saved{display:none}.panel{width:248px}.slides{width:176px}
@@ -3540,37 +2785,13 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .list-menu{width:min(280px,94vw);display:flex;flex-direction:column}
 .list-menu>button,.list-menu>.menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;padding:9px 10px;font-size:14px;color:#333;cursor:pointer;border-radius:4px;box-sizing:border-box}
 .list-menu>button:hover,.list-menu>.menu-item:hover{background:#eaf2fd;color:#1559b8}
-.line-preview-svg{display:inline-block;width:52px;height:14px;flex:none}
-.line-preview-svg svg{width:100%;height:100%;display:block}
-.symbol-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
-.symbol-tabs button{border:1px solid #d7dde8;background:#fff;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:#444}
-.symbol-tabs button.on{background:#eaf2fd;border-color:#4182e0;color:#4182e0;font-weight:600}
+.line-preview{display:inline-block;width:52px;height:0;border-top:2.5px solid #555;flex:none}
+.line-arrowLine{position:relative}.line-arrowLine:after{content:'';position:absolute;right:-1px;top:-6px;border-left:9px solid #555;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.line-dashed{border-top-style:dashed}.line-double{height:5px;border-bottom:2.5px solid #555}.line-elbow{height:14px;border-right:2.5px solid #555}
 .symbol-menu{width:min(360px,94vw)}
 .symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
 .symbol-grid button{aspect-ratio:1;border:none;background:none;font-size:20px;cursor:pointer;border-radius:4px;color:#444}
 .symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
-.tb-split{display:inline-flex;align-items:center}
-.tb-split .tb-caret-btn{min-width:16px;padding:0 2px}
-.tr-preset{min-width:96px;height:30px;border:1px solid #d8dce3;border-radius:4px;background:#fff;font-size:13px;color:#333;padding:0 6px}
-.hint-inline{font-size:12.5px;color:#64748b}
-.check-inline{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#333;white-space:nowrap}
-.zoom-menu{left:auto;right:268px;top:126px;transform:none;z-index:63}
-.menu-custom-row{display:flex;gap:8px;padding:6px 10px;align-items:center}
-.menu-custom-row label{font-size:13px;display:flex;gap:4px;align-items:center;color:#333}
-.menu-custom-row input{width:56px;padding:5px;border:1px solid #d7dde8;border-radius:6px}
-.icon-cell{display:grid;place-items:center;height:64px;background:#f7f9fc}
-.icon-cell svg{width:32px;height:32px}
-.formula-el{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.shape-el svg.shape-svg{width:100%;height:100%;display:block}
-.audio-badge{width:56px;height:56px;font-size:28px;background:#fff;border:1px solid #d7dde8;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.audio-badge.playing{background:#eaf2fd;border-color:#4182e0}
-.audio-badge.mini{width:100%;height:100%;font-size:12px;border-radius:0;border:none;background:#f1f5f9}
-.crop-overlay{position:absolute;border:2px dashed #4182e0;background:rgba(65,130,224,.12);pointer-events:none;z-index:4}
-.path-vertex{position:absolute;width:12px;height:12px;background:#fff;border:2px solid #4182e0;border-radius:50%;transform:translate(-50%,-50%);cursor:move;z-index:6}
-.anim-seq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.anim-chip{display:inline-flex;align-items:center;gap:4px;background:#eaf2fd;border:1px solid #bcd3f5;border-radius:999px;padding:3px 4px 3px 10px;font-size:12.5px;color:#2f6fd0}
-.anim-chip button{border:0;background:none;color:#2f6fd0;cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
-.anim-add{flex:1;min-width:0;padding:7px;border:1px solid #d7dde8;border-radius:8px;font:inherit}
 
 .main-menu{left:46px;top:50px;transform:none;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;z-index:63}
 .export-menu{right:70px;left:auto;top:50px;transform:none;z-index:63}
@@ -3654,7 +2875,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 
 /* --- Thanh Chèn chữ gọn như bản cũ: chỉ hiện khi bấm T, nổi ngay dưới thanh
    công cụ, không đẩy canvas/panel xuống, nút chèn nằm sát nhóm định dạng --- */
-.text-ribbon{position:absolute;top:124px;left:200px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.text-ribbon{position:absolute;top:124px;left:0;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
 .text-ribbon>*{flex:none}
 .tr-label{color:#2f6fd0;font-weight:600;margin-right:6px}
 .tr-btn{width:28px;height:28px}
@@ -3734,19 +2955,17 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .shape-icon{stroke:#999}
 .shape-grid button:hover .shape-icon{stroke:#4182e0;fill:rgba(65,130,224,.08)}
 
-/* --- Thanh công cụ con sát Navi trái như PPTist (Chèn chữ / Chèn hình / Hợp nhất) --- */
-.sub-ribbon{position:absolute;top:124px;left:200px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;background:#fff;display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:13px;color:#333}
+/* --- Thanh công cụ con sát cạnh trái như bản cũ (Chèn chữ / Chèn hình / Hợp nhất) --- */
+.sub-ribbon{position:absolute;top:124px;left:0;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;background:#fff;display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:13px;color:#333}
 .sub-ribbon>*{flex:none}
 .sub-btn{display:inline-flex;align-items:center;gap:6px;height:30px;border:0;background:transparent;font:inherit;font-size:13px;color:#333;padding:0 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
 .sub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .sub-btn:hover:not(:disabled){color:#4182e0;background:#eaf2fd}
 .sub-btn:disabled{opacity:.4;cursor:default}
-.sub-menu-left{left:200px;top:166px;transform:none;z-index:63}
-/* Navi tầng 2 sát Navi trái (panel thumbnail 200px) như PPTist, không sát mép màn hình */
-@media(max-width:1100px){.text-ribbon,.sub-ribbon,.sub-menu-left{left:176px}}
-@media(max-width:900px){.text-ribbon,.sub-ribbon,.sub-menu-left{left:0}}
+.sub-menu-left{left:0;top:166px;transform:none;z-index:63}
 .canvas.drawing{cursor:crosshair}
 .canvas.drawing .el{pointer-events:none}
+.freehand-svg{width:100%;height:100%;display:block;overflow:visible}
 .ctx-menu .ctx-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;padding:8px 14px;cursor:pointer;font:inherit;box-sizing:border-box}
 .ctx-menu .ctx-item:hover{background:#eaf2fd;color:#4182e0}
 @media print{.sub-ribbon{display:none!important}}
