@@ -772,12 +772,57 @@ $('exportPptx').onclick=async()=>{learnDeckLayouts(.5);splitSlides();
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';
 };
-$('openSlide').onclick=()=>{learnDeckLayouts(.5);splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
- const bw=isBlueWhite();const els=(s)=>{const z=slideZones(s),n=z.n;const out=[...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:0,y:0,w:W*.018,h:H,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),{id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:bw?'#262626':'#ffffff',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:bw?'#515151':'#b8c7f0',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0}];
-  z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:s.images[j],x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
-  if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});return out};
- localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
- localStorage.setItem('office-slides-new-title',$('cfgTitle').value);localStorage.setItem('office-slides-ratio',$('cfgRatio').value);location.href='./?app=slideapp'};
+$('openSlide').onclick=async()=>{
+ const btn=$('openSlide');if(btn.disabled)return;btn.disabled=true;btn.classList.add('opacity-60');
+ const oldLabel=btn.textContent;btn.textContent='Đang mở trong Slide...';
+ try{
+  learnDeckLayouts(.5);splitSlides();
+  if(!slides.length)throw new Error('Chưa có slide nào để mở.');
+  /* Trình Slide dùng khung logic cố định 960x540 (tọa độ tính theo %),
+     tỉ lệ 16:9 hay 4:3 chỉ đổi hình dáng canvas. Dùng đúng 960x540 cho
+     mọi tỉ lệ để hình/chữ không tràn khỏi slide. */
+  const W=960,H=540;const uid=()=>Math.random().toString(36).slice(2,9);
+  const bw=isBlueWhite(),font=bw?'Inter':'Arial';
+  const els=(s,imgSrc)=>{const z=slideZones(s),n=z.n;
+   const out=[...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:0,y:0,w:W*.018,h:H,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),
+    {id:uid(),type:'text',text:s.folder||'',x:W*.04,y:H*.03,w:W*(logoData?.6:.74),h:H*.055,fontSize:15,bold:true,color:bw?'#3062dc':'#38bdf8',fontFamily:font,align:'left',opacity:1,rotate:0},
+    {id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:bw?'#262626':'#ffffff',fontFamily:font,align:'left',opacity:1,rotate:0},
+    ...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:z.text.x*W,y:Math.min(H*.96,(z.text.y+z.text.h+.012)*H),w:W*Math.min(.09,z.text.w),h:4,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),
+    {id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:bw?'#515151':'#b8c7f0',fontFamily:font,align:'left',opacity:1,rotate:0}];
+   z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:imgSrc(s.images[j]),x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
+   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});
+   out.push({id:uid(),type:'text',text:($('cfgOrg').value||'')+' · Office Tiếng Việt',x:W*.04,y:H*.925,w:W*.72,h:H*.05,fontSize:13,bold:false,color:bw?'#515151':'#b8c7f0',fontFamily:font,align:'left',opacity:1,rotate:0});
+   return out};
+  const buildDeck=imgSrc=>JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s,imgSrc)}))});
+  /* Bài nhiều ảnh 1600px có thể vượt dung lượng localStorage (~5MB):
+     thử bản đầy đủ trước, nếu đầy thì hạ dần ảnh (800px xem trước,
+     rồi nén 1000/700px) thay vì bấm nút không có phản hồi. */
+  const shrinkCache={};
+  const shrink=async(src,maxDim,q)=>{const key=maxDim+'|'+src.slice(0,64)+'|'+src.length;
+   if(shrinkCache[key])return shrinkCache[key];
+   try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
+    const out=await encodeBitmap(bmp,maxDim,q,false);if(bmp.close)bmp.close();
+    shrinkCache[key]=out?await blobToDataURL(out):src}catch(e){shrinkCache[key]=src}
+   return shrinkCache[key]};
+  let saved=false;
+  const trySave=imgSrc=>{try{localStorage.setItem('office-slides-new-v2',buildDeck(imgSrc));return true}catch(e){return false}};
+  saved=trySave(src=>src)||trySave(src=>prevSrc(src));
+  for(const maxDim of[1000,700]){if(saved)break;const map={};
+   for(const src of[...new Set(slides.flatMap(x=>x.images))])map[src]=await shrink(src,maxDim,maxDim>700?.7:.6);
+   saved=trySave(src=>map[src]||src)}
+  if(!saved)throw new Error('Bài quá nhiều ảnh, bộ nhớ trình duyệt không đủ để chuyển sang Slide. Hãy xuất PPTX rồi mở file trong Slide.');
+  const check=JSON.parse(localStorage.getItem('office-slides-new-v2')||'null');
+  if(!check||!Array.isArray(check.slides)||check.slides.length!==slides.length)
+   throw new Error('Chuyển bài sang Slide chưa thành công, vui lòng thử lại.');
+  localStorage.setItem('office-slides-new-title',$('cfgTitle').value);
+  localStorage.setItem('office-slides-ratio',$('cfgRatio').value);
+  $('exportMsg').textContent='Đang mở bài "'+$('cfgTitle').value+'" ('+slides.length+' slide) trong PowerPoint của app...';
+  location.href='./?app=slideapp';
+ }catch(e){
+  $('exportMsg').textContent=e.message||'Không mở được trong Slide, vui lòng thử lại.';
+  btn.disabled=false;btn.classList.remove('opacity-60');btn.textContent=oldLabel;
+ }
+};
 async function buildPreviewsIdle(){const all=[...new Set(slides.flatMap(x=>x.images))].filter(src=>src&&src.startsWith('data:')&&!previewMap[src]);
  for(const src of all){try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
    if(Math.max(bmp.width,bmp.height)>800){const pb=await encodeBitmap(bmp,800,.72,false);if(pb)previewMap[src]=await blobToDataURL(pb)}
