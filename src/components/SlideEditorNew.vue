@@ -2828,8 +2828,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
 
 .main-menu{left:46px;top:50px;transform:none;width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;z-index:63}
-.main-menu .menu-col-btn{display:flex;width:calc(100% - 16px);margin:3px 8px;border:1px solid #d7dde8;background:#fff;border-radius:6px;padding:7px 10px;font-size:12.5px;color:#333;cursor:pointer;white-space:nowrap;line-height:1.3;text-align:left;align-items:center}
-.main-menu .menu-col-btn:hover{border-color:#4182e0;color:#4182e0;background:#eaf2fd}
+.main-menu .menu-col-btn{display:flex;width:calc(100% - 16px);margin:0 8px;border:none;background:transparent;border-radius:0;padding:8px 10px;font-size:13px;color:#333;cursor:pointer;white-space:nowrap;line-height:1.3;text-align:left;align-items:center}
+.main-menu .menu-col-btn:hover{background:#eaf2fd;color:#0037b0}
 .main-menu hr{border:none;border-top:1px solid #e8e8e8;margin:6px 8px}
 .export-menu{right:70px;left:auto;top:50px;transform:none;z-index:63}
 .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
