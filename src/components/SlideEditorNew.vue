@@ -153,18 +153,11 @@
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
-                <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" draggable="false" />
+                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
                 </table>
-                <div v-else-if="e.type === 'chart'" class="chart-el">
-                  <div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div>
-                  <div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap">
-                    <span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span>
-                    <div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div>
-                    <span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span>
-                  </div></div>
-                </div>
+                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
             </div>
             
@@ -187,20 +180,11 @@
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
+              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
               </table>
-              <div v-else-if="e.type === 'chart'" class="chart-el">
-                <div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div>
-                <div class="bars">
-                  <div v-for="d in e.data" :key="d.label" class="bar-wrap">
-                    <span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span>
-                    <div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div>
-                    <span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span>
-                  </div>
-                </div>
-              </div>
+              <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               <template v-if="e.id === selId">
                 <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span>
                 <template v-else>
@@ -281,7 +265,16 @@
           <template v-if="panelTab==='style'">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label v-if="selected.type === 'chart'">Loại biểu đồ<select :value="chartKind(selected)" @change="setChartKind(($event.target as HTMLSelectElement).value)"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <template v-if="selected.type === 'image'">
+            <h3>Cắt ảnh (%)</h3>
+            <label>Cắt trên {{ Math.round(selected.cropTop || 0) }}%<input type="range" min="0" max="90" :value="selected.cropTop || 0" @input="setCrop('cropTop', $event)" /></label>
+            <label>Cắt dưới {{ Math.round(selected.cropBottom || 0) }}%<input type="range" min="0" max="90" :value="selected.cropBottom || 0" @input="setCrop('cropBottom', $event)" /></label>
+            <label>Cắt trái {{ Math.round(selected.cropLeft || 0) }}%<input type="range" min="0" max="90" :value="selected.cropLeft || 0" @input="setCrop('cropLeft', $event)" /></label>
+            <label>Cắt phải {{ Math.round(selected.cropRight || 0) }}%<input type="range" min="0" max="90" :value="selected.cropRight || 0" @input="setCrop('cropRight', $event)" /></label>
+            <button class="btn wide" @click="resetCrop">Đặt lại cắt ảnh (0%)</button>
+          </template>
           <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
             <select v-model="selected.fontFamily"><option v-for="f in fonts" :key="f" :value="f">{{ f }}</option></select>
@@ -411,9 +404,9 @@
         <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's' }">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
-          <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" />
+          <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
-          <div v-else-if="e.type === 'chart'" class="chart-el"><div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div><div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap"><span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span><div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div><span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span></div></div></div>
+          <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
       </div>
       <div class="present-bar" @click.stop>
@@ -428,9 +421,9 @@
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
-          <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" />
+          <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
-          <div v-else-if="e.type === 'chart'" class="chart-el"><div class="chart-title" :style="{ fontSize: fs(18), color: e.color }">{{ e.text }}</div><div class="bars"><div v-for="d in e.data" :key="d.label" class="bar-wrap"><span class="bar-val" :style="{ fontSize: fs(14), color: e.color }">{{ d.value }}</span><div class="bar" :style="{ height: barH(e, d.value) + '%', background: e.fill }"></div><span class="bar-lab" :style="{ fontSize: fs(14), color: e.color }">{{ d.label }}</span></div></div></div>
+          <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
       </div>
     </div>
@@ -451,6 +444,7 @@ interface El {
   underline: boolean; align: 'left' | 'center' | 'right'
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
+  cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
@@ -468,12 +462,15 @@ const themes = [
   { name: 'Tối sang', bg: '#111827', text: '#f9fafb', accent: '#d4af37' },
 ]
 
+const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo']
+function clampCrop(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 0 }
 function mkEl(partial: Partial<El>): El {
   return {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0,
     ...partial,
   }
 }
@@ -508,6 +505,8 @@ function normalize(raw: unknown): Slide[] | null {
     return raw.map((s: any) => {
       const els = (Array.isArray(s?.els) ? s.els : []).map((e: any) => mkEl({
         ...e, id: String(e?.id || uid()),
+        shape: e?.type === 'chart' ? (CHART_KINDS.includes(e?.shape) ? e.shape : 'bar') : (e?.shape || 'rect'),
+        cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
         rows: Array.isArray(e?.rows) ? e.rows.map((r: any) => (Array.isArray(r) ? r.map(String) : [String(r)])) : [],
         data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
       }))
@@ -674,9 +673,112 @@ function textStyle(e: El) {
     textDecoration: e.underline ? 'underline' : 'none', textAlign: e.align,
   }
 }
-function barH(e: El, v: number) {
-  const max = Math.max(...e.data.map(d => d.value), 1)
-  return Math.max(4, v / max * 78)
+function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
+function setChartKind(k: string) { if (selected.value?.type === 'chart' && CHART_KINDS.includes(k)) { pushHistory(); selected.value.shape = k } }
+function imgStyle(e: El) {
+  const t = clampCrop(e.cropTop), r = clampCrop(e.cropRight), b = clampCrop(e.cropBottom), l = clampCrop(e.cropLeft)
+  return (t || r || b || l) ? { clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` } : undefined
+}
+type CropField = 'cropTop' | 'cropRight' | 'cropBottom' | 'cropLeft'
+function setCrop(field: CropField, ev: Event) {
+  const e = selected.value; if (!e || e.type !== 'image') return
+  const opposite: Record<CropField, CropField> = { cropTop: 'cropBottom', cropBottom: 'cropTop', cropLeft: 'cropRight', cropRight: 'cropLeft' }
+  e[field] = Math.min(clampCrop((ev.target as HTMLInputElement).value), 90 - clampCrop(e[opposite[field]]))
+}
+function resetCrop() { const e = selected.value; if (!e) return; pushHistory(); e.cropTop = e.cropRight = e.cropBottom = e.cropLeft = 0 }
+// Vẽ biểu đồ bằng SVG tự viết; dùng chung cho thumbnail, canvas, trình chiếu, in và xuất ảnh.
+// Loại biểu đồ lưu ở e.shape (trường sẵn có); dữ liệu cũ không có loại -> 'bar' (cột dọc).
+function chartSvg(e: El): string {
+  const esc = (t: unknown) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const hexOk = (c: string) => /^#[0-9a-f]{6}$/i.test(c || '')
+  const fill = hexOk(e.fill) ? e.fill : '#0037b0'
+  const ink = hexOk(e.color) ? e.color : '#1a1b23'
+  const palette = [fill, '#ea580c', '#16a34a', '#7c3aed', '#ec4899', '#0891b2', '#ca8a04', '#dc2626', '#65a30d', '#9333ea']
+    .filter((c, i, a) => a.findIndex(x => x.toLowerCase() === c.toLowerCase()) === i)
+  const colorAt = (i: number) => palette[i % palette.length]
+  const data = (e.data?.length ? e.data : [{ label: '', value: 0 }]).map(d => ({ label: String(d.label ?? ''), value: Number(d.value) || 0 }))
+  const vals = data.map(d => Math.max(0, d.value))
+  const max = Math.max(...vals, 1)
+  const kind = chartKind(e)
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  const txt = (x: number, y: number, t: unknown, anchor = 'middle', size = 15, bold = false) =>
+    `<text x="${r2(x)}" y="${r2(y)}" text-anchor="${anchor}" font-size="${size}"${bold ? ' font-weight="700"' : ''} fill="${ink}" font-family="Segoe UI, Arial, sans-serif">${esc(t)}</text>`
+  const short = (t: string, n = 14) => t.length > n ? t.slice(0, n - 1) + '…' : t
+  let body = e.text ? txt(320, 30, short(e.text, 52), 'middle', 22, true) : ''
+  const x0 = 56, x1 = 616, y0 = 62, y1 = 298 // vùng vẽ chính
+  const grid = [0, 0.25, 0.5, 0.75, 1].map(f => { const y = y1 - f * (y1 - y0); return `<line x1="${x0}" y1="${r2(y)}" x2="${x1}" y2="${r2(y)}" stroke="${ink}" stroke-opacity="0.14"/>` }).join('')
+  const axis = `<line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="${ink}" stroke-opacity="0.45"/>`
+  const pts = data.map((d, i) => ({
+    x: data.length === 1 ? (x0 + x1) / 2 : x0 + 24 + i * (x1 - x0 - 48) / (data.length - 1),
+    y: y1 - vals[i] / max * (y1 - y0 - 18), d,
+  }))
+  const catLabels = pts.map(p => txt(p.x, y1 + 24, short(p.d.label, 12))).join('')
+  const valLabels = pts.map(p => txt(p.x, p.y - 10, p.d.value, 'middle', 15, true)).join('')
+  const linePath = pts.map((p, i) => `${i ? 'L' : 'M'}${r2(p.x)},${r2(p.y)}`).join(' ')
+  if (kind === 'bar' || kind === 'combo') {
+    const slot = (x1 - x0) / data.length, bw = Math.min(86, slot * 0.58)
+    body += grid + data.map((d, i) => {
+      const h = Math.max(3, vals[i] / max * (y1 - y0 - 18)), cx = x0 + slot * (i + 0.5)
+      return `<rect x="${r2(cx - bw / 2)}" y="${r2(y1 - h)}" width="${r2(bw)}" height="${r2(h)}" rx="5" fill="${fill}"/>` +
+        txt(cx, y1 - h - 8, d.value, 'middle', 15, true) + txt(cx, y1 + 24, short(d.label, 12))
+    }).join('') + axis
+    if (kind === 'combo') {
+      const lp = data.map((d, i) => ({ x: x0 + slot * (i + 0.5), y: y1 - vals[i] / max * (y1 - y0 - 18) }))
+      body += `<polyline points="${lp.map(p => `${r2(p.x)},${r2(p.y)}`).join(' ')}" fill="none" stroke="#ea580c" stroke-width="3.5" stroke-linejoin="round"/>` +
+        lp.map(p => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="5.5" fill="#ea580c" stroke="#fff" stroke-width="2"/>`).join('')
+    }
+  } else if (kind === 'hbar') {
+    const top = 56, rowH = Math.min(52, (322 - top) / data.length), bh = Math.min(30, rowH * 0.58)
+    body += data.map((d, i) => {
+      const cy = top + rowH * (i + 0.5), w = Math.max(3, vals[i] / max * 372)
+      return txt(118, cy + 5, short(d.label, 13), 'end') +
+        `<rect x="128" y="${r2(cy - bh / 2)}" width="${r2(w)}" height="${r2(bh)}" rx="5" fill="${fill}"/>` +
+        txt(136 + w, cy + 5, d.value, 'start', 15, true)
+    }).join('') + `<line x1="128" y1="${top}" x2="128" y2="${r2(top + rowH * data.length)}" stroke="${ink}" stroke-opacity="0.45"/>`
+  } else if (kind === 'line' || kind === 'area') {
+    body += grid + (kind === 'area' ? `<path d="${linePath} L${r2(pts[pts.length - 1].x)},${y1} L${r2(pts[0].x)},${y1} Z" fill="${fill}" fill-opacity="0.32"/>` : '') +
+      `<polyline points="${pts.map(p => `${r2(p.x)},${r2(p.y)}`).join(' ')}" fill="none" stroke="${fill}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+      pts.map(p => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="5.5" fill="${fill}" stroke="#fff" stroke-width="2"/>`).join('') +
+      axis + valLabels + catLabels
+  } else if (kind === 'scatter') {
+    body += grid + pts.map((p, i) => `<circle cx="${r2(p.x)}" cy="${r2(p.y)}" r="8" fill="${colorAt(i)}" fill-opacity="0.88" stroke="#fff" stroke-width="2"/>`).join('') +
+      axis + valLabels + catLabels
+  } else if (kind === 'pie' || kind === 'donut') {
+    const rawTotal = vals.reduce((a, b) => a + b, 0), total = rawTotal || 1
+    const cx = 238, cy = 196, R = 118, rIn = kind === 'donut' ? 64 : 0
+    const pt = (ang: number, rad: number) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)] as const
+    let ang = -Math.PI / 2
+    const slices = data.map((d, i) => {
+      const frac = total > 0 && vals.some(v => v > 0) ? vals[i] / total : 1 / data.length
+      const a0 = ang, a1 = ang + frac * Math.PI * 2; ang = a1
+      if (frac <= 0) return ''
+      if (frac >= 0.999) return rIn
+        ? `<path d="M${cx - R},${cy} a${R},${R} 0 1,0 ${2 * R},0 a${R},${R} 0 1,0 ${-2 * R},0 M${cx - rIn},${cy} a${rIn},${rIn} 0 1,1 ${2 * rIn},0 a${rIn},${rIn} 0 1,1 ${-2 * rIn},0" fill="${colorAt(i)}" fill-rule="evenodd"/>`
+        : `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${colorAt(i)}"/>`
+      const [sx, sy] = pt(a0, R), [ex, ey] = pt(a1, R), large = frac > 0.5 ? 1 : 0
+      if (!rIn) return `<path d="M${cx},${cy} L${r2(sx)},${r2(sy)} A${R},${R} 0 ${large} 1 ${r2(ex)},${r2(ey)} Z" fill="${colorAt(i)}" stroke="#fff" stroke-width="2"/>`
+      const [iex, iey] = pt(a1, rIn), [isx, isy] = pt(a0, rIn)
+      return `<path d="M${r2(sx)},${r2(sy)} A${R},${R} 0 ${large} 1 ${r2(ex)},${r2(ey)} L${r2(iex)},${r2(iey)} A${rIn},${rIn} 0 ${large} 0 ${r2(isx)},${r2(isy)} Z" fill="${colorAt(i)}" stroke="#fff" stroke-width="2"/>`
+    }).join('')
+    const rowH = Math.min(32, 252 / data.length), ly = cy - rowH * data.length / 2
+    const legend = data.map((d, i) => {
+      const y = ly + rowH * (i + 0.5), pct = Math.round(vals[i] / total * 100)
+      return `<rect x="396" y="${r2(y - 8)}" width="16" height="16" rx="3" fill="${colorAt(i)}"/>` +
+        txt(420, y + 5, `${short(d.label, 16)}: ${d.value} (${pct}%)`, 'start', 15)
+    }).join('')
+    body += slices + legend + (kind === 'donut' ? txt(cx, cy + 7, rawTotal, 'middle', 24, true) : '')
+  } else if (kind === 'radar') {
+    const cx = 320, cy = 198, R = 112, n = Math.max(3, data.length)
+    const vtx = (i: number, f: number) => { const a = -Math.PI / 2 + i * Math.PI * 2 / n; return [cx + R * f * Math.cos(a), cy + R * f * Math.sin(a)] as const }
+    const ring = (f: number) => `<polygon points="${data.map((_, i) => vtx(i, f).map(r2).join(',')).join(' ')}" fill="none" stroke="${ink}" stroke-opacity="0.18"/>`
+    const dp = data.map((d, i) => vtx(i, Math.max(0.04, vals[i] / max)))
+    body += [1, 0.66, 0.33].map(ring).join('') +
+      data.map((_, i) => { const [x, y] = vtx(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${r2(x)}" y2="${r2(y)}" stroke="${ink}" stroke-opacity="0.25"/>` }).join('') +
+      `<polygon points="${dp.map(p => p.map(r2).join(',')).join(' ')}" fill="${fill}" fill-opacity="0.35" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>` +
+      dp.map(p => `<circle cx="${r2(p[0])}" cy="${r2(p[1])}" r="5" fill="${fill}" stroke="#fff" stroke-width="2"/>`).join('') +
+      data.map((d, i) => { const [x, y] = vtx(i, 1.18); return txt(Math.min(612, Math.max(28, x)), Math.min(348, Math.max(52, y + 5)), `${short(d.label, 10)}: ${d.value}`) }).join('')
+  }
+  return `<svg class="chart-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(e.text || 'Biểu đồ')}">${body}</svg>`
 }
 function typeName(t: ElType) {
   return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ', media: 'Video/âm thanh' }[t]
@@ -830,7 +932,7 @@ function addTable() {
 }
 function addChart() {
   addEl(mkEl({
-    type: 'chart', text: 'Doanh thu theo quý', x: 150, y: 110, w: 660, h: 360, color: '#1a1b23', fill: '#0037b0',
+    type: 'chart', shape: 'bar', text: 'Doanh thu theo quý', x: 150, y: 110, w: 660, h: 360, color: '#1a1b23', fill: '#0037b0',
     data: [{ label: 'Q1', value: 40 }, { label: 'Q2', value: 65 }, { label: 'Q3', value: 55 }, { label: 'Q4', value: 90 }],
   }))
 }
@@ -863,14 +965,22 @@ function addTableSize(r: number, c: number) {
 }
 function addChartPreset(k: string) {
   openMenu.value=''
+  const kind = CHART_KINDS.includes(k) ? k : 'bar'
+  const quarterly = [{label:'Q1',value:40},{label:'Q2',value:65},{label:'Q3',value:55},{label:'Q4',value:90}]
+  const monthly = [{label:'T1',value:20},{label:'T2',value:35},{label:'T3',value:55},{label:'T4',value:80},{label:'T5',value:110}]
   const presets: Record<string,{text:string,data:{label:string,value:number}[]}> = {
-    bar:{text:'Doanh thu theo quý',data:[{label:'Q1',value:40},{label:'Q2',value:65},{label:'Q3',value:55},{label:'Q4',value:90}]},
-    growth:{text:'Tăng trưởng theo tháng',data:[{label:'T1',value:20},{label:'T2',value:35},{label:'T3',value:55},{label:'T4',value:80},{label:'T5',value:110}]},
-    compare:{text:'So sánh các nhóm',data:[{label:'Nhóm A',value:70},{label:'Nhóm B',value:95},{label:'Nhóm C',value:60}]},
-    share:{text:'Tỉ trọng (%)',data:[{label:'A',value:45},{label:'B',value:30},{label:'C',value:25}]},
+    bar:{text:'Doanh thu theo quý',data:quarterly},
+    hbar:{text:'Doanh thu theo quý',data:quarterly},
+    line:{text:'Tăng trưởng theo tháng',data:monthly},
+    area:{text:'Tăng trưởng theo tháng',data:monthly},
+    pie:{text:'Tỉ trọng các nhóm (%)',data:[{label:'Nhóm A',value:45},{label:'Nhóm B',value:30},{label:'Nhóm C',value:25}]},
+    donut:{text:'Tỉ trọng các nhóm (%)',data:[{label:'Nhóm A',value:45},{label:'Nhóm B',value:30},{label:'Nhóm C',value:25}]},
+    scatter:{text:'Phân tán theo tháng',data:monthly},
+    radar:{text:'Đánh giá các tiêu chí',data:[{label:'Chất lượng',value:85},{label:'Giá',value:65},{label:'Dịch vụ',value:75},{label:'Tốc độ',value:55},{label:'Uy tín',value:90}]},
+    combo:{text:'Doanh thu theo quý',data:quarterly},
   }
-  const p = presets[k] || presets.bar
-  addEl(mkEl({ type:'chart', text:p.text, data:p.data, x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
+  const p = presets[kind]
+  addEl(mkEl({ type:'chart', shape:kind, text:p.text, data:p.data, x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
 }
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
 function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
@@ -1176,7 +1286,11 @@ async function exportPptx() {
           } else if (e.type === 'shape') {
             sl.addShape(shapeMap[e.shape] || 'rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
           } else if (e.type === 'image' && e.src) {
-            sl.addImage(e.src.startsWith('data:') ? { data: e.src, ...box } : { path: e.src, ...box })
+            const ct = clampCrop(e.cropTop) / 100, cr = clampCrop(e.cropRight) / 100, cb = clampCrop(e.cropBottom) / 100, cl = clampCrop(e.cropLeft) / 100
+            const cropOpts = (ct || cr || cb || cl)
+              ? { ...box, x: box.x + cl * box.w, y: box.y + ct * box.h, sizing: { type: 'crop', x: cl * box.w, y: ct * box.h, w: box.w * (1 - cl - cr), h: box.h * (1 - ct - cb) } }
+              : box
+            sl.addImage(e.src.startsWith('data:') ? { data: e.src, ...cropOpts } : { path: e.src, ...cropOpts })
           } else if (e.type === 'table' && e.rows.length) {
             const rows = e.rows.map((row, r) => row.map(cell => ({
               text: cell,
@@ -1184,8 +1298,30 @@ async function exportPptx() {
             })))
             sl.addTable(rows, { x: box.x, y: box.y, w: box.w, h: box.h, border: { type: 'solid', color: 'CBD5E1', pt: 1 } })
           } else if (e.type === 'chart' && e.data.length) {
-            sl.addChart(pptx.ChartType.bar, [{ name: e.text || 'Dữ liệu', labels: e.data.map(d => d.label), values: e.data.map(d => d.value) }],
-              { x: box.x, y: box.y, w: box.w, h: box.h, barDir: 'col', chartColors: [hex(e.fill)], showTitle: !!e.text, title: e.text, titleColor: hex(e.color), titleFontSize: 16, showLegend: false, showValue: true, dataLabelColor: hex(e.color), catAxisLabelColor: hex(e.color), valAxisLabelColor: hex(e.color) })
+            const kind = chartKind(e)
+            const series = [{ name: e.text || 'Dữ liệu', labels: e.data.map(d => d.label), values: e.data.map(d => d.value) }]
+            const sliceColors = [e.fill, '#ea580c', '#16a34a', '#7c3aed', '#ec4899', '#0891b2', '#ca8a04', '#dc2626'].map(hex)
+            const base = { x: box.x, y: box.y, w: box.w, h: box.h, chartColors: [hex(e.fill)], showTitle: !!e.text, title: e.text, titleColor: hex(e.color), titleFontSize: 16, showLegend: false, showValue: true, dataLabelColor: hex(e.color), catAxisLabelColor: hex(e.color), valAxisLabelColor: hex(e.color) }
+            if (kind === 'combo') {
+              sl.addChart([
+                { type: pptx.ChartType.bar, data: series.map(x => ({ ...x })), options: { barDir: 'col', chartColors: [hex(e.fill)] } },
+                { type: pptx.ChartType.line, data: series.map(x => ({ ...x })), options: { chartColors: ['EA580C'], lineSize: 3 } },
+              ], base)
+            } else if (kind === 'scatter') {
+              sl.addChart(pptx.ChartType.scatter, [
+                { name: 'X', values: e.data.map((_, i) => i + 1) },
+                { name: e.text || 'Dữ liệu', values: e.data.map(d => d.value) },
+              ], { ...base, chartColors: sliceColors, showLegend: false })
+            } else {
+              const typeMap: Record<string, string> = { bar: 'bar', hbar: 'bar', line: 'line', area: 'area', pie: 'pie', donut: 'doughnut', radar: 'radar' }
+              sl.addChart(pptx.ChartType[typeMap[kind] || 'bar'], series, {
+                ...base,
+                ...(kind === 'bar' || kind === 'hbar' ? { barDir: kind === 'hbar' ? 'bar' : 'col' } : {}),
+                ...(kind === 'pie' || kind === 'donut' ? { chartColors: sliceColors, showLegend: true, showPercent: true } : {}),
+                ...(kind === 'donut' ? { holeSize: 55 } : {}),
+                ...(kind === 'line' || kind === 'area' ? { lineSize: 3 } : {}),
+              })
+            }
           }
         } catch { /* bỏ qua phần tử lỗi (vd ảnh link hỏng) để file vẫn xuất được */ }
       }
@@ -1454,7 +1590,12 @@ async function exportImage(format:'png'|'jpeg'='png') {
       else if (e.shape === 'triangle') { ctx.beginPath(); ctx.moveTo(e.w / 2 * kx, 0); ctx.lineTo(e.w * kx, e.h * ky); ctx.lineTo(0, e.h * ky); ctx.closePath(); ctx.fill() }
       else ctx.fillRect(0, 0, e.w * kx, e.h * ky)
     } else if (e.type === 'image' && e.src) {
-      const img = await loadImg(e.src); if (img) ctx.drawImage(img, 0, 0, e.w * kx, e.h * ky)
+      const img = await loadImg(e.src)
+      if (img) {
+        const ct = clampCrop(e.cropTop) / 100, cr = clampCrop(e.cropRight) / 100, cb = clampCrop(e.cropBottom) / 100, cl = clampCrop(e.cropLeft) / 100
+        ctx.drawImage(img, cl * img.naturalWidth, ct * img.naturalHeight, (1 - cl - cr) * img.naturalWidth, (1 - ct - cb) * img.naturalHeight,
+          cl * e.w * kx, ct * e.h * ky, (1 - cl - cr) * e.w * kx, (1 - ct - cb) * e.h * ky)
+      }
     } else if (e.type === 'table' && e.rows.length) {
       const cols = Math.max(...e.rows.map(r => r.length)), cellW = e.w * kx / cols, cellH = e.h * ky / e.rows.length
       e.rows.forEach((row, r) => row.forEach((cell, c) => {
@@ -1464,17 +1605,10 @@ async function exportImage(format:'png'|'jpeg'='png') {
         ctx.fillText(cell, c * cellW + 8 * scale, r * cellH + cellH / 2 + e.fontSize * 0.28 * scale, cellW - 12 * scale)
       }))
     } else if (e.type === 'chart' && e.data.length) {
-      const max = Math.max(...e.data.map(d => d.value), 1), bw = e.w * kx / e.data.length
-      ctx.fillStyle = e.color; ctx.font = `700 ${18 * scale}px ${e.fontFamily}`; ctx.textAlign = 'center'
-      ctx.fillText(e.text, e.w * kx / 2, 24 * scale)
-      e.data.forEach((d, i) => {
-        const bh = (e.h * ky - 70 * scale) * d.value / max
-        ctx.fillStyle = e.fill; ctx.fillRect(i * bw + bw * 0.2, e.h * ky - 30 * scale - bh, bw * 0.6, bh)
-        ctx.fillStyle = e.color; ctx.font = `${14 * scale}px ${e.fontFamily}`
-        ctx.fillText(String(d.value), i * bw + bw / 2, e.h * ky - 36 * scale - bh)
-        ctx.fillText(d.label, i * bw + bw / 2, e.h * ky - 10 * scale)
-      })
-      ctx.textAlign = 'left'
+      const svgUrl = URL.createObjectURL(new Blob([chartSvg(e)], { type: 'image/svg+xml;charset=utf-8' }))
+      const img = await loadImg(svgUrl)
+      if (img) ctx.drawImage(img, 0, 0, e.w * kx, e.h * ky)
+      URL.revokeObjectURL(svgUrl)
     } else if (e.type === 'text') {
       ctx.fillStyle = e.color
       ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
@@ -1516,7 +1650,7 @@ function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function applyMaster(){pushHistory();slides.value.forEach((s,i)=>{s.els=s.els.filter(e=>!(e.y===500&&e.fontSize===14));s.els.push(mkEl({text:master.value.footer+(master.value.showNumber?' · '+(i+1):''),x:64,y:500,w:700,h:28,fontSize:14,color:'#64748b'}))});dialog.value='';flash('Đã áp Slide Master cho toàn bài.')}
-function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}pushHistory();e.w=Math.max(80,e.w*0.8);e.h=Math.max(60,e.h*0.8);flash('Đã cắt gọn ảnh 20%. Kéo node để chỉnh tiếp.')}
+function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
 function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
 function addMediaUrl(){const u=prompt('Dán link video/âm thanh:');if(u)addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)$/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:338}))}
@@ -1669,12 +1803,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .table-el{width:100%;height:100%;border-collapse:collapse;background:#fff}
 .table-el td{border:1px solid #cbd5e1;padding:.45em .6em;vertical-align:middle}
 .table-el td.head{font-weight:700}
-.chart-el{width:100%;height:100%;display:flex;flex-direction:column;padding:2%;box-sizing:border-box}
-.chart-title{font-weight:700;text-align:center;margin-bottom:2%}
-.bars{flex:1;display:flex;align-items:flex-end;gap:4%;padding:0 3%;min-height:0}
-.bar-wrap{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
-.bar{width:72%;border-radius:8px 8px 0 0;min-height:4px}
-.bar-val{font-weight:700}.bar-lab{white-space:nowrap}
+.chart-el{width:100%;height:100%;display:flex;box-sizing:border-box}
+.chart-svg{flex:1;width:100%;height:100%;min-height:0;display:block}
 .resize{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #0037b0;cursor:nwse-resize;touch-action:none;z-index:3}
 /* Panel phải định dạng */
 .panel{width:282px;flex:none;background:#fff;border-left:1px solid #dbe2ef;padding:14px 16px;overflow-y:auto;overflow-x:hidden}
