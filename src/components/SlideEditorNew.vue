@@ -186,9 +186,13 @@
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
       <aside class="slides">
-        <div v-for="(s, i) in slides" :key="s.id" class="thumb-row" :class="{ on: i === cur }">
+        <template v-for="(s, i) in slides" :key="s.id">
+        <div v-if="s.section" class="section-row" title="Tên mục — bấm để đổi">
+          <input :value="s.section" aria-label="Tên mục" @click.stop @change="renameSection(s, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+        </div>
+        <div class="thumb-row" :class="{ on: i === cur, multi: selectedSlideIds.length > 1 && selectedSlideIds.includes(s.id) }">
           <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
-          <div class="thumb" @click="selectSlide(i)" @contextmenu.prevent="selectSlide(i);openCtx($event,null,true)" :title="s.title">
+          <div class="thumb" @click="handleThumbClick($event, i)" @contextmenu.prevent="openThumbCtx($event, i)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
@@ -209,13 +213,14 @@
             <button title="Xóa" @click.stop="deleteSlideAt(i)">✕</button>
           </div>
         </div>
+        </template>
         <div class="slides-foot">Slide {{ cur + 1 }} / {{ slides.length }}</div>
       </aside>
 
       <!-- Canvas giữa lớn -->
-      <section class="stage" @pointerdown.self="selId = ''">
+      <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
-          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''" @contextmenu.prevent="openCtx($event, null)">
+          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''; thumbFocus = false" @contextmenu.prevent="openCtx($event, null)">
             <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId, locked: e.locked }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
@@ -418,8 +423,31 @@
         <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
     </div></div>
     <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
-    <div v-if="ctx" class="ctx-menu" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
-      <template v-if="ctx.elId && selected">
+    <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
+      <template v-if="ctx.kind === 'thumb'">
+        <button @click="ctx = null; cutSlides()">Cắt <small>Ctrl + X</small></button>
+        <button @click="ctx = null; copySlides()">Sao chép <small>Ctrl + C</small></button>
+        <button :disabled="!slideClipboard.length" @click="pasteSlides(ctx.slideIndex)">Dán <small>Ctrl + V</small></button>
+        <button @click="ctx = null; selectAllSlides()">Chọn tất cả <small>Ctrl + A</small></button>
+        <hr />
+        <button @click="addSlide(ctx.slideIndex); ctx = null">Trang mới <small>Enter</small></button>
+        <button @click="ctx = null; duplicateSelectedSlides()">Sao chép trang <small>Ctrl + D</small></button>
+        <button @click="ctx = null; deleteSelectedSlides()">Xóa trang <small>Delete</small></button>
+        <div class="ctx-submenu-wrap">
+          <button class="ctx-submenu-btn" aria-haspopup="menu">Áp dụng Layout <span aria-hidden="true">›</span></button>
+          <div class="ctx-submenu" role="menu">
+            <button @click="applyLayoutToSelected('title')">Trang bìa</button>
+            <button @click="applyLayoutToSelected('bullets')">Tiêu đề + ý chính</button>
+            <button @click="applyLayoutToSelected('two')">Hai cột</button>
+            <button @click="applyLayoutToSelected('quote')">Câu trích dẫn lớn</button>
+            <button @click="applyLayoutToSelected('blank')">Trống</button>
+          </div>
+        </div>
+        <button @click="addSection(ctx.slideIndex); ctx = null">Thêm mục</button>
+        <hr />
+        <button @click="presentFrom(ctx.slideIndex)">Chiếu từ đây <small>Shift + F5</small></button>
+      </template>
+      <template v-else-if="ctx.elId && selected">
         <button @click="ctx = null; editElement(selected)">✎ Sửa nội dung</button>
         <button @click="ctx = null; duplicateElement()">⧉ Nhân bản <small>Ctrl+D</small></button>
         <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl+C</small></button>
@@ -499,7 +527,7 @@ interface El {
   parts?: El[]
 }
 type Transition = string
-interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
+interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string }
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -536,7 +564,7 @@ const transitions: { value: Transition; label: string }[] = [
   ['none','Không hiệu ứng'],['fade','Mờ dần (Fade)'],['push','Đẩy ngang (Push)'],['wipe','Lau màn (Wipe)'],['zoom','Phóng to (Zoom)'],['split','Tách đôi (Split)'],['cover','Che phủ (Cover)'],['uncover','Mở ra (Uncover)'],['blinds','Mành sáo (Blinds)'],['checker','Ô cờ (Checkerboard)'],['circle','Vòng tròn (Circle)'],['diamond','Kim cương (Diamond)'],['dissolve','Tan biến (Dissolve)'],['randomBar','Thanh ngẫu nhiên'],['wheel','Bánh xe (Wheel)'],['wedge','Nêm (Wedge)'],
 ].map(([value,label])=>({value,label}))
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
-  return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els }
+  return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '' }
 }
 function defaultDeck(): Slide[] {
   return [
@@ -564,7 +592,7 @@ function normalize(raw: unknown): Slide[] | null {
         parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
       }))
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
-      slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || '')
+      slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || ''); slide.section = String(s?.section || '')
       if (transitions.some(t => t.value === s?.transition)) slide.transition = s.transition
       return slide
     })
@@ -695,8 +723,12 @@ function setBgImage(ev: Event) {
 const canvasRef = ref<HTMLElement | null>(null)
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 type Handle = typeof handles[number]
-const ctx = ref<{ x: number; y: number; elId: string | null } | null>(null)
+const ctx = ref<{ x: number; y: number; elId: string | null; kind: 'canvas' | 'element' | 'thumb'; slideIndex: number; flip?: boolean } | null>(null)
 const clipboard = ref<El | null>(null)
+const slideClipboard = ref<Slide[]>([])
+const clipboardKind = ref<'element' | 'slide' | ''>('')
+const selectedSlideIds = ref<string[]>([])
+const thumbFocus = ref(false)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
 
@@ -906,7 +938,40 @@ watch([slides, deckTitle, deckRatio], () => {
 }, { deep: true })
 
 // --- Slide ---
-function selectSlide(i: number) { cur.value = i; selId.value = '' }
+function selectSlide(i: number) {
+  cur.value = i; selId.value = ''
+  selectedSlideIds.value = slides.value[i] ? [slides.value[i].id] : []
+}
+function handleThumbClick(ev: MouseEvent, i: number) {
+  thumbFocus.value = true
+  if (ev.shiftKey) {
+    const from = Math.min(cur.value, i), to = Math.max(cur.value, i)
+    selectedSlideIds.value = slides.value.slice(from, to + 1).map(s => s.id)
+    cur.value = i; selId.value = ''
+  } else if (ev.ctrlKey || ev.metaKey) {
+    const id = slides.value[i].id
+    selectedSlideIds.value = selectedSlideIds.value.includes(id)
+      ? selectedSlideIds.value.filter(x => x !== id)
+      : [...selectedSlideIds.value, id]
+    if (!selectedSlideIds.value.length) selectedSlideIds.value = [id]
+    cur.value = i; selId.value = ''
+  } else selectSlide(i)
+}
+function selectedSlideIndexes() {
+  const ids = new Set(selectedSlideIds.value)
+  const indexes = slides.value.map((s, i) => ids.has(s.id) ? i : -1).filter(i => i >= 0)
+  return indexes.length ? indexes : [cur.value]
+}
+function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
+  const copy: Slide = JSON.parse(JSON.stringify(source))
+  copy.id = uid()
+  if (!keepSection) copy.section = ''
+  copy.els.forEach(e => {
+    e.id = uid()
+    e.parts?.forEach(part => { part.id = uid() })
+  })
+  return copy
+}
 function addSlide(after = cur.value) {
   pushHistory()
   const s = mkSlide('Slide ' + (slides.value.length + 1), '#ffffff', [
@@ -914,53 +979,143 @@ function addSlide(after = cur.value) {
     bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
   ])
   slides.value.splice(after + 1, 0, s)
-  cur.value = after + 1; selId.value = ''
+  cur.value = after + 1; selId.value = ''; selectedSlideIds.value = [s.id]; thumbFocus.value = true
+  return s
 }
 function duplicateSlideAt(i: number) {
   pushHistory()
-  const copy: Slide = JSON.parse(JSON.stringify(slides.value[i]))
-  copy.id = uid(); copy.title += ' (bản sao)'
-  copy.els.forEach(e => { e.id = uid() })
+  const copy = cloneSlideForPaste(slides.value[i], false)
+  copy.title += ' (bản sao)'
   slides.value.splice(i + 1, 0, copy)
-  cur.value = i + 1; selId.value = ''
+  cur.value = i + 1; selId.value = ''; selectedSlideIds.value = [copy.id]
 }
 function duplicateSlide() { duplicateSlideAt(cur.value) }
+function duplicateSelectedSlides() {
+  const indexes = selectedSlideIndexes()
+  if (indexes.length === 1) { duplicateSlideAt(indexes[0]); return }
+  pushHistory()
+  const copies = indexes.map(i => {
+    const copy = cloneSlideForPaste(slides.value[i], false)
+    copy.title += ' (bản sao)'
+    return copy
+  })
+  const insertAt = Math.max(...indexes) + 1
+  slides.value.splice(insertAt, 0, ...copies)
+  cur.value = insertAt; selId.value = ''; selectedSlideIds.value = copies.map(s => s.id)
+  flash('Đã sao chép ' + copies.length + ' trang.')
+}
+function removeSlides(indexes: number[], message: string) {
+  const unique = [...new Set(indexes)].sort((a, b) => a - b)
+  if (!unique.length) return
+  pushHistory()
+  if (unique.length >= slides.value.length) {
+    const blank = mkSlide('Slide 1', '#ffffff', [titleEl('Tiêu đề mới', '#091540'), bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155')])
+    slides.value = [blank]
+    cur.value = 0; selectedSlideIds.value = [blank.id]
+  } else {
+    const firstRemoved = unique[0]
+    slides.value = slides.value.filter((_, i) => !unique.includes(i))
+    cur.value = Math.max(0, Math.min(firstRemoved, slides.value.length - 1))
+    selectedSlideIds.value = [slides.value[cur.value].id]
+  }
+  selId.value = ''; thumbFocus.value = true
+  flash(message)
+}
 function deleteSlideAt(i: number) {
   if (slides.value.length <= 1) { flash('Bài phải còn ít nhất 1 slide.'); return }
-  pushHistory()
-  slides.value.splice(i, 1)
-  cur.value = Math.max(0, Math.min(cur.value, slides.value.length - 1)); selId.value = ''
+  removeSlides([i], 'Đã xóa trang ' + (i + 1) + '.')
 }
 function deleteSlide() { deleteSlideAt(cur.value) }
+function deleteSelectedSlides() {
+  const indexes = selectedSlideIndexes()
+  if (slides.value.length <= 1) { flash('Bài phải còn ít nhất 1 slide.'); return }
+  removeSlides(indexes, indexes.length > 1 ? 'Đã xóa ' + indexes.length + ' trang.' : 'Đã xóa trang ' + (indexes[0] + 1) + '.')
+}
+function copySlides() {
+  const indexes = selectedSlideIndexes()
+  slideClipboard.value = indexes.map(i => JSON.parse(JSON.stringify(slides.value[i])))
+  clipboardKind.value = 'slide'; thumbFocus.value = true
+  flash(indexes.length > 1 ? 'Đã sao chép ' + indexes.length + ' trang, Ctrl+V để dán.' : 'Đã sao chép trang, Ctrl+V để dán.')
+}
+function cutSlides() {
+  const indexes = selectedSlideIndexes()
+  slideClipboard.value = indexes.map(i => JSON.parse(JSON.stringify(slides.value[i])))
+  clipboardKind.value = 'slide'
+  removeSlides(indexes, indexes.length > 1 ? 'Đã cắt ' + indexes.length + ' trang, Ctrl+V để dán.' : 'Đã cắt trang, Ctrl+V để dán.')
+}
+function pasteSlides(after = cur.value) {
+  ctx.value = null
+  if (!slideClipboard.value.length) return
+  pushHistory()
+  const copies = slideClipboard.value.map(s => cloneSlideForPaste(s, true))
+  const insertAt = Math.max(0, Math.min(after + 1, slides.value.length))
+  slides.value.splice(insertAt, 0, ...copies)
+  cur.value = insertAt; selId.value = ''; selectedSlideIds.value = copies.map(s => s.id); thumbFocus.value = true
+  flash(copies.length > 1 ? 'Đã dán ' + copies.length + ' trang.' : 'Đã dán trang.')
+}
+function selectAllSlides() {
+  selectedSlideIds.value = slides.value.map(s => s.id)
+  selId.value = ''; thumbFocus.value = true
+  flash('Đã chọn tất cả ' + slides.value.length + ' trang.')
+}
+function addSection(i: number) {
+  const target = slides.value[i]
+  if (!target) return
+  selectSlide(i); thumbFocus.value = true
+  if (target.section) { flash('Trang này đã bắt đầu mục “' + target.section + '”. Bấm tên mục ở cột trái để đổi.'); return }
+  pushHistory()
+  target.section = 'Mục mới'
+  flash('Đã thêm mục trước trang ' + (i + 1) + '. Bấm tên mục ở cột trái để đổi tên.')
+}
+function renameSection(s: Slide, ev: Event) {
+  const value = (ev.target as HTMLInputElement).value.trim()
+  pushHistory()
+  s.section = value
+  flash(value ? 'Đã đổi tên mục thành “' + value + '”.' : 'Đã bỏ mục này.')
+}
+function presentFrom(i: number) {
+  ctx.value = null
+  cur.value = Math.max(0, Math.min(i, slides.value.length - 1))
+  selId.value = ''; thumbFocus.value = true
+  if (!selectedSlideIds.value.includes(slides.value[cur.value].id)) selectedSlideIds.value = [slides.value[cur.value].id]
+  present.value = true
+}
 function moveSlide(i: number, dir: number) {
   const j = i + dir
   if (j < 0 || j >= slides.value.length) return
   pushHistory()
   const [s] = slides.value.splice(i, 1)
   slides.value.splice(j, 0, s)
-  cur.value = j
+  cur.value = j; selectedSlideIds.value = [s.id]; thumbFocus.value = true
 }
-function applyLayout(kind: string) {
+function applyLayout(kind: string, target: Slide = slide.value, recordHistory = true) {
   if (!kind) return
-  pushHistory()
-  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(slide.value.bg)
+  if (recordHistory) pushHistory()
+  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(target.bg)
   const main = dark ? '#ffffff' : '#091540', sub = dark ? '#e2e8f0' : '#334155'
-  if (kind === 'blank') slide.value.els = []
-  else if (kind === 'title') slide.value.els = [
-    mkEl({ text: slide.value.title, x: 64, y: 150, w: 832, h: 140, fontSize: 60, bold: true, color: main, align: 'center' }),
+  if (kind === 'blank') target.els = []
+  else if (kind === 'title') target.els = [
+    mkEl({ text: target.title, x: 64, y: 150, w: 832, h: 140, fontSize: 60, bold: true, color: main, align: 'center' }),
     mkEl({ text: 'Dòng giới thiệu ngắn', x: 164, y: 320, w: 632, h: 60, fontSize: 26, color: sub, align: 'center' }),
   ]
-  else if (kind === 'bullets') slide.value.els = [titleEl(slide.value.title, main), bodyEl(['Ý chính 1', 'Ý chính 2', 'Ý chính 3'], sub)]
-  else if (kind === 'two') slide.value.els = [
-    titleEl(slide.value.title, main),
+  else if (kind === 'bullets') target.els = [titleEl(target.title, main), bodyEl(['Ý chính 1', 'Ý chính 2', 'Ý chính 3'], sub)]
+  else if (kind === 'two') target.els = [
+    titleEl(target.title, main),
     mkEl({ text: 'Cột trái\n• Ý A\n• Ý B', x: 64, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
     mkEl({ text: 'Cột phải\n• Ý C\n• Ý D', x: 496, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
   ]
-  else if (kind === 'quote') slide.value.els = [
+  else if (kind === 'quote') target.els = [
     mkEl({ text: '“Câu nói nổi bật nhất của bài.”', x: 104, y: 170, w: 752, h: 160, fontSize: 46, bold: true, italic: true, color: main, align: 'center' }),
     mkEl({ text: '— Nguồn trích dẫn', x: 304, y: 360, w: 352, h: 50, fontSize: 22, color: sub, align: 'center' }),
   ]
   selId.value = ''
+}
+function applyLayoutToSelected(kind: string) {
+  const targets = selectedSlideIndexes().map(i => slides.value[i])
+  ctx.value = null
+  pushHistory()
+  targets.forEach(target => applyLayout(kind, target, false))
+  flash(targets.length > 1 ? 'Đã áp dụng Layout cho ' + targets.length + ' trang.' : 'Đã áp dụng Layout cho trang ' + (cur.value + 1) + '.')
 }
 function applyTheme(t: typeof themes[number]) {
   pushHistory()
@@ -1223,6 +1378,7 @@ function toggleLock() {
 function copyElement(cut = false) {
   if (!selected.value) return
   clipboard.value = JSON.parse(JSON.stringify(selected.value))
+  clipboardKind.value = 'element'
   if (cut) {
     if (selected.value.locked) { flash('Phần tử đang khóa, không cắt được.'); return }
     pushHistory()
@@ -1250,12 +1406,30 @@ function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'b
   else if (mode === 'middle') e.y = Math.round((H - e.h) / 2)
   else e.y = H - e.h
 }
-function openCtx(ev: MouseEvent, e: El | null, _slide=false) {
-  if (e) selId.value = e.id
+function openCtx(ev: MouseEvent, e: El | null) {
+  if (e) { selId.value = e.id; thumbFocus.value = false }
   ctx.value = {
     x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 236)),
     y: Math.max(4, Math.min(ev.clientY, window.innerHeight - 440)),
     elId: e ? e.id : null,
+    kind: e ? 'element' : 'canvas',
+    slideIndex: cur.value,
+  }
+}
+function openThumbCtx(ev: MouseEvent, i: number) {
+  const id = slides.value[i]?.id
+  if (!id) return
+  thumbFocus.value = true
+  cur.value = i; selId.value = ''
+  if (!selectedSlideIds.value.includes(id)) selectedSlideIds.value = [id]
+  const width = 232
+  ctx.value = {
+    x: Math.max(4, Math.min(ev.clientX, window.innerWidth - width - 4)),
+    y: Math.max(4, Math.min(ev.clientY, window.innerHeight - 392)),
+    elId: null,
+    kind: 'thumb',
+    slideIndex: i,
+    flip: ev.clientX > window.innerWidth - width * 2 - 16,
   }
 }
 function setTableText(text: string) {
@@ -1295,6 +1469,7 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
 }
 function startDrag(ev: PointerEvent, e: El) {
   selId.value = e.id
+  thumbFocus.value = false
   ctx.value = null
   if (e.locked || ev.button === 2 || editingId.value === e.id) return
   const ox = e.x, oy = e.y
@@ -1943,22 +2118,24 @@ function onKey(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
   if (e.key === 'Escape') { ctx.value = null; selId.value = '' }
-  else if (e.key === 'F5') { e.preventDefault(); startPresent() }
+  else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
   else if (mod && k === 'z') { e.preventDefault(); undo() }
   else if (mod && k === 'y') { e.preventDefault(); redo() }
   else if (mod && k === 's') { e.preventDefault(); save(true) }
-  else if (mod && k === 'd') { e.preventDefault(); duplicateElement() }
-  else if (mod && k === 'c' && selected.value) { e.preventDefault(); copyElement() }
-  else if (mod && k === 'x' && selected.value) { e.preventDefault(); copyElement(true) }
-  else if (mod && k === 'v') { e.preventDefault(); pasteElement() }
+  else if (mod && k === 'd') { e.preventDefault(); if (thumbFocus.value && !selected.value) duplicateSelectedSlides(); else duplicateElement() }
+  else if (mod && k === 'c') { e.preventDefault(); if (thumbFocus.value && !selected.value) copySlides(); else if (selected.value) copyElement() }
+  else if (mod && k === 'x') { e.preventDefault(); if (thumbFocus.value && !selected.value) cutSlides(); else if (selected.value) copyElement(true) }
+  else if (mod && k === 'v') { e.preventDefault(); if (clipboardKind.value === 'slide') pasteSlides(); else pasteElement() }
   else if (mod && k === 'm') { e.preventDefault(); addSlide() }
   else if (mod && k === 'f') { e.preventDefault(); dialog.value='find' }
-  else if (mod && k === 'a') { e.preventDefault(); selId.value=slide.value.els[0]?.id||'' }
+  else if (mod && k === 'a') { e.preventDefault(); if (thumbFocus.value) selectAllSlides(); else selId.value=slide.value.els[0]?.id||'' }
   else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
+  else if (e.key === 'Enter' && thumbFocus.value && !selected.value) { e.preventDefault(); addSlide() }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selId.value) deleteElement()
+  else if (e.key === 'Delete' && thumbFocus.value) { e.preventDefault(); deleteSelectedSlides() }
   else if (e.key === 'PageDown') { e.preventDefault(); selectSlide(Math.min(slides.value.length - 1, cur.value + 1)) }
   else if (e.key === 'PageUp') { e.preventDefault(); selectSlide(Math.max(0, cur.value - 1)) }
   else if (e.key.startsWith('Arrow') && selected.value && !selected.value.locked) {
@@ -2226,6 +2403,20 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .ctx-menu button small{color:#999;font-size:11.5px}
 .ctx-menu hr{border:none;border-top:1px solid #eee;margin:5px 0}
 .ctx-menu .ctx-danger:hover{background:#fef2f2;color:#dc2626}
+.ctx-menu.thumb-ctx-menu{width:232px;overflow:visible;padding:6px 0;border-radius:8px;font-size:14px}
+.ctx-menu.thumb-ctx-menu>button,.ctx-menu.thumb-ctx-menu .ctx-submenu-btn{padding:8px 16px;line-height:1.35}
+.ctx-menu.thumb-ctx-menu button small{font-size:12px;color:#aaa;white-space:nowrap}
+.ctx-submenu-wrap{position:relative}
+.ctx-submenu{position:absolute;left:calc(100% - 2px);top:-6px;width:208px;background:#fff;border:1px solid #d9d9d9;border-radius:8px;box-shadow:0 10px 32px #0003;padding:6px 0;display:none;z-index:2}
+.ctx-submenu-wrap:hover .ctx-submenu,.ctx-submenu-wrap:focus-within .ctx-submenu{display:block}
+.ctx-flip .ctx-submenu{left:auto;right:calc(100% - 2px)}
+.ctx-submenu button{padding:8px 16px}
+.section-row{flex:none;margin:2px 0 8px;padding-left:23px}
+.section-row input{width:100%;box-sizing:border-box;border:none;border-bottom:1px solid #d7e3f5;background:transparent;color:#4182e0;font:inherit;font-size:12.5px;font-weight:700;padding:3px 2px;outline:none}
+.section-row input:focus{border-bottom-color:#4182e0;background:#f3f7fd}
+.thumb-row.multi .thumb{border-color:#4182e0;box-shadow:0 0 0 2px #cfe2fa}
+.thumb-row.multi .thumb-num{color:#4182e0;font-weight:700}
+@media(max-width:900px){.section-row{width:112px;padding-left:0;align-self:center;margin:0}}
 .align-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .align-grid .btn{justify-content:center;padding:7px 2px}
 .locked-panel{opacity:.5;pointer-events:none}
