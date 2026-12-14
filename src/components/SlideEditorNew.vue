@@ -29,7 +29,7 @@
       </div>
       <div class="tb-center">
       <button class="tb-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tb-letter">T</span><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
-      <button class="tb-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button class="tb-btn" :class="{on:['shapebar','shape'].includes(openMenu)||!!drawKind}" title="Thêm hình" @click.stop="toggleMenu('shapebar')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" @click="cropSelected" title="Cắt ảnh / khung"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='line'}" title="Thêm đường kẻ" @click.stop="toggleMenu('line')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
@@ -38,7 +38,7 @@
       <button class="tb-btn" :class="{on:openMenu==='formula'}" title="Thêm công thức" @click.stop="toggleMenu('formula')"><span class="tb-letter sigma">Σ</span></button>
       <button class="tb-btn" :class="{on:openMenu==='media'}" title="Video / âm thanh" @click.stop="toggleMenu('media')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tb-letter omega">Ω</span></button>
-      <button class="tb-btn" @click="mergeShapes" title="Hợp nhất hình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='mergebar'}" @click.stop="toggleMenu('mergebar')" title="Hợp nhất hình dạng"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='effect'}" @click.stop="toggleMenu('effect')" title="Hiệu ứng"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-7 4 14 3-10 2 3h5"/></svg></button>
       </div>
       <div class="tb-actions">
@@ -51,7 +51,20 @@
     </div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
-    <div v-if="openMenu==='shape'" class="tool-menu shape-menu" @click.stop>
+    <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
+      <span class="tr-label">Chèn hình</span><span class="tr-sep"></span>
+      <button class="sub-btn" @click="openMenu='shape'"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg>Hình có sẵn</button>
+      <button class="sub-btn" @click="openMenu='line'"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg>Vẽ đường</button>
+      <button class="sub-btn" @click="startFreeDraw"><svg viewBox="0 0 24 24"><path d="m12 20 7-7 3 3-7 7-4 1z"/><path d="m18 13-3-3"/></svg>Vẽ tự do</button>
+      <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
+    </div>
+    <div v-else-if="openMenu==='mergebar'" class="sub-ribbon" @click.stop>
+      <span class="tr-label">Hợp nhất hình dạng</span><span class="tr-sep"></span>
+      <button class="sub-btn" @click="openMenu='';mergeShapes()"><svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Hợp nhất</button>
+      <button class="sub-btn" :disabled="!(selected?.shape==='merged'&&selected?.parts?.length)" @click="openMenu='';unmergeShapes()"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>Chia nhỏ</button>
+      <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
+    </div>
+    <div v-else-if="openMenu==='shape'" class="tool-menu shape-menu sub-menu-left" @click.stop>
       <template v-for="g in shapeGroups" :key="g.name">
         <div class="menu-head">{{ g.name }}</div>
         <div class="shape-grid">
@@ -94,7 +107,7 @@
       <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
       <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
     </div>
-    <div v-else-if="openMenu==='line'" class="tool-menu list-menu" @click.stop>
+    <div v-else-if="openMenu==='line'" class="tool-menu list-menu sub-menu-left" @click.stop>
       <div class="menu-head">Đường kẻ</div>
       <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
     </div>
@@ -196,7 +209,7 @@
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
@@ -220,11 +233,11 @@
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
-          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''; thumbFocus = false" @contextmenu.prevent="openCtx($event, null)">
-            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId, locked: e.locked }"
+          <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
+            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId || allSel, locked: e.locked }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
-              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
               <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
@@ -419,6 +432,9 @@
       <template v-else-if="dialog==='latex'"><h3>Nhập công thức LaTeX</h3>
         <form @submit.prevent="submitLatex"><label>Công thức<input v-model="latexInput" placeholder="Ví dụ: \frac{a}{b} + \sqrt{x}" autofocus /></label>
         <button class="btn primary wide" type="submit">Chèn công thức</button></form></template>
+      <template v-else-if="dialog==='link'"><h3>Đặt liên kết</h3>
+        <form @submit.prevent="submitLink"><label>Liên kết (để trống để gỡ)<input v-model="urlInput" type="text" placeholder="https://…" autofocus /></label>
+        <button class="btn primary wide" type="submit">Lưu liên kết</button></form></template>
       <template v-else-if="dialog==='library'"><h3>Thư viện ảnh</h3>
         <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
     </div></div>
@@ -448,27 +464,57 @@
         <button @click="presentFrom(ctx.slideIndex)">Chiếu từ đây <small>Shift + F5</small></button>
       </template>
       <template v-else-if="ctx.elId && selected">
-        <button @click="ctx = null; editElement(selected)">✎ Sửa nội dung</button>
-        <button @click="ctx = null; duplicateElement()">⧉ Nhân bản <small>Ctrl+D</small></button>
-        <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl+C</small></button>
-        <button @click="ctx = null; copyElement(true)">Cắt <small>Ctrl+X</small></button>
+        <button @click="ctx = null; copyElement(true)">Cắt <small>Ctrl + X</small></button>
+        <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl + C</small></button>
+        <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán <small>Ctrl + V</small></button>
         <hr />
-        <button @click="ctx = null; layer(1)">Đưa lên một lớp</button>
-        <button @click="ctx = null; layer(-1)">Đưa xuống một lớp</button>
-        <button @click="ctx = null; layerTo(1)">Đưa lên trên cùng</button>
-        <button @click="ctx = null; layerTo(-1)">Đưa xuống dưới cùng</button>
+        <button @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
+        <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; addImageFile($event)" /></label>
         <hr />
-        <button @click="ctx = null; alignElement('centerH')">Căn giữa ngang</button>
-        <button @click="ctx = null; alignElement('middle')">Căn giữa dọc</button>
+        <div class="ctx-submenu-wrap">
+          <button class="ctx-submenu-btn" aria-haspopup="menu">Căn giữa ngang <span aria-hidden="true">›</span></button>
+          <div class="ctx-submenu" role="menu">
+            <button @click="ctx = null; alignElement('left')">Căn trái</button>
+            <button @click="ctx = null; alignElement('centerH')">Căn giữa ngang</button>
+            <button @click="ctx = null; alignElement('right')">Căn phải</button>
+          </div>
+        </div>
+        <div class="ctx-submenu-wrap">
+          <button class="ctx-submenu-btn" aria-haspopup="menu">Căn giữa dọc <span aria-hidden="true">›</span></button>
+          <div class="ctx-submenu" role="menu">
+            <button @click="ctx = null; alignElement('top')">Căn trên</button>
+            <button @click="ctx = null; alignElement('middle')">Căn giữa dọc</button>
+            <button @click="ctx = null; alignElement('bottom')">Căn dưới</button>
+          </div>
+        </div>
+        <hr />
+        <div class="ctx-submenu-wrap">
+          <button class="ctx-submenu-btn" aria-haspopup="menu">Đưa lên trên cùng <span aria-hidden="true">›</span></button>
+          <div class="ctx-submenu" role="menu">
+            <button @click="ctx = null; layer(1)">Đưa lên một lớp</button>
+            <button @click="ctx = null; layerTo(1)">Đưa lên trên cùng</button>
+          </div>
+        </div>
+        <div class="ctx-submenu-wrap">
+          <button class="ctx-submenu-btn" aria-haspopup="menu">Đưa xuống dưới cùng <span aria-hidden="true">›</span></button>
+          <div class="ctx-submenu" role="menu">
+            <button @click="ctx = null; layer(-1)">Đưa xuống một lớp</button>
+            <button @click="ctx = null; layerTo(-1)">Đưa xuống dưới cùng</button>
+          </div>
+        </div>
+        <hr />
+        <button @click="ctx = null; openLinkDialog()">Đặt liên kết</button>
+        <button @click="ctx = null; openMenu = 'effect'">Hiệu ứng</button>
+        <button @click="ctx = null; smoothElement()">{{ selected.smooth ? 'Bỏ làm mượt' : 'Làm mượt' }}</button>
         <button v-if="selected.shape === 'merged' && selected.parts?.length" @click="ctx = null; unmergeShapes()">Tách hình đã hợp nhất</button>
-        <button @click="ctx = null; toggleLock()">{{ selected.locked ? '🔓 Mở khóa' : '🔒 Khóa phần tử' }}</button>
-        <hr />
-        <button class="ctx-danger" @click="ctx = null; deleteElement()">🗑 Xóa phần tử <small>Delete</small></button>
+        <button @click="ctx = null; selectAllElements()">Chọn tất cả <small>Ctrl + A</small></button>
+        <button @click="ctx = null; toggleLock()">{{ selected.locked ? 'Mở khóa' : 'Khóa' }} <small>Ctrl + L</small></button>
+        <button class="ctx-danger" @click="ctx = null; deleteElement()">Xóa <small>Delete</small></button>
       </template>
       <template v-else>
         <button @click="ctx = null; addText(false)">+ Thêm hộp chữ</button>
         <button @click="ctx = null; addText(true)">+ Thêm tiêu đề</button>
-        <button @click="ctx = null; addShape()">+ Thêm hình khối</button>
+        <button @click="ctx = null; openMenu = 'shapebar'">+ Thêm hình khối</button>
         <button @click="ctx = null; addTable()">+ Thêm bảng</button>
         <button @click="ctx = null; addChart()">+ Thêm biểu đồ</button>
         <hr />
@@ -480,9 +526,9 @@
 
     <div v-if="present" class="present" @click="presentNext">
       <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
-        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's' }">
+        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -499,7 +545,7 @@
       <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -524,6 +570,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
+  link?: string; smooth?: boolean; points?: { x: number; y: number }[]
   parts?: El[]
 }
 type Transition = string
@@ -550,7 +597,7 @@ function mkEl(partial: Partial<El>): El {
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, parts: [],
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [],
     ...partial,
   }
 }
@@ -624,6 +671,9 @@ const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
+const drawKind = ref('') // '' | tên shape | 'line' | 'freehand': đang chờ kéo vẽ trên slide
+const drawLineKind = ref('line')
+const allSel = ref(false)
 const dialog = ref('')
 const editingId = ref('')
 const urlInput = ref('')
@@ -757,12 +807,14 @@ function partStyle(part: El) {
     boxSizing: 'border-box' as const, transform: `rotate(${part.rotate}deg)`,
   }
 }
+function freehandPoints(e: El) { return (e.points || []).map(pt => (pt.x * 100).toFixed(1) + ',' + (pt.y * 100).toFixed(1)).join(' ') }
 function shapeStyle(e: El) {
+  if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fill,
     clipPath: shapeClips[e.shape],
-    borderRadius: ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
+    borderRadius: e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const,
   }
@@ -1185,7 +1237,8 @@ function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d
 function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
 function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
 function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value })) }
-function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; addShape() }
+function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
+function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
 function addTextPreset(kind: string) {
   openMenu.value=''
   if (kind==='title') return addText(true)
@@ -1204,7 +1257,8 @@ function addLineKind(k: string) {
   openMenu.value=''
   if (k==='arrowLine') return addShapeKind('arrow')
   if (k==='elbow') return addShapeKind('corner')
-  addEl(mkEl({ type:'shape', shape:'line', x:220, y:k==='double'?250:270, w:520, h:k==='double'?18:8, fill:'#4182e0', borderWidth:k==='dashed'?3:0, borderStyle:k==='dashed'?'dashed':'solid', borderColor:'#ffffff' }))
+  drawLineKind.value = k; drawKind.value = 'line'
+  flash('Kéo chuột trên slide để vẽ đường dài/ngắn tùy ý (Esc: hủy).')
 }
 function addTableSize(r: number, c: number) {
   openMenu.value=''
@@ -1410,10 +1464,11 @@ function openCtx(ev: MouseEvent, e: El | null) {
   if (e) { selId.value = e.id; thumbFocus.value = false }
   ctx.value = {
     x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 236)),
-    y: Math.max(4, Math.min(ev.clientY, window.innerHeight - 440)),
+    y: Math.max(4, Math.min(ev.clientY, window.innerHeight - (e ? 590 : 440))),
     elId: e ? e.id : null,
     kind: e ? 'element' : 'canvas',
     slideIndex: cur.value,
+    flip: ev.clientX > window.innerWidth - 470,
   }
 }
 function openThumbCtx(ev: MouseEvent, i: number) {
@@ -1467,8 +1522,118 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
   }
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
+
+// --- Kéo vẽ hình: bấm chọn shape xong kéo chuột trên slide, lớn/nhỏ tùy ý ---
+function canvasPoint(ev: PointerEvent) {
+  const rect = canvasRef.value?.getBoundingClientRect()
+  if (!rect) return { x: 0, y: 0 }
+  return {
+    x: Math.max(0, Math.min(W, (ev.clientX - rect.left) / rect.width * W)),
+    y: Math.max(0, Math.min(H, (ev.clientY - rect.top) / rect.height * H)),
+  }
+}
+function onCanvasPointerDown(ev: PointerEvent) {
+  if (!drawKind.value) {
+    if (ev.target === canvasRef.value) { selId.value = ''; allSel.value = false; thumbFocus.value = false }
+    return
+  }
+  if (ev.button !== 0) return
+  ev.preventDefault(); ev.stopPropagation()
+  const kind = drawKind.value
+  const p0 = canvasPoint(ev)
+  pushHistory()
+  const e = kind === 'freehand'
+    ? mkEl({ type: 'shape', shape: 'freehand', x: p0.x, y: p0.y, w: 1, h: 1, fill: '#4182e0', points: [{ x: 0, y: 0 }] })
+    : kind === 'line'
+      ? mkEl({ type: 'shape', shape: 'line', x: p0.x, y: p0.y, w: 1, h: drawLineKind.value === 'double' ? 18 : 8,
+          fill: '#4182e0', borderWidth: drawLineKind.value === 'dashed' ? 3 : 0,
+          borderStyle: drawLineKind.value === 'dashed' ? 'dashed' : 'solid', borderColor: '#ffffff' })
+      : mkEl({ type: 'shape', shape: kind, x: p0.x, y: p0.y, w: 1, h: 1, fill: '#38bdf8' })
+  slide.value.els.push(e); selId.value = e.id; allSel.value = false
+  const raw: { x: number; y: number }[] = [{ ...p0 }]
+  let raf = 0, lastEv: PointerEvent | null = null
+  const apply = () => {
+    raf = 0
+    if (!lastEv) return
+    const p = canvasPoint(lastEv)
+    if (kind === 'freehand') {
+      const prev = raw[raw.length - 1]
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) >= 4) raw.push(p)
+      const xs = raw.map(q => q.x), ys = raw.map(q => q.y)
+      e.x = Math.min(...xs); e.y = Math.min(...ys)
+      e.w = Math.max(8, Math.max(...xs) - e.x); e.h = Math.max(8, Math.max(...ys) - e.y)
+      e.points = raw.map(q => ({ x: (q.x - e.x) / e.w, y: (q.y - e.y) / e.h }))
+    } else {
+      let w = p.x - p0.x, h = p.y - p0.y
+      if (lastEv.shiftKey && kind !== 'line') { const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m }
+      e.x = Math.round(Math.min(p0.x, p0.x + w)); e.y = Math.round(Math.min(p0.y, p0.y + h))
+      e.w = Math.max(1, Math.round(Math.abs(w)))
+      e.h = kind === 'line' ? (drawLineKind.value === 'double' ? 18 : 8) : Math.max(1, Math.round(Math.abs(h)))
+      if (kind === 'line') e.y = Math.round(p0.y)
+    }
+  }
+  const move = (m: PointerEvent) => { lastEv = m; if (!raf) raf = requestAnimationFrame(apply) }
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up)
+    if (raf) cancelAnimationFrame(raf)
+    apply()
+    drawKind.value = ''
+    const tooSmall = kind === 'freehand' ? raw.length < 3 : kind === 'line' ? e.w < 12 : (e.w < 12 || e.h < 12)
+    if (tooSmall) {
+      slide.value.els = slide.value.els.filter(x => x.id !== e.id)
+      selId.value = ''; undoStack.value.pop()
+      flash('Chưa vẽ được hình — chọn hình rồi kéo chuột trên slide để vẽ lớn/nhỏ tùy ý.')
+    }
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', up)
+}
+// --- Chuột phải phần tử: mục như bản cũ ---
+function selectAllElements() { allSel.value = slide.value.els.length > 0; if (!selId.value) selId.value = slide.value.els[0]?.id || ''; flash('Đã chọn tất cả ' + slide.value.els.length + ' phần tử trên slide.') }
+function smoothElement() { const e = selected.value; if (!e) return; pushHistory(); e.smooth = !e.smooth; flash(e.smooth ? 'Đã làm mượt góc phần tử.' : 'Đã bỏ làm mượt.') }
+function openLinkDialog() { urlInput.value = selected.value?.link || ''; dialog.value = 'link' }
+function submitLink() {
+  const e = selected.value; if (!e) { dialog.value = ''; return }
+  const u = urlInput.value.trim()
+  if (u && !/^(https?:\/\/|mailto:)/i.test(u)) { flash('Liên kết chưa đúng, cần bắt đầu bằng https://'); return }
+  pushHistory(); e.link = u; dialog.value = ''
+  flash(u ? 'Đã đặt liên kết cho phần tử (bấm khi trình chiếu để mở).' : 'Đã gỡ liên kết.')
+}
+function onPresentElClick(ev: MouseEvent, e: El) {
+  if (!e.link) return
+  ev.stopPropagation()
+  window.open(e.link, '_blank', 'noopener')
+}
+async function saveElementImage() {
+  const e = selected.value; if (!e) return
+  const scale = 2, cw = Math.max(2, Math.round(e.w * scale)), ch = Math.max(2, Math.round(e.h * scale))
+  const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch
+  const g = canvas.getContext('2d'); if (!g) return
+  g.globalAlpha = e.opacity
+  const loadImg = (src: string) => new Promise<HTMLImageElement | null>(res => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src })
+  if (e.type === 'image' && e.src) { const img = await loadImg(e.src); if (img) g.drawImage(img, 0, 0, cw, ch) }
+  else if (e.type === 'chart') { const u = URL.createObjectURL(new Blob([chartSvg(e)], { type: 'image/svg+xml;charset=utf-8' })); const img = await loadImg(u); if (img) g.drawImage(img, 0, 0, cw, ch); URL.revokeObjectURL(u) }
+  else if (e.type === 'shape' && e.shape === 'freehand' && e.points?.length) {
+    g.strokeStyle = e.fill; g.lineWidth = 3 * scale; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath()
+    e.points.forEach((pt, i) => i ? g.lineTo(pt.x * cw, pt.y * ch) : g.moveTo(pt.x * cw, pt.y * ch)); g.stroke()
+  } else if (e.type === 'shape') {
+    g.fillStyle = e.fill
+    const clip = shapeClips[e.shape]
+    if (['circle','ellipse','oval','smiley'].includes(e.shape)) { g.beginPath(); g.ellipse(cw/2, ch/2, cw/2, ch/2, 0, 0, Math.PI*2); g.fill() }
+    else if (clip) {
+      const pts = clip.replace(/^polygon\(|\)$/g, '').split(',').map(t => t.trim().split(/\s+/).map(v => parseFloat(v) / 100))
+      g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px * cw, py * ch) : g.moveTo(px * cw, py * ch)); g.closePath(); g.fill()
+    } else if (e.shape === 'round' || e.smooth) { g.beginPath(); g.roundRect(0, 0, cw, ch, Math.min(cw, ch) * 0.18); g.fill() }
+    else g.fillRect(0, 0, cw, ch)
+  } else if (e.type === 'text') {
+    g.fillStyle = e.color; g.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
+    e.text.split('\n').forEach((line, i) => g.fillText(line, 0, (i + 1) * e.fontSize * 1.28 * scale, cw))
+  } else { g.fillStyle = e.fill; g.fillRect(0, 0, cw, ch) }
+  const a = document.createElement('a')
+  a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
+  flash('Đã lưu hình về PC (PNG).')
+}
 function startDrag(ev: PointerEvent, e: El) {
-  selId.value = e.id
+  selId.value = e.id; allSel.value = false
   thumbFocus.value = false
   ctx.value = null
   if (e.locked || ev.button === 2 || editingId.value === e.id) return
@@ -2117,7 +2282,7 @@ function onKey(e: KeyboardEvent) {
   if (typing) return
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
-  if (e.key === 'Escape') { ctx.value = null; selId.value = '' }
+  if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
   else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
   else if (mod && k === 'z') { e.preventDefault(); undo() }
@@ -2129,7 +2294,7 @@ function onKey(e: KeyboardEvent) {
   else if (mod && k === 'v') { e.preventDefault(); if (clipboardKind.value === 'slide') pasteSlides(); else pasteElement() }
   else if (mod && k === 'm') { e.preventDefault(); addSlide() }
   else if (mod && k === 'f') { e.preventDefault(); dialog.value='find' }
-  else if (mod && k === 'a') { e.preventDefault(); if (thumbFocus.value) selectAllSlides(); else selId.value=slide.value.els[0]?.id||'' }
+  else if (mod && k === 'a') { e.preventDefault(); if (thumbFocus.value) selectAllSlides(); else selectAllElements() }
   else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
@@ -2595,7 +2760,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 
 /* --- Thanh Chèn chữ gọn như bản cũ: chỉ hiện khi bấm T, nổi ngay dưới thanh
    công cụ, không đẩy canvas/panel xuống, nút chèn nằm sát nhóm định dạng --- */
-.text-ribbon{position:absolute;top:124px;left:160px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.text-ribbon{position:absolute;top:124px;left:0;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
 .text-ribbon>*{flex:none}
 .tr-label{color:#2f6fd0;font-weight:600;margin-right:6px}
 .tr-btn{width:28px;height:28px}
@@ -2674,4 +2839,19 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .tb-btn:disabled{color:#c8c8c8}
 .shape-icon{stroke:#999}
 .shape-grid button:hover .shape-icon{stroke:#4182e0;fill:rgba(65,130,224,.08)}
+
+/* --- Thanh công cụ con sát cạnh trái như bản cũ (Chèn chữ / Chèn hình / Hợp nhất) --- */
+.sub-ribbon{position:absolute;top:124px;left:0;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;background:#fff;display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:13px;color:#333}
+.sub-ribbon>*{flex:none}
+.sub-btn{display:inline-flex;align-items:center;gap:6px;height:30px;border:0;background:transparent;font:inherit;font-size:13px;color:#333;padding:0 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.sub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sub-btn:hover:not(:disabled){color:#4182e0;background:#eaf2fd}
+.sub-btn:disabled{opacity:.4;cursor:default}
+.sub-menu-left{left:0;top:166px;transform:none;z-index:63}
+.canvas.drawing{cursor:crosshair}
+.canvas.drawing .el{pointer-events:none}
+.freehand-svg{width:100%;height:100%;display:block;overflow:visible}
+.ctx-menu .ctx-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;padding:8px 14px;cursor:pointer;font:inherit;box-sizing:border-box}
+.ctx-menu .ctx-item:hover{background:#eaf2fd;color:#4182e0}
+@media print{.sub-ribbon{display:none!important}}
 </style>
