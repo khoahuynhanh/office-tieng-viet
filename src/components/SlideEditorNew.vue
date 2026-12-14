@@ -27,15 +27,15 @@
       <button class="icon-btn" title="Trình chiếu" @click="startPresent"><span class="ms">play_arrow</span></button>
       <button class="icon-btn" title="Tìm / kiểm tra lỗi slide" @click="checkDeck"><span class="ms">search</span></button>
       <span class="spacer"></span>
-      <button class="icon-btn" title="Thêm chữ" @click="addText(false)"><span class="tool-letter">T</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" title="Thêm hình" @click="addShape"><span class="ms">category</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tool-letter">T</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><span class="ms">category</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" title="Thêm khung / cắt" @click="panelTab='style';showPanel=true"><span class="ms">crop</span></button>
-      <label class="icon-btn" title="Thêm ảnh"><span class="ms">image</span><span class="ms caret">expand_more</span><input type="file" accept="image/*" hidden @change="addImageFile" /></label>
-      <button class="icon-btn" title="Thêm đường kẻ / hình" @click="shapeKind='line';addShape()"><span class="ms">show_chart</span></button>
-      <button class="icon-btn" title="Thêm biểu đồ" @click="addChart"><span class="ms">pie_chart</span></button>
-      <button class="icon-btn" title="Thêm bảng" @click="addTable"><span class="ms">table_chart</span></button>
-      <button class="icon-btn" title="Thêm công thức" @click="addText(false)"><span class="tool-letter">Σ</span></button>
-      <button class="icon-btn" title="Ký tự đặc biệt" @click="addText(false)"><span class="tool-letter">Ω</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><span class="ms">image</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='line'}" title="Thêm đường kẻ" @click.stop="toggleMenu('line')"><span class="ms">show_chart</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='chart'}" title="Thêm biểu đồ" @click.stop="toggleMenu('chart')"><span class="ms">pie_chart</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='table'}" title="Thêm bảng" @click.stop="toggleMenu('table')"><span class="ms">table_chart</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='formula'}" title="Thêm công thức" @click.stop="toggleMenu('formula')"><span class="tool-letter">Σ</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tool-letter">Ω</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" title="Hiệu ứng phần tử" @click="panelTab='design';showPanel=true"><span class="ms">graphic_eq</span></button>
       <span class="spacer"></span>
       <button class="tool-text" @click="panelTab='design';showPanel=true"><span class="ms">transition_fade</span>Chuyển slide</button>
@@ -45,6 +45,51 @@
       <span class="zoom-val">{{ zoom }}%</span>
       <button class="icon-btn" title="Phóng to" @click="zoom=Math.min(160,zoom+10)">+</button>
       <button class="icon-btn" title="Toàn màn hình / trình chiếu" @click="startPresent"><span class="ms">fullscreen</span></button>
+    </div>
+
+    <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
+    <div v-if="openMenu==='shape'" class="tool-menu shape-menu" @click.stop>
+      <template v-for="g in shapeGroups" :key="g.name">
+        <div class="menu-head">{{ g.name }}</div>
+        <div class="shape-grid">
+          <button v-for="sh in g.items" :key="sh.k" :title="sh.label" @click="addShapeKind(sh.k)"><span class="shape-icon" :style="shapeIconStyle(sh.k)"></span></button>
+        </div>
+      </template>
+    </div>
+    <div v-else-if="openMenu==='text'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Chữ</div>
+      <button @click="addTextPreset('title')"><b style="font-size:20px">Tiêu đề</b></button>
+      <button @click="addTextPreset('subtitle')">Tiêu đề phụ</button>
+      <button @click="addTextPreset('body')">Hộp chữ thường</button>
+      <button @click="addTextPreset('bullet')">• Danh sách ý chính</button>
+      <button @click="addTextPreset('caption')"><small>Chú thích nhỏ</small></button>
+      <button @click="addTextPreset('quote')"><i>“Trích dẫn nổi bật”</i></button>
+    </div>
+    <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Ảnh</div>
+      <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
+      <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button>
+      <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
+    </div>
+    <div v-else-if="openMenu==='line'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Đường kẻ</div>
+      <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
+    </div>
+    <div v-else-if="openMenu==='table'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Bảng</div>
+      <button v-for="t in tableSizes" :key="t.label" @click="addTableSize(t.r,t.c)"><span class="ms">table_chart</span> {{ t.label }}</button>
+    </div>
+    <div v-else-if="openMenu==='chart'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Biểu đồ</div>
+      <button v-for="c in chartItems" :key="c.k" @click="addChartPreset(c.k)"><span class="ms">{{ c.icon }}</span> {{ c.label }}</button>
+    </div>
+    <div v-else-if="openMenu==='formula'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Công thức</div>
+      <button v-for="f in formulaItems" :key="f" @click="addFormula(f)"><i>{{ f }}</i></button>
+    </div>
+    <div v-else-if="openMenu==='symbol'" class="tool-menu symbol-menu" @click.stop>
+      <div class="menu-head">Ký tự đặc biệt</div>
+      <div class="symbol-grid"><button v-for="ch in symbolItems" :key="ch" :title="ch" @click="addSymbol(ch)">{{ ch }}</button></div>
     </div>
 
     <div v-if="showAi" class="ai-bar">
@@ -437,6 +482,44 @@ const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
+
+const openMenu = ref('')
+function toggleMenu(m: string) { openMenu.value = openMenu.value === m ? '' : m }
+const shapeGroups = [
+  { name: 'Hình chữ nhật', items: [
+    ['rect','Chữ nhật'],['round','Bo góc'],['snip1','Cắt 1 góc'],['round1','Bo 1 góc'],['snip2','Cắt 2 góc'],['round2','Bo 2 góc'],['snipRound','Cắt + bo góc'],['plaque','Bảng tên'],['frame','Khung'],
+  ].map(([k,label])=>({k,label})) },
+  { name: 'Hình thường dùng', items: [
+    ['circle','Tròn'],['triangle','Tam giác'],['rightTriangle','Tam giác vuông'],['isoTriangle','Tam giác cân'],['parallelogram','Bình hành'],['trapezoid','Hình thang'],['diamond','Kim cương'],['pentagon','Ngũ giác nhà'],['chevron','Mũi tên chevron'],
+    ['arc','Cung'],['blockArc','Cung khối'],['donut','Vành khuyên'],['pie','Quạt'],['chord','Dây cung'],['teardrop','Giọt nước'],['halfFrame','Nửa khung'],['corner','Góc L'],['diagStripe','Sọc chéo'],
+    ['hexagon','Lục giác'],['octagon','Bát giác'],['ellipse','Elip'],['oval','Bầu dục'],['roundSame','Bo góc đối'],['can','Hình trụ'],['cube','Khối hộp'],['foldedCorner','Gấp góc'],['bevel','Vát cạnh'],
+    ['smiley','Mặt cười'],['heart','Trái tim'],['lightning','Tia sét'],['sun','Mặt trời'],['moon','Mặt trăng'],['cloud','Đám mây'],['star4','Sao 4 cánh'],['star5','Sao 5 cánh'],['star6','Sao 6 cánh'],
+    ['cross','Chữ thập'],['plus','Dấu cộng'],['minus','Dấu trừ'],['multiply','Dấu nhân'],['divide','Dấu chia'],['equal','Dấu bằng'],['notEqual','Khác'],['prohibit','Cấm'],['donut2','Vòng tròn'],
+  ].map(([k,label])=>({k,label})) },
+  { name: 'Mũi tên', items: [
+    ['arrowUp','Lên'],['arrowDown','Xuống'],['arrowLeft','Trái'],['arrow','Phải'],['arrowLR','Trái phải'],['arrowUD','Lên xuống'],['arrow4','Bốn hướng'],['arrowBent','Cong'],['arrowUTurn','Quay đầu'],
+    ['arrowStriped','Sọc'],['arrowNotched','Khuyết'],['arrowPentagon','Ngũ giác'],['arrowChevron','Chevron'],['arrowRightAngle','Góc vuông'],['arrowCurvedUp','Cong lên'],['arrowCurvedDown','Cong xuống'],['arrowSwoosh','Lượn'],['arrowCircular','Tròn'],
+  ].map(([k,label])=>({k,label})) },
+  { name: 'Hình khác', items: [
+    ['callout','Hộp thoại'],['calloutRound','Thoại bo góc'],['calloutOval','Thoại bầu dục'],['calloutCloud','Thoại mây'],['wave','Sóng'],['doubleWave','Sóng đôi'],['scrollH','Cuộn ngang'],['scrollV','Cuộn dọc'],['ribbon','Ruy băng'],
+  ].map(([k,label])=>({k,label})) },
+]
+const shapeClips: Record<string,string> = {
+  snip1:'polygon(12% 0,100% 0,100% 100%,0 100%,0 18%)', round1:'polygon(0 0,100% 0,100% 100%,0 100%)', snip2:'polygon(12% 0,88% 0,100% 18%,100% 100%,0 100%,0 18%)', round2:'polygon(0 0,100% 0,100% 100%,0 100%)', snipRound:'polygon(12% 0,100% 0,100% 82%,88% 100%,0 100%,0 18%)', plaque:'polygon(8% 0,92% 0,100% 12%,100% 88%,92% 100%,8% 100%,0 88%,0 12%)', frame:'polygon(0 0,100% 0,100% 100%,0 100%,0 0,12% 12%,12% 88%,88% 88%,88% 12%,12% 12%)',
+  triangle:'polygon(50% 0,100% 100%,0 100%)', rightTriangle:'polygon(0 0,100% 100%,0 100%)', isoTriangle:'polygon(50% 0,100% 100%,0 100%)', parallelogram:'polygon(22% 0,100% 0,78% 100%,0 100%)', trapezoid:'polygon(22% 0,78% 0,100% 100%,0 100%)', diamond:'polygon(50% 0,100% 50%,50% 100%,0 50%)', pentagon:'polygon(50% 0,100% 38%,100% 100%,0 100%,0 38%)', chevron:'polygon(0 0,70% 0,100% 50%,70% 100%,0 100%,30% 50%)',
+  arc:'polygon(50% 0,100% 50%,82% 50%,50% 18%,18% 50%,0 50%)', blockArc:'polygon(50% 0,100% 60%,78% 60%,50% 28%,22% 60%,0 60%)', donut:'polygon(50% 0,100% 50%,50% 100%,0 50%,50% 30%,72% 50%,50% 70%,28% 50%)', donut2:'polygon(50% 0,100% 50%,50% 100%,0 50%,50% 30%,72% 50%,50% 70%,28% 50%)', pie:'polygon(50% 50%,50% 0,100% 50%,50% 100%,0 50%)', chord:'polygon(15% 15%,85% 15%,100% 85%,0 85%)', teardrop:'polygon(50% 0,100% 55%,82% 100%,18% 100%,0 55%)', halfFrame:'polygon(0 0,100% 0,100% 22%,22% 22%,22% 100%,0 100%)', corner:'polygon(0 0,45% 0,45% 55%,100% 55%,100% 100%,0 100%)', diagStripe:'polygon(0 78%,78% 0,100% 0,22% 100%,0 100%)',
+  hexagon:'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)', octagon:'polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)', can:'polygon(0 12%,50% 0,100% 12%,100% 88%,50% 100%,0 88%)', cube:'polygon(22% 0,100% 0,100% 78%,78% 100%,0 100%,0 22%)', foldedCorner:'polygon(0 0,78% 0,100% 22%,100% 100%,0 100%)', bevel:'polygon(12% 12%,88% 12%,100% 50%,88% 88%,12% 88%,0 50%)',
+  heart:'polygon(50% 100%,0 42%,12% 8%,38% 4%,50% 22%,62% 4%,88% 8%,100% 42%)', lightning:'polygon(58% 0,18% 56%,44% 56%,34% 100%,84% 40%,56% 40%)', sun:'polygon(50% 0,60% 28%,88% 12%,78% 40%,100% 50%,78% 60%,88% 88%,60% 72%,50% 100%,40% 72%,12% 88%,22% 60%,0 50%,22% 40%,12% 12%,40% 28%)', moon:'polygon(78% 4%,38% 22%,28% 58%,48% 92%,78% 98%,44% 100%,12% 78%,6% 38%,34% 8%)', cloud:'polygon(24% 82%,8% 64%,18% 42%,38% 34%,52% 16%,76% 22%,88% 42%,98% 60%,86% 82%)', star4:'polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)', star5:'polygon(50% 0,62% 36%,100% 36%,69% 59%,81% 100%,50% 74%,19% 100%,31% 59%,0 36%,38% 36%)', star6:'polygon(50% 0,64% 30%,96% 24%,76% 50%,96% 76%,64% 70%,50% 100%,36% 70%,4% 76%,24% 50%,4% 24%,36% 30%)',
+  cross:'polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)', plus:'polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)', minus:'polygon(0 40%,100% 40%,100% 60%,0 60%)', multiply:'polygon(18% 0,50% 32%,82% 0,100% 18%,68% 50%,100% 82%,82% 100%,50% 68%,18% 100%,0 82%,32% 50%,0 18%)', divide:'polygon(42% 0,58% 0,58% 22%,42% 22%,0 40%,100% 40%,100% 60%,0 60%,42% 78%,58% 78%,58% 100%,42% 100%)', equal:'polygon(0 28%,100% 28%,100% 44%,0 44%,0 56%,100% 56%,100% 72%,0 72%)', notEqual:'polygon(0 28%,42% 28%,58% 0,72% 0,58% 28%,100% 28%,100% 44%,48% 44%,34% 72%,20% 72%,34% 44%,0 44%,0 56%,100% 56%,100% 72%,0 72%)', prohibit:'polygon(50% 0,100% 50%,50% 100%,0 50%,50% 16%,84% 50%,50% 84%,16% 50%)', smiley:'polygon(50% 0,100% 50%,50% 100%,0 50%)',
+  arrow:'polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)', arrowLeft:'polygon(100% 35%,35% 35%,35% 10%,0 50%,35% 90%,35% 65%,100% 65%)', arrowUp:'polygon(35% 100%,35% 35%,10% 35%,50% 0,90% 35%,65% 35%,65% 100%)', arrowDown:'polygon(35% 0,65% 0,65% 65%,90% 65%,50% 100%,10% 65%,35% 65%)', arrowLR:'polygon(0 50%,22% 18%,22% 36%,78% 36%,78% 18%,100% 50%,78% 82%,78% 64%,22% 64%,22% 82%)', arrowUD:'polygon(50% 0,82% 22%,64% 22%,64% 78%,82% 78%,50% 100%,18% 78%,36% 78%,36% 22%,18% 22%)', arrow4:'polygon(50% 0,66% 24%,82% 24%,82% 42%,100% 50%,82% 66%,82% 76%,66% 76%,50% 100%,34% 76%,18% 76%,18% 58%,0 50%,18% 34%,18% 24%,34% 24%)', arrowBent:'polygon(0 62%,62% 62%,62% 28%,100% 58%,62% 92%,62% 80%,0 80%)', arrowUTurn:'polygon(24% 100%,24% 36%,8% 36%,38% 0,68% 36%,52% 36%,52% 72%,78% 72%,78% 100%)', arrowStriped:'polygon(0 38%,18% 38%,18% 62%,0 62%,28% 38%,46% 38%,46% 62%,28% 62%,56% 38%,56% 14%,100% 50%,56% 86%,56% 62%)', arrowNotched:'polygon(0 32%,62% 32%,62% 8%,100% 50%,62% 92%,62% 68%,0 68%,18% 50%)', arrowPentagon:'polygon(0 22%,68% 22%,100% 50%,68% 78%,0 78%)', arrowChevron:'polygon(0 22%,58% 22%,100% 50%,58% 78%,0 78%,34% 50%)', arrowRightAngle:'polygon(0 62%,62% 62%,62% 22%,100% 52%,62% 88%,62% 80%,0 80%)', arrowCurvedUp:'polygon(18% 100%,42% 44%,18% 44%,58% 0,96% 44%,70% 44%,58% 100%)', arrowCurvedDown:'polygon(18% 0,58% 0,70% 56%,96% 56%,58% 100%,18% 56%,42% 56%)', arrowSwoosh:'polygon(0 72%,58% 30%,52% 8%,100% 42%,52% 82%,58% 58%,0 92%)', arrowCircular:'polygon(78% 8%,96% 42%,74% 42%,62% 24%,30% 34%,24% 72%,58% 88%,92% 72%,100% 100%,42% 100%,4% 70%,16% 22%)',
+  callout:'polygon(0 0,100% 0,100% 76%,38% 76%,18% 100%,18% 76%,0 76%)', calloutRound:'polygon(0 0,100% 0,100% 76%,38% 76%,18% 100%,18% 76%,0 76%)', calloutOval:'polygon(50% 0,100% 36%,82% 76%,38% 76%,18% 100%,22% 72%,0 36%)', calloutCloud:'polygon(24% 76%,6% 56%,18% 34%,40% 28%,56% 10%,80% 20%,92% 44%,82% 76%,38% 76%,18% 100%,20% 76%)', wave:'polygon(0 34%,22% 16%,44% 34%,66% 52%,88% 34%,100% 44%,100% 78%,78% 62%,56% 78%,34% 96%,12% 78%,0 66%)', doubleWave:'polygon(0 28%,22% 10%,44% 28%,66% 46%,88% 28%,100% 38%,100% 82%,78% 66%,56% 82%,34% 100%,12% 82%,0 72%)', scrollH:'polygon(8% 12%,92% 12%,100% 32%,92% 88%,8% 88%,0 68%)', scrollV:'polygon(12% 8%,88% 0,88% 92%,68% 100%,12% 92%,0 32%)', ribbon:'polygon(0 22%,18% 34%,18% 18%,82% 18%,82% 34%,100% 22%,92% 58%,100% 82%,82% 70%,82% 82%,18% 82%,18% 70%,0 82%,8% 58%)',
+}
+function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRadius: k==='round'||k==='round1'||k==='round2'||k==='calloutRound' ? '28%' : ['circle','ellipse','oval','smiley'].includes(k) ? '50%' : '2px' } }
+const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
+const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
+const chartItems = [{k:'bar',label:'Biểu đồ cột',icon:'bar_chart'},{k:'growth',label:'Cột tăng trưởng',icon:'trending_up'},{k:'compare',label:'So sánh nhóm',icon:'leaderboard'},{k:'share',label:'Tỉ trọng',icon:'pie_chart'}]
+const formulaItems = ['E = mc²','a² + b² = c²','x = (−b ± √Δ) / 2a','S = πr²','∫ f(x) dx','∑ xᵢ / n','v = s / t','F = m × a']
+const symbolItems = 'Ω π √ ∞ ∑ ∫ Δ α β γ θ λ μ σ φ ° ± × ÷ ≤ ≥ ≠ ≈ → ← ↑ ↓ ↔ ★ ♥ ● ■ ▲ ◆ ✓ ✗ ☀ ☁ ⚡ ✈ ☎ ✉ ⚙'.split(' ')
 const pptxBusy = ref(false)
 const showPanel = ref(false)
 const panelTab = ref('design')
@@ -499,7 +582,8 @@ function elStyle(e: El) {
 function shapeStyle(e: El) {
   return {
     background: e.fill,
-    borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px',
+    clipPath: shapeClips[e.shape],
+    borderRadius: ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const,
   }
@@ -679,6 +763,46 @@ function addChart() {
     data: [{ label: 'Q1', value: 40 }, { label: 'Q2', value: 65 }, { label: 'Q3', value: 55 }, { label: 'Q4', value: 90 }],
   }))
 }
+
+function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; addShape() }
+function addTextPreset(kind: string) {
+  openMenu.value=''
+  if (kind==='title') return addText(true)
+  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(slide.value.bg)
+  const color = dark ? '#ffffff' : '#1a1b23'
+  const presets: Record<string, Partial<El>> = {
+    subtitle:{text:'Tiêu đề phụ',x:90,y:170,w:700,h:60,fontSize:32,color},
+    body:{text:'Chữ mới — bấm đúp để sửa',x:90,y:210,w:700,h:70,fontSize:28,color},
+    bullet:{text:'• Ý chính thứ nhất\n• Ý chính thứ hai\n• Ý chính thứ ba',x:90,y:190,w:700,h:180,fontSize:28,color},
+    caption:{text:'Chú thích nhỏ',x:90,y:460,w:500,h:40,fontSize:18,color},
+    quote:{text:'“Trích dẫn nổi bật”',x:110,y:220,w:740,h:100,fontSize:40,bold:true,italic:true,color,align:'center'},
+  }
+  addEl(mkEl(presets[kind] || presets.body))
+}
+function addLineKind(k: string) {
+  openMenu.value=''
+  if (k==='arrowLine') return addShapeKind('arrow')
+  if (k==='elbow') return addShapeKind('corner')
+  addEl(mkEl({ type:'shape', shape:'line', x:220, y:k==='double'?250:270, w:520, h:k==='double'?18:8, fill:'#4182e0', borderWidth:k==='dashed'?3:0, borderStyle:k==='dashed'?'dashed':'solid', borderColor:'#ffffff' }))
+}
+function addTableSize(r: number, c: number) {
+  openMenu.value=''
+  const rows = Array.from({length:r},(_,i)=>Array.from({length:c},(_,j)=> i===0 ? 'Cột '+(j+1) : ''))
+  addEl(mkEl({ type:'table', x:110, y:120, w:740, h:Math.min(400,70*r), fontSize:22, color:'#1a1b23', fill:'#0037b0', rows }))
+}
+function addChartPreset(k: string) {
+  openMenu.value=''
+  const presets: Record<string,{text:string,data:{label:string,value:number}[]}> = {
+    bar:{text:'Doanh thu theo quý',data:[{label:'Q1',value:40},{label:'Q2',value:65},{label:'Q3',value:55},{label:'Q4',value:90}]},
+    growth:{text:'Tăng trưởng theo tháng',data:[{label:'T1',value:20},{label:'T2',value:35},{label:'T3',value:55},{label:'T4',value:80},{label:'T5',value:110}]},
+    compare:{text:'So sánh các nhóm',data:[{label:'Nhóm A',value:70},{label:'Nhóm B',value:95},{label:'Nhóm C',value:60}]},
+    share:{text:'Tỉ trọng (%)',data:[{label:'A',value:45},{label:'B',value:30},{label:'C',value:25}]},
+  }
+  const p = presets[k] || presets.bar
+  addEl(mkEl({ type:'chart', text:p.text, data:p.data, x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
+}
+function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
+function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
 function editElement(e: El) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
@@ -1691,4 +1815,26 @@ main{flex:1;display:flex;min-height:0;min-width:0}
   .saved{display:none}
 }
 @media print{.tabrow,.toolbar,.notes-area,.panel-tabs{display:none!important}}
+
+.toolbar .icon-btn.on{background:#eaf2fd;color:#4182e0}
+.menu-backdrop{position:fixed;inset:0;z-index:60}
+.tool-menu{position:absolute;top:126px;left:50%;transform:translateX(-50%);z-index:61;background:#fff;border:1px solid #e3e3e3;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.16);padding:8px;max-height:min(72vh,640px);overflow-y:auto}
+.shape-menu{width:min(392px,94vw)}
+.menu-head{background:#f0f0f0;color:#555;font-size:13px;padding:5px 10px;margin:8px 0 8px;border-left:3px solid #c9c9c9}
+.menu-head:first-child{margin-top:0}
+.shape-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+.shape-grid button{aspect-ratio:1;border:none;background:none;cursor:pointer;display:grid;place-items:center;border-radius:4px;padding:5px}
+.shape-grid button:hover{background:#eaf2fd}
+.shape-icon{display:block;width:24px;height:24px;background:#fff;border:1.6px solid #9a9a9a;box-sizing:border-box}
+.shape-grid button:hover .shape-icon{border-color:#4182e0;background:#dbeafe}
+.list-menu{width:min(280px,94vw);display:flex;flex-direction:column}
+.list-menu>button,.list-menu>.menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;padding:9px 10px;font-size:14px;color:#333;cursor:pointer;border-radius:4px;box-sizing:border-box}
+.list-menu>button:hover,.list-menu>.menu-item:hover{background:#eaf2fd;color:#1559b8}
+.line-preview{display:inline-block;width:52px;height:0;border-top:2.5px solid #555;flex:none}
+.line-arrowLine{position:relative}.line-arrowLine:after{content:'';position:absolute;right:-1px;top:-6px;border-left:9px solid #555;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.line-dashed{border-top-style:dashed}.line-double{height:5px;border-bottom:2.5px solid #555}.line-elbow{height:14px;border-right:2.5px solid #555}
+.symbol-menu{width:min(360px,94vw)}
+.symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.symbol-grid button{aspect-ratio:1;border:none;background:none;font-size:20px;cursor:pointer;border-radius:4px;color:#444}
+.symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
 </style>
