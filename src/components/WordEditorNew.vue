@@ -29,11 +29,11 @@
     <div class="ribbon" v-if="ribbonTab === 'home'">
       <div class="ribbon-group">
         <div class="ribbon-row">
-          <select v-model="fontName" @change="exec('fontName', fontName)" aria-label="Font chữ">
+          <select v-model="fontName" @mousedown="saveRange" @change="applyFontName" aria-label="Font chữ">
             <option>Times New Roman</option><option>Arial</option><option>Calibri</option>
             <option>Segoe UI</option><option>Georgia</option><option>Courier New</option>
           </select>
-          <select v-model.number="fontPt" @change="applyFontSize" aria-label="Cỡ chữ">
+          <select v-model.number="fontPt" @mousedown="saveRange" @change="applyFontSize" aria-label="Cỡ chữ">
             <option v-for="n in [8,9,10,11,12,13,14,16,18,20,24,28,32,36,48]" :key="n" :value="n">{{ n }}</option>
           </select>
           <button title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
@@ -519,6 +519,8 @@ function thumbInnerStyle(n: number) {
     padding: `${margins.value.top}mm ${margins.value.right}mm ${margins.value.bottom}mm ${margins.value.left}mm`,
     fontFamily: `'${fontName.value}', serif`, fontSize: '13pt', lineHeight: String(lineHeight.value),
     transform: `translateY(${-(n - 1) * (pageHpx.value + PAGE_GAP) * scale}px) scale(${scale})`,
+    columnCount: columns.value > 1 ? String(columns.value) : undefined,
+    columnGap: columns.value > 1 ? '8mm' : undefined,
   }
 }
 const uid = () => Math.random().toString(36).slice(2, 9)
@@ -617,23 +619,67 @@ function exec(cmd: string, value?: string) {
   document.execCommand(cmd, false, value)
   saveRange(); syncSelection(); onInput()
 }
+// Áp một thuộc tính chữ cho đúng vùng chọn bằng cách bọc từng đoạn chữ
+// (text node) trong <span> ngay tại chỗ. Không dùng insertHTML/execCommand
+// thay thế vùng chọn: cách đó làm mất đậm/nghiêng của thẻ cha bao ngoài
+// vùng chọn và thu vùng chọn về con trỏ. Bọc tại chỗ giữ nguyên mọi
+// định dạng cha/con, rồi chọn lại đúng vùng vừa sửa.
+function applyInlineStyle(prop: string, value: string): boolean {
+  const el = editor()
+  if (!el || !restoreRange()) return false
+  const sel = window.getSelection()
+  if (!sel?.rangeCount || sel.isCollapsed) return false
+  const range = sel.getRangeAt(0)
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  const targets: { node: Text; start: number; end: number }[] = []
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text
+    if (!node.data || node.parentElement?.closest('.auto-gap')) continue
+    if (!range.intersectsNode(node)) continue
+    const start = node === range.startContainer ? range.startOffset : 0
+    const end = node === range.endContainer ? range.endOffset : node.data.length
+    if (end > start) targets.push({ node, start, end })
+  }
+  if (!targets.length) return false
+  const wrapped: HTMLElement[] = []
+  // Xử lý ngược để tách text node không làm lệch các mục còn lại
+  for (const t of [...targets].reverse()) {
+    let segment = t.node
+    if (t.end < segment.data.length) segment.splitText(t.end)
+    if (t.start > 0) segment = segment.splitText(t.start)
+    const span = document.createElement('span')
+    span.style.setProperty(prop, value)
+    segment.parentNode?.insertBefore(span, segment)
+    span.appendChild(segment)
+    wrapped.unshift(span)
+  }
+  // Chọn lại đúng vùng vừa đổi (không thu về con trỏ)
+  const r = document.createRange()
+  r.setStart(wrapped[0], 0)
+  r.setEnd(wrapped[wrapped.length - 1], wrapped[wrapped.length - 1].childNodes.length)
+  el.focus()
+  sel.removeAllRanges(); sel.addRange(r)
+  saveRange(); onInput()
+  return true
+}
+function applyFontName() {
+  if (!applyInlineStyle('font-family', `'${fontName.value}'`)) exec('fontName', fontName.value)
+}
 function applyColor(cmd: string, value: string) {
   // Ô màu lấy mất tiêu điểm: khôi phục vùng chọn đã lưu rồi mới tô
-  restoreRange()
-  document.execCommand('styleWithCSS', false, 'true')
-  document.execCommand(cmd, false, value)
-  saveRange(); onInput()
+  const prop = cmd === 'hiliteColor' ? 'background-color' : 'color'
+  if (!applyInlineStyle(prop, value)) {
+    restoreRange()
+    document.execCommand('styleWithCSS', false, 'true')
+    document.execCommand(cmd, false, value)
+    saveRange(); onInput()
+  }
 }
 function applyFontSize() {
-  restoreRange()
-  const sel = window.getSelection()
-  if (!sel || sel.isCollapsed) { flash('Hãy bôi đen đoạn chữ cần đổi cỡ trước.'); return }
-  const range = sel.getRangeAt(0)
-  const holder = document.createElement('div')
-  holder.appendChild(range.cloneContents())
-  // insertHTML giữ nguyên đậm/nghiêng/màu bên trong và hoàn tác (Ctrl+Z) được
-  document.execCommand('insertHTML', false, `<span style="font-size:${fontPt.value}pt">${holder.innerHTML}</span>`)
-  saveRange(); onInput()
+  if (!applyInlineStyle('font-size', fontPt.value + 'pt')) {
+    flash('Hãy bôi đen đoạn chữ cần đổi cỡ trước.')
+    restoreRange()
+  }
 }
 function bumpSize(delta: number) {
   fontPt.value = Math.max(8, Math.min(72, fontPt.value + delta))
@@ -1290,7 +1336,7 @@ function paginateColumns(el: HTMLElement, caret: { start: number; end: number } 
   })
   pageCount.value = Math.max(1, pages)
   if (activePage.value > pageCount.value) activePage.value = pageCount.value
-  thumbHtml.value = cleanHtml()
+  refreshThumb()
   restoreCaret(caret)
   refreshFootnotes()
 }
@@ -1310,67 +1356,30 @@ const templates = [
 function insertTemplate(t: { name: string; body: string }) {
   const el = editor()
   if (!el) return
-  // Mẫu bắt đầu ở trang mới riêng; nội dung phía sau mẫu cũng sang trang riêng.
-  // Không có con trỏ trong văn bản thì chèn ở đầu: mẫu tờ 1, nội dung cũ tờ sau.
-  const sel = window.getSelection()
-  const hasCaret = !!(sel?.rangeCount && sel.anchorNode && el.contains(sel.anchorNode))
-  let before = '', after = el.innerText, beforeMedia = false, afterMedia = !!el.querySelector('img,table')
-  if (hasCaret) {
-    const rBefore = document.createRange()
-    rBefore.setStart(el, 0); rBefore.setEnd(sel!.anchorNode!, sel!.anchorOffset)
-    before = rBefore.toString()
-    beforeMedia = !!rBefore.cloneContents().querySelector('img,table')
-    const rAfter = document.createRange()
-    rAfter.setStart(sel!.anchorNode!, sel!.anchorOffset); rAfter.setEnd(el, el.childNodes.length)
-    after = rAfter.toString()
-    afterMedia = !!rAfter.cloneContents().querySelector('img,table')
-  }
-  const hasBefore = !!before.trim() || beforeMedia
-  const hasAfter = !!after.trim() || afterMedia
-  // Phần trước/sau rỗng (chỉ khoảng trắng, khối rỗng, ngắt trang/đệm thừa):
-  // dọn sạch để không sinh tờ trắng thừa trước/sau mẫu.
+  // Mẫu luôn chèn ở trang mới riêng SAU toàn bộ nội dung hiện có, bất kể
+  // con trỏ đang ở đâu: không tách đoạn tại con trỏ, không sinh tờ thừa.
   const isJunk = (n: Element) => n.classList.contains('page-break') || n.classList.contains('auto-gap')
     || (!n.textContent?.trim() && !n.querySelector('img,table'))
-  const topOfCaret = (): Element | null => {
-    if (!hasCaret) return null
-    if (sel!.anchorNode === el) return (el.childNodes[sel!.anchorOffset] as Element) || el.lastElementChild
-    let top: Node | null = sel!.anchorNode!
-    while (top && top.parentNode && top.parentNode !== el) top = top.parentNode
-    return top?.parentNode === el ? top as Element : null
+  // Dọn đệm/ngắt trang/khối rỗng ở cuối để không tạo tờ gần trắng thừa
+  while (el.lastElementChild && isJunk(el.lastElementChild)) el.lastElementChild.remove()
+  const hasContent = Array.from(el.children).some(c => !isJunk(c))
+  if (!hasContent) el.innerHTML = ''
+  const tpl = document.createElement('template')
+  tpl.innerHTML = (hasContent ? '<div class="page-break"></div>' : '') + t.body
+  const nodes = Array.from(tpl.content.childNodes)
+  nodes.forEach(n => el.appendChild(n))
+  const first = nodes.find(n => !(n as HTMLElement).classList?.contains('page-break')) as HTMLElement | undefined
+  focusEditor()
+  if (first) {
+    const sel = window.getSelection()
+    const r = document.createRange()
+    r.setStart(first, 0); r.collapse(true)
+    sel?.removeAllRanges(); sel?.addRange(r)
   }
-  if (!hasBefore) {
-    let sib = topOfCaret()?.previousElementSibling || null
-    while (sib && isJunk(sib)) { const prev = sib.previousElementSibling; sib.remove(); sib = prev }
-    if (!hasCaret) while (el.firstElementChild && isJunk(el.firstElementChild)) el.firstElementChild.remove()
-  }
-  if (!hasAfter && hasCaret) {
-    let sib = topOfCaret()?.nextElementSibling || null
-    while (sib && isJunk(sib)) { const next = sib.nextElementSibling; sib.remove(); sib = next }
-  }
-  // Dọn tờ trắng thừa sẵn có quanh điểm chèn: ngắt trang liên tiếp + khối rỗng
-  // ở đầu/cuối tài liệu không được biến thành trang trắng khi chèn mẫu.
-  const pruneEdgeJunk = () => {
-    let changed = true
-    while (changed) {
-      changed = false
-      while (el.firstElementChild && isJunk(el.firstElementChild)) { el.firstElementChild.remove(); changed = true }
-      while (el.lastElementChild && isJunk(el.lastElementChild)) { el.lastElementChild.remove(); changed = true }
-      let prevBreak: Element | null = null
-      for (const child of Array.from(el.children)) {
-        if (child.classList.contains('page-break')) {
-          if (prevBreak) { child.remove(); changed = true; continue }
-          prevBreak = child
-        } else if (!isJunk(child)) prevBreak = null
-      }
-    }
-  }
-  pruneEdgeJunk()
-  const leadBreak = hasBefore ? '<div class="page-break"></div>' : ''
-  const tailBreak = hasAfter ? '<div class="page-break"></div>' : ''
-  insertBlocksHtml(leadBreak + t.body + tailBreak + (tailBreak ? '' : '<p></p>'), { fallback: 'start', caretAt: 'start' })
+  saveRange(); onInput()
+  requestAnimationFrame(() => { paginate(); goPage(pageCount.value) })
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Sửa các chỗ … trực tiếp trên trang.')
 }
-
 // --- Tìm & thay nâng cao: hoa/thường, từ nguyên vẹn, đếm chỗ ---
 function findNext() {
   if (!findText.value) return
@@ -1511,6 +1520,16 @@ function schedulePaginate() {
   if (composing.value) return
   window.clearTimeout(paginateTimer)
   paginateTimer = window.setTimeout(() => paginate(), 220)
+}
+function refreshThumb() {
+  // Thumbnail phải giữ nguyên các khoảng đệm phân trang (.auto-gap) như tờ
+  // giấy thật: dùng cleanHtml() (đã bỏ đệm) làm nội dung chảy liền một mạch,
+  // tờ 01 hiện cả tài liệu còn tờ sau bị dịch quá xa nên trắng.
+  const el = editor(); if (!el) { thumbHtml.value = ''; return }
+  const clone = el.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
+  clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
+  thumbHtml.value = clone.innerHTML
 }
 function cleanHtml(): string {
   const el = editor(); if (!el) return ''
@@ -1713,7 +1732,7 @@ function paginate() {
     }
     pageCount.value = Math.max(1, pages)
     if (activePage.value > pageCount.value) activePage.value = pageCount.value
-    thumbHtml.value = cleanHtml()
+    refreshThumb()
     restoreCaret(caret)
     refreshFootnotes()
     // Giữ nguyên vị trí nhìn: bù độ dịch của con trỏ sau khi đệm trang thay đổi
@@ -2613,7 +2632,8 @@ onMounted(() => {
 .word-title:hover,.word-title:focus{border-color:#cbd5e1;outline:none}
 .saved{font-size:12px;color:#64748b}.spacer{flex:1}
 .btn{padding:8px 12px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:14px;display:inline-flex;align-items:center}
-.btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.5}
+.btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.65;cursor:not-allowed}
+.btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:4px 12px 0}
 .ribbon-tabs span{padding:7px 18px;border-radius:9px 9px 0 0;cursor:pointer;font-size:14px;color:#475569}
@@ -2647,7 +2667,15 @@ onMounted(() => {
 .thumb-inner :deep(p){margin:0 0 6pt}
 .thumb-inner :deep(.doc-table){width:100%;border-collapse:collapse}
 .thumb-inner :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt}
-.thumb-inner :deep(.auto-gap),.thumb-inner :deep(.page-break){display:none}
+.thumb-inner :deep(.auto-gap){display:block;margin:0;padding:0}
+.thumb-inner :deep(.page-break){height:0;margin:0}
+.thumb-inner :deep(h1){font-size:20pt}.thumb-inner :deep(h2){font-size:16pt}.thumb-inner :deep(h3){font-size:14pt}
+.thumb-inner :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
+.thumb-inner :deep(.sign-table td){vertical-align:top}
+.thumb-inner :deep(ul),.thumb-inner :deep(ol){margin:0 0 6pt;padding-left:28px}
+.thumb-inner :deep(li){margin:0 0 3pt}
+.thumb-inner :deep(img){max-width:100%}
+.thumb-inner :deep(.col-gap){column-span:all}
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
 .word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
@@ -2669,7 +2697,7 @@ onMounted(() => {
 .word-panel h4:first-child{margin-top:0}
 .word-panel textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d7dde8;border-radius:9px;font:inherit;resize:vertical}
 .panel-btn{width:100%;margin-top:8px;padding:10px;border:none;border-radius:9px;background:#091540;color:#7dd3fc;font-weight:700;cursor:pointer}
-.panel-btn:disabled{opacity:.5}
+.panel-btn:disabled{opacity:1;background:#1e293b;color:#bae6fd;cursor:not-allowed}
 .spell-result{margin-top:9px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;font-size:13px;white-space:pre-wrap;line-height:1.5}
 .tpl{display:block;width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;border:1px solid #d7dde8;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:14px}
 .tpl:hover{border-color:#0037b0;color:#0037b0}
