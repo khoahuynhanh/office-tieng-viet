@@ -2875,7 +2875,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 
 /* --- Thanh Chèn chữ gọn như bản cũ: chỉ hiện khi bấm T, nổi ngay dưới thanh
    công cụ, không đẩy canvas/panel xuống, nút chèn nằm sát nhóm định dạng --- */
-.text-ribbon{position:absolute;top:124px;left:200px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.text-ribbon{position:absolute;top:124px;left:160px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;padding:0 8px 0 12px;gap:4px;justify-content:flex-start;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14)}
 .text-ribbon>*{flex:none}
 .tr-label{color:#2f6fd0;font-weight:600;margin-right:6px}
 .tr-btn{width:28px;height:28px}
@@ -2956,15 +2956,14 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .shape-grid button:hover .shape-icon{stroke:#4182e0;fill:rgba(65,130,224,.08)}
 
 /* --- Thanh công cụ con sát cạnh trái như bản cũ (Chèn chữ / Chèn hình / Hợp nhất) --- */
-.sub-ribbon{position:absolute;top:124px;left:200px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;background:#fff;display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:13px;color:#333}
+.sub-ribbon{position:absolute;top:124px;left:160px;right:auto;z-index:63;width:fit-content;max-width:100vw;height:42px;background:#fff;display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border:1px solid #e3e6eb;border-left:0;border-top:0;border-radius:0 0 6px 0;box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:13px;color:#333}
 .sub-ribbon>*{flex:none}
 .sub-btn{display:inline-flex;align-items:center;gap:6px;height:30px;border:0;background:transparent;font:inherit;font-size:13px;color:#333;padding:0 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
 .sub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .sub-btn:hover:not(:disabled){color:#4182e0;background:#eaf2fd}
 .sub-btn:disabled{opacity:.4;cursor:default}
-.sub-menu-left{left:200px;top:166px;transform:none;z-index:63}
-/* Navi tầng 2 sát Navi trái như PPTist (panel 200px) */
-@media(max-width:1100px){.text-ribbon,.sub-ribbon,.sub-menu-left{left:176px}}
+.sub-menu-left{left:160px;top:166px;transform:none;z-index:63}
+/* Navi tầng 2 sát Navi trái như PPTist (panel 160px) */
 @media(max-width:900px){.text-ribbon,.sub-ribbon,.sub-menu-left{left:0}}
 .canvas.drawing{cursor:crosshair}
 .canvas.drawing .el{pointer-events:none}
