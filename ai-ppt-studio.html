@@ -112,7 +112,7 @@
 <div id="stage" class="rounded-xl bg-[#091540] text-white"></div>
 <div class="rounded-lg border bg-[#F3F2FE] p-4 flex flex-col gap-4 text-sm">
 <div class="grid sm:grid-cols-2 gap-4"><label>Sửa tiêu đề slide<input id="editTitle" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></label>
-<label>Đổi bố cục (AI học lựa chọn của bạn · tự sinh biến thể mới)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
+<label>Đổi bố cục (lưới biên tập · tương phản · khoảng trắng · AI học gu của bạn)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
 <label>Sửa nội dung (dùng **từ khóa** để in đậm)<textarea id="editBody" rows="2" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></textarea></label>
 <div class="flex flex-wrap justify-between gap-2"><div class="flex gap-2"><button id="swapPhoto" class="rounded-full border bg-white px-3 py-1.5 text-[#0037B0]">Đổi ảnh khác</button><button id="moveUp" class="rounded-full border bg-white px-3 py-1.5">Lên</button><button id="moveDown" class="rounded-full border bg-white px-3 py-1.5">Xuống</button><button id="dupSlide" class="rounded-full border bg-white px-3 py-1.5">Nhân bản slide</button></div><button id="delSlide" class="rounded-full bg-[#FFDAD6] px-3 py-1.5">Xóa slide</button></div>
 </div></div></div>
@@ -140,7 +140,7 @@ function showPanel(k){renderNav(k);const p=$('sidePanel');if(k=='create'){p.clas
  if(k=='library')body=all.length?`<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">${all.map(src=>`<img src="${prevSrc(src)}" loading="lazy" decoding="async" class="w-full h-24 object-cover rounded-lg border">`).join('')}</div>`:'<p class="text-gray-600">Chưa có ảnh thật. Chọn thư mục ở mục Tạo PPT bằng AI.</p>';
  if(k=='templates')body=`<div class="grid sm:grid-cols-3 gap-3">${[['Corporate Professional','091540'],['Modern Minimalist','0E7490'],['Premium Business','0B2A5B']].map(t=>`<button class="rounded-lg border p-5 text-left hover:border-[#0037B0]" onclick="applyTemplate('${t[0]}','${t[1]}')"><b>${t[0]}</b><span class="block h-8 rounded mt-3" style="background:#${t[1]}"></span></button>`).join('')}</div>`;
  if(k=='history')body=hist.length?hist.map(h=>`<p class="border-b py-2 text-sm">${h}</p>`).join(''):'<p class="text-gray-600">Chưa xuất file nào.</p>';
- if(k=='settings')body=`<label class="flex gap-2 items-center"><input type="checkbox" id="autoSaveChk" ${localStorage.getItem('ai-ppt-autosave')!='0'?'checked':''}> Tự lưu bài trên máy này</label><div class="mt-4 rounded-lg border bg-[#F3F2FE] p-4"><b>AI học layout</b><p class="text-sm text-gray-600 mt-1">Đã ghi nhớ ${layoutLearningCount()} lựa chọn/thích bố cục trên máy này. AI dùng gu này để xếp hạng và sinh biến thể mới.</p><button class="mt-3 rounded-full border bg-white px-4 py-2" onclick="resetLayoutLearning()">Xóa gu layout đã học</button></div><button class="mt-4 rounded-full border px-4 py-2" onclick="localStorage.removeItem('ai-ppt-studio-v1');location.reload()">Xóa bản tự lưu, tạo lại từ đầu</button>`;
+ if(k=='settings')body=`<label class="flex gap-2 items-center"><input type="checkbox" id="autoSaveChk" ${localStorage.getItem('ai-ppt-autosave')!='0'?'checked':''}> Tự lưu bài trên máy này</label><div class="mt-4 rounded-lg border bg-[#F3F2FE] p-4"><b>AI học layout</b><p class="text-sm text-gray-600 mt-1">Đã ghi nhớ ${layoutLearningCount()} lựa chọn/thích bố cục trên máy này. AI dùng gu này cùng nguyên tắc lưới căn hàng, phân cấp, tương phản, khoảng trắng, nhóm gần và lặp nhịp đều để xếp hạng, luân phiên bố cục và sinh biến thể mới (tự viết lại, không sao chép mẫu).</p><button class="mt-3 rounded-full border bg-white px-4 py-2" onclick="resetLayoutLearning()">Xóa gu layout đã học</button></div><button class="mt-4 rounded-full border px-4 py-2" onclick="localStorage.removeItem('ai-ppt-studio-v1');location.reload()">Xóa bản tự lưu, tạo lại từ đầu</button>`;
  p.innerHTML=`<h3 class="font-display text-2xl mb-4">${titles[k]}</h3>`+body;
  const chk=$('autoSaveChk');if(chk)chk.onchange=()=>{localStorage.setItem('ai-ppt-autosave',chk.checked?'1':'0');if(chk.checked)saveDraft()};
  p.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -154,6 +154,13 @@ function gridRows(n){return{1:[1],2:[2],3:[3],4:[2,2],5:[2,3],6:[3,3],7:[4,3],8:
 function autoLayout(n,i,total){return 0}
 
 /* ===== Layout Engine tự viết =====
+   Học thêm nguyên tắc trình bày kiểu Canva Design School (nguồn công khai:
+   canva.com/learn/presentation-design, canva.com/learn/presentation-ideas):
+   một ý chính mỗi slide, lưới căn hàng, phân cấp thị giác, tương phản
+   lớn-nhỏ, khoảng trắng cho chữ thở, nhóm phần tử liên quan gần nhau
+   (proximity), lặp nhịp/gutter đều (repetition) và luân phiên bố cục
+   giữa các slide để không nhàm. CHỈ học nguyên lý rồi tự viết thuật toán,
+   không sao chép mẫu/thiết kế của Canva.
    Học nguyên lý từ: react-photo-album / react-photo-gallery (justified rows,
    Knuth-Plass line breaking + Dijkstra chọn cách ngắt hàng ít lệch chiều cao
    mục tiêu nhất), masonry Pinterest (thả ảnh vào cột ngắn nhất), lưới đều.
@@ -205,13 +212,15 @@ function proceduralVariant(n,i,rng){
   const rect=k[1]=='left'?{x:.52+a,y:b,w:.48-a*1.4,h:1-b*2}:k[1]=='right'?{x:a,y:b,w:.48-a*1.4,h:1-b*2}:
    i%kinds.length==4?{x:a,y:.24+b,w:1-a*2,h:.52}: {x:a,y:b,w:1-a*2,h:1-b*2};
   return{name:'AI tự sinh '+(i+1)+' · '+k[0],rects:[rect],textPos:k[1]}}
- const family=i%6;let rects,name;
+ const family=i%8;let rects,name;
  if(family==0){rects=bspRects(n,rng);name='chia không gian'}
  else if(family==1){const rows=randomComposition(n,rng,Math.ceil(Math.sqrt(n))+1);rects=rowsRects(rows,rows.map(()=>.68+rng()*.85));name='hàng lệch '+rows.join('+')}
  else if(family==2){const cols=randomComposition(n,rng,Math.ceil(Math.sqrt(n))+1);rects=colsRects(cols,cols.map(()=>.68+rng()*.85));name='cột lệch '+cols.join('+')}
  else if(family==3){const sides=['left','right','top'];const side=sides[Math.floor(rng()*3)];rects=heroRects(n,side,.42+rng()*.27);
   if(rng()<.35)rects=rects.map(r=>({x:r.x,y:1-r.y-r.h,w:r.w,h:r.h}));name='ảnh chính '+(side=='left'?'trái':side=='right'?'phải':'trên/dưới')}
  else if(family==4){const cols=Math.min(n,2+Math.floor(rng()*3));rects=masonryRects(n,cols,Array.from({length:n},()=>.62+rng()*.85));name='masonry '+cols+' cột'}
+ else if(family==6){rects=insetRects(snapRectsToGrid(bspRects(n,rng)),.006+rng()*.01);name='lưới biên tập 12 cột'}
+ else if(family==7){rects=clusterRects(n,rng()<.5);if(rng()<.5)rects=insetRects(rects,.008+rng()*.014);name='nhóm gần hai cụm'}
  else{const base=bspRects(n,rng);rects=insetRects(base,.006+rng()*.02);name='khung thoáng biên tập'}
  if(rng()<.3)rects=rects.map(r=>({x:1-r.x-r.w,y:r.y,w:r.w,h:r.h}));
  const textPos=n<=3&&i%5==3?'left':n<=3&&i%5==4?'right':'top';
@@ -239,12 +248,60 @@ function layoutFeatures(variant){const R=variant.rects,n=R.length;const areas=R.
  const rows=new Set(R.map(r=>r.y.toFixed(2))).size,cols=new Set(R.map(r=>r.x.toFixed(2))).size;
  return{textPos:variant.textPos||'top',coverage:area,focal,cx,cy,rows,cols,
   avgAspect:R.reduce((a,r)=>a+r.w/Math.max(.01,r.h),0)/n}}
+/* --- Nguyên tắc lưới biên tập tự viết lại ---
+   Căn mọi cạnh ô vào lưới 12 cột x 8 hàng (alignment), gutter đều
+   (repetition), nhóm ảnh thành cụm cách nhau rõ (proximity), một ô
+   nhấn lớn + ô phụ nhỏ (hierarchy/contrast), lề thoáng (white space). */
+function snapRectsToGrid(rects,cols=12,rows=8){
+ const snapX=v=>Math.round(Math.max(0,Math.min(1,v))*cols)/cols;
+ const snapY=v=>Math.round(Math.max(0,Math.min(1,v))*rows)/rows;
+ return rects.map(r=>{let x=snapX(r.x),x2=snapX(r.x+r.w),y=snapY(r.y),y2=snapY(r.y+r.h);
+  if(x2-x<1/cols)x2=Math.min(1,x+1/cols);if(x2-x<1/cols)x=Math.max(0,x2-1/cols);
+  if(y2-y<1/rows)y2=Math.min(1,y+1/rows);if(y2-y<1/rows)y=Math.max(0,y2-1/rows);
+  return{x,y,w:x2-x,h:y2-y}})}
+function clusterRects(n,vertical=true){
+ const gap=.045,first=Math.ceil(n/2),second=n-first;
+ const rowsOf=k=>{const out=[];let rem=k;const per=k<=2?1:k<=6?2:3;
+  while(rem>0){const c=Math.min(per,rem);out.push(c);rem-=c}return out};
+ if(second<=0)return rowsRects([n]);
+ const a=rowsRects(rowsOf(first)),b=rowsRects(rowsOf(second));
+ if(vertical){const w=(1-gap)/2;
+  return[...a.map(r=>({x:r.x*w,y:r.y,w:r.w*w,h:r.h})),
+         ...b.map(r=>({x:w+gap+r.x*w,y:r.y,w:r.w*w,h:r.h}))]}
+ const h=(1-gap)/2;
+ return[...a.map(r=>({x:r.x,y:r.y*h,w:r.w,h:r.h*h})),
+        ...b.map(r=>({x:r.x,y:h+gap+r.y*h,w:r.w,h:r.h*h}))]}
+function editorialVariants(n){
+ const out=[];const balanced=(compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2)[0])||[n];
+ const push=(name,rects,textPos='top')=>{if(validRects(rects,n))out.push({name,rects,textPos})};
+ if(n==1){
+  push('Biên tập · ảnh phải, chữ trái thoáng',[{x:.54,y:.06,w:.42,h:.88}],'left');
+  push('Biên tập · ảnh trái, chữ phải thoáng',[{x:.04,y:.06,w:.42,h:.88}],'right');
+  push('Biên tập · ảnh lớn lề rộng',[{x:.08,y:.08,w:.84,h:.84}]);
+  push('Biên tập · dải ảnh ngang nhấn mạnh',[{x:.03,y:.3,w:.94,h:.62}]);
+  return out}
+ push('Lưới biên tập 12 cột',snapRectsToGrid(rowsRects(balanced)));
+ push('Lưới biên tập · cột tạp chí',snapRectsToGrid(colsRects(balanced)));
+ push('Khung thoáng · lề rộng, gutter đều',insetRects(rowsRects(balanced),.032));
+ push('Nhóm gần · hai cụm rõ ràng',clusterRects(n,true));
+ push('Nhóm gần · cụm trên dưới',clusterRects(n,false));
+ push('Tương phản lớn–nhỏ · nhấn trái',heroRects(n,'left',.66));
+ push('Tương phản lớn–nhỏ · nhấn phải',heroRects(n,'right',.66));
+ push('Phân cấp · ảnh chính trên, phụ dưới',heroRects(n,'top',.58));
+ push('Nhịp lặp đều · lưới đều tay',insetRects(rowsRects(balanced),.011));
+ if(n<=6){push('Chữ trái · lưới ảnh phải',rowsRects(balanced),'left');
+  push('Ảnh trái · chữ phải',rowsRects(balanced),'right')}
+ if(n<=5)push('Dải phim ngang',rowsRects([n]));
+ else push('Dải phim hai hàng',rowsRects([Math.ceil(n/2),Math.floor(n/2)],[1.18,1]));
+ push('Điểm nhấn góc · phụ xếp nhịp',snapRectsToGrid(heroRects(n,'left',.58)));
+ return out}
 /* LAYOUT-GEN-END */
 
 const variantCache={};
 function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])return variantCache[n];
  let vars=[];const seen=new Set();
  const add=(name,rects,textPos='top')=>{if(rects.length!=n)return;const sig=textPos+'|'+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(3)).join(',')).join('|');if(seen.has(sig))return;seen.add(sig);vars.push({name,rects,textPos})};
+ editorialVariants(n).forEach(v=>add(v.name,v.rects,v.textPos));
  if(n==1){add('Chữ trái · ảnh phải',[{x:.58,y:0,w:.42,h:1}],'left');add('Ảnh trái · chữ phải',[{x:0,y:0,w:.42,h:1}],'right');add('Ảnh toàn cảnh dưới',[{x:0,y:.38,w:1,h:.62}],'top');add('Ảnh lớn giữa',[{x:.18,y:.12,w:.64,h:.88}],'top')}
  else{
   const rowsAll=compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2).sort((a,b)=>(Math.max(...a)-Math.min(...a))-(Math.max(...b)-Math.min(...b))||a.length-b.length);
@@ -261,8 +318,8 @@ function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])retur
   if(n>=3){const rows=compositions(n).find(r=>r.length==2)||[1,n-1];add('Một phần ba · nhấn trên',rowsRects(rows,[1,2]));add('Một phần ba · nhấn dưới',rowsRects(rows,[2,1]));add('Thoáng · nhiều khoảng trắng',rowsRects(compositions(n)[0]||[n]).map(r=>({x:.06+r.x*.88,y:.05+r.y*.9,w:r.w*.88,h:r.h*.9})));add('Nhịp so le',rowsRects(compositions(n)[0]||[n]).map((r,i)=>i%2?{x:r.x+.012,y:r.y+.012,w:r.w-.024,h:r.h-.024}:r))}
   if(n>=4){add('Điểm nhấn góc',[{x:0,y:0,w:.66,h:.56},...rowsRects(compositions(n-1)[0]||[n-1]).map(r=>({x:r.x,y:.575+r.y*.425,w:r.w,h:r.h*.425}))]);add('Lưới biên tập',colsRects(compositions(n,3,4).find(c=>c.length==3&&Math.min(...c)>0)||[Math.ceil(n/2),Math.floor(n/2)]))}
  }
- vars=vars.slice(0,24);
- for(let i=0;i<220&&vars.length<64;i++){const g=proceduralVariant(n,i);if(validRects(g.rects,n))add(g.name,g.rects,g.textPos)}
+ vars=vars.slice(0,32);
+ for(let i=0;i<280&&vars.length<80;i++){const g=proceduralVariant(n,i);if(validRects(g.rects,n))add(g.name,g.rects,g.textPos)}
  const custom=(getLayoutLearning().custom||{})[n]||[];
  custom.forEach(v=>{if(v&&validRects(v.rects,n))add(v.name||'AI biến thể từ gu của bạn',v.rects,v.textPos||'top')});
  variantCache[n]=vars;return variantCache[n]}
@@ -362,10 +419,25 @@ function variantScore(s,variant){
  const xs=new Set(R.map(r=>r.x.toFixed(2))),ys=new Set(R.map(r=>r.y.toFixed(2)));
  const align=Math.max(0,(xs.size+ys.size)-n)*.03;
  const textBreath=variant.textPos=='top'?.0:.04;
- return crop*1.6+balance*.85+thirds*.35+whitespace+focalScore+rhythm+align+textBreath}
+ // Căn lưới: cạnh ô gần mốc 1/12 (x) và 1/8 (y) thì điểm tốt hơn
+ const gridErr=R.reduce((t,r)=>t+Math.abs(r.x*12-Math.round(r.x*12))+
+   Math.abs((r.x+r.w)*12-Math.round((r.x+r.w)*12))+
+   Math.abs(r.y*8-Math.round(r.y*8))+Math.abs((r.y+r.h)*8-Math.round((r.y+r.h)*8)),0)/(4*n);
+ // Lặp nhịp: tỉ lệ ô lặp lại có hệ thống đẹp hơn tỉ lệ rời rạc ngẫu nhiên
+ const aspects=R.map(r=>Math.round(Math.log(r.w/Math.max(.01,r.h))*4));
+ const repeat=n<=2?0:1-(new Set(aspects).size/n);
+ // Lề thoáng: ô dính sát mọi mép gây đặc; chừa lề nhỏ được thưởng
+ const margin=Math.min(...R.map(r=>Math.min(r.x,r.y,1-r.x-r.w,1-r.y-r.h)));
+ const marginScore=margin<.004?.05:margin>.09?.06:0;
+ return crop*1.6+balance*.85+thirds*.35+whitespace+focalScore+rhythm+align+textBreath
+   +gridErr*.22-repeat*.12+marginScore}
 function variantQuality(s,variant){return Math.max(0,Math.round(100-variantScore(s,variant)*38))}
 function rankedVariants(s,usedNames){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
- return vars.map((v,i)=>({i,name:v.name,score:variantScore(s,v)-preferenceBonus(s,v)+(usedNames&&usedNames.has(v.name+n)?0.55:0)})).sort((a,b)=>a.score-b.score)}
+ return vars.map((v,i)=>{let pen=0;
+  if(usedNames&&usedNames.has(v.name+n))pen+=0.55;
+  if(usedNames){const fam=v.name.split('·')[0].trim();
+   for(const u of usedNames)if(u.startsWith(fam)){pen+=0.16;break}}
+  return{i,name:v.name,score:variantScore(s,v)-preferenceBonus(s,v)+pen}}).sort((a,b)=>a.score-b.score)}
 function bestVariant(s,offset=0,usedNames){const ranked=rankedVariants(s,usedNames);return ranked[Math.min(offset,ranked.length-1)].i}
 function assignDeckVariants(){const used=new Set();slides.forEach((s,j)=>{const v=setVariant(s,bestVariant(s,j%2,used));if(v)used.add(v.name+Math.min(10,s.images.length||1))})}
 
