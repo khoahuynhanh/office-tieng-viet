@@ -203,7 +203,7 @@
         <div v-if="s.section" class="section-row" title="Tên mục — bấm để đổi">
           <input :value="s.section" aria-label="Tên mục" @click.stop @change="renameSection(s, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
         </div>
-        <div class="thumb-row" :class="{ on: i === cur, multi: selectedSlideIds.length > 1 && selectedSlideIds.includes(s.id) }">
+        <div class="thumb-row" :class="{ on: i === cur, multi: selectedSlideIds.length > 1 && selectedSlideIds.includes(s.id), 'dragging-slide': dragSlideIdx === i, 'drop-before-slide': dropSlideIdx === i && dropSlideBefore, 'drop-after-slide': dropSlideIdx === i && !dropSlideBefore }" draggable="true" title="Kéo để đổi thứ tự slide" @dragstart="slideDragStart(i, $event)" @dragover.prevent="slideDragOver(i, $event)" @dragleave="slideDragLeave" @drop.prevent="slideDrop(i, $event)" @dragend="slideDragEnd">
           <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
           <div class="thumb" @click="handleThumbClick($event, i)" @contextmenu.prevent="openThumbCtx($event, i)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
@@ -220,8 +220,6 @@
             
           </div>
           <div class="thumb-actions">
-            <button title="Đưa lên" @click.stop="moveSlide(i, -1)">↑</button>
-            <button title="Đưa xuống" @click.stop="moveSlide(i, 1)">↓</button>
             <button title="Nhân bản" @click.stop="duplicateSlideAt(i)">⧉</button>
             <button title="Xóa" @click.stop="deleteSlideAt(i)">✕</button>
           </div>
@@ -668,6 +666,9 @@ const selId = ref('')
 const dragLayerId = ref('')
 const dropLayerId = ref('')
 const dropLayerBefore = ref(true)
+const dragSlideIdx = ref(-1)
+const dropSlideIdx = ref(-1)
+const dropSlideBefore = ref(true)
 const present = ref(false)
 const showAi = ref(false)
 const aiPrompt = ref('')
@@ -1149,6 +1150,37 @@ function moveSlide(i: number, dir: number) {
   slides.value.splice(j, 0, s)
   cur.value = j; selectedSlideIds.value = [s.id]; thumbFocus.value = true
 }
+// Kéo-thả để đổi thứ tự slide trong panel thumbnail
+function reorderSlide(from: number, to: number) {
+  if (from < 0 || to < 0 || from >= slides.value.length || to >= slides.value.length || from === to) return
+  pushHistory()
+  const [s] = slides.value.splice(from, 1)
+  slides.value.splice(to, 0, s)
+  cur.value = to; selectedSlideIds.value = [s.id]; thumbFocus.value = true
+}
+function slideDragStart(i: number, ev: DragEvent) {
+  dragSlideIdx.value = i
+  dropSlideIdx.value = -1
+  if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(i)) }
+}
+function slideDragOver(i: number, ev: DragEvent) {
+  if (dragSlideIdx.value < 0) return
+  const row = (ev.currentTarget as HTMLElement)
+  const r = row.getBoundingClientRect()
+  dropSlideBefore.value = (ev.clientY - r.top) < r.height / 2
+  dropSlideIdx.value = i
+}
+function slideDragLeave() { dropSlideIdx.value = -1 }
+function slideDrop(i: number, ev: DragEvent) {
+  ev.preventDefault()
+  const from = dragSlideIdx.value
+  if (from < 0) return
+  let to = dropSlideBefore.value ? i : i + 1
+  if (from < to) to--
+  reorderSlide(from, to)
+  dragSlideIdx.value = -1; dropSlideIdx.value = -1
+}
+function slideDragEnd() { dragSlideIdx.value = -1; dropSlideIdx.value = -1 }
 function applyLayout(kind: string, target: Slide = slide.value, recordHistory = true) {
   if (!kind) return
   if (recordHistory) pushHistory()
@@ -2482,6 +2514,10 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .thumb-row:hover .thumb-actions,.thumb-row.on .thumb-actions{display:flex}
 .thumb-actions button{width:22px;height:22px;border:1px solid #dbe2ef;background:#fff;border-radius:6px;cursor:pointer;padding:0;font-size:12px;line-height:1;box-shadow:0 2px 6px #0f172a22}
 .thumb-actions button:hover{border-color:#0037b0;color:#0037b0}
+.thumb-row.dragging-slide{opacity:.45}
+.thumb-row.drop-before-slide::before,.thumb-row.drop-after-slide::after{content:'';position:absolute;left:0;right:0;height:3px;background:#0037b0;border-radius:2px;z-index:3}
+.thumb-row.drop-before-slide::before{top:-7px}
+.thumb-row.drop-after-slide::after{bottom:-7px}
 .add-slide-btn{margin-top:2px}
 /* Canvas giữa lớn */
 .stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#e9edf4;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:22px 22px}
