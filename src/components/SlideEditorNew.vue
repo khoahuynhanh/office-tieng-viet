@@ -19,6 +19,7 @@
     </div>
     <div class="toolbar">
       <div class="tb-left">
+      <span class="tb-addsplit"><button class="tb-add" @click="addSlide()" title="Thêm slide mới">+ Thêm slide</button><button class="tb-add-caret" :class="{on:openMenu==='addslide'}" aria-haspopup="menu" :aria-expanded="openMenu==='addslide'" @click.stop="toggleMenu('addslide')" title="Chọn kiểu slide"><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button></span>
       <button class="tb-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button class="tb-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
         <span class="tb-gap"></span>
@@ -26,7 +27,7 @@
       <button class="tb-btn" @click="dialog='selection'" title="Ngăn chọn"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 18 2.5-7.5L21 11z"/><path d="M13.5 13.5 20 20"/></svg></button>
       <button class="tb-btn" @click="dialog='find'" title="Tìm & thay"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
       </div>
-      <div class="tb-right">
+      <div class="tb-center">
       <button class="tb-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tb-letter">T</span><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
       <button class="tb-btn" @click="cropSelected" title="Cắt ảnh / khung"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg></button>
@@ -38,8 +39,15 @@
       <button class="tb-btn" :class="{on:openMenu==='media'}" title="Video / âm thanh" @click.stop="toggleMenu('media')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></button>
       <button class="tb-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tb-letter omega">Ω</span></button>
       <button class="tb-btn" @click="mergeShapes" title="Hợp nhất hình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></button>
-      <button class="tb-btn" @click="panelTab='design';showPanel=true" title="Chuyển slide / hiệu ứng"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-7 4 14 3-10 2 3h5"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='effect'}" @click.stop="toggleMenu('effect')" title="Hiệu ứng"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-7 4 14 3-10 2 3h5"/></svg></button>
       </div>
+      <div class="tb-actions">
+        <button class="tb-action" :class="{on:openMenu==='transition'}" @click.stop="toggleMenu('transition')" title="Hiệu ứng chuyển slide"><svg class="tb-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="13" height="14" rx="1"/><path d="M18 5h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-3"/></svg>Chuyển slide</button>
+        <button class="tb-action" :class="{on:openMenu==='effect'}" @click.stop="toggleMenu('effect')" title="Hiệu ứng phần tử"><svg class="tb-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Hiệu ứng</button>
+        <span class="tb-zoom"><button @click="zoom=Math.max(40,zoom-10)" title="Thu nhỏ">−</button><button class="zoom-val" @click="zoom=84" title="Đặt lại 84%">{{ zoom }}%</button><button @click="zoom=Math.min(150,zoom+10)" title="Phóng to">+</button></span>
+        <button class="tb-btn" @click="toggleFullscreen" title="Toàn màn hình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+      </div>
+      <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
@@ -108,6 +116,25 @@
     </div>
 
 
+    <div v-if="openMenu==='addslide'" class="tool-menu list-menu addslide-menu" @click.stop>
+      <div class="menu-head">Thêm slide</div>
+      <button @click="openMenu='';addSlide()">+ Slide mới</button>
+      <button @click="openMenu='';duplicateSlide()">⧉ Nhân bản slide hiện tại</button>
+      <button @click="openMenu='';addSlide();applyLayout('title')">Trang bìa</button>
+      <button @click="openMenu='';addSlide();applyLayout('bullets')">Tiêu đề + ý chính</button>
+      <button @click="openMenu='';addSlide();applyLayout('two')">Hai cột</button>
+      <button @click="openMenu='';addSlide();applyLayout('blank')">Slide trống</button>
+    </div>
+    <div v-else-if="openMenu==='transition'" class="tool-menu list-menu transition-menu" @click.stop>
+      <div class="menu-head">Chuyển slide</div>
+      <button v-for="t in transitions" :key="t.value" :class="{sel:slide.transition===t.value}" @click="slide.transition=t.value;openMenu=''"><span class="menu-check">{{ slide.transition===t.value ? '✓' : '' }}</span>{{ t.label }}</button>
+      <hr><button @click="slides.forEach(x=>x.transition=slide.transition);openMenu=''">Áp dụng cho tất cả slide</button>
+    </div>
+    <div v-else-if="openMenu==='effect'" class="tool-menu list-menu effect-menu" @click.stop>
+      <div class="menu-head">Hiệu ứng phần tử</div>
+      <p v-if="!selected" class="menu-hint">Chọn một phần tử trên slide trước, rồi chọn hiệu ứng.</p>
+      <button v-for="a in animations" :key="a.value" :disabled="!selected" :class="{sel:selected?.anim===a.value}" @click="setAnim(a.value);openMenu=''"><span class="menu-check">{{ selected?.anim===a.value ? '✓' : '' }}</span>{{ a.label }}</button>
+    </div>
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
       <div class="import-grid">
@@ -224,7 +251,7 @@
 
       <!-- Panel phải định dạng -->
       <aside class="panel" :class="{ open: showPanel }">
-        <div class="panel-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design'">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style'">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position'">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout'">Layout</button><button class="icon-btn panel-close" @click="showPanel = false" title="Đóng panel"><span class="ms">close</span></button></div><div class="panel-body">
+        <div class="panel-body">
         <div v-show="panelTab==='layout'" class="layer-panel">
           <h3 class="sec">Danh sách lớp</h3>
           <p class="hint">Lớp trên cùng nằm đầu danh sách. Bấm một lớp để chọn, dùng ↑ ↓ để đổi thứ tự.</p>
@@ -1898,6 +1925,7 @@ function checkDeck() {
 }
 function printPdf() { save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { present.value = true }
+function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
 function presentPrev() { if (cur.value > 0) cur.value-- }
 
@@ -2346,4 +2374,30 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .tr-color.hl .tr-a{border-bottom-color:#fdd835;background:#fff59d;padding:0 3px}
 .tr-color input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .tr-insert{height:30px;flex:none;border:1px solid #2f6fd0;background:#2f6fd0;color:#fff;border-radius:4px;padding:0 12px;cursor:pointer;font-size:13px}
+
+/* --- Thanh công cụ giống hệt ảnh bản cũ: trái / giữa / phải / tab panel cùng hàng --- */
+.toolbar{padding:0;justify-content:flex-start;gap:0}
+.tb-left{gap:13px;padding-left:0}
+.tb-addsplit{display:inline-flex;align-items:stretch;height:40px;border-right:1px solid #e8e8e8;margin-right:4px}
+.tb-add{border:0;background:transparent;font:inherit;font-size:13.5px;color:#333;padding:0 14px 0 16px;cursor:pointer;white-space:nowrap}
+.tb-add:hover{color:#2f6fd0;background:#f3f7fd}
+.tb-add-caret{border:0;border-left:1px solid #f0f0f0;background:transparent;color:#7a828e;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center}
+.tb-add-caret:hover,.tb-add-caret.on{color:#2f6fd0;background:#f3f7fd}
+.tb-center{display:flex;align-items:center;justify-content:center;gap:17px;flex:1 1 auto;min-width:max-content;padding:0 24px}
+.tb-actions{display:flex;align-items:center;gap:6px;flex:none;padding-right:10px}
+.tb-action{display:inline-flex;align-items:center;gap:6px;height:32px;border:0;background:transparent;font:inherit;font-size:13.5px;color:#3d4451;padding:0 9px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.tb-action:hover,.tb-action.on{color:#2f6fd0;background:#f3f7fd}
+.tb-ico.sm{width:17px;height:17px}
+.tb-zoom{display:inline-flex;align-items:center;gap:2px;margin-left:6px}
+.tb-zoom>button{border:0;background:transparent;font:inherit;font-size:15px;color:#555;min-width:24px;height:32px;padding:0 2px;border-radius:4px;cursor:pointer}
+.tb-zoom>button:hover{color:#2f6fd0;background:#f3f7fd}
+.tb-zoom .zoom-val{font-size:13px;min-width:42px}
+.tb-tabs{width:260px;flex:none;height:40px;border-left:1px solid #e8e8e8;border-bottom:0;background:#fff}
+.addslide-menu{left:8px;top:126px;transform:none;z-index:63}
+.transition-menu,.effect-menu{left:auto;right:268px;top:126px;transform:none;z-index:63;max-height:calc(100dvh - 142px);overflow-y:auto}
+.list-menu>button.sel{color:#2f6fd0;font-weight:600;background:#eaf2fd}
+.list-menu>button:disabled{opacity:.45;cursor:default}
+.menu-check{display:inline-block;width:16px;flex:none;color:#2f6fd0}
+.menu-hint{margin:2px 10px 8px;font-size:12.5px;color:#888;line-height:1.45}
+@media(max-width:1100px){.tb-center{padding:0 12px;gap:13px}.tb-action{padding:0 5px}}
 </style>
