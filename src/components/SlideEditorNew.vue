@@ -219,10 +219,6 @@
             </div>
             
           </div>
-          <div class="thumb-actions">
-            <button title="Nhân bản" @click.stop="duplicateSlideAt(i)">⧉</button>
-            <button title="Xóa" @click.stop="deleteSlideAt(i)">✕</button>
-          </div>
         </div>
         </template>
         <div class="slides-foot">Slide {{ cur + 1 }} / {{ slides.length }}</div>
