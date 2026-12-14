@@ -86,21 +86,14 @@
 
     <div class="ribbon" v-else-if="ribbonTab === 'insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <span class="table-picker">
-          <button @mousedown.prevent @click="showTablePicker = !showTablePicker"><b>▦</b><span>Bảng</span></button>
-          <span v-if="showTablePicker" class="table-pop">
-            <label>Hàng <input type="number" min="1" max="20" v-model.number="tableRows" /></label>
-            <label>Cột <input type="number" min="1" max="10" v-model.number="tableCols" /></label>
-            <button class="table-go" @mousedown.prevent @click="insertTable">Chèn bảng {{ tableRows }}×{{ tableCols }}</button>
-          </span>
-        </span>
+        <button @click="insertTable"><b>▦</b><span>Bảng</span></button>
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
-        <button @mousedown.prevent @click="insertImageUrl"><b>🔗</b><span>Ảnh từ link</span></button>
-        <button @mousedown.prevent @click="insertLink"><b>⛓</b><span>Liên kết</span></button>
-        <button @mousedown.prevent @click="insertHtml('<hr/>')"><b>─</b><span>Đường kẻ</span></button>
-        <button @mousedown.prevent @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
-        <button @mousedown.prevent @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
-        <button @mousedown.prevent @click="insertSignature"><b>✒</b><span>Khối ký tên</span></button>
+        <button @click="insertImageUrl"><b>🔗</b><span>Ảnh từ link</span></button>
+        <button @click="insertLink"><b>⛓</b><span>Liên kết</span></button>
+        <button @click="insertHtml('<hr/>')"><b>─</b><span>Đường kẻ</span></button>
+        <button @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
+        <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
+        <button @click="insertSignature"><b>✒</b><span>Khối ký tên</span></button>
       </div><div class="ribbon-label">Chèn</div></div>
     </div>
 
@@ -119,7 +112,7 @@
           </select>
         </label>
       </div><div class="ribbon-row">
-        <button @mousedown.prevent @click="insertPageBreak">↵ Ngắt trang</button>
+        <button @click="insertPageBreak">↵ Ngắt trang</button>
         <label class="inline"><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
         <label class="inline">Thu phóng
           <select v-model.number="zoom"><option :value="0.7">70%</option><option :value="0.85">85%</option><option :value="1">100%</option><option :value="1.2">120%</option></select>
@@ -161,7 +154,7 @@
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
-        <button class="tpl" v-for="t in templates" :key="t.name" @mousedown.prevent @click="insertTemplate(t)">{{ t.name }}</button>
+        <button class="tpl" v-for="t in templates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
         <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn tại vị trí con trỏ.</p>
       </aside>
     </div>
@@ -213,9 +206,6 @@ const aiBusy = ref(false)
 const spellBusy = ref(false)
 const spellResult = ref('')
 const docxBusy = ref(false)
-const showTablePicker = ref(false)
-const tableRows = ref(3)
-const tableCols = ref(3)
 
 const paperSize = computed(() => {
   const base = { A4: [210, 297], A5: [148, 210], Letter: [216, 279] }[paper.value]
@@ -242,31 +232,7 @@ function flash(msg: string) {
   window.setTimeout(() => { if (notice.value === msg) notice.value = '' }, 6000)
 }
 function editor(): HTMLElement | null { return editorRef.value }
-// Giữ vị trí con trỏ: bấm ribbon / mở prompt / bấm mẫu làm mất selection,
-// focus() trần sẽ đưa con trỏ về đầu văn bản -> mọi thứ chèn sai chỗ.
-let savedRange: Range | null = null
-function saveSelection() {
-  const sel = window.getSelection()
-  const el = editor()
-  if (!sel || !sel.rangeCount || !el) return
-  const range = sel.getRangeAt(0)
-  if (el.contains(range.commonAncestorContainer)) savedRange = range.cloneRange()
-}
-function restoreSelection(): Range | null {
-  const el = editor()
-  if (!el) return null
-  el.focus()
-  const sel = window.getSelection()
-  if (savedRange && el.contains(savedRange.commonAncestorContainer)) {
-    sel?.removeAllRanges(); sel?.addRange(savedRange.cloneRange())
-    return sel?.getRangeAt(0) || null
-  }
-  const range = document.createRange()
-  range.selectNodeContents(el); range.collapse(false) // chưa có con trỏ: chèn ở cuối, không phải đầu
-  sel?.removeAllRanges(); sel?.addRange(range)
-  return range
-}
-function focusEditor() { restoreSelection() }
+function focusEditor() { editor()?.focus() }
 
 // --- Định dạng (execCommand của trình duyệt, code tự viết quanh nó) ---
 function exec(cmd: string, value?: string) {
@@ -292,88 +258,27 @@ function bumpSize(delta: number) {
 function applyHeading() { exec('formatBlock', heading.value) }
 function applyLineHeight() { onInput() }
 function syncSelection() {
-  saveSelection()
   try {
     if (document.queryCommandValue('fontName')) fontName.value = document.queryCommandValue('fontName').replace(/['"]/g, '')
   } catch { /* bỏ qua */ }
 }
 
 // --- Chèn ---
-const BLOCK_TAGS = new Set(['P','DIV','TABLE','H1','H2','H3','H4','BLOCKQUOTE','UL','OL','HR','LI'])
-function placeCaretAfter(node: Node) {
-  const sel = window.getSelection(); if (!sel) return
-  const range = document.createRange()
-  // Sau bảng/khối: đặt con trỏ vào đoạn trống kế tiếp nếu có
-  const next = node.nextSibling as HTMLElement | null
-  if (next && next.nodeType === Node.ELEMENT_NODE && /^(P|DIV|LI|TD|TH)$/.test(next.tagName)) {
-    range.selectNodeContents(next); range.collapse(true)
-  } else { range.setStartAfter(node); range.collapse(true) }
-  sel.removeAllRanges(); sel.addRange(range); savedRange = range.cloneRange()
-}
-function insertHtml(html: string): Node | null {
-  const el = editor(); if (!el) return null
-  const range = restoreSelection(); if (!range) return null
-  const tpl = document.createElement('template')
-  tpl.innerHTML = html.trim()
-  const nodes = Array.from(tpl.content.childNodes)
-  if (!nodes.length) return null
-  const hasBlock = nodes.some(n => n.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((n as HTMLElement).tagName))
-  range.deleteContents()
-  if (!hasBlock) {
-    // Chèn inline (ngày tháng, link, ảnh trong đoạn): đúng tại con trỏ
-    let last: Node | null = null
-    nodes.forEach(n => { range.insertNode(n); range.setStartAfter(n); range.collapse(true); last = n })
-    if (last) placeCaretAfter(last)
-    onInput(); return last
-  }
-  // Chèn khối (bảng, ngắt trang, mẫu): tách đoạn hiện tại tại con trỏ,
-  // không nhét <table>/<p> vào trong <p> (trình duyệt xử lý rất lỗi, ô không gõ được)
-  let block: Node | null = range.startContainer
-  while (block && block.parentNode !== el) block = block.parentNode
-  const frag = document.createDocumentFragment()
-  nodes.forEach(n => frag.appendChild(n))
-  const lastNode = frag.lastChild
-  if (!block || block === el) {
-    el.appendChild(frag)
-  } else if ((block as HTMLElement).tagName === 'TABLE' || (block as HTMLElement).tagName === 'HR') {
-    el.insertBefore(frag, block.nextSibling)
-  } else {
-    const blockEl = block as HTMLElement
-    const tail = document.createRange()
-    tail.selectNodeContents(blockEl)
-    tail.setStart(range.startContainer, range.startOffset)
-    const tailFrag = tail.extractContents()
-    const after = document.createElement('p')
-    after.appendChild(tailFrag)
-    el.insertBefore(frag, blockEl.nextSibling)
-    el.insertBefore(after, lastNode ? lastNode.nextSibling : null)
-    const isEmpty = (n: HTMLElement) => !n.textContent?.replace(/\u00a0/g, '').trim() && !n.querySelector('img,table')
-    if (isEmpty(blockEl)) blockEl.remove()
-    if (isEmpty(after) && lastNode && (lastNode as HTMLElement).tagName === 'P' && isEmpty(lastNode as HTMLElement)) after.remove()
-  }
-  if (lastNode) placeCaretAfter(lastNode)
-  onInput(); return lastNode
+function insertHtml(html: string) {
+  focusEditor()
+  document.execCommand('insertHTML', false, html)
+  onInput()
 }
 function insertTable() {
-  const rows = Math.min(20, Math.max(1, Math.floor(Number(tableRows.value)) || 3))
-  const cols = Math.min(10, Math.max(1, Math.floor(Number(tableCols.value)) || 3))
-  showTablePicker.value = false
+  const rows = Math.min(20, Math.max(1, Number(prompt('Số hàng của bảng', '3')) || 0))
+  const cols = Math.min(10, Math.max(1, Number(prompt('Số cột của bảng', '3')) || 0))
+  if (!rows || !cols) return
   let html = '<table class="doc-table"><tbody>'
   for (let r = 0; r < rows; r++) {
     html += '<tr>' + Array.from({ length: cols }, (_, c) =>
-      `<td><p>${r === 0 ? `<b>Tiêu đề ${c + 1}</b>` : '<br/>'}</p></td>`).join('') + '</tr>'
+      `<td>${r === 0 ? `<b>Tiêu đề ${c + 1}</b>` : '&nbsp;'}</td>`).join('') + '</tr>'
   }
-  const inserted = insertHtml(html + '</tbody></table><p><br/></p>')
-  // Đưa con trỏ vào ô đầu tiên của bảng vừa chèn để gõ ngay
-  const table = (inserted?.previousSibling as HTMLElement | null)?.tagName === 'TABLE'
-    ? inserted!.previousSibling as HTMLElement : null
-  const firstCell = table?.querySelector('td p, td')
-  if (firstCell) {
-    const sel = window.getSelection(); const range = document.createRange()
-    range.selectNodeContents(firstCell); range.collapse(false)
-    sel?.removeAllRanges(); sel?.addRange(range); savedRange = range.cloneRange()
-  }
-  flash(`Đã chèn bảng ${rows}×${cols} tại con trỏ, bấm vào ô để gõ.`)
+  insertHtml(html + '</tbody></table><p></p>')
 }
 function insertImageFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
@@ -395,7 +300,7 @@ function insertLink() {
   if (sel && !sel.isCollapsed) exec('createLink', url)
   else insertHtml(`<a href="${url}">${url}</a>&nbsp;`)
 }
-function insertPageBreak() { insertHtml('<div class="page-break"></div><p><br/></p>') }
+function insertPageBreak() { insertHtml('<div class="page-break"></div><p></p>') }
 function insertDate() {
   const d = new Date()
   insertHtml(`ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}&nbsp;`)
@@ -417,20 +322,7 @@ const templates = [
   { name: 'Công văn', body: `<table class="sign-table"><tbody><tr><td style="text-align:center;width:45%"><b>CƠ QUAN ………………</b><br/>Số: ……/CV-……</td><td style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br/><b>Độc lập - Tự do - Hạnh phúc</b><br/>───────────────</td></tr></tbody></table>${diaDanh}<p style="text-align:center"><b>CÔNG VĂN</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p>……………………</p><p>Trân trọng./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
 ]
 function insertTemplate(t: { name: string; body: string }) {
-  const el = editor(); if (!el) return
-  const text = el.innerText || ''
-  const isPlaceholder = text.includes('Bấm vào đây và bắt đầu soạn thảo')
-  if (isPlaceholder) {
-    // Văn bản mặc định đã có quốc hiệu: thay toàn bộ bằng mẫu, không cộng thêm
-    el.innerHTML = t.body + '<p><br/></p>'
-    savedRange = null; restoreSelection(); onInput()
-  } else {
-    let body = t.body
-    if (text.includes('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM') && body.startsWith(quocHieu)) {
-      body = body.slice(quocHieu.length) // đã có quốc hiệu, không chèn trùng
-    }
-    insertHtml(body + '<p><br/></p>')
-  }
+  insertHtml(t.body + '<p></p>')
   flash('Đã chèn mẫu ' + t.name + '. Chủ sửa các chỗ … trực tiếp trên trang.')
 }
 
@@ -456,45 +348,17 @@ function replaceAll() {
 }
 
 // --- AI viết + chính tả (Pollinations miễn phí, không cần key) ---
-async function askAiOnce(prompt: string): Promise<string> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 60000)
-  try {
-    const res = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
-      signal: controller.signal,
-    })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    const data = await res.json()
-    const text = String(data?.choices?.[0]?.message?.content || '').trim()
-    if (!text) throw new Error('AI trả về trống')
-    return text
-  } finally { clearTimeout(timer) }
-}
 async function askAi(prompt: string): Promise<string> {
-  // Thử POST, lỗi thì thử lại 1 lần, rồi GET text.pollinations.ai
-  try { return await askAiOnce(prompt) } catch { /* thử tiếp */ }
-  await new Promise(r => setTimeout(r, 1500))
-  try { return await askAiOnce(prompt) } catch { /* thử GET */ }
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 60000)
-  try {
-    const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt.slice(0, 4000)), { signal: controller.signal })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    const text = (await res.text()).trim()
-    if (!text) throw new Error('AI trả về trống')
-    return text
-  } finally { clearTimeout(timer) }
-}
-function localDraftHtml(request: string): string {
-  // Dự phòng tại máy khi AI bận: khung văn bản đúng thể thức + yêu cầu của chủ,
-  // để chủ sửa tiếp thay vì không có gì được chèn.
-  const lower = request.toLowerCase()
-  const matched = templates.find(t => lower.includes(t.name.toLowerCase().replace('đơn ', '')))
-  if (matched) return matched.body
-  const safe = request.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  return `${quocHieu}${diaDanh}<p style="text-align:center"><b>VĂN BẢN</b></p><p>Kính gửi: ……………………</p><p>${safe}</p><p>……………………</p><p>Kính mong được xem xét, giải quyết. Tôi xin chân thành cảm ơn!</p>${kyTen}`
+  const timer = setTimeout(() => controller.abort(), 90000)
+  const res = await fetch('https://text.pollinations.ai/openai', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer))
+  if (!res.ok) throw new Error('HTTP ' + res.status)
+  const data = await res.json()
+  return String(data?.choices?.[0]?.message?.content || '').trim()
 }
 function textToHtml(text: string): string {
   const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/^#{1,6}\s*/gm, '')
@@ -512,12 +376,7 @@ async function aiWrite() {
     insertHtml(textToHtml(text))
     flash('AI đã viết và chèn vào văn bản.')
   } catch {
-    // AI bận: chèn bản khung tại máy (đúng thể thức) để chủ sửa tiếp, không để trống
-    const el = editor()
-    const isPlaceholder = (el?.innerText || '').includes('Bấm vào đây và bắt đầu soạn thảo')
-    if (el && isPlaceholder) { el.innerHTML = localDraftHtml(aiPrompt.value.trim()) + '<p><br/></p>'; savedRange = null; onInput() }
-    else insertHtml(localDraftHtml(aiPrompt.value.trim()) + '<p><br/></p>')
-    flash('AI miễn phí đang bận nên em chèn bản khung tại máy theo yêu cầu, chủ sửa các chỗ … rồi thử AI lại sau.')
+    flash('AI miễn phí đang bận, chưa viết được. Chủ thử lại sau ít phút, hoặc chèn mẫu hành chính ở cột phải rồi sửa.')
   } finally { aiBusy.value = false }
 }
 const commonTypos: [RegExp, string][] = [
@@ -544,7 +403,6 @@ async function spellCheck() {
 let saveTimer = 0
 let countTimer = 0
 function onInput() {
-  saveSelection()
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
@@ -571,14 +429,8 @@ watch([docTitle, paper, orientation, marginPreset, headerText, footerText], () =
 function measurePages() {
   const el = editor()
   if (!el) return
-  const mm = 3.7795
-  const usablePx = Math.max(1, (paperSize.value[1] - margins.value.top - margins.value.bottom) * mm)
-  const contentPx = Math.max(0, el.scrollHeight - (margins.value.top + margins.value.bottom) * mm)
-  // Trừ epsilon: văn bản ngắn từng bị ceil(scrollHeight/pagePx) làm tròn thành 2 trang
-  const byHeight = Math.ceil(Math.max(0, contentPx - 4) / usablePx)
-  const breaks = el.querySelectorAll('.page-break').length
-  pageCount.value = Math.max(1, byHeight, breaks + (contentPx > usablePx * 0.2 ? 1 : 1))
-  if (activePage.value > pageCount.value) activePage.value = pageCount.value
+  const pagePx = paperSize.value[1] * 3.7795 // mm -> px
+  pageCount.value = Math.max(1, Math.ceil(el.scrollHeight / pagePx))
 }
 function onScroll() {
   const sc = scrollRef.value, el = editor()
@@ -961,11 +813,6 @@ onMounted(() => {
 .ribbon-row select{padding:6px;border:1px solid #d7dde8;border-radius:7px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;font-size:13px}
 .ribbon-row.big b{font-size:20px}
-.table-picker{position:relative;display:inline-flex}
-.table-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:50;background:#fff;border:1px solid #d7dde8;border-radius:10px;box-shadow:0 12px 32px #0f172a33;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;min-width:170px}
-.table-pop label{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.table-pop input{width:64px;padding:6px;border:1px solid #d7dde8;border-radius:7px}
-.table-pop .table-go{background:#0037b0;color:#fff;border:none;border-radius:8px;padding:9px;cursor:pointer;font-weight:700}
 .ribbon-label{text-align:center;font-size:11px;color:#94a3b8;padding:2px 0 4px;text-transform:uppercase;letter-spacing:.05em}
 .b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
 .color-btn{position:relative;padding:6px 10px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
@@ -992,9 +839,7 @@ onMounted(() => {
 .sheet :deep(p){margin:0 0 6pt}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:8pt 0}
-.sheet :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt;vertical-align:top;min-width:48px;height:22pt;cursor:text}
-.sheet :deep(.doc-table td p){margin:0;min-height:1.2em}
-.sheet :deep(.sign-table td){min-height:22pt}
+.sheet :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt;vertical-align:top}
 .sheet :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
 .sheet :deep(.sign-table td){vertical-align:top}
 .sheet :deep(.page-break){border-top:2px dashed #38bdf8;margin:14pt 0;page-break-after:always}

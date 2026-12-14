@@ -53,93 +53,24 @@ const commitFormula = () => { cells[key(sel.r, sel.c)] = formula.value }
 const moveDown = () => select(Math.min(rows.value, sel.r + 1), sel.c)
 const addRow = () => rows.value++
 const addCol = () => cols.value = Math.min(20, cols.value + 1)
-const parseVN = (v: string): number => {
-  let t = v.trim().replace(/[^\d.,-]/g, '')
-  if (!t) return 0
-  if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, '').replace(',', '.')
-  else if (t.includes(',')) t = t.replace(',', '.')
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
-  const n = parseFloat(t); return isNaN(n) ? 0 : n
-}
-class CellError extends Error {}
-const num = (refName: string, seen = new Set<string>()): number => {
-  if (seen.has(refName)) throw new CellError('#REF! Vòng lặp')
-  seen.add(refName)
+const num = (refName: string): number => {
   const v = cells[refName] || ''
-  if (v.startsWith('=')) { const r = calc(v.slice(1), seen); if (typeof r !== 'number') throw new CellError(String(r)); return r }
-  return parseVN(v)
+  if (v.startsWith('=')) return calc(v.slice(1))
+  return parseFloat(v.replace(/[^\d.-]/g, '')) || 0
 }
-const rangeVals = (a: string, b: string, seen: Set<string>): number[] => {
-  const pa = /^([A-Z]+)(\d+)$/.exec(a)!, pb = /^([A-Z]+)(\d+)$/.exec(b)!
-  const col = (x: string) => x.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0)
-  const vals: number[] = []
-  for (let c = Math.min(col(pa[1]), col(pb[1])); c <= Math.max(col(pa[1]), col(pb[1])); c++)
-    for (let r = Math.min(+pa[2], +pb[2]); r <= Math.max(+pa[2], +pb[2]); r++) {
-      const ref = colName(c) + r
-      if ((cells[ref] || '') !== '') vals.push(num(ref, new Set(seen)))
-    }
-  return vals
-}
-const calc = (expr: string, seen = new Set<string>()): number | string => {
-  try {
-    let e = expr.trim()
-    const fn = /^(SUM|AVERAGE|MAX|MIN|COUNT|IF)\((.*)\)$/i.exec(e)
-    if (fn) {
-      const name = fn[1].toUpperCase(); const inner = fn[2]
-      const args: string[] = []; let depth = 0, cur = '', inStr = false
-      for (const ch of inner) {
-        if (ch === '"') inStr = !inStr
-        if (!inStr && ch === '(') depth++
-        if (!inStr && ch === ')') depth--
-        if (!inStr && depth === 0 && (ch === ';' || ch === ',')) { args.push(cur); cur = '' } else cur += ch
-      }
-      if (cur) args.push(cur)
-      if (name === 'IF') {
-        const cond = calc(args[0] || '0', new Set(seen))
-        const pick = cond ? args[1] : args[2]
-        if (pick === undefined) return cond ? 1 : 0
-        const t = pick.trim()
-        return t.startsWith('"') ? t.slice(1, -1) : calc(t, new Set(seen))
-      }
-      let vals: number[] = []
-      for (const a of args) {
-        const rg = /^([A-Z]+\d+)\s*:\s*([A-Z]+\d+)$/i.exec(a.trim())
-        if (rg) vals = vals.concat(rangeVals(rg[1].toUpperCase(), rg[2].toUpperCase(), seen))
-        else { const r = calc(a, new Set(seen)); if (typeof r === 'number') vals.push(r) }
-      }
-      if (name === 'SUM') return vals.reduce((x, y) => x + y, 0)
-      if (name === 'COUNT') return vals.length
-      if (!vals.length) return name === 'AVERAGE' ? '#DIV/0!' : 0
-      if (name === 'AVERAGE') return vals.reduce((x, y) => x + y, 0) / vals.length
-      if (name === 'MAX') return Math.max(...vals)
-      if (name === 'MIN') return Math.min(...vals)
-    }
-    const cmp = /^(.+?)(>=|<=|<>|>|<|=)(.+)$/.exec(e)
-    if (cmp && !e.startsWith('"')) {
-      const l = calc(cmp[1], new Set(seen)), r = calc(cmp[3], new Set(seen))
-      if (typeof l !== 'number' || typeof r !== 'number') return 0
-      const ok = cmp[2] === '>' ? l > r : cmp[2] === '<' ? l < r : cmp[2] === '>=' ? l >= r : cmp[2] === '<=' ? l <= r : cmp[2] === '<>' ? l !== r : l === r
-      return ok ? 1 : 0
-    }
-    if (/^[A-Z]+\d+$/i.test(e)) return num(e.toUpperCase(), seen)
-    if (/^-?[\d.,]+$/.test(e)) return parseVN(e)
-    const safe = e.replace(/([A-Z]+\d+)/gi, m => `(${num(m.toUpperCase(), new Set(seen))})`)
-      .replace(/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+)/g, m => String(parseVN(m)))
-    if (/^[0-9+\-*/(). ]+$/.test(safe)) {
-      const r = Function(`return (${safe})`)()
-      if (!isFinite(r)) return '#DIV/0!'
-      return r
-    }
-    return '#NAME?'
-  } catch (err: any) { return err instanceof CellError ? err.message : '#VALUE!' }
+const calc = (expr: string): number => {
+  const sum = /^SUM\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
+  if (sum) { let t = 0; for (let r = +sum[2]; r <= +sum[4]; r++) t += num(`${sum[1].toUpperCase()}${r}`); return t }
+  const avg = /^AVERAGE\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
+  if (avg) { let t = 0, n = 0; for (let r = +avg[2]; r <= +avg[4]; r++) { t += num(`${avg[1].toUpperCase()}${r}`); n++ } return n ? t / n : 0 }
+  const safe = expr.replace(/([A-Z]+\d+)/gi, m => String(num(m.toUpperCase())))
+  if (/^[0-9+\-*/(). ]+$/.test(safe)) { try { return Function(`return (${safe})`)() } catch { return 0 } }
+  return 0
 }
 const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
-  if (v.startsWith('=')) {
-    const out = calc(v.slice(1), new Set([key(r, c)]))
-    return typeof out === 'number' ? out.toLocaleString('vi-VN', { maximumFractionDigits: 6 }) : out
-  }
-  return /^-?[\d.,]+$/.test(v.trim()) ? parseVN(v).toLocaleString('vi-VN', { maximumFractionDigits: 6 }) : v
+  const out = v.startsWith('=') ? String(calc(v.slice(1))) : v
+  return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }
 const windowPrint = () => window.print()
 const aiBusy = ref(false); const aiResult = ref('')

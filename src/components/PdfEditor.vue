@@ -10,24 +10,17 @@
     </header>
     <div class="pdf-tabs"><span class="tab active">{{ fileName || 'PDF chưa đặt tên' }} ×</span><span class="plus">+</span></div>
     <div class="pdf-ribbon">
-      <button :disabled="!pageCount" @click="rotateAll">⟳ Xoay trang</button>
-      <button :disabled="!pageCount" @click="addPageNumbers">1 Đánh số trang</button>
-      <button :disabled="!pageCount" @click="addWatermark">◐ Đóng dấu mờ</button>
-      <button :disabled="!pageCount" @click="splitPdf">✂ Tách từng trang</button>
-      <button :disabled="!pageCount" @click="extractText">T Trích xuất chữ</button>
+      <button @click="rotateAll">⟳ Xoay trang</button>
+      <button @click="addPageNumbers">1 Đánh số trang</button>
+      <button @click="addWatermark">◐ Đóng dấu mờ</button>
+      <button @click="splitPdf">✂ Tách từng trang</button>
+      <button @click="extractText">T Trích xuất chữ</button>
       <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
-      <button :disabled="!pageCount" @click="signPdf">✍ Ký tên</button>
-      <button :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button :disabled="!pageCount" @click="addTextBox">+ Thêm text</button>
-      <button :disabled="!pageCount" @click="addLink">🔗 Tạo link</button><button :disabled="!pageCount" @click="addPage">+ Thêm trang</button><button :disabled="!pageCount" @click="deletePage">🗑 Xóa trang</button><button :disabled="!pageCount" @click="pdfToImages">🖼 PDF → ảnh</button><button :disabled="!pageCount" @click="compressPdf">🗜 Nén PDF</button><button @click="blankPdf">📄 PDF trắng</button><button :disabled="!pageCount" @click="findText">🔍 Tìm trong PDF</button><button :disabled="!pageCount" @click="printPdf">🖨 In file</button><button :disabled="!pageCount" @click="undoPdf">↩ Hoàn tác</button><button :disabled="!pageCount" @click="highlightText">🖍 Tô sáng</button><button :disabled="!pageCount" @click="findReplace">🔎 Tìm & thay</button><button :disabled="!pageCount" @click="cropPage">✂ Cắt lề</button><button :disabled="!pageCount" @click="aiSummary">✦ AI tóm tắt</button><button :disabled="!pageCount" @click="redactText">🛡 Che nhạy cảm</button>
+      <button @click="signPdf">✍ Ký tên</button>
+      <button :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button @click="addTextBox">+ Thêm text</button>
+      <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button><button @click="pdfToImages">🖼 PDF → ảnh</button><button @click="compressPdf">🗜 Nén PDF</button><button @click="blankPdf">📄 PDF trắng</button><button @click="findText">🔍 Tìm trong PDF</button><button @click="printPdf">🖨 In file</button><button @click="undoPdf">↩ Hoàn tác</button><button @click="highlightText">🖍 Tô sáng</button><button @click="findReplace">🔎 Tìm & thay</button><button @click="cropPage">✂ Cắt lề</button><button @click="aiSummary">✦ AI tóm tắt</button><button @click="redactText">🛡 Che nhạy cảm</button>
     </div>
-    <div v-if="signOpen" class="sign-panel">
-  <b>✍ Ký tên — vẽ chữ ký</b>
-  <canvas ref="signCanvas" width="420" height="140" @mousedown="signStart" @mousemove="signMove" @mouseup="signEnd" @mouseleave="signEnd"></canvas>
-  <div class="sign-actions"><button @click="signClear">Xóa nét</button><button class="primary" :disabled="!pageCount" @click="signApply">Chèn chữ ký vào trang {{ current }}</button><button @click="signOpen=false">Đóng</button></div>
-  <small>Chữ ký tay chèn vào cuối trang, không phải ký số chứng thư.</small>
-</div>
-<div v-if="compressInfo" class="compress-info">{{ compressInfo }}</div>
-<div class="pdf-main">
+    <div class="pdf-main">
       <aside class="pdf-pages">
         <div class="pages-title">Trang</div>
         <div v-for="n in pageCount" :key="n" class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
@@ -41,7 +34,7 @@
 </div>
         <p v-if="!pageCount" class="empty">📕<br />Mở file PDF hoặc tạo PDF từ ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
-          <button :disabled="!pageCount" @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button :disabled="!pageCount" @click="go(1)">›</button>
+          <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
         </div>
       </section>
       <aside class="pdf-panel">
@@ -57,10 +50,9 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick } from 'vue'
 import message from '@/utils/message'
 defineEmits<{ (e: 'home'): void }>()
-const props = defineProps<{ initialTool?: string }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1)
 const canvasRef = ref<HTMLCanvasElement>()
@@ -120,7 +112,7 @@ const openPdf = async (e: Event) => {
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void) => {
-  if (!bytes) { message.info('Chưa mở file PDF trước ạ'); return }
+  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
   history.push(bytes.slice()); if(history.length>20) history.shift(); const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
   await fn(doc, w); await saveBytes(doc); message.success('Đã xử lý PDF')
 }
@@ -133,23 +125,12 @@ const addWatermark = () => edit(async (doc, w) => {
   const font = await doc.embedFont(w.PDFLib.StandardFonts.HelveticaBold)
   doc.getPages().forEach((p: any) => { const { width, height } = p.getSize(); p.drawText('OFFICE TIENG VIET', { x: width / 4, y: height / 2, size: 42, font, color: w.PDFLib.rgb(0.85, 0.85, 0.85), rotate: w.PDFLib.degrees(30), opacity: 0.5 }) })
 })
-const signOpen = ref(false); const signCanvas = ref<HTMLCanvasElement>(); let signing = false
-const signPdf = () => { signOpen.value = true; status.value = pageCount.value ? 'Vẽ chữ ký rồi bấm Chèn chữ ký.' : 'Chưa mở file PDF — mở file rồi ký.' }
-const signPos = (e: MouseEvent) => { const r = signCanvas.value!.getBoundingClientRect(); return { x: (e.clientX - r.left) * 420 / r.width, y: (e.clientY - r.top) * 140 / r.height } }
-const signStart = (e: MouseEvent) => { signing = true; const c = signCanvas.value!.getContext('2d')!; const p = signPos(e); c.lineWidth = 2.5; c.lineCap = 'round'; c.strokeStyle = '#1e3a8a'; c.beginPath(); c.moveTo(p.x, p.y) }
-const signMove = (e: MouseEvent) => { if (!signing) return; const c = signCanvas.value!.getContext('2d')!; const p = signPos(e); c.lineTo(p.x, p.y); c.stroke() }
-const signEnd = () => { signing = false }
-const signClear = () => signCanvas.value?.getContext('2d')?.clearRect(0, 0, 420, 140)
-const signApply = async () => {
-  if (!bytes) { message.info('Chưa mở file PDF trước ạ'); return }
-  const dataUrl = signCanvas.value!.toDataURL('image/png')
-  const png = Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0))
-  await edit(async (doc, w) => {
-    const img = await doc.embedPng(png); const page = doc.getPages()[current.value - 1]; const { width } = page.getSize()
-    page.drawImage(img, { x: width - 230, y: 50, width: 180, height: 60 })
-  })
-  signOpen.value = false; message.success('Đã chèn chữ ký')
-}
+const signPdf = () => edit(async (doc, w) => {
+  const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
+  const font = await doc.embedFont(w.PDFLib.StandardFonts.TimesRomanItalic)
+  const page = doc.getPages()[current.value - 1]; const { width } = page.getSize()
+  page.drawText(name, { x: width - 220, y: 70, size: 22, font, color: w.PDFLib.rgb(0.1, 0.2, 0.8) })
+})
 const mergePdf = async (e: Event) => {
   const files = [...((e.target as HTMLInputElement).files || [])]; if (!files.length) return
   const w = await libs(); const out = await w.PDFLib.PDFDocument.create()
@@ -158,7 +139,7 @@ const mergePdf = async (e: Event) => {
   fileName.value = fileName.value || 'pdf-da-gop.pdf'; await saveBytes(out); message.success('Đã gộp PDF')
 }
 const splitPdf = async () => {
-  if (!bytes) { message.info('Chưa mở file PDF trước ạ'); return }
+  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
   const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
   for (let i = 0; i < src.getPageCount(); i++) {
     const out = await w.PDFLib.PDFDocument.create(); const [p] = await out.copyPages(src, [i]); out.addPage(p)
@@ -167,7 +148,7 @@ const splitPdf = async () => {
   message.success('Đã tách từng trang PDF')
 }
 const extractText = async (): Promise<string> => {
-  if (!pdfDoc) { message.info('Chưa mở file PDF trước ạ'); return '' }
+  if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return '' }
   let text = ''
   for (let n = 1; n <= pdfDoc.numPages; n++) {
     const page = await pdfDoc.getPage(n); const content = await page.getTextContent()
@@ -231,7 +212,7 @@ const clickText = async (t:any) => {
   t.text=v; await applyText(t,v)
 }
 const addTextBox = async () => {
-  if(!bytes){ message.info('Chưa mở file PDF trước ạ'); return }
+  if(!bytes){ message.info('Chủ mở file PDF trước ạ'); return }
   const v = prompt('Nhập text thêm vào PDF','Nội dung mới'); if(!v) return
   editMode.value=true
   const t={ id:'a'+Date.now(), text:v, shown:v, x:80, y:80, w:220, h:24, size:16, pdfX:57, pdfY:750, pdfW:160, pdfSize:14, added:true }
@@ -246,7 +227,7 @@ const startDrag = (e:MouseEvent,t:any) => {
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
 const addPage = () => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[current.value-1].getSize():{width:595,height:842}; doc.insertPage(current.value,[size.width,size.height]); current.value+=1 })
-const deletePage = () => { if(!bytes){message.info('Chưa mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
+const deletePage = () => { if(!bytes){message.info('Chủ mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
 const thumbMenu = (n:number) => { current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
 const linkMenu = (t:any) => {
   const old = t.link || ''
@@ -262,17 +243,8 @@ const linkMenu = (t:any) => {
   })
 }
 let history: Uint8Array[] = []
-const pdfToImages = async () => { if(!pdfDoc) return message.info('Chưa mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; c.toBlob(b=>b&&downloadBytes(new Uint8Array(),''), 'image/png'); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
-const compressInfo = ref('')
-const fmtSize = (n: number) => n > 1048576 ? (n/1048576).toFixed(2)+' MB' : Math.max(1, Math.round(n/1024))+' KB'
-const compressPdf = async () => {
-  if (!bytes) { message.info('Chưa mở file PDF trước ạ'); return }
-  const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
-  history.push(bytes.slice()); bytes = await doc.save({ useObjectStreams: true }); const after = bytes.length
-  const pct = before ? Math.round((1 - after/before) * 100) : 0
-  compressInfo.value = `Nén PDF: ${fmtSize(before)} → ${fmtSize(after)} (${pct >= 0 ? 'giảm '+pct+'%' : 'tăng '+(-pct)+'%, file đã tối ưu'})`
-  status.value = compressInfo.value; await refresh(); message.success(compressInfo.value)
-}
+const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; c.toBlob(b=>b&&downloadBytes(new Uint8Array(),''), 'image/png'); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
+const compressPdf = () => edit(async(doc)=>{ doc.setTitle(fileName.value); message.success('Đã nén tối ưu PDF') })
 const blankPdf = async () => { const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
@@ -282,16 +254,9 @@ const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; c
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
 const redactText = async () => { const q=prompt('Nhập chữ nhạy cảm cần che'); if(!q) return; const t=textItems.value.find((x:any)=>x.text.includes(q)); if(t) await applyText(t,'██████'); else message.info('Không thấy ở trang này ạ') }
-onMounted(() => {
-  const t = props.initialTool || ''
-  if (!t) return
-  const names: Record<string,string> = { merge:'Gộp nhiều tệp PDF — bấm Gộp PDF ở trên để chọn nhiều file', split:'Tách trang PDF — mở file rồi bấm Tách từng trang', compress:'Nén dung lượng PDF — mở file rồi bấm Nén PDF', sign:'Ký tên & Đóng dấu — mở file, vẽ chữ ký bên dưới', 'convert-word':'PDF sang Word — mở file rồi Trích xuất chữ', 'image-pdf':'Ảnh sang PDF — bấm Ảnh → PDF để chọn ảnh', rotate:'Xoay & Đổi thứ tự trang', edit:'Chỉnh sửa & Ghi chú', ai:'Tóm tắt PDF bằng AI — mở file rồi bấm AI tóm tắt' }
-  status.value = (names[t] || 'Công cụ PDF') + '. Chưa mở file PDF.'
-  if (t === 'sign') signOpen.value = true
-})
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
-  if (!pdfDoc) { message.info('Chưa mở file PDF trước ạ'); return }
+  if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
   aiBusy.value = true
   try {
     let text = ''
@@ -301,7 +266,7 @@ const askAi = async () => {
         { role: 'system', content: 'Trả lời tiếng Việt ngắn gọn dựa trên nội dung PDF, không markdown.' },
         { role: 'user', content: `Nội dung PDF:\n${text.slice(0, 8000)}\n\nCâu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}` }] }) })
     const data = await res.json(); aiResult.value = data?.choices?.[0]?.message?.content || 'AI chưa trả lời được ạ.'
-  } catch { aiResult.value = 'AI miễn phí đang bận, thử lại sau ạ.' }
+  } catch { aiResult.value = 'AI miễn phí đang bận, chủ thử lại sau ạ.' }
   aiBusy.value = false
 }
 </script>
@@ -339,6 +304,4 @@ const askAi = async () => {
 .pdf-panel textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;font-size:13px;box-sizing:border-box;resize:vertical}
 .panel-btn{width:100%;margin-top:8px;border:0;background:linear-gradient(90deg,#dc2626,#f97316);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
 .ai-result{margin-top:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#7c2d12}
-.pdf-ribbon button:disabled{opacity:.4;cursor:not-allowed}.sign-panel{background:#fff;border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.sign-panel canvas{border:1px dashed #94a3b8;border-radius:8px;background:#fff;touch-action:none;max-width:100%}.sign-actions{display:flex;gap:8px}.sign-actions button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:600}.sign-actions .primary{background:#dc2626;color:#fff;border-color:#dc2626}.sign-actions button:disabled{opacity:.5}.compress-info{background:#fef2f2;color:#991b1b;padding:8px 16px;font-size:13px;font-weight:600}
 </style>
-
