@@ -19,7 +19,8 @@
     </div>
     <div class="toolbar">
       <div class="tb-left">
-      <span class="tb-addsplit"><button class="tb-add" @click="addSlide()" title="Thêm slide mới">+ Thêm slide</button><button class="tb-add-caret" :class="{on:openMenu==='addslide'}" aria-haspopup="menu" :aria-expanded="openMenu==='addslide'" @click.stop="toggleMenu('addslide')" title="Chọn kiểu slide"><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button></span>
+      <span v-if="masterMode" class="tb-master-title">Slide Master</span>
+      <span v-else class="tb-addsplit"><button class="tb-add" @click="addSlide()" title="Thêm slide mới">+ Thêm slide</button><button class="tb-add-caret" :class="{on:openMenu==='addslide'}" aria-haspopup="menu" :aria-expanded="openMenu==='addslide'" @click.stop="toggleMenu('addslide')" title="Chọn kiểu slide"><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button></span>
       <button class="tb-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button class="tb-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
         <span class="tb-gap"></span>
@@ -200,49 +201,34 @@
 
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
-      <aside class="slides">
+      <aside class="slides" :class="{ 'master-slides': masterMode }">
         <template v-if="masterMode">
-          <div class="master-tree-head">Slide Master</div>
+          <div class="master-tree">
           <template v-for="m in masters" :key="m.id">
-            <div class="master-row" :class="{ on: m.id === editingMasterId && !editingLayoutId }" @click="switchMaster(m.id)">
-              <div class="thumb master-thumb"><div class="thumb-canvas" :style="slideStyle(realSlide)">
-                <div v-for="e in resolvedEls(m.els, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
-                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
-                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
-                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
-                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
-              </div>
-              </div></div>
-              <div class="master-row-main">
-                <input class="master-name" :value="m.name" aria-label="Tên master" @click.stop @change="renameMaster(m, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-                <small>Master cha<span v-if="m.layouts.some(l => l.id === defaultLayoutId)" class="master-badge">Mặc định</span></small>
-              </div>
-              <button class="master-mini" title="Nhân bản master" @click.stop="duplicateMaster(m.id)">⧉</button>
-              <button class="master-mini" title="Xóa master" @click.stop="deleteMaster(m.id)">🗑</button>
+            <div class="master-row" :class="{ on: m.id === editingMasterId && !editingLayoutId }" @click="switchMaster(m.id)" @contextmenu.prevent.stop="openMasterCtx($event, m.id, null)">
+              <span class="master-caret">▾</span>
+              <input v-if="renamingId === m.id" class="master-name-input" :value="m.name" aria-label="Tên master" autofocus @click.stop @change="renameMaster(m, $event); renamingId = ''" @blur="renamingId = ''" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+              <span v-else class="master-row-name">{{ m.name }}</span>
+              <span v-if="m.layouts.some(l => l.id === defaultLayoutId)" class="master-badge">Mặc định</span>
             </div>
-            <div v-for="l in m.layouts" :key="l.id" class="master-row layout-row" :class="{ on: l.id === editingLayoutId }" @click="switchLayout(m.id, l.id)">
-              <div class="thumb master-thumb"><div class="thumb-canvas" :style="slideStyle(realSlide)">
-                <div v-for="e in resolvedEls([...m.els, ...l.els], cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
-                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
-                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
-                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
-                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
-              </div>
-              </div></div>
-              <div class="master-row-main">
-                <input class="master-name" :value="l.name" aria-label="Tên bố cục" @click.stop @change="renameLayout(l, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-                <small>Bố cục con<span v-if="l.id === defaultLayoutId" class="master-badge">Mặc định</span></small>
-              </div>
-              <button class="master-mini" title="Đặt làm bố cục mặc định cho slide mới" @click.stop="setDefaultLayout(l.id)">★</button>
-              <button class="master-mini" title="Nhân bản bố cục" @click.stop="duplicateLayout(m.id, l.id)">⧉</button>
-              <button class="master-mini" title="Xóa bố cục" @click.stop="deleteLayout(m.id, l.id)">🗑</button>
+            <div v-for="l in m.layouts" :key="l.id" class="master-row layout-row" :class="{ on: l.id === editingLayoutId }" @click="switchLayout(m.id, l.id)" @contextmenu.prevent.stop="openMasterCtx($event, m.id, l.id)">
+              <input v-if="renamingId === l.id" class="master-name-input" :value="l.name" aria-label="Tên bố cục" autofocus @click.stop @change="renameLayout(l, $event); renamingId = ''" @blur="renamingId = ''" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+              <span v-else class="master-row-name">{{ l.name }}</span>
+              <span v-if="l.id === defaultLayoutId" class="master-badge">Mặc định</span>
             </div>
           </template>
           <div class="master-tree-add">
-            <button class="btn" @click="addMaster">+ Master mới</button>
-            <button class="btn" @click="addLayout()">+ Layout mới</button>
+            <button class="btn wide" @click="addMaster">+ Master mới</button>
+            <button class="btn wide" @click="addLayout()">+ Layout mới</button>
+          </div>
+          <div class="master-library">
+            <div class="master-library-head">Thư viện chung</div>
+            <p v-if="!masterLibrary.length" class="master-library-empty">Chưa có master nào — master bạn tạo hoặc nhập vào sẽ tự lưu vào đây để dùng cho mọi bài.</p>
+            <div v-for="lib in masterLibrary" :key="lib.id" class="master-library-row" title="Bấm để áp dụng vào bài hiện tại" @click="applyLibraryMaster(lib.id)">
+              <span class="master-row-name">{{ lib.name }}</span>
+              <button class="master-lib-del" title="Xóa khỏi thư viện chung" @click.stop="deleteLibraryMaster(lib.id)">×</button>
+            </div>
+          </div>
           </div>
           <div class="slides-foot">{{ masterTargetName }}</div>
         </template>
@@ -275,18 +261,18 @@
           </div>
         </div>
         </template>
-        <div class="slides-foot">Slide {{ cur + 1 }} / {{ slides.length }}</div>
+        <div v-if="!masterMode" class="slides-foot">Slide {{ cur + 1 }} / {{ slides.length }}</div>
       </aside>
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
         <div v-if="masterMode" class="master-banner">
-          <span class="master-banner-text">▦ Slide Master — đang sửa: <b>{{ masterTargetName }}</b></span>
-          <button class="btn" @click="insertMasterField('page')">＋ Số trang</button>
-          <button class="btn" @click="insertMasterField('date')">＋ Ngày tháng</button>
-          <button class="btn" @click="insertMasterField('footer')">＋ Chân trang</button>
+          <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
+          <button class="master-pill" @click="insertMasterField('page')">+ Số trang</button>
+          <button class="master-pill" @click="insertMasterField('date')">+ Ngày tháng</button>
           <span class="spacer"></span>
-          <button class="btn primary" @click="closeMasterEdit">Đóng Master</button>
+          <button class="master-save" @click="saveMasterToLibrary">Save</button>
+          <button class="master-close" @click="closeMasterEdit">Đóng Master</button>
         </div>
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
           <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
@@ -350,6 +336,7 @@
           <p v-else class="hint">Slide chưa có phần tử nào.</p>
         </div>
         <div v-show="panelTab==='design'">
+        <p class="master-note">{{ currentLayoutNote }}</p>
         <h3 class="sec">Bố cục slide</h3>
         <label><select @change="applyLayout(($event.target as HTMLSelectElement).value)"><option value="">Gợi ý bố cục</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option><option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option></select></label>
         <h3 class="sec">Tô nền</h3>
@@ -473,11 +460,17 @@
       <button class="dialog-x" @click="dialog=''">×</button>
       <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length">Chưa có file bài thuyết trình nào trên Drive.</p><button v-for="f in driveFiles" :key="f.id" class="wide" @click="driveLoad(f)">{{ f.name }} · {{ f.modifiedTime }}</button></template>
       <template v-else-if="dialog==='settings'"><h3>Cài đặt AI</h3>
-        <label>Nhà cung cấp<select v-model="aiSettings.provider"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
-        <label>Mô hình<input v-model="aiSettings.model" /></label>
-        <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" /></label>
+        <label>Nhà cung cấp<select v-model="aiSettings.provider" @change="onAiProviderChange"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
+        <label>Mô hình<input v-model="aiSettings.model" :list="aiSettings.provider==='gemini'?'gemini-models':aiSettings.provider==='muse'?'muse-models':undefined" :disabled="aiSettings.provider==='free'" placeholder="Tên mô hình" /></label>
+        <datalist id="gemini-models"><option value="gemini-2.0-flash"/><option value="gemini-2.0-flash-lite"/><option value="gemini-1.5-flash"/><option value="gemini-1.5-pro"/></datalist>
+        <datalist id="muse-models"><option value="claude-3-5-haiku-latest"/><option value="claude-3-5-sonnet-latest"/></datalist>
+        <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" autocomplete="off" /></label>
         <label>Tông giọng<select v-model="aiSettings.tone"><option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option></select></label>
-        <button class="btn primary wide" @click="saveAiSettings">Lưu cài đặt</button></template>
+        <p v-if="aiTestMsg" class="ai-test-msg" :class="aiTestOk?'ok':'err'">{{ aiTestMsg }}</p>
+        <div class="ai-settings-btns">
+          <button class="btn" :disabled="aiTesting" @click="testAiKey">{{ aiTesting ? 'Đang kiểm tra…' : 'Kiểm tra key' }}</button>
+          <button class="btn primary" @click="saveAiSettings">Lưu cài đặt</button>
+        </div></template>
       <template v-else-if="dialog==='history'"><h3>Lịch sử phiên bản</h3>
         <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
         <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
@@ -592,6 +585,15 @@
         <button @click="ctx = null; addSlide()">+ Thêm slide mới <small>Ctrl+M</small></button>
         <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button><button @click="ctx=null;deleteSlide()">🗑 Xóa slide</button><button @click="ctx=null;dialog='tag'">⚑ Gắn nhãn slide</button><button @click="ctx=null;resetSlide()">↺ Đặt lại slide</button>
       </template>
+    </div>
+
+    <div v-if="masterCtx" class="ctx-backdrop" @pointerdown="masterCtx = null" @contextmenu.prevent="masterCtx = null"></div>
+    <div v-if="masterCtx" class="ctx-menu master-ctx-menu" :style="{ left: masterCtx.x + 'px', top: masterCtx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
+      <button @click="masterCtxDefault">Đặt làm mặc định</button>
+      <button @click="masterCtxDuplicate">Nhân bản</button>
+      <button @click="masterCtxRename">Đổi tên</button>
+      <hr />
+      <button class="ctx-danger" @click="masterCtxDelete">Xóa</button>
     </div>
 
     <div v-if="present" class="present" @click="presentNext">
@@ -782,6 +784,21 @@ const defaultLayoutId = ref(loadedMaster.defaultLayoutId)
 const masterMode = ref(false)
 const editingMasterId = ref(masters.value[0]?.id || '')
 const editingLayoutId = ref<string | null>(null)
+const renamingId = ref('')
+const masterCtx = ref<{ x: number; y: number; masterId: string; layoutId: string | null } | null>(null)
+const MASTER_LIBRARY_KEY = 'office-master-library-v1'
+function loadMasterLibrary(): Master[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MASTER_LIBRARY_KEY) || '[]')
+    if (!Array.isArray(raw)) return []
+    return normalizeMasters({ masters: raw }).masters
+  } catch { return [] }
+}
+const masterLibrary = ref<Master[]>(loadMasterLibrary())
+function persistMasterLibrary() {
+  try { localStorage.setItem(MASTER_LIBRARY_KEY, JSON.stringify(masterLibrary.value)) }
+  catch { flash('Thư viện chung đầy, không lưu thêm được master.') }
+}
 slides.value.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
 const cur = ref(0)
 const selId = ref('')
@@ -812,7 +829,9 @@ const urlInput = ref('')
 const latexInput = ref('')
 const findText = ref(''); const replaceText = ref('')
 const aiLong = ref(''); const aiMode = ref('topic')
-const aiSettings = ref({ provider:'free', model:'AI miễn phí (Pollinations)', key:'', tone:'chuyên nghiệp' })
+const AI_DEFAULT_MODELS: Record<string,string> = { free:'AI miễn phí (Pollinations)', gemini:'gemini-2.0-flash', muse:'claude-3-5-haiku-latest' }
+const aiSettings = ref((() => { try { const saved = JSON.parse(localStorage.getItem('office-ai-settings') || 'null'); if (saved?.provider) { if (!saved.model || saved.model === AI_DEFAULT_MODELS.free && saved.provider !== 'free') saved.model = AI_DEFAULT_MODELS[saved.provider] || AI_DEFAULT_MODELS.free; return { provider:'free', model:AI_DEFAULT_MODELS.free, key:'', tone:'chuyên nghiệp', ...saved } } } catch {} return { provider:'free', model:AI_DEFAULT_MODELS.free, key:'', tone:'chuyên nghiệp' } })())
+const aiTesting = ref(false); const aiTestMsg = ref(''); const aiTestOk = ref(false)
 const tableHover = ref({r:3,c:3})
 const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
 const slideTag = ref('')
@@ -941,6 +960,64 @@ const editingMaster = computed(() => masters.value.find(m => m.id === editingMas
 const editingLayout = computed(() => editingLayoutId.value ? editingMaster.value?.layouts.find(l => l.id === editingLayoutId.value) || null : null)
 const parentLayerEls = computed<El[]>(() => masterMode.value && editingLayout.value ? resolvedEls(editingMaster.value?.els || [], cur.value) : [])
 const masterTargetName = computed(() => editingLayout.value ? `${editingMaster.value?.name} · ${editingLayout.value.name}` : (editingMaster.value?.name || 'Master'))
+const currentLayoutNote = computed(() => {
+  const f = masterMode.value
+    ? (editingMaster.value ? { master: editingMaster.value, layout: editingLayout.value || editingMaster.value.layouts[0] } : null)
+    : findLayout(realSlide.value?.layoutId)
+  if (!f?.layout) return ''
+  return f.layout.name + ' • ' + f.master.name + (f.layout.id === defaultLayoutId.value ? ' • Mặc định' : '')
+})
+function cloneMasterDeep(src: Master): Master {
+  const copy: Master = JSON.parse(JSON.stringify(src)); copy.id = uid()
+  copy.els.forEach(e => { e.id = uid() })
+  copy.layouts.forEach(l => { l.id = uid(); l.els.forEach(e => { e.id = uid() }) })
+  if (!copy.layouts.length) copy.layouts = [{ id: uid(), name: 'Bố cục 1', els: [] }]
+  return copy
+}
+function saveMasterToLibrary() {
+  const src = editingMaster.value; if (!src) return
+  const copy: Master = JSON.parse(JSON.stringify(src))
+  const idx = masterLibrary.value.findIndex(x => x.name === copy.name)
+  if (idx >= 0) masterLibrary.value.splice(idx, 1, copy); else masterLibrary.value.push(copy)
+  persistMasterLibrary()
+  flash('Đã lưu ' + copy.name + ' vào Thư viện chung, dùng được cho mọi bài.')
+}
+function applyLibraryMaster(id: string) {
+  const src = masterLibrary.value.find(x => x.id === id); if (!src) return
+  pushHistory()
+  const copy = cloneMasterDeep(src)
+  masters.value.push(copy)
+  defaultLayoutId.value = copy.layouts[0].id
+  slides.value.forEach(sl => { sl.layoutId = copy.layouts[0].id; sl.hideMaster = false })
+  switchLayout(copy.id, copy.layouts[0].id)
+  flash('Đã áp dụng ' + copy.name + ' từ Thư viện chung vào bài này.')
+}
+function deleteLibraryMaster(id: string) {
+  masterLibrary.value = masterLibrary.value.filter(x => x.id !== id)
+  persistMasterLibrary()
+  flash('Đã xóa master khỏi Thư viện chung.')
+}
+function openMasterCtx(ev: MouseEvent, masterId: string, layoutId: string | null) {
+  if (layoutId) switchLayout(masterId, layoutId); else switchMaster(masterId)
+  masterCtx.value = { x: Math.min(ev.clientX, window.innerWidth - 210), y: Math.min(ev.clientY, window.innerHeight - 190), masterId, layoutId }
+}
+function masterCtxDefault() {
+  const c = masterCtx.value; masterCtx.value = null; if (!c) return
+  if (c.layoutId) setDefaultLayout(c.layoutId)
+  else { const m = masters.value.find(x => x.id === c.masterId); if (m?.layouts[0]) setDefaultLayout(m.layouts[0].id) }
+}
+function masterCtxDuplicate() {
+  const c = masterCtx.value; masterCtx.value = null; if (!c) return
+  if (c.layoutId) duplicateLayout(c.masterId, c.layoutId); else duplicateMaster(c.masterId)
+}
+function masterCtxRename() {
+  const c = masterCtx.value; masterCtx.value = null; if (!c) return
+  renamingId.value = c.layoutId || c.masterId
+}
+function masterCtxDelete() {
+  const c = masterCtx.value; masterCtx.value = null; if (!c) return
+  if (c.layoutId) deleteLayout(c.masterId, c.layoutId); else deleteMaster(c.masterId)
+}
 // Canvas làm việc trên slide thật, hoặc slide giả chứa phần tử master/layout
 // đang sửa (els trỏ thẳng vào mảng master nên mọi công cụ sửa trực tiếp).
 const slide = computed<Slide>(() => {
@@ -1020,7 +1097,7 @@ function applyMasterLayout(layoutId: string, indexes?: number[]) {
 }
 function insertMasterField(kind: 'page' | 'date' | 'footer') {
   const text = kind === 'page' ? '{{page}} / {{total}}' : kind === 'date' ? '{{date}}' : '{{footer}}'
-  addEl(mkEl({ text, x: kind === 'page' ? 800 : kind === 'date' ? 740 : 64, y: 500, w: kind === 'footer' ? 620 : 160, h: 28, fontSize: 14, color: '#64748b', align: kind === 'footer' ? 'left' : 'right' }))
+  addEl(mkEl({ text, x: kind === 'page' ? 800 : kind === 'date' ? 740 : 64, y: 500, w: kind === 'footer' ? 620 : 160, h: 28, fontSize: 14, color: isDarkBg(slide.value.bg) ? '#cbd5e1' : '#64748b', align: kind === 'footer' ? 'left' : 'right' }))
 }
 function renameMaster(m: Master, ev: Event) { const v = (ev.target as HTMLInputElement).value.trim(); if (v) m.name = v }
 function renameLayout(l: MasterLayout, ev: Event) { const v = (ev.target as HTMLInputElement).value.trim(); if (v) l.name = v }
@@ -1464,8 +1541,19 @@ function applyTheme(t: typeof themes[number]) {
 
 // --- Phần tử ---
 function addEl(e: El) { pushHistory(); slide.value.els.push(e); selId.value = e.id }
+function isDarkBg(bg: string) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(bg || '').trim())
+  if (!m) return false
+  const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 110
+}
+function contrastTextColor(preferred?: string) {
+  const dark = isDarkBg(slide.value.bg)
+  if (preferred && isDarkBg(preferred) !== dark) return preferred
+  return dark ? '#ffffff' : '#1a1b23'
+}
 function addText(isTitle: boolean) {
-  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(slide.value.bg)
+  const dark = isDarkBg(slide.value.bg)
   addEl(mkEl({
     text: isTitle ? 'Tiêu đề mới' : 'Chữ mới — bấm đúp để sửa',
     x: 90, y: isTitle ? 70 : 210, w: 760, h: isTitle ? 100 : 70,
@@ -1505,7 +1593,7 @@ function addChart() {
 
 const textDefaults = ref({ fontFamily:'Segoe UI', fontSize:16, bold:false, italic:false, underline:false, strike:false, color:'#1a1b23', highlight:'', align:'left' as El['align'], dir:'horizontal' as const, list:'none' as const })
 const fmtTarget = computed(() => selected.value && ['text','shape','table','chart'].includes(selected.value.type) ? selected.value : null)
-function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value }); addEl(e); return e }
+function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) }); addEl(e); return e }
 function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:e.fontFamily,fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
 function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ pushHistory(); const e=ensureTextTarget(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
 function setTextFont(v:string){ pushHistory(); const e=ensureTextTarget(); e.fontFamily=v; syncDefaults(e) }
@@ -1517,14 +1605,13 @@ function toggleTextDir(){ pushHistory(); const e=ensureTextTarget(); e.dir=e.dir
 function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d+[.)])\s+/,'')).join('\n') }
 function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
 function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
-function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value })) }
+function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
 function addTextPreset(kind: string) {
   openMenu.value=''
   if (kind==='title') return addText(true)
-  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(slide.value.bg)
-  const color = dark ? '#ffffff' : '#1a1b23'
+  const color = contrastTextColor()
   const presets: Record<string, Partial<El>> = {
     subtitle:{text:'Tiêu đề phụ',x:90,y:170,w:700,h:60,fontSize:32,color},
     body:{text:'Chữ mới — bấm đúp để sửa',x:90,y:210,w:700,h:70,fontSize:28,color},
@@ -2017,7 +2104,81 @@ function startRotate(ev: PointerEvent, e: El) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
-// --- AI miễn phí ---
+// --- AI: miễn phí (Pollinations) / Gemini / Muse bằng key riêng (chỉ lưu localStorage) ---
+function onAiProviderChange() {
+  aiSettings.value.model = AI_DEFAULT_MODELS[aiSettings.value.provider] || AI_DEFAULT_MODELS.free
+  aiTestMsg.value = ''
+}
+function aiErrorMessage(provider: string, status: number, detail: string): string {
+  const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
+  if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Chủ kiểm tra lại key rồi bấm Kiểm tra key.'
+  if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Chủ kiểm tra lại key.'
+  if (status === 404) return '✗ Mô hình "' + aiSettings.value.model + '" không tồn tại với key này. Chủ đổi mô hình khác rồi kiểm tra lại.'
+  if (status === 429) return '✗ ' + name + ' báo hết hạn mức (quota) hoặc gọi quá nhanh. Chủ chờ ít phút hoặc kiểm tra gói của key.'
+  if (status >= 500) return '✗ Máy chủ ' + name + ' đang lỗi (HTTP ' + status + '), thử lại sau ít phút.'
+  return '✗ ' + name + ' báo lỗi HTTP ' + status + (detail ? ': ' + detail.slice(0, 160) : '')
+}
+async function askAiText(prompt: string): Promise<string> {
+  const { provider, model, key } = aiSettings.value
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 90000)
+  try {
+    if (provider === 'gemini') {
+      if (!key.trim()) throw new Error('Chưa nhập key Gemini. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
+      const m = (model || AI_DEFAULT_MODELS.gemini).trim()
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(aiErrorMessage('gemini', res.status, String(data?.error?.message || '')))
+      const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
+      if (!text) throw new Error('✗ Gemini trả về trống (có thể bị chặn nội dung). Chủ thử lại hoặc đổi mô hình.')
+      return text
+    }
+    if (provider === 'muse') {
+      if (!key.trim()) throw new Error('Chưa nhập key Muse. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
+      const m = (model || AI_DEFAULT_MODELS.muse).trim()
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: m, max_tokens: 4096, messages: [{ role: 'user', content: prompt }] }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(aiErrorMessage('muse', res.status, String(data?.error?.message || '')))
+      const text = (data?.content || []).map((x: any) => x?.text || '').join('').trim()
+      if (!text) throw new Error('✗ Muse trả về trống. Chủ thử lại hoặc đổi mô hình.')
+      return text
+    }
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(aiErrorMessage('free', res.status, String(data?.error?.message || '')))
+    const text = String(data?.choices?.[0]?.message?.content || '').trim()
+    if (!text) throw new Error('✗ AI miễn phí trả về trống, chủ thử lại sau ít phút.')
+    return text
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw new Error('✗ Gọi AI quá lâu (hết thời gian chờ), chủ kiểm tra mạng rồi thử lại.')
+    if (e instanceof TypeError) throw new Error('✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.')
+    throw e
+  } finally { clearTimeout(timer) }
+}
+async function testAiKey() {
+  if (aiTesting.value) return
+  aiTesting.value = true; aiTestMsg.value = 'Đang kiểm tra…'; aiTestOk.value = false
+  try {
+    await askAiText('Trả lời đúng một từ: OK')
+    const label = aiSettings.value.provider === 'free' ? 'AI miễn phí (Pollinations)' : (aiSettings.value.provider === 'gemini' ? 'Gemini' : 'Muse') + ' · mô hình ' + aiSettings.value.model
+    aiTestOk.value = true
+    aiTestMsg.value = '✓ Key dùng được — ' + label + ' đã trả lời. Chủ bấm Lưu cài đặt để dùng.'
+  } catch (e: any) {
+    aiTestOk.value = false
+    aiTestMsg.value = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.'
+  } finally { aiTesting.value = false }
+}
 function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
   const out: Slide[] = [mkSlide(topic, '#091540', [
     mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
@@ -2041,16 +2202,7 @@ async function aiCreate() {
   flash('AI đang tạo bài…')
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 90000)
-    const res = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timer))
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    const data = await res.json()
-    const text = String(data?.choices?.[0]?.message?.content || '')
+    const text = await askAiText(prompt)
     const match = text.match(/\[[\s\S]*\]/)
     const items = match ? JSON.parse(match[0]) : null
     if (!Array.isArray(items) || !items.length) throw new Error('AI trả về không đúng định dạng')
@@ -2063,7 +2215,12 @@ async function aiCreate() {
     resetMasters()
     cur.value = 0; selId.value = ''
     flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
-  } catch {
+  } catch (e: any) {
+    if (aiSettings.value.provider !== 'free') {
+      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ mở Cài đặt AI bấm Kiểm tra key.')
+      aiBusy.value = false
+      return
+    }
     pushHistory()
     deckTitle.value = topic
     slides.value = deckFromOutline(topic, [
@@ -2580,7 +2737,7 @@ async function driveLoad(f:{id:string;name:string}){
 let driveTimer=0
 watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
 
-async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n')}]})});const d=await r.json();const lines=String(d?.choices?.[0]?.message?.content||'').split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch{flash('Dịch vụ dịch đang bận, thử lại sau.')}}
+async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
@@ -3091,6 +3248,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .dialog h3{margin:0 0 14px}.dialog label{display:block;margin:10px 0;font-size:13px}
 .dialog input,.dialog select,.dialog textarea{width:100%;margin-top:5px;padding:8px;border:1px solid #d7dde8;border-radius:8px;box-sizing:border-box}
 .dialog-x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:22px;cursor:pointer}
+.ai-settings-btns{display:flex;gap:10px;margin-top:14px}.ai-settings-btns .btn{flex:1;justify-content:center;padding:10px}
+.ai-test-msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5}.ai-test-msg.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}.ai-test-msg.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
 .version-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
 .library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}
 .ai-bar textarea{flex:1;min-width:220px;padding:8px;border:1px solid #d7dde8;border-radius:8px}
@@ -3257,21 +3416,36 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .ctx-menu .ctx-item:hover{background:#eaf2fd;color:#4182e0}
 @media print{.sub-ribbon{display:none!important}}
 
-.master-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eaf2fd;border-bottom:1px solid #bcd3f5;padding:8px 14px;font-size:13px;color:#1e3a5f}
-.master-banner .btn.primary{background:#1559b8;color:#fff;border-color:#1559b8}
-.master-tree-head{font-size:12px;font-weight:700;letter-spacing:.06em;color:#555;padding:4px 2px 10px}
-.master-row{display:flex;align-items:center;gap:8px;padding:7px 6px;border:2px solid transparent;border-radius:8px;cursor:pointer;margin-bottom:6px}
-.master-row:hover{background:#eef4fd}.master-row.on{border-color:#4182e0;background:#eaf2fd}
-.master-row.layout-row{margin-left:18px}
-.master-thumb{width:74px;flex:none}
-.master-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.master-row-main small{color:#888;font-size:11px;display:flex;gap:6px;align-items:center}
-.master-name{border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#333;width:100%;padding:1px 2px;border-radius:4px}
-.master-name:focus{outline:1px solid #4182e0;background:#fff}
-.master-badge{background:#4182e0;color:#fff;border-radius:99px;padding:0 7px;font-size:10px;font-weight:700}
-.master-mini{border:0;background:transparent;cursor:pointer;color:#666;padding:3px;border-radius:5px;flex:none}
-.master-mini:hover{background:#dbeafe;color:#1559b8}
-.master-tree-add{display:flex;gap:8px;padding:8px 2px}
+.tb-master-title{font-weight:700;font-size:14px;color:#222;padding:0 10px;white-space:nowrap}
+.slides.master-slides{width:176px;padding:10px 8px 0;overflow-y:auto;overflow-x:hidden}
+.master-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#e8f1fd;border-bottom:1px solid #c7dcf7;padding:7px 14px;font-size:13px}
+.master-banner-text{color:#1559b8;font-weight:600;white-space:nowrap}
+.master-pill{background:#fff;border:1px solid #c9ced6;color:#333;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.master-pill:hover{border-color:#4182e0;color:#1559b8}
+.master-save{background:#1a73e8;border:1px solid #1a73e8;color:#fff;border-radius:6px;padding:5px 18px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.master-save:hover{background:#1559b8}
+.master-close{background:#fff;border:1px solid #c9ced6;color:#333;border-radius:6px;padding:5px 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.master-close:hover{border-color:#4182e0;color:#1559b8}
+.master-tree{display:flex;flex-direction:column}
+.master-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;color:#333;line-height:1.35}
+.master-row:hover{background:#f2f6fd}
+.master-row.on{background:#e3eefc;color:#1559b8;font-weight:600}
+.master-row.layout-row{margin-left:22px}
+.master-caret{color:#888;font-size:11px;flex:none}
+.master-row-name{overflow-wrap:anywhere}
+.master-name-input{flex:1;min-width:0;border:1px solid #4182e0;border-radius:4px;font:inherit;font-size:13px;padding:2px 5px;background:#fff;color:#222}
+.master-badge{background:#4182e0;color:#fff;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.master-tree-add{display:flex;flex-direction:column;gap:7px;padding:12px 2px 4px}
+.master-tree-add .btn{width:100%;text-align:center}
+.master-library{margin-top:14px;border-top:1px solid #eee;padding:12px 2px 10px}
+.master-library-head{font-size:12px;font-weight:700;letter-spacing:.04em;color:#555;text-transform:uppercase;margin-bottom:8px}
+.master-library-empty{font-size:12.5px;color:#999;line-height:1.55;margin:0}
+.master-library-row{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;color:#333}
+.master-library-row:hover{background:#e3eefc;color:#1559b8}
+.master-library-row .master-row-name{flex:1;min-width:0}
+.master-lib-del{border:0;background:transparent;color:#999;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:5px;flex:none}
+.master-lib-del:hover{background:#fef2f2;color:#dc2626}
+.master-ctx-menu{width:196px;padding:6px 0;border-radius:8px;font-size:13.5px;z-index:80}
 .master-el{pointer-events:none}
 .ctx-sub-head{font-size:11px;font-weight:700;color:#888;padding:6px 12px 2px}
 @media print{.master-banner{display:none!important}}

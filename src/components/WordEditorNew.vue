@@ -140,7 +140,7 @@
         <div v-if="showRuler" class="ruler" :style="{ width: pageW + 'mm' }"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})` }">
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
         </div>
       </div>
 
@@ -155,12 +155,12 @@
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
         <button class="tpl" v-for="t in templates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
-        <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn tại vị trí con trỏ.</p>
+        <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn ở một trang mới riêng.</p>
       </aside>
     </div>
 
     <footer class="word-status">
-      <span>Trang {{ activePage }} / {{ pageCount }} (ước tính)</span>
+      <span>Trang {{ activePage }} / {{ pageCount }}</span>
       <span>{{ wordCount }} từ · {{ charCount }} ký tự</span>
       <span>{{ paper }} {{ orientation === 'portrait' ? 'dọc' : 'ngang' }}</span>
       <span class="spacer"></span>
@@ -218,12 +218,19 @@ const margins = computed(() => ({
   narrow: { top: 12, right: 12, bottom: 12, left: 15 },
   wide: { top: 25, right: 25, bottom: 25, left: 35 },
 }[marginPreset.value]))
+const MM = 96 / 25.4
+const PAGE_GAP = 28 // khoảng xám giữa 2 tờ giấy (px)
+const pageHpx = computed(() => paperSize.value[1] * MM)
 const sheetStyle = computed(() => ({
   width: paperSize.value[0] + 'mm',
-  minHeight: paperSize.value[1] + 'mm',
+  minHeight: (pageCount.value * pageHpx.value + (pageCount.value - 1) * PAGE_GAP) + 'px',
   padding: `${margins.value.top}mm ${margins.value.right}mm ${margins.value.bottom}mm ${margins.value.left}mm`,
   fontFamily: `'${fontName.value}', serif`,
   lineHeight: String(lineHeight.value),
+  // Mỗi trang là 1 tờ giấy trắng riêng, cách nhau khoảng xám trong suốt
+  backgroundImage: `linear-gradient(to bottom, #fff 0, #fff ${pageHpx.value}px, transparent ${pageHpx.value}px, transparent ${pageHpx.value + PAGE_GAP}px)`,
+  backgroundSize: `100% ${pageHpx.value + PAGE_GAP}px`,
+  backgroundRepeat: 'repeat-y',
 }))
 const rulerMarks = computed(() => Array.from({ length: Math.floor(pageW.value / 10) }, (_, i) => i + 1))
 
@@ -322,8 +329,19 @@ const templates = [
   { name: 'Công văn', body: `<table class="sign-table"><tbody><tr><td style="text-align:center;width:45%"><b>CƠ QUAN ………………</b><br/>Số: ……/CV-……</td><td style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br/><b>Độc lập - Tự do - Hạnh phúc</b><br/>───────────────</td></tr></tbody></table>${diaDanh}<p style="text-align:center"><b>CÔNG VĂN</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p>……………………</p><p>Trân trọng./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
 ]
 function insertTemplate(t: { name: string; body: string }) {
-  insertHtml(t.body + '<p></p>')
-  flash('Đã chèn mẫu ' + t.name + '. Chủ sửa các chỗ … trực tiếp trên trang.')
+  const el = editor()
+  const empty = !el?.innerText.trim()
+  // Mẫu bắt đầu ở trang mới riêng; nội dung phía sau mẫu cũng sang trang riêng
+  const after = caretTextAfter().trim()
+  insertHtml((empty ? '' : '<div class="page-break"></div>') + t.body + (after ? '<div class="page-break"></div><p></p>' : '<p></p>'))
+  flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Chủ sửa các chỗ … trực tiếp trên trang.')
+}
+function caretTextAfter(): string {
+  const el = editor(), sel = window.getSelection()
+  if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return ''
+  const r = document.createRange()
+  r.setStart(sel.anchorNode!, sel.anchorOffset); r.setEnd(el, el.childNodes.length)
+  return r.toString()
 }
 
 // --- Tìm & thay ---
@@ -402,14 +420,16 @@ async function spellCheck() {
 // --- Lưu / mở / đếm từ / trang ---
 let saveTimer = 0
 let countTimer = 0
+let paginateTimer = 0
+const composing = ref(false)
 function onInput() {
+  schedulePaginate()
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
     const text = editor()?.innerText || ''
     wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
     charCount.value = text.length
-    measurePages()
   }, 200)
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
@@ -417,7 +437,7 @@ function onInput() {
 function save(manual = false) {
   try {
     localStorage.setItem('office-word-new-v1', JSON.stringify({
-      title: docTitle.value, html: editor()?.innerHTML || '',
+      title: docTitle.value, html: cleanHtml(),
       paper: paper.value, orientation: orientation.value, marginPreset: marginPreset.value,
       fontName: fontName.value, lineHeight: lineHeight.value, headerText: headerText.value, footerText: footerText.value,
     }))
@@ -425,22 +445,215 @@ function save(manual = false) {
     if (manual) flash('Đã lưu văn bản trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy tải DOCX để giữ bản sao.') }
 }
-watch([docTitle, paper, orientation, marginPreset, headerText, footerText], () => { save(); nextTick(measurePages) })
-function measurePages() {
+watch([docTitle, paper, orientation, marginPreset, headerText, footerText, fontName, lineHeight], () => { save(); nextTick(() => paginate()) })
+// --- Phân trang thật: mỗi trang 1 tờ giấy, nội dung tự chảy sang trang sau ---
+// 1 editor duy nhất; chèn khoảng đệm ẩn (.auto-gap) để đẩy khối sang tờ tiếp theo,
+// đoạn văn dài bị cắt tại ranh giới trang (phần tiếp nối đánh dấu data-cont, tự gộp lại khi phân trang lại).
+function schedulePaginate() {
+  if (composing.value) return
+  window.clearTimeout(paginateTimer)
+  paginateTimer = window.setTimeout(() => paginate(), 220)
+}
+function cleanHtml(): string {
+  const el = editor(); if (!el) return ''
+  const clone = el.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('.auto-gap').forEach(n => n.remove())
+  clone.querySelectorAll('[data-cont]').forEach(n => {
+    const prev = n.previousElementSibling
+    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+  })
+  return clone.innerHTML
+}
+function caretOffset(): { start: number; end: number } | null {
+  const el = editor(), sel = window.getSelection()
+  if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return null
+  const toOffset = (node: Node, off: number) => {
+    const r = document.createRange(); r.setStart(el, 0); r.setEnd(node, off)
+    return r.toString().length
+  }
+  const a = toOffset(sel.anchorNode!, sel.anchorOffset)
+  const b = sel.focusNode && el.contains(sel.focusNode) ? toOffset(sel.focusNode, sel.focusOffset) : a
+  return { start: Math.min(a, b), end: Math.max(a, b) }
+}
+function restoreCaret(pos: { start: number; end: number } | null) {
+  const el = editor(); if (!el || !pos) return
+  if (document.activeElement !== el) return
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let acc = 0, startNode: Text | null = null, startOff = 0, endNode: Text | null = null, endOff = 0, last: Text | null = null
+  while (walker.nextNode()) {
+    const n = walker.currentNode as Text
+    if (n.parentElement?.closest('.auto-gap')) continue
+    last = n
+    if (!startNode && acc + n.data.length >= pos.start) { startNode = n; startOff = pos.start - acc }
+    if (!endNode && acc + n.data.length >= pos.end) { endNode = n; endOff = pos.end - acc }
+    acc += n.data.length
+  }
+  const sel = window.getSelection(); if (!sel) return
+  const r = document.createRange()
+  if (startNode) r.setStart(startNode, Math.min(startOff, startNode.data.length))
+  else if (last) r.setStart(last, last.data.length)
+  else r.setStart(el, 0)
+  if (endNode) r.setEnd(endNode, Math.min(endOff, endNode.data.length))
+  else r.collapse(true)
+  sel.removeAllRanges(); sel.addRange(r)
+}
+function insertBreaksBeforeQuocHieu() {
+  // Văn bản cũ: mẫu hành chính (quốc hiệu) dính giữa trang -> tách sang trang mới
+  const el = editor(); if (!el) return
+  Array.from(el.children).forEach(child => {
+    if (!(child as HTMLElement).innerText?.includes('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM')) return
+    let prev = child.previousElementSibling as HTMLElement | null
+    while (prev && !prev.innerText.trim() && !prev.querySelector('img,table')) prev = prev.previousElementSibling as HTMLElement | null
+    if (prev && !prev.classList.contains('page-break')) {
+      const brk = document.createElement('div'); brk.className = 'page-break'
+      child.before(brk)
+    }
+  })
+}
+function normalizePageBreaks(el: HTMLElement) {
+  // span.page-break (từ DOCX) nằm trong đoạn -> tách đoạn, ngắt trang thành khối riêng
+  let guard = 0
+  while (guard++ < 200) {
+    const span = el.querySelector('span.page-break')
+    if (!span) break
+    let top: HTMLElement = span as HTMLElement
+    while (top.parentElement && top.parentElement !== el) top = top.parentElement
+    const before = document.createRange(); before.setStart(top, 0); before.setEndBefore(span)
+    const after = document.createRange(); after.setStartAfter(span); after.setEnd(top, top.childNodes.length)
+    const mk = (frag: DocumentFragment) => { const c = top.cloneNode(false) as HTMLElement; c.appendChild(frag); return c }
+    const bEl = mk(before.cloneContents()), aEl = mk(after.cloneContents())
+    const brk = document.createElement('div'); brk.className = 'page-break'
+    const nodes: Node[] = []
+    if (bEl.innerText.trim() || bEl.querySelector('img,table')) nodes.push(bEl)
+    nodes.push(brk)
+    if (aEl.innerText.trim() || aEl.querySelector('img,table')) nodes.push(aEl)
+    top.replaceWith(...nodes)
+  }
+}
+function splitBlock(block: HTMLElement, pageBottom: number): HTMLElement | null {
+  // Cắt khối chữ tại dòng cuối còn nằm trong trang; trả về phần tiếp nối
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
+  while (walker.nextNode()) texts.push(walker.currentNode as Text)
+  const total = texts.reduce((n, t) => n + t.data.length, 0)
+  if (total < 2) return null
+  const rangeAt = (idx: number) => {
+    let acc = 0
+    for (const t of texts) {
+      if (acc + t.data.length >= idx) { const r = document.createRange(); r.setStart(t, idx - acc); r.setEnd(t, idx - acc); return r }
+      acc += t.data.length
+    }
+    return null
+  }
+  const fits = (idx: number) => {
+    const r = rangeAt(idx); if (!r) return false
+    const rects = r.getClientRects()
+    const rect = rects.length ? rects[0] : r.getBoundingClientRect()
+    const elTop = editor()!.getBoundingClientRect().top
+    return rect.bottom - elTop <= pageBottom + 2
+  }
+  let lo = 0, hi = total
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1 }
+  if (lo <= 0 || lo >= total) return null
+  // Lùi về khoảng trắng gần nhất để không cắt giữa từ (nếu có)
+  const full = texts.map(t => t.data).join('')
+  const sp = full.lastIndexOf(' ', lo)
+  const cut = sp > lo - 40 && sp > 0 ? sp + 1 : lo
+  const startRange = rangeAt(cut); if (!startRange) return null
+  const tail = document.createRange()
+  tail.setStart(startRange.startContainer, startRange.startOffset)
+  tail.setEnd(block, block.childNodes.length)
+  const cont = block.cloneNode(false) as HTMLElement
+  cont.dataset.cont = '1'
+  cont.appendChild(tail.extractContents())
+  if (!cont.innerText.trim()) return null
+  return cont
+}
+let paginating = false
+function paginate() {
   const el = editor()
-  if (!el) return
-  const pagePx = paperSize.value[1] * 3.7795 // mm -> px
-  pageCount.value = Math.max(1, Math.ceil(el.scrollHeight / pagePx))
+  if (!el || paginating || composing.value) return
+  paginating = true
+  try {
+    const caret = caretOffset()
+    const scrollTopBefore = scrollRef.value?.scrollTop || 0
+    const caretRectBefore = (() => { const sel = window.getSelection(); return sel?.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).getBoundingClientRect().top : null })()
+    normalizePageBreaks(el)
+    // Gộp phần tiếp nối + bỏ đệm cũ để đo lại từ đầu
+    el.querySelectorAll('.auto-gap').forEach(n => n.remove())
+    el.querySelectorAll('[data-cont]').forEach(n => {
+      const prev = n.previousElementSibling as HTMLElement | null
+      if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+    })
+    if (!el.children.length) el.innerHTML = '<p></p>'
+    const top = margins.value.top * MM, bottom = margins.value.bottom * MM
+    const contentH = pageHpx.value - top - bottom
+    let pageStart = top // tọa độ offsetTop nơi nội dung trang hiện tại bắt đầu
+    let pages = 1
+    const gapToNextPage = (fromY: number) => {
+      const g = document.createElement('div')
+      g.className = 'auto-gap'; g.contentEditable = 'false'; g.setAttribute('aria-hidden', 'true')
+      g.style.height = Math.max(0, pageStart + contentH - fromY) + bottom + PAGE_GAP + top + 'px'
+      pageStart += contentH + bottom + PAGE_GAP + top
+      pages++
+      return g
+    }
+    let child = el.firstElementChild as HTMLElement | null
+    let guard = 0
+    while (child && guard++ < 3000) {
+      const next = child.nextElementSibling as HTMLElement | null
+      if (child.classList.contains('page-break')) {
+        const y = child.offsetTop + child.offsetHeight
+        // Đang ở đầu trang trống thì ngắt trang vẫn sang trang mới, trừ khi là phần tử đầu tiên
+        if (child.previousElementSibling || y > pageStart + 2) child.after(gapToNextPage(y))
+        child = next; continue
+      }
+      const y = child.offsetTop, h = child.offsetHeight
+      const pageBottom = pageStart + contentH
+      if (y + h > pageBottom + 1) {
+        const splittable = /^(P|H1|H2|H3|H4|BLOCKQUOTE|LI|DIV|UL|OL)$/.test(child.tagName) && !child.querySelector('table,img')
+        const cont = splittable && pageBottom - y > 30 ? splitBlock(child, pageBottom) : null
+        if (cont) {
+          child.after(gapToNextPage(child.offsetTop + child.offsetHeight), cont)
+          child = cont; continue
+        }
+        if (y <= pageStart + 2) {
+          // Khối không cắt được mà cao hơn cả trang: cho tràn, tính trang tiếp từ đáy khối
+          const extra = Math.ceil((y + h - pageStart) / (contentH + bottom + PAGE_GAP + top))
+          pages += extra; pageStart += extra * (contentH + bottom + PAGE_GAP + top)
+          child = next; continue
+        }
+        child.before(gapToNextPage(y))
+        // Khối cao hơn cả 1 trang: cho tràn, các trang sau tính tiếp từ đáy khối
+        if (child.offsetHeight > contentH) {
+          const extra = Math.ceil((child.offsetTop + child.offsetHeight - pageStart) / (contentH + bottom + PAGE_GAP + top))
+          pages += extra; pageStart += extra * (contentH + bottom + PAGE_GAP + top)
+        }
+      }
+      child = next
+    }
+    pageCount.value = Math.max(1, pages)
+    if (activePage.value > pageCount.value) activePage.value = pageCount.value
+    restoreCaret(caret)
+    // Giữ nguyên vị trí nhìn: bù độ dịch của con trỏ sau khi đệm trang thay đổi
+    if (scrollRef.value && caretRectBefore !== null) {
+      const sel = window.getSelection()
+      if (sel?.rangeCount) {
+        const dy = sel.getRangeAt(0).getBoundingClientRect().top - caretRectBefore
+        if (Math.abs(dy) > 1) scrollRef.value.scrollTop = scrollTopBefore + dy
+      }
+    }
+  } finally { paginating = false }
 }
 function onScroll() {
-  const sc = scrollRef.value, el = editor()
-  if (!sc || !el) return
-  const pagePx = paperSize.value[1] * 3.7795 * zoom.value
-  activePage.value = Math.min(pageCount.value, Math.max(1, Math.floor(sc.scrollTop / pagePx) + 1))
+  const sc = scrollRef.value
+  if (!sc) return
+  const pagePx = (pageHpx.value + PAGE_GAP) * zoom.value
+  activePage.value = Math.min(pageCount.value, Math.max(1, Math.floor((sc.scrollTop + 40) / pagePx) + 1))
 }
 function goPage(n: number) {
   activePage.value = n
-  scrollRef.value?.scrollTo({ top: (n - 1) * paperSize.value[1] * 3.7795 * zoom.value, behavior: 'smooth' })
+  scrollRef.value?.scrollTo({ top: Math.max(0, (n - 1) * (pageHpx.value + PAGE_GAP) * zoom.value - 6), behavior: 'smooth' })
 }
 async function openTextFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
@@ -452,7 +665,7 @@ async function openTextFile(ev: Event) {
     if (!el) return
     el.innerHTML = /\.html?$/i.test(file.name) ? text : textToHtml(text)
     docTitle.value = file.name.replace(/\.[^.]+$/, '')
-    onInput()
+    onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate() })
     flash('Đã mở file ' + file.name + '.')
   }).catch(() => flash('Không đọc được file này.'))
 }
@@ -592,7 +805,7 @@ async function importDocx(file: File) {
     }
     el.innerHTML = html || '<p></p>'
     docTitle.value = file.name.replace(/\.docx$/i, '')
-    onInput(); save()
+    onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); save() })
     flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
   } catch (err) {
     flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
@@ -723,7 +936,11 @@ async function exportDocx() {
       if (node.nodeType !== Node.ELEMENT_NODE) return
       const child = node as HTMLElement
       const tag = child.tagName.toLowerCase()
-      if (tag === 'table') blocks.push(tableXml(child))
+      if (child.classList.contains('auto-gap')) return
+      if ((child as HTMLElement).dataset.cont && blocks.length && blocks[blocks.length - 1].endsWith('</w:p>')) {
+        blocks[blocks.length - 1] = blocks[blocks.length - 1].slice(0, -6) + runsXml(child, {}) + '</w:p>'
+      }
+      else if (tag === 'table') blocks.push(tableXml(child))
       else if (['p', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'li', 'div'].includes(tag)) {
         if (child.classList.contains('page-break')) blocks.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
         else if (child.querySelector('table')) Array.from(child.childNodes).forEach(walk)
@@ -788,6 +1005,7 @@ onMounted(() => {
     el.innerHTML = '<p>Bắt đầu soạn thảo…</p>'
   }
   onInput()
+  nextTick(() => { insertBreaksBeforeQuocHieu(); paginate() })
 })
 </script>
 
@@ -835,14 +1053,15 @@ onMounted(() => {
 .ruler{position:relative;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;flex:none}
 .ruler span{position:absolute;top:2px;transform:translateX(-50%)}
 .sheet-wrap{transform-origin:top center}
-.sheet{background:#fff;box-shadow:0 10px 36px #0f172a2b;font-size:13pt;color:#111;outline:none;box-sizing:border-box}
+.sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
 .sheet :deep(p){margin:0 0 6pt}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:8pt 0}
 .sheet :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt;vertical-align:top}
 .sheet :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
 .sheet :deep(.sign-table td){vertical-align:top}
-.sheet :deep(.page-break){border-top:2px dashed #38bdf8;margin:14pt 0;page-break-after:always}
+.sheet :deep(.page-break){height:0;margin:0;page-break-after:always}
+.sheet :deep(.auto-gap){margin:0;padding:0;user-select:none}
 .sheet :deep(img){max-width:100%}
 .word-panel{width:264px;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto}
 .word-panel h4{margin:18px 0 9px;font-size:13px;color:#0037b0;letter-spacing:.03em}
@@ -865,7 +1084,9 @@ onMounted(() => {
   .word-bar,.ribbon-tabs,.ribbon,.notice,.word-pages,.word-panel,.word-status,.ruler{display:none!important}
   .word-main,.word-scroll{display:block;overflow:visible;padding:0}
   .sheet-wrap{transform:none!important}
-  .sheet{box-shadow:none;width:auto!important;min-height:auto!important;padding:0!important}
+  .sheet{filter:none;background:none!important;width:auto!important;min-height:auto!important;padding:0!important}
+  .sheet :deep(.auto-gap){height:0!important;page-break-after:always;break-after:page}
+  .sheet :deep(.page-break){page-break-after:always;break-after:page}
   .print-head{display:block;text-align:center;font-size:11pt;color:#555}
   .print-foot{display:block;text-align:center;font-size:11pt;color:#555}
   @page{size:A4;margin:18mm 16mm 18mm 28mm}
