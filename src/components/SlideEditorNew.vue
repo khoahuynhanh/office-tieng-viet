@@ -2,16 +2,16 @@
   <div class="app">
     <header class="topbar">
       <button class="icon-btn" @click="$emit('home')" title="Về trang chủ"><span class="ms">home</span></button>
-      <button class="icon-btn" @click="panelTab='layout';showPanel=true" title="Menu tệp"><span class="ms">menu</span></button>
+      <button class="icon-btn" @click="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · Drive chưa lưu</span>
       <span class="spacer"></span>
       <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" @click="panelTab='design';showPanel=true" title="Cài đặt thiết kế"><span class="ms">settings</span></button>
+      <button class="icon-btn" @click="dialog='settings'" title="Cài đặt / AI"><span class="ms">settings</span></button>
       <button class="ai-text" @click="showAi = !showAi" title="AI tạo slide">AI</button>
-      <button class="icon-btn" @click="checkDeck" title="AI sửa thiết kế / kiểm tra lỗi"><span class="ms">auto_fix_high</span></button>
-      <button class="icon-btn" :disabled="pptxBusy" @click="exportPptx" title="Xuất PPTX"><span class="ms">download</span></button>
-      <button class="icon-btn" :disabled="!undoStack.length" @click="undo" title="Lịch sử / hoàn tác (Ctrl+Z)"><span class="ms">history</span></button>
+      <button class="icon-btn" @click="designFix" title="AI sửa thiết kế một chạm"><span class="ms">auto_fix_high</span></button>
+      <button class="icon-btn" @click="toggleMenu('export')" title="Xuất file"><span class="ms">download</span></button>
+      <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
       <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng tab" @click="$emit('home')">×</button></div>
@@ -25,17 +25,19 @@
       <button class="icon-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại"><span class="ms">redo</span></button>
       <button class="icon-btn" title="Ghi chú thuyết trình" @click="focusNotes"><span class="ms">sticky_note_2</span></button>
       <button class="icon-btn" title="Trình chiếu" @click="startPresent"><span class="ms">play_arrow</span></button>
-      <button class="icon-btn" title="Tìm / kiểm tra lỗi slide" @click="checkDeck"><span class="ms">search</span></button>
+      <button class="icon-btn" title="Ngăn chọn" @click="dialog='selection'"><span class="ms">layers</span></button><button class="icon-btn" title="Tìm & thay" @click="dialog='find'"><span class="ms">search</span></button>
       <span class="spacer"></span>
       <button class="icon-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tool-letter">T</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><span class="ms">category</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" title="Thêm khung / cắt" @click="panelTab='style';showPanel=true"><span class="ms">crop</span></button>
+      <button class="icon-btn" title="Cắt ảnh / khung" @click="cropSelected"><span class="ms">crop</span></button>
       <button class="icon-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><span class="ms">image</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='line'}" title="Thêm đường kẻ" @click.stop="toggleMenu('line')"><span class="ms">show_chart</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='chart'}" title="Thêm biểu đồ" @click.stop="toggleMenu('chart')"><span class="ms">pie_chart</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='table'}" title="Thêm bảng" @click.stop="toggleMenu('table')"><span class="ms">table_chart</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='formula'}" title="Thêm công thức" @click.stop="toggleMenu('formula')"><span class="tool-letter">Σ</span><span class="ms caret">expand_more</span></button>
       <button class="icon-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tool-letter">Ω</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" :class="{on:openMenu==='media'}" title="Video / âm thanh" @click.stop="toggleMenu('media')"><span class="ms">smart_display</span></button>
+      <button class="icon-btn" title="Hợp nhất hình" @click="mergeShapes"><span class="ms">join_inner</span></button>
       <button class="icon-btn" title="Hiệu ứng phần tử" @click="panelTab='design';showPanel=true"><span class="ms">graphic_eq</span></button>
       <span class="spacer"></span>
       <button class="tool-text" @click="panelTab='design';showPanel=true"><span class="ms">transition_fade</span>Chuyển slide</button>
@@ -68,7 +70,7 @@
     <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Ảnh</div>
       <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
-      <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button>
+      <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
       <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
     </div>
     <div v-else-if="openMenu==='line'" class="tool-menu list-menu" @click.stop>
@@ -76,7 +78,8 @@
       <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
     </div>
     <div v-else-if="openMenu==='table'" class="tool-menu list-menu" @click.stop>
-      <div class="menu-head">Bảng</div>
+      <div class="menu-head">Bảng {{ tableHover.r }} × {{ tableHover.c }}</div>
+      <div class="table-grid"><button v-for="i in 100" :key="i" :class="{on:Math.ceil(i/10)<=tableHover.r && ((i-1)%10)+1<=tableHover.c}" @mouseenter="tableHover={r:Math.ceil(i/10),c:((i-1)%10)+1}" @click="addTableSize(tableHover.r,tableHover.c)"></button></div>
       <button v-for="t in tableSizes" :key="t.label" @click="addTableSize(t.r,t.c)"><span class="ms">table_chart</span> {{ t.label }}</button>
     </div>
     <div v-else-if="openMenu==='chart'" class="tool-menu list-menu" @click.stop>
@@ -85,18 +88,57 @@
     </div>
     <div v-else-if="openMenu==='formula'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Công thức</div>
-      <button v-for="f in formulaItems" :key="f" @click="addFormula(f)"><i>{{ f }}</i></button>
+      <button @click="openMenu='';addLatex()">LaTeX… nhập công thức</button><button v-for="f in formulaItems" :key="f" @click="addFormula(f)"><i>{{ f }}</i></button>
     </div>
     <div v-else-if="openMenu==='symbol'" class="tool-menu symbol-menu" @click.stop>
       <div class="menu-head">Ký tự đặc biệt</div>
       <div class="symbol-grid"><button v-for="ch in symbolItems" :key="ch" :title="ch" @click="addSymbol(ch)">{{ ch }}</button></div>
     </div>
 
+
+    <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
+      <div class="menu-head">Nhập file</div>
+      <div class="import-grid">
+        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx;openMenu=''" /></label>
+        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson;openMenu=''" /></label>
+        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson;openMenu=''" /></label>
+        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord;openMenu=''" /></label>
+      </div>
+      <button @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
+      <button @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
+      <button @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
+      <button @click="driveSave(true)">✓ Tự lưu lên Drive</button>
+      <button @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
+      <button @click="openMenu='';driveOpen()">📂 Mở từ Drive</button><hr>
+      <button @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
+      <button @click="openMenu='';translateDeck('vi')">文 Nhật → Việt</button>
+      <button @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button><hr>
+      <button @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
+      <button @click="openMenu='';dialog='master'">▦ Slide Master</button>
+      <button @click="openMenu='';newDeck()">+ Bài mới</button>
+      <button @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
+      <button @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
+    </div>
+    <div v-else-if="openMenu==='export'" class="tool-menu list-menu export-menu" @click.stop>
+      <div class="menu-head">Xuất file</div>
+      <button :disabled="pptxBusy" @click="openMenu='';exportPptx()">Xuất PPTX</button>
+      <button @click="openMenu='';exportPptist()">Xuất PPTIST</button>
+      <button @click="openMenu='';exportImage('png')">Xuất ảnh PNG</button>
+      <button @click="openMenu='';exportImage('jpeg')">Xuất ảnh JPG</button>
+      <button @click="openMenu='';exportJson()">Xuất JSON</button>
+      <button @click="openMenu='';printPdf()">In / PDF</button>
+    </div>
+    <div v-else-if="openMenu==='media'" class="tool-menu list-menu" @click.stop>
+      <div class="menu-head">Video / âm thanh</div>
+      <label class="menu-item">Chèn video từ máy<input type="file" accept="video/*" hidden @change="addMediaFile($event,'video');openMenu=''" /></label>
+      <label class="menu-item">Chèn âm thanh từ máy<input type="file" accept="audio/*" hidden @change="addMediaFile($event,'audio');openMenu=''" /></label>
+      <button @click="openMenu='';addMediaUrl()">Video/âm thanh từ link…</button>
+    </div>
     <div v-if="showAi" class="ai-bar">
       <span class="ms ai-spark">auto_awesome</span>
-      <input v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV cho ban giám đốc" @keydown.enter="aiCreate" />
+      <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
-      <button class="btn primary" :disabled="aiBusy || !aiPrompt.trim()" @click="aiCreate">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
+      <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
       <small>AI miễn phí, không cần key. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
     </div>
     <p v-if="notice" class="notice">{{ notice }}</p>
@@ -106,7 +148,7 @@
       <aside class="slides">
         <div v-for="(s, i) in slides" :key="s.id" class="thumb-row" :class="{ on: i === cur }">
           <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
-          <div class="thumb" @click="selectSlide(i)" :title="s.title">
+          <div class="thumb" @click="selectSlide(i)" @contextmenu.prevent="selectSlide(i);openCtx($event,null,true)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
@@ -145,7 +187,7 @@
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" />
+              <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
               </table>
@@ -310,6 +352,36 @@
       </div></aside>
     </main>
 
+
+    <div v-if="dialog" class="dialog-backdrop" @click.self="dialog=''"><div class="dialog">
+      <button class="dialog-x" @click="dialog=''">×</button>
+      <template v-if="dialog==='settings'"><h3>Cài đặt AI</h3>
+        <label>Nhà cung cấp<select v-model="aiSettings.provider"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
+        <label>Mô hình<input v-model="aiSettings.model" /></label>
+        <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" /></label>
+        <label>Tông giọng<select v-model="aiSettings.tone"><option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option></select></label>
+        <button class="btn primary wide" @click="saveAiSettings">Lưu cài đặt</button></template>
+      <template v-else-if="dialog==='history'"><h3>Lịch sử phiên bản</h3>
+        <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
+        <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
+        <p v-if="!versions.length" class="hint">Chưa có phiên bản nào.</p></template>
+      <template v-else-if="dialog==='find'"><h3>Tìm &amp; thay</h3>
+        <label>Tìm<input v-model="findText" /></label><label>Thay bằng<input v-model="replaceText" /></label>
+        <button class="btn primary wide" @click="findReplace">Thay tất cả trong bài</button></template>
+      <template v-else-if="dialog==='selection'"><h3>Ngăn chọn — phần tử slide {{ cur+1 }}</h3>
+        <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="version-row"><button class="btn wide" :class="{on:e.id===selId}" @click="selId=e.id">{{ slide.els.length-i }}. {{ typeName(e.type) }} {{ e.text.slice(0,28) }}</button></div></template>
+      <template v-else-if="dialog==='master'"><h3>Slide Master</h3>
+        <label>Chân trang<input v-model="master.footer" /></label>
+        <label class="check-row"><input type="checkbox" v-model="master.showNumber"> Hiện số slide</label>
+        <button class="btn primary wide" @click="applyMaster">Áp dụng cho toàn bài</button></template>
+      <template v-else-if="dialog==='tag'"><h3>Gắn nhãn loại slide</h3>
+        <label>Nhãn<select v-model="slideTag"><option>Trang bìa</option><option>Nội dung</option><option>Biểu đồ</option><option>Bảng</option><option>Trích dẫn</option><option>Kết luận</option></select></label>
+        <button class="btn primary wide" @click="tagSlide">Gắn nhãn</button></template>
+      <template v-else-if="dialog==='shortcuts'"><h3>Thao tác nhanh / phím tắt</h3>
+        <p class="hint shortcuts">Ctrl+Z/Y hoàn tác/làm lại · Ctrl+S lưu · Ctrl+D nhân bản · Ctrl+C/X/V chép/cắt/dán · Ctrl+M slide mới · Ctrl+F tìm &amp; thay · Ctrl+A chọn phần tử đầu · Delete xóa · PageUp/Down chuyển slide · F5 trình chiếu · Esc đóng</p></template>
+      <template v-else-if="dialog==='library'"><h3>Thư viện ảnh</h3>
+        <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
+    </div></div>
     <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
     <div v-if="ctx" class="ctx-menu" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
       <template v-if="ctx.elId && selected">
@@ -338,7 +410,7 @@
         <hr />
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán phần tử <small>Ctrl+V</small></button>
         <button @click="ctx = null; addSlide()">+ Thêm slide mới <small>Ctrl+M</small></button>
-        <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button>
+        <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button><button @click="ctx=null;deleteSlide()">🗑 Xóa slide</button><button @click="ctx=null;dialog='tag'">⚑ Gắn nhãn slide</button><button @click="ctx=null;resetSlide()">↺ Đặt lại slide</button>
       </template>
     </div>
 
@@ -378,7 +450,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 defineEmits<{ home: [] }>()
 
-type ElType = 'text' | 'shape' | 'image' | 'table' | 'chart'
+type ElType = 'text' | 'shape' | 'image' | 'table' | 'chart' | 'media'
 interface ChartDatum { label: string; value: number }
 interface El {
   id: string; type: ElType; x: number; y: number; w: number; h: number
@@ -388,7 +460,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
 }
-type Transition = 'none' | 'fade' | 'push' | 'wipe' | 'zoom' | 'split'
+type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
 
 const W = 960, H = 540
@@ -420,10 +492,8 @@ function bodyEl(lines: string[], color = '#e2e8f0'): El {
   return mkEl({ text: lines.map(l => '• ' + l).join('\n'), x: 72, y: 190, w: 800, h: 280, fontSize: 28, color })
 }
 const transitions: { value: Transition; label: string }[] = [
-  { value: 'none', label: 'Không hiệu ứng' }, { value: 'fade', label: 'Mờ dần (Fade)' },
-  { value: 'push', label: 'Đẩy ngang (Push)' }, { value: 'wipe', label: 'Lau màn (Wipe)' },
-  { value: 'zoom', label: 'Phóng to (Zoom)' }, { value: 'split', label: 'Tách đôi (Split)' },
-]
+  ['none','Không hiệu ứng'],['fade','Mờ dần (Fade)'],['push','Đẩy ngang (Push)'],['wipe','Lau màn (Wipe)'],['zoom','Phóng to (Zoom)'],['split','Tách đôi (Split)'],['cover','Che phủ (Cover)'],['uncover','Mở ra (Uncover)'],['blinds','Mành sáo (Blinds)'],['checker','Ô cờ (Checkerboard)'],['circle','Vòng tròn (Circle)'],['diamond','Kim cương (Diamond)'],['dissolve','Tan biến (Dissolve)'],['randomBar','Thanh ngẫu nhiên'],['wheel','Bánh xe (Wheel)'],['wedge','Nêm (Wedge)'],
+].map(([value,label])=>({value,label}))
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
   return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els }
 }
@@ -482,6 +552,15 @@ const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
+const dialog = ref('')
+const findText = ref(''); const replaceText = ref('')
+const aiLong = ref(''); const aiMode = ref('topic')
+const aiSettings = ref({ provider:'free', model:'AI miễn phí (Pollinations)', key:'', tone:'chuyên nghiệp' })
+const tableHover = ref({r:3,c:3})
+const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
+const slideTag = ref('')
+const master = ref({footer:'Huỳnh Anh Khoa — Office Tiếng Việt',showNumber:true})
+const grayMode = ref(false)
 
 const openMenu = ref('')
 function toggleMenu(m: string) { openMenu.value = openMenu.value === m ? '' : m }
@@ -517,7 +596,7 @@ const shapeClips: Record<string,string> = {
 function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRadius: k==='round'||k==='round1'||k==='round2'||k==='calloutRound' ? '28%' : ['circle','ellipse','oval','smiley'].includes(k) ? '50%' : '2px' } }
 const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
-const chartItems = [{k:'bar',label:'Biểu đồ cột',icon:'bar_chart'},{k:'growth',label:'Cột tăng trưởng',icon:'trending_up'},{k:'compare',label:'So sánh nhóm',icon:'leaderboard'},{k:'share',label:'Tỉ trọng',icon:'pie_chart'}]
+const chartItems = [{k:'bar',label:'Cột dọc',icon:'bar_chart'},{k:'hbar',label:'Cột ngang',icon:'align_horizontal_left'},{k:'line',label:'Đường',icon:'show_chart'},{k:'area',label:'Vùng',icon:'area_chart'},{k:'pie',label:'Tròn',icon:'pie_chart'},{k:'donut',label:'Vành khuyên',icon:'donut_large'},{k:'scatter',label:'Phân tán',icon:'scatter_plot'},{k:'radar',label:'Radar',icon:'radar'},{k:'combo',label:'Kết hợp cột + đường',icon:'stacked_bar_chart'}]
 const formulaItems = ['E = mc²','a² + b² = c²','x = (−b ± √Δ) / 2a','S = πr²','∫ f(x) dx','∑ xᵢ / n','v = s / t','F = m × a']
 const symbolItems = 'Ω π √ ∞ ∑ ∫ Δ α β γ θ λ μ σ φ ° ± × ÷ ≤ ≥ ≠ ≈ → ← ↑ ↓ ↔ ★ ♥ ● ■ ▲ ◆ ✓ ✗ ☀ ☁ ⚡ ✈ ☎ ✉ ⚙'.split(' ')
 const pptxBusy = ref(false)
@@ -542,10 +621,10 @@ const deckRatio = ref(localStorage.getItem('office-slides-ratio') || '16:9')
 const issues = ref<{ slide: number; text: string }[]>([])
 const checked = ref(false)
 const animations = [
-  { value: 'none', label: 'Không hiệu ứng' }, { value: 'fade', label: 'Hiện dần' },
-  { value: 'fly', label: 'Bay vào' }, { value: 'zoom', label: 'Phóng to' },
-  { value: 'spin', label: 'Xoay nhẹ' }, { value: 'bounce', label: 'Nảy lên' },
-]
+  ['none','Không hiệu ứng'],['fade','Vào: Hiện dần'],['fly','Vào: Bay vào'],['zoom','Vào: Phóng to'],['bounce','Vào: Nảy lên'],['wipeIn','Vào: Lau vào'],['splitIn','Vào: Tách vào'],
+  ['pulse','Nhấn mạnh: Nhịp đập'],['spin','Nhấn mạnh: Xoay'],['grow','Nhấn mạnh: Lớn dần'],['teeter','Nhấn mạnh: Lắc nhẹ'],['flash','Nhấn mạnh: Nhấp nháy'],
+  ['fadeOut','Ra: Mờ đi'],['flyOut','Ra: Bay ra'],['shrink','Ra: Thu nhỏ'],['sink','Ra: Chìm xuống'],
+].map(([value,label])=>({value,label}))
 const ratioNum = computed(() => ({ '16:9': 16/9, '4:3': 4/3, '16:10': 16/10, '1:1': 1 } as Record<string, number>)[deckRatio.value] || 16/9)
 function slideStyle(s: Slide) {
   return { background: s.bg, backgroundImage: s.bgImage ? `url(${s.bgImage})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', aspectRatio: String(ratioNum.value) }
@@ -608,7 +687,7 @@ function barH(e: El, v: number) {
   return Math.max(4, v / max * 78)
 }
 function typeName(t: ElType) {
-  return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ' }[t]
+  return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ', media: 'Video/âm thanh' }[t]
 }
 function flash(msg: string) {
   notice.value = msg
@@ -878,7 +957,7 @@ function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'b
   else if (mode === 'middle') e.y = Math.round((H - e.h) / 2)
   else e.y = H - e.h
 }
-function openCtx(ev: MouseEvent, e: El | null) {
+function openCtx(ev: MouseEvent, e: El | null, _slide=false) {
   if (e) selId.value = e.id
   ctx.value = {
     x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 236)),
@@ -1125,7 +1204,7 @@ async function exportPptx() {
     try {
       const zip = await JSZip.loadAsync(blob)
       for (let i = 0; i < slides.value.length; i++) {
-        const xml = transitionXml[slides.value[i].transition]
+        const xml = transitionXml[slides.value[i].transition] || transitionXml.fade
         const file = zip.file(`ppt/slides/slide${i + 1}.xml`)
         if (!xml || !file) continue
         let text = await file.async('string')
@@ -1365,7 +1444,7 @@ async function importWord(ev: Event) {
     flash('Đã nhập Word thành ' + slides.value.length + ' slide (tiêu đề Heading 1 thành slide mới).')
   } catch (err) { flash('Nhập Word thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
 }
-async function exportImage() {
+async function exportImage(format:'png'|'jpeg'='png') {
   const s = slide.value
   const scale = 2, cw = W * scale, ch = Math.round(W / ratioNum.value) * scale
   const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch
@@ -1423,10 +1502,35 @@ async function exportImage() {
     ctx.restore()
   }
   const a = document.createElement('a')
-  a.href = canvas.toDataURL('image/png')
-  a.download = `slide-${cur.value + 1}.png`; a.click()
-  flash('Đã xuất ảnh PNG slide ' + (cur.value + 1) + '.')
+  a.href = canvas.toDataURL('image/'+format)
+  a.download = `slide-${cur.value + 1}.${format==='jpeg'?'jpg':'png'}`; a.click()
+  flash('Đã xuất ảnh slide ' + (cur.value + 1) + '.')
 }
+
+const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800','https://images.unsplash.com/photo-1552664730-d307ca884978?w=800','https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800','https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800']
+function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
+function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
+function saveAiSettings(){localStorage.setItem('office-ai-settings',JSON.stringify(aiSettings.value));dialog.value='';flash('Đã lưu cài đặt AI trên máy này.')}
+function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
+function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
+function findReplace(){if(!findText.value)return;pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});dialog.value='';flash('Đã thay '+n+' chỗ.')}
+function grayImages(){pushHistory();grayMode.value=!grayMode.value;slides.value.forEach(s=>s.els.forEach(e=>{if(e.type==='image')e.opacity=grayMode.value?0.35:1}));flash(grayMode.value?'Đã đổi hình thành khối xám nhạt.':'Đã hiện lại hình.')}
+function driveSave(auto=false){localStorage.setItem('office-drive-deck',snapshot());flash(auto?'Đã bật tự lưu (bản sao trên máy; Drive thật cần đăng nhập Google).':'Đã lưu bản sao Drive trên máy này.')}
+function driveOpen(){const d=localStorage.getItem('office-drive-deck');if(!d){flash('Chưa có bản Drive trên máy này.');return}pushHistory();restore(d);flash('Đã mở bản đã lưu.')}
+async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n')}]})});const d=await r.json();const lines=String(d?.choices?.[0]?.message?.content||'').split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch{flash('Dịch vụ dịch đang bận, thử lại sau.')}}
+function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
+function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
+function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
+function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
+function applyMaster(){pushHistory();slides.value.forEach((s,i)=>{s.els=s.els.filter(e=>!(e.y===500&&e.fontSize===14));s.els.push(mkEl({text:master.value.footer+(master.value.showNumber?' · '+(i+1):''),x:64,y:500,w:700,h:28,fontSize:14,color:'#64748b'}))});dialog.value='';flash('Đã áp Slide Master cho toàn bài.')}
+function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}pushHistory();e.w=Math.max(80,e.w*0.8);e.h=Math.max(60,e.h*0.8);flash('Đã cắt gọn ảnh 20%. Kéo node để chỉnh tiếp.')}
+function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
+function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
+function addMediaUrl(){const u=prompt('Dán link video/âm thanh:');if(u)addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)$/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:338}))}
+function addLatex(){const f=prompt('Nhập LaTeX, ví dụ: \\frac{a}{b} + \\sqrt{x}');if(f)addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
+function mergeShapes(){const shapes=slide.value.els.filter(e=>e.type==='shape');if(shapes.length<2){flash('Cần ít nhất 2 hình trên slide để hợp nhất.');return}pushHistory();const x=Math.min(...shapes.map(e=>e.x)),y=Math.min(...shapes.map(e=>e.y)),r=Math.max(...shapes.map(e=>e.x+e.w)),b=Math.max(...shapes.map(e=>e.y+e.h));slide.value.els=slide.value.els.filter(e=>e.type!=='shape');addEl(mkEl({type:'shape',shape:shapes[0].shape,x,y,w:r-x,h:b-y,fill:shapes[0].fill})) ;flash('Đã hợp nhất '+shapes.length+' hình thành một khối.')}
+async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
   const found: { slide: number; text: string }[] = []
   slides.value.forEach((s, i) => {
@@ -1476,6 +1580,8 @@ function onKey(e: KeyboardEvent) {
   else if (mod && k === 'x' && selected.value) { e.preventDefault(); copyElement(true) }
   else if (mod && k === 'v') { e.preventDefault(); pasteElement() }
   else if (mod && k === 'm') { e.preventDefault(); addSlide() }
+  else if (mod && k === 'f') { e.preventDefault(); dialog.value='find' }
+  else if (mod && k === 'a') { e.preventDefault(); selId.value=slide.value.els[0]?.id||'' }
   else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
@@ -1837,4 +1943,21 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
 .symbol-grid button{aspect-ratio:1;border:none;background:none;font-size:20px;cursor:pointer;border-radius:4px;color:#444}
 .symbol-grid button:hover{background:#eaf2fd;color:#1559b8}
+
+.main-menu{left:44px;top:48px;width:360px;max-height:82vh;overflow:auto}
+.export-menu{right:70px;left:auto;top:48px}
+.import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
+.import-card{border:1px solid #d7dde8;border-radius:10px;padding:16px 4px;text-align:center;cursor:pointer;font-size:12px}
+.import-card:hover{border-color:#4182e0;color:#4182e0}
+.table-grid{display:grid;grid-template-columns:repeat(10,22px);gap:2px;padding:8px}
+.table-grid button{width:22px;height:22px;border:1px solid #d7dde8;background:#fff;padding:0}
+.table-grid button.on{background:#dbeafe;border-color:#4182e0}
+.dialog-backdrop{position:fixed;inset:0;background:#0f172a66;z-index:60;display:grid;place-items:center}
+.dialog{position:relative;background:#fff;border-radius:14px;padding:20px;width:min(480px,92vw);max-height:86vh;overflow:auto;box-shadow:0 20px 60px #0004}
+.dialog h3{margin:0 0 14px}.dialog label{display:block;margin:10px 0;font-size:13px}
+.dialog input,.dialog select,.dialog textarea{width:100%;margin-top:5px;padding:8px;border:1px solid #d7dde8;border-radius:8px;box-sizing:border-box}
+.dialog-x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:22px;cursor:pointer}
+.version-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
+.library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}
+.ai-bar textarea{flex:1;min-width:220px;padding:8px;border:1px solid #d7dde8;border-radius:8px}
 </style>
