@@ -12,6 +12,7 @@
       <span class="spacer"></span>
       <button class="icon-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác (Ctrl+Z)"><span class="ms">undo</span></button>
       <button class="icon-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại (Ctrl+Y)"><span class="ms">redo</span></button>
+      <label class="btn file-btn" title="Mở file PowerPoint có sẵn"><span class="ms">folder_open</span><span>{{ pptxBusy ? 'Đang mở…' : 'Mở PPTX' }}</span><input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden @change="openPptx" /></label>
       <button class="btn ai" @click="showAi = !showAi"><span class="ms">auto_awesome</span><span>AI tạo slide</span></button>
       <button class="btn top-save" @click="save(true)"><span class="ms">save</span><span>Lưu</span></button>
       <button class="btn primary" @click="startPresent"><span class="ms">play_arrow</span><span>Trình chiếu</span></button>
@@ -28,7 +29,7 @@
 
     <!-- Ribbon: tab + nhóm công cụ có nhãn như PowerPoint -->
     <nav class="ribbon-tabs" aria-label="Ribbon">
-      <button v-for="t in [{k:'file',l:'Tệp'},{k:'home',l:'Trang chủ'},{k:'insert',l:'Chèn'},{k:'design',l:'Thiết kế'},{k:'show',l:'Trình chiếu'}]"
+      <button v-for="t in [{k:'file',l:'Tệp'},{k:'home',l:'Trang chủ'},{k:'insert',l:'Chèn'},{k:'design',l:'Thiết kế'},{k:'anim',l:'Hiệu ứng'},{k:'show',l:'Trình chiếu'}]"
         :key="t.k" :class="{ on: ribbonTab === t.k }" @click="ribbonTab = t.k">{{ t.l }}</button>
     </nav>
     <div class="ribbon">
@@ -38,7 +39,11 @@
           <button class="rbtn" @click="exportJson"><span class="ms">download</span><span>Xuất JSON</span></button>
           <label class="rbtn file-btn"><span class="ms">upload</span><span>Nhập JSON</span><input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
           <button class="rbtn" @click="printPdf"><span class="ms">print</span><span>In / PDF</span></button>
+          <label class="rbtn file-btn"><span class="ms">folder_open</span><span>Mở PPTX</span><input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden @change="openPptx" /></label>
+          <label class="rbtn file-btn"><span class="ms">description</span><span>Nhập Word</span><input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden @change="importWord" /></label>
           <button class="rbtn" :disabled="pptxBusy" @click="exportPptx"><span class="ms">slideshow</span><span>{{ pptxBusy ? 'Đang xuất…' : 'Xuất PPTX' }}</span></button>
+          <button class="rbtn" @click="exportImage"><span class="ms">image</span><span>Xuất ảnh PNG</span></button>
+          <button class="rbtn" @click="checkDeck"><span class="ms">fact_check</span><span>Kiểm tra lỗi</span></button>
         </div><span class="group-label">Tệp</span></div>
       </template>
 
@@ -53,6 +58,11 @@
           <button class="rbtn" @click="applyTransitionAll"><span class="ms">transition_fade</span><span>Áp toàn bài</span></button>
         </div><span class="group-label">Hiệu ứng chuyển slide</span></div>
         <div class="group"><div class="group-btns">
+          <select class="sel" v-model="deckRatio" aria-label="Tỉ lệ slide"><option value="16:9">16:9</option><option value="4:3">4:3</option><option value="16:10">16:10</option><option value="1:1">1:1</option></select>
+          <label class="rbtn file-btn"><span class="ms">wallpaper</span><span>Nền ảnh</span><input type="file" accept="image/*" hidden @change="setBgImage" /></label>
+          <button v-if="slide.bgImage" class="rbtn" @click="slide.bgImage=''"><span class="ms">hide_image</span><span>Bỏ nền ảnh</span></button>
+        </div><span class="group-label">Tỉ lệ / nền</span></div>
+        <div class="group"><div class="group-btns">
           <select class="sel" aria-label="Bố cục nhanh" @change="applyLayout(($event.target as HTMLSelectElement).value)">
             <option value="">Chọn bố cục…</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option>
             <option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option>
@@ -60,6 +70,16 @@
         </div><span class="group-label">Bố cục slide</span></div>
       </template>
 
+      <template v-else-if="ribbonTab === 'anim'">
+        <div class="group"><div class="group-btns">
+          <select class="sel" v-model="slide.transition" aria-label="Hiệu ứng chuyển slide"><option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option></select>
+          <button class="rbtn" @click="applyTransitionAll"><span class="ms">transition_fade</span><span>Áp toàn bài</span></button>
+        </div><span class="group-label">Chuyển slide</span></div>
+        <div class="group"><div class="group-btns">
+          <select class="sel" :disabled="!selected" :value="selected?.anim || 'none'" aria-label="Hiệu ứng phần tử" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select>
+          <span class="ribbon-hint">{{ selected ? 'Áp cho phần tử đang chọn, chạy khi trình chiếu' : 'Chọn một phần tử trên slide trước' }}</span>
+        </div><span class="group-label">Hiệu ứng phần tử</span></div>
+      </template>
       <template v-else-if="ribbonTab === 'show'">
         <div class="group"><div class="group-btns">
           <button class="rbtn" @click="startPresent"><span class="ms">play_arrow</span><span>Trình chiếu</span></button>
@@ -99,7 +119,7 @@
         <div v-for="(s, i) in slides" :key="s.id" class="thumb-row" :class="{ on: i === cur }">
           <span class="thumb-num">{{ i + 1 }}</span>
           <div class="thumb" @click="selectSlide(i)" :title="s.title">
-            <div class="thumb-canvas" :style="{ background: s.bg }">
+            <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
@@ -132,7 +152,7 @@
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''">
         <div class="canvas-wrap">
-          <div ref="canvasRef" class="canvas" :style="{ background: slide.bg }" @pointerdown.self="selId = ''">
+          <div ref="canvasRef" class="canvas" :style="slideStyle(slide)" @pointerdown.self="selId = ''">
             <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e)">
               <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
@@ -158,7 +178,7 @@
         </div>
         <div class="statusbar">
           <span>Slide {{ cur + 1 }} / {{ slides.length }}</span>
-          <span class="status-sep">·</span><span>16:9</span>
+          <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
           <span class="status-sel">{{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
           <span class="spacer"></span>
@@ -192,6 +212,10 @@
         </label>
         <h3>Tông màu toàn bài</h3>
         <div class="themes"><button v-for="t in themes" :key="t.name" :style="{ background: t.bg, color: t.text }" @click="applyTheme(t)">{{ t.name }}</button></div>
+        <label>Tỉ lệ slide<select v-model="deckRatio"><option value="16:9">16:9 (rộng)</option><option value="4:3">4:3 (cũ)</option><option value="16:10">16:10</option><option value="1:1">1:1 (vuông)</option></select></label>
+        <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
+        <div v-if="issues.length" class="issues"><b>{{ issues.length }} điểm cần xem:</b><ul><li v-for="(it,i) in issues" :key="i" @click="cur=it.slide">{{ it.text }}</li></ul></div>
+        <p v-else-if="checked" class="hint">Không phát hiện lỗi rõ ràng.</p>
         <label>Ghi chú thuyết trình<textarea v-model="slide.notes" rows="3" placeholder="Ghi chú cho người trình bày…"></textarea></label>
         </div>
         <div v-show="panelTab==='text'" class="panel-tab-actions">
@@ -210,6 +234,7 @@
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
             <select v-model="selected.fontFamily"><option v-for="f in fonts" :key="f" :value="f">{{ f }}</option></select>
           </label>
@@ -245,8 +270,8 @@
     </main>
 
     <div v-if="present" class="present" @click="presentNext">
-      <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="{ background: slide.bg }">
-        <div v-for="e in slide.els" :key="e.id" class="el" :style="elStyle(e)">
+      <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
+        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's' }">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
           <img v-else-if="e.type === 'image'" class="img-el" :src="e.src" alt="" />
@@ -262,7 +287,7 @@
     </div>
 
     <div class="print-area">
-      <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="{ background: s.bg }">
+      <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
@@ -287,10 +312,10 @@ interface El {
   text: string; src: string; shape: string; fill: string; color: string
   fontSize: number; fontFamily: string; bold: boolean; italic: boolean
   underline: boolean; align: 'left' | 'center' | 'right'
-  rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number
+  rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
 }
 type Transition = 'none' | 'fade' | 'push' | 'wipe' | 'zoom' | 'split'
-interface Slide { id: string; title: string; bg: string; notes: string; transition: Transition; els: El[] }
+interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -309,7 +334,7 @@ function mkEl(partial: Partial<El>): El {
   return {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
-    italic: false, underline: false, align: 'left', rows: [], data: [], opacity: 1, rotate: 0,
+    italic: false, underline: false, align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     ...partial,
   }
 }
@@ -325,7 +350,7 @@ const transitions: { value: Transition; label: string }[] = [
   { value: 'zoom', label: 'Phóng to (Zoom)' }, { value: 'split', label: 'Tách đôi (Split)' },
 ]
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
-  return { id: uid(), title, bg, notes: '', transition: 'fade', els }
+  return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els }
 }
 function defaultDeck(): Slide[] {
   return [
@@ -350,7 +375,7 @@ function normalize(raw: unknown): Slide[] | null {
         data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
       }))
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
-      slide.notes = String(s?.notes || '')
+      slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || '')
       if (transitions.some(t => t.value === s?.transition)) slide.transition = s.transition
       return slide
     })
@@ -386,6 +411,24 @@ const pptxBusy = ref(false)
 const ribbonTab = ref('home')
 const showPanel = ref(false)
 const panelTab = ref('design')
+const deckRatio = ref(localStorage.getItem('office-slides-ratio') || '16:9')
+const issues = ref<{ slide: number; text: string }[]>([])
+const checked = ref(false)
+const animations = [
+  { value: 'none', label: 'Không hiệu ứng' }, { value: 'fade', label: 'Hiện dần' },
+  { value: 'fly', label: 'Bay vào' }, { value: 'zoom', label: 'Phóng to' },
+  { value: 'spin', label: 'Xoay nhẹ' }, { value: 'bounce', label: 'Nảy lên' },
+]
+const ratioNum = computed(() => ({ '16:9': 16/9, '4:3': 4/3, '16:10': 16/10, '1:1': 1 } as Record<string, number>)[deckRatio.value] || 16/9)
+function slideStyle(s: Slide) {
+  return { background: s.bg, backgroundImage: s.bgImage ? `url(${s.bgImage})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', aspectRatio: String(ratioNum.value) }
+}
+function setAnim(v: string) { if (selected.value) { pushHistory(); selected.value.anim = v } }
+function setBgImage(ev: Event) {
+  const file = (ev.target as HTMLInputElement).files?.[0]; if (!file) return
+  const r = new FileReader(); r.onload = () => { pushHistory(); slide.value.bgImage = String(r.result) }; r.readAsDataURL(file)
+  ;(ev.target as HTMLInputElement).value = ''
+}
 const canvasRef = ref<HTMLElement | null>(null)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
@@ -431,7 +474,7 @@ function flash(msg: string) {
 }
 
 // --- Lịch sử / lưu ---
-function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value }) }
+function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value }) }
 function pushHistory() {
   undoStack.value.push(snapshot())
   if (undoStack.value.length > 50) undoStack.value.shift()
@@ -441,7 +484,7 @@ function restore(json: string) {
   const data = JSON.parse(json)
   const deck = normalize(data.slides)
   if (!deck) return
-  deckTitle.value = data.title || deckTitle.value
+  deckTitle.value = data.title || deckTitle.value; if (data.ratio) deckRatio.value = data.ratio
   slides.value = deck
   cur.value = Math.min(data.cur || 0, deck.length - 1)
   selId.value = ''
@@ -459,13 +502,13 @@ function redo() {
 function save(manual = false) {
   try {
     localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value }))
-    localStorage.setItem('office-slides-new-title', deckTitle.value)
+    localStorage.setItem('office-slides-new-title', deckTitle.value); localStorage.setItem('office-slides-ratio', deckRatio.value)
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.') }
 }
 let saveTimer = 0
-watch([slides, deckTitle], () => {
+watch([slides, deckTitle, deckRatio], () => {
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
 }, { deep: true })
@@ -727,7 +770,7 @@ const transitionXml: Record<Transition, string> = {
 
 // --- Xuất / nhập / in / trình chiếu ---
 function exportJson() {
-  const blob = new Blob([JSON.stringify({ app: 'Office Tiếng Việt — Slide', title: deckTitle.value, slides: slides.value }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ app: 'Office Tiếng Việt — Slide', title: deckTitle.value, slides: slides.value, ratio: deckRatio.value }, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = (deckTitle.value || 'bai-thuyet-trinh').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.json'
@@ -743,7 +786,7 @@ function importJson(ev: Event) {
     if (!deck) { flash('File JSON không đúng định dạng bài thuyết trình.'); return }
     pushHistory()
     slides.value = deck
-    if (data.title) deckTitle.value = String(data.title)
+    if (data.title) deckTitle.value = String(data.title); if (data.ratio) deckRatio.value = String(data.ratio)
     cur.value = 0; selId.value = ''
     flash('Đã nhập bài gồm ' + deck.length + ' slide.')
   }).catch(() => flash('Không đọc được file JSON này.'))
@@ -756,15 +799,16 @@ async function exportPptx() {
   try {
     const [{ default: PptxGenJS }, { default: JSZip }] = await Promise.all([import('pptxgenjs'), import('jszip')])
     const pptx: any = new PptxGenJS()
-    pptx.layout = 'LAYOUT_WIDE' // 13.33 x 7.5 inch (16:9)
+    const sizeIn = deckRatio.value === '4:3' ? [10, 7.5] : deckRatio.value === '16:10' ? [12, 7.5] : deckRatio.value === '1:1' ? [7.5, 7.5] : [13.333, 7.5]
+    pptx.defineLayout({ name: 'OFFICE', width: sizeIn[0], height: sizeIn[1] }); pptx.layout = 'OFFICE'
     pptx.title = deckTitle.value
     pptx.author = 'Huỳnh Anh Khoa — Office Tiếng Việt'
-    const sx = (v: number) => v / W * 13.333, sy = (v: number) => v / H * 7.5
+    const sx = (v: number) => v / W * sizeIn[0], sy = (v: number) => v / H * sizeIn[1]
     const hex = (c: string) => (c || '#000000').replace('#', '').slice(0, 6).toUpperCase()
     const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', circle: 'ellipse', triangle: 'triangle', line: 'rect', arrow: 'rightArrow' }
     for (const s of slides.value) {
       const sl = pptx.addSlide()
-      sl.background = { color: hex(s.bg) }
+      sl.background = s.bgImage ? (s.bgImage.startsWith('data:') ? { data: s.bgImage } : { path: s.bgImage }) : { color: hex(s.bg) }
       for (const e of s.els) {
         const box = { x: sx(e.x), y: sy(e.y), w: Math.max(sx(e.w), 0.1), h: Math.max(sy(e.h), 0.05), rotate: e.rotate || 0, transparency: Math.round((1 - e.opacity) * 100) }
         try {
@@ -814,6 +858,307 @@ async function exportPptx() {
   } catch (err) {
     flash('Xuất PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. Hãy thử xuất JSON để giữ bản sao.')
   } finally { pptxBusy.value = false }
+}
+// --- Mở PPTX / nhập Word / xuất ảnh / kiểm tra lỗi (tự đọc OOXML bằng JSZip) ---
+const localName = (n: Node) => (n as Element).localName || n.nodeName.split(':').pop() || ''
+const kids = (n: Node | null, name?: string): Element[] => n ? Array.from(n.childNodes).filter((c): c is Element => c.nodeType === 1 && (!name || localName(c) === name)) : []
+const desc = (n: Node | null, name: string): Element[] => n ? Array.from((n as Element).getElementsByTagNameNS('*', name)) : []
+const firstDesc = (n: Node | null, name: string) => desc(n, name)[0] || null
+const childPath = (n: Node | null, ...names: string[]): Element | null => names.reduce<Element | null>((cur, name) => cur ? kids(cur, name)[0] || null : null, n as Element | null)
+function resolveTarget(baseDir: string, target: string) {
+  if (target.startsWith('/')) return target.slice(1)
+  const parts = (baseDir + '/' + target).split('/'); const out: string[] = []
+  for (const part of parts) { if (part === '..') out.pop(); else if (part && part !== '.') out.push(part) }
+  return out.join('/')
+}
+async function relsMap(zip: any, path: string) {
+  const map = new Map<string, { target: string; type: string }>()
+  const file = zip.file(path); if (!file) return map
+  const doc = new DOMParser().parseFromString(await file.async('string'), 'application/xml')
+  const dir = path.replace(/\/_rels\/[^/]+$/, '')
+  for (const rel of desc(doc, 'Relationship')) {
+    const target = rel.getAttribute('Target') || ''
+    map.set(rel.getAttribute('Id') || '', { target: rel.getAttribute('TargetMode') === 'External' ? target : resolveTarget(dir, target), type: rel.getAttribute('Type') || '' })
+  }
+  return map
+}
+const schemeColors: Record<string, string> = { dk1: '#000000', lt1: '#ffffff', dk2: '#44546a', lt2: '#e7e6e6', accent1: '#4472c4', accent2: '#ed7d31', accent3: '#a5a5a5', accent4: '#ffc000', accent5: '#5b9bd5', accent6: '#70ad47', hlink: '#0563c1', folHlink: '#954f72', tx1: '#000000', bg1: '#ffffff', tx2: '#44546a', bg2: '#e7e6e6' }
+function colorOf(node: Element | null): string {
+  if (!node) return ''
+  const srgb = firstDesc(node, 'srgbClr'); if (srgb) return '#' + (srgb.getAttribute('val') || '000000').toLowerCase()
+  const sys = firstDesc(node, 'sysClr'); if (sys?.getAttribute('lastClr')) return '#' + sys.getAttribute('lastClr')!.toLowerCase()
+  const scheme = firstDesc(node, 'schemeClr'); if (scheme) return schemeColors[scheme.getAttribute('val') || ''] || ''
+  return ''
+}
+function fillOf(spPr: Element | null): string {
+  if (!spPr) return ''
+  const solid = kids(spPr, 'solidFill')[0]
+  return solid ? colorOf(solid) : ''
+}
+function xfrmOf(node: Element, cx: number, cy: number) {
+  const xfrm = firstDesc(node, 'xfrm')
+  const off = xfrm ? kids(xfrm, 'off')[0] : null, ext = xfrm ? kids(xfrm, 'ext')[0] : null
+  const num = (el: Element | null, attr: string, fallback: number) => { const v = Number(el?.getAttribute(attr)); return Number.isFinite(v) && v !== 0 ? v : fallback }
+  return {
+    x: Math.round(num(off, 'x', cx * 0.08) / cx * W), y: Math.round(num(off, 'y', cy * 0.1) / cy * H),
+    w: Math.max(30, Math.round(num(ext, 'cx', cx * 0.5) / cx * W)), h: Math.max(20, Math.round(num(ext, 'cy', cy * 0.15) / cy * H)),
+    rotate: Math.round((Number(xfrm?.getAttribute('rot')) || 0) / 60000),
+  }
+}
+function textOfBody(txBody: Element | null) {
+  if (!txBody) return { text: '', props: {} as Partial<El> }
+  const lines: string[] = []; let props: Partial<El> = {}
+  for (const p of kids(txBody, 'p')) {
+    const pPr = kids(p, 'pPr')[0]
+    const algn = pPr?.getAttribute('algn')
+    let line = ''
+    for (const r of kids(p)) {
+      if (localName(r) === 'br') line += '\n'
+      if (localName(r) !== 'r' && localName(r) !== 'fld') continue
+      const t = kids(r, 't')[0]?.textContent || ''
+      line += t
+      if (!props.fontSize && t.trim()) {
+        const rPr = kids(r, 'rPr')[0]
+        const sz = Number(rPr?.getAttribute('sz'))
+        props = {
+          fontSize: sz ? Math.min(96, Math.max(10, Math.round(sz / 100 * 1.333))) : 28,
+          bold: rPr?.getAttribute('b') === '1', italic: rPr?.getAttribute('i') === '1',
+          underline: !!rPr?.getAttribute('u') && rPr.getAttribute('u') !== 'none',
+          color: (rPr ? colorOf(kids(rPr, 'solidFill')[0] || null) : '') || '#1a1b23',
+          fontFamily: (rPr ? kids(rPr, 'latin')[0]?.getAttribute('typeface') : '') || 'Segoe UI',
+          align: algn === 'ctr' ? 'center' : algn === 'r' ? 'right' : 'left',
+        }
+      }
+    }
+    const lvl = Number(pPr?.getAttribute('lvl')) || 0
+    const hasBullet = !!pPr && (kids(pPr, 'buChar').length > 0 || kids(pPr, 'buAutoNum').length > 0 || lvl > 0)
+    if (line.trim()) lines.push((hasBullet ? '  '.repeat(lvl) + '• ' : '') + line)
+  }
+  return { text: lines.join('\n'), props }
+}
+async function openPptx(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]; input.value = ''
+  if (!file || pptxBusy.value) return
+  pptxBusy.value = true; flash('Đang mở file PPTX…')
+  try {
+    const { default: JSZip } = await import('jszip')
+    const zip = await JSZip.loadAsync(file)
+    const presFile = zip.file('ppt/presentation.xml')
+    if (!presFile) throw new Error('Không thấy ppt/presentation.xml — file có thể không phải PPTX.')
+    const pres = new DOMParser().parseFromString(await presFile.async('string'), 'application/xml')
+    const sldSz = firstDesc(pres, 'sldSz')
+    const cx = Number(sldSz?.getAttribute('cx')) || 12192000, cy = Number(sldSz?.getAttribute('cy')) || 6858000
+    const presRels = await relsMap(zip, 'ppt/_rels/presentation.xml.rels')
+    const slidePaths: string[] = []
+    for (const id of desc(pres, 'sldId')) {
+      const rid = id.getAttribute('r:id') || id.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || ''
+      const rel = presRels.get(rid)
+      if (rel) slidePaths.push(rel.target)
+    }
+    if (!slidePaths.length) {
+      Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+        .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0])).forEach(n => slidePaths.push(n))
+    }
+    if (!slidePaths.length) throw new Error('File PPTX không có slide nào đọc được.')
+    let unsupported = 0
+    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' }
+    const shapeMap: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
+    const out: Slide[] = []
+    for (const path of slidePaths) {
+      const slideFile = zip.file(path); if (!slideFile) continue
+      const doc = new DOMParser().parseFromString(await slideFile.async('string'), 'application/xml')
+      const rels = await relsMap(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'))
+      const bgNode = firstDesc(doc, 'bg')
+      const bg = (bgNode ? colorOf(firstDesc(bgNode, 'solidFill')) : '') || '#ffffff'
+      const transNode = firstDesc(doc, 'transition')
+      const transKind = transNode ? localName(kids(transNode)[0] || transNode) : ''
+      const transition: Transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind as Transition : 'none'
+      const els: El[] = []
+      let title = ''
+      const walk = async (parent: Element) => {
+        for (const node of kids(parent)) {
+          const kind = localName(node)
+          if (kind === 'grpSp') { await walk(node); continue }
+          if (kind === 'sp' || kind === 'cxnSp') {
+            const phType = firstDesc(node, 'ph')?.getAttribute('type') || ''
+            let box = xfrmOf(node, cx, cy)
+            if (!firstDesc(node, 'xfrm')) { // placeholder kế thừa vị trí từ layout
+              if (phType === 'title' || phType === 'ctrTitle') box = { x: 64, y: 44, w: 832, h: 110, rotate: 0 }
+              else if (phType === 'subTitle') box = { x: 64, y: 180, w: 832, h: 80, rotate: 0 }
+              else box = { x: 72, y: 180 + els.length * 8, w: 816, h: 300, rotate: 0 }
+            }
+            const spPr = kids(node, 'spPr')[0] || null
+            const fill = fillOf(spPr)
+            const prst = spPr ? firstDesc(spPr, 'prstGeom')?.getAttribute('prst') || 'rect' : 'rect'
+            const { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
+            const ph = firstDesc(node, 'ph')?.getAttribute('type') || ''
+            if ((ph === 'title' || ph === 'ctrTitle') && text.trim()) title = text.split('\n')[0]
+            if (fill && prst !== 'rect' || fill && !text) els.push(mkEl({ type: 'shape', shape: shapeMap[prst] || 'rect', ...box, fill }))
+            if (text.trim()) {
+              const darkBg = ['#091540', '#052e16', '#2e1065', '#111827', '#000000'].includes(bg.toLowerCase())
+              els.push(mkEl({ type: 'text', text, ...box, ...props,
+                fontSize: props.fontSize || (ph === 'title' || ph === 'ctrTitle' ? 48 : 28),
+                color: props.color && props.color !== '#1a1b23' ? props.color : (darkBg ? '#ffffff' : '#1a1b23'),
+                bold: props.bold || ph === 'title' || ph === 'ctrTitle' }))
+            }
+            else if (!fill) unsupported++
+          } else if (kind === 'pic') {
+            const blip = firstDesc(node, 'blip')
+            const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
+            const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
+            if (media && rel) {
+              const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
+              els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
+            } else unsupported++
+          } else if (kind === 'graphicFrame') {
+            const tbl = firstDesc(node, 'tbl')
+            if (tbl) {
+              const rows = desc(tbl, 'tr').map(tr => kids(tr, 'tc').map(tc => textOfBody(kids(tc, 'txBody')[0] || null).text.replace(/\n/g, ' ')))
+              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
+            } else unsupported++ // biểu đồ/SmartArt: chưa đọc được
+          }
+        }
+      }
+      const spTree = firstDesc(doc, 'spTree')
+      if (spTree) await walk(spTree)
+      if (!title) title = els.find(e => e.type === 'text' && e.text.trim())?.text.split('\n')[0].slice(0, 60) || ('Slide ' + (out.length + 1))
+      let notes = ''
+      for (const rel of rels.values()) {
+        if (rel.type.endsWith('/notesSlide') && zip.file(rel.target)) {
+          const ndoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
+          notes = desc(ndoc, 'txBody').map(b => textOfBody(b).text).filter(t => t.trim() && !/^\d+$/.test(t.trim())).join('\n')
+        }
+      }
+      const s = mkSlide(title, bg, els); s.transition = transition; s.notes = notes
+      out.push(s)
+    }
+    if (!out.length) throw new Error('Không đọc được slide nào trong file.')
+    pushHistory()
+    slides.value = out; cur.value = 0; selId.value = ''
+    deckTitle.value = file.name.replace(/\.pptx$/i, '')
+    const r = cx / cy
+    deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
+    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
+  } catch (err) {
+    flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
+  } finally { pptxBusy.value = false }
+}
+async function importWord(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]; input.value = ''
+  if (!file) return
+  try {
+    const { default: JSZip } = await import('jszip')
+    const zip = await JSZip.loadAsync(file)
+    const docFile = zip.file('word/document.xml')
+    if (!docFile) throw new Error('Không thấy nội dung Word trong file.')
+    const doc = new DOMParser().parseFromString(await docFile.async('string'), 'application/xml')
+    const paras = desc(doc, 'p').map(p => {
+      const style = firstDesc(p, 'pStyle')?.getAttribute('w:val') || firstDesc(p, 'pStyle')?.getAttribute('val') || ''
+      const text = desc(p, 't').map(t => t.textContent || '').join('').trim()
+      return { style, text }
+    }).filter(p => p.text)
+    if (!paras.length) throw new Error('File Word không có chữ đọc được.')
+    const out: Slide[] = []
+    let current: { title: string; bullets: string[] } | null = null
+    for (const p of paras) {
+      if (/heading\s*1|title/i.test(p.style) || !current) {
+        if (current) out.push(...deckFromOutline(current.title, [{ title: current.title, bullets: current.bullets.slice(0, 6) }]).slice(1))
+        current = { title: p.text, bullets: [] }
+        if (!/heading|title/i.test(p.style) && p.text.length > 80) { current.bullets.push(p.text); current.title = file.name.replace(/\.docx$/i, '') }
+      } else current.bullets.push(p.text)
+      if (current.bullets.length >= 6) { out.push(...deckFromOutline(current.title, [{ title: current.title, bullets: current.bullets }]).slice(1)); current = { title: current.title + ' (tiếp)', bullets: [] } }
+    }
+    if (current && (current.bullets.length || !out.length)) out.push(...deckFromOutline(current.title, [{ title: current.title, bullets: current.bullets.slice(0, 6) }]).slice(1))
+    pushHistory()
+    slides.value = out.length ? out : deckFromOutline(file.name, [{ title: 'Nội dung', bullets: paras.slice(0, 4).map(p => p.text) }])
+    deckTitle.value = file.name.replace(/\.docx$/i, ''); cur.value = 0; selId.value = ''
+    flash('Đã nhập Word thành ' + slides.value.length + ' slide (tiêu đề Heading 1 thành slide mới).')
+  } catch (err) { flash('Nhập Word thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
+}
+async function exportImage() {
+  const s = slide.value
+  const scale = 2, cw = W * scale, ch = Math.round(W / ratioNum.value) * scale
+  const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch
+  const ctx = canvas.getContext('2d'); if (!ctx) return
+  ctx.fillStyle = s.bg; ctx.fillRect(0, 0, cw, ch)
+  const kx = cw / W, ky = ch / H
+  const loadImg = (src: string) => new Promise<HTMLImageElement | null>(resolve => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src })
+  if (s.bgImage) { const img = await loadImg(s.bgImage); if (img) ctx.drawImage(img, 0, 0, cw, ch) }
+  for (const e of s.els) {
+    ctx.save(); ctx.globalAlpha = e.opacity
+    ctx.translate((e.x + e.w / 2) * kx, (e.y + e.h / 2) * ky); ctx.rotate(e.rotate * Math.PI / 180); ctx.translate(-e.w / 2 * kx, -e.h / 2 * ky)
+    if (e.type === 'shape') {
+      ctx.fillStyle = e.fill
+      if (e.shape === 'circle') { ctx.beginPath(); ctx.ellipse(e.w / 2 * kx, e.h / 2 * ky, e.w / 2 * kx, e.h / 2 * ky, 0, 0, Math.PI * 2); ctx.fill() }
+      else if (e.shape === 'triangle') { ctx.beginPath(); ctx.moveTo(e.w / 2 * kx, 0); ctx.lineTo(e.w * kx, e.h * ky); ctx.lineTo(0, e.h * ky); ctx.closePath(); ctx.fill() }
+      else ctx.fillRect(0, 0, e.w * kx, e.h * ky)
+    } else if (e.type === 'image' && e.src) {
+      const img = await loadImg(e.src); if (img) ctx.drawImage(img, 0, 0, e.w * kx, e.h * ky)
+    } else if (e.type === 'table' && e.rows.length) {
+      const cols = Math.max(...e.rows.map(r => r.length)), cellW = e.w * kx / cols, cellH = e.h * ky / e.rows.length
+      e.rows.forEach((row, r) => row.forEach((cell, c) => {
+        ctx.fillStyle = r === 0 ? e.fill : '#ffffff'; ctx.fillRect(c * cellW, r * cellH, cellW, cellH)
+        ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(c * cellW, r * cellH, cellW, cellH)
+        ctx.fillStyle = r === 0 ? '#ffffff' : e.color; ctx.font = `${r === 0 ? '700 ' : ''}${e.fontSize * 0.75 * scale}px ${e.fontFamily}`
+        ctx.fillText(cell, c * cellW + 8 * scale, r * cellH + cellH / 2 + e.fontSize * 0.28 * scale, cellW - 12 * scale)
+      }))
+    } else if (e.type === 'chart' && e.data.length) {
+      const max = Math.max(...e.data.map(d => d.value), 1), bw = e.w * kx / e.data.length
+      ctx.fillStyle = e.color; ctx.font = `700 ${18 * scale}px ${e.fontFamily}`; ctx.textAlign = 'center'
+      ctx.fillText(e.text, e.w * kx / 2, 24 * scale)
+      e.data.forEach((d, i) => {
+        const bh = (e.h * ky - 70 * scale) * d.value / max
+        ctx.fillStyle = e.fill; ctx.fillRect(i * bw + bw * 0.2, e.h * ky - 30 * scale - bh, bw * 0.6, bh)
+        ctx.fillStyle = e.color; ctx.font = `${14 * scale}px ${e.fontFamily}`
+        ctx.fillText(String(d.value), i * bw + bw / 2, e.h * ky - 36 * scale - bh)
+        ctx.fillText(d.label, i * bw + bw / 2, e.h * ky - 10 * scale)
+      })
+      ctx.textAlign = 'left'
+    } else if (e.type === 'text') {
+      ctx.fillStyle = e.color
+      ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
+      ctx.textAlign = e.align
+      const tx = e.align === 'center' ? e.w * kx / 2 : e.align === 'right' ? e.w * kx : 0
+      let y = e.fontSize * scale
+      for (const raw of e.text.split('\n')) {
+        const words = raw.split(' '); let line = ''
+        for (const word of words) {
+          if (ctx.measureText(line + ' ' + word).width > e.w * kx && line) { ctx.fillText(line, tx, y); y += e.fontSize * 1.28 * scale; line = word }
+          else line = line ? line + ' ' + word : word
+        }
+        ctx.fillText(line, tx, y); y += e.fontSize * 1.28 * scale
+      }
+      ctx.textAlign = 'left'
+    }
+    ctx.restore()
+  }
+  const a = document.createElement('a')
+  a.href = canvas.toDataURL('image/png')
+  a.download = `slide-${cur.value + 1}.png`; a.click()
+  flash('Đã xuất ảnh PNG slide ' + (cur.value + 1) + '.')
+}
+function checkDeck() {
+  const found: { slide: number; text: string }[] = []
+  slides.value.forEach((s, i) => {
+    const label = `Slide ${i + 1} (${s.title}): `
+    if (!s.els.length) found.push({ slide: i, text: label + 'slide trống.' })
+    if (!s.els.some(e => e.type === 'text' && e.text.trim())) found.push({ slide: i, text: label + 'chưa có chữ/tiêu đề.' })
+    for (const e of s.els) {
+      if (e.x < 0 || e.y < 0 || e.x + e.w > W + 4 || e.y + e.h > H + 4) found.push({ slide: i, text: label + typeName(e.type) + ' nằm ngoài khung slide.' })
+      if (e.type === 'text') {
+        if (e.fontSize < 16) found.push({ slide: i, text: label + 'có chữ quá nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.' })
+        const charsPerLine = Math.max(8, e.w / (e.fontSize * 0.52))
+        const lines = e.text.split('\n').reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
+        if (lines * e.fontSize * 1.28 > e.h + 12) found.push({ slide: i, text: label + 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”' })
+        if (e.color.toLowerCase() === s.bg.toLowerCase()) found.push({ slide: i, text: label + 'màu chữ trùng màu nền, sẽ không đọc được.' })
+      }
+      if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
+    }
+  })
+  issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
+  flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
 function printPdf() { save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { present.value = true }
@@ -980,6 +1325,15 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 @keyframes transZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
 @keyframes transSplit{from{clip-path:inset(50% 0 50% 0)}to{clip-path:inset(0 0 0 0)}}
 .print-area{display:none}
+.issues{background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.issues ul{margin:6px 0 0;padding-left:16px}.issues li{cursor:pointer;margin-bottom:5px;line-height:1.45}.issues li:hover{color:#4182e0}
+.anim-fade{animation:elFade .7s ease both}.anim-fly{animation:elFly .7s ease both}
+.anim-zoom{animation:elZoom .6s ease both}.anim-spin{animation:elSpin .8s ease both}.anim-bounce{animation:elBounce .8s ease both}
+@keyframes elFade{from{opacity:0}to{opacity:1}}
+@keyframes elFly{from{opacity:0;translate:-60px 0}to{opacity:1;translate:0 0}}
+@keyframes elZoom{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+@keyframes elSpin{from{opacity:0;rotate:-8deg}to{opacity:1;rotate:0deg}}
+@keyframes elBounce{0%{opacity:0;translate:0 40px}60%{opacity:1;translate:0 -10px}100%{translate:0 0}}
 /* --- Điện thoại / màn hình hẹp --- */
 @media(max-width:1100px){
   .brand-text{display:none}.saved{display:none}.panel{width:248px}.slides{width:176px}
