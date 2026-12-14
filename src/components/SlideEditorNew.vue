@@ -275,7 +275,7 @@
           <h3 class="sec">Danh sách lớp</h3>
           <p class="hint">Lớp trên cùng nằm đầu danh sách. Cầm kéo lớp lên/xuống để đổi thứ tự.</p>
           <div v-if="slide.els.length" class="layer-list">
-            <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="layer-row" :class="{on:e.id===selId,dragging:dragLayerId===e.id,'drop-before':dropLayerId===e.id&&dropLayerBefore,'drop-after':dropLayerId===e.id&&!dropLayerBefore}" draggable="true" title="Cầm kéo lên/xuống để đổi thứ tự lớp" @click="selId=e.id" @dragstart="layerDragStart(e.id,$event)" @dragover.prevent="layerDragOver(e.id,$event)" @drop.prevent="layerDrop(e.id)" @dragend="layerDragEnd">
+            <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="layer-row" :class="{on:e.id===selId,dragging:dragLayerId===e.id,'drop-before':dropLayerId===e.id&&dropLayerBefore,'drop-after':dropLayerId===e.id&&!dropLayerBefore}" :data-layer-id="e.id" title="Cầm cả hàng kéo lên/xuống để đổi thứ tự lớp" @click="selId=e.id" @pointerdown="layerPointerDown(e.id,$event)">
               <span class="layer-grip" aria-hidden="true">⋮⋮</span>
               <span class="layer-index">{{ slide.els.length-i }}</span>
               <span class="layer-main"><b>{{ typeName(e.type) }}</b><small>{{ e.text ? e.text.slice(0,36) : (e.type==='shape' ? e.shape : e.type==='image' ? 'Ảnh' : '') }}</small></span>
@@ -1416,28 +1416,48 @@ function duplicateElement() {
   slide.value.els.push(copy); selId.value = copy.id
 }
 
-function layerDragStart(id: string, ev: DragEvent) {
-  dragLayerId.value = id; selId.value = id
-  if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', id) }
+function layerPointerDown(id: string, ev: PointerEvent) {
+  if ((ev.target as HTMLElement).closest('button')) return
+  selId.value = id
+  const row = ev.currentTarget as HTMLElement
+  const list = row.closest('.layer-list') as HTMLElement | null
+  if (!list) return
+  const startY = ev.clientY
+  let dragging = false
+  let dropIndex = -1
+  const rows = () => [...list.querySelectorAll<HTMLElement>('.layer-row')]
+  const update = (y: number) => {
+    const rs = rows()
+    dropIndex = rs.findIndex(r => y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
+    if (dropIndex < 0) dropIndex = rs.length
+    const target = rs[Math.min(dropIndex, rs.length - 1)]
+    dropLayerId.value = target?.dataset.layerId || ''
+    dropLayerBefore.value = dropIndex < rs.length
+  }
+  const move = (e2: PointerEvent) => {
+    if (!dragging && Math.abs(e2.clientY - startY) < 4) return
+    dragging = true; dragLayerId.value = id; update(e2.clientY)
+  }
+  const up = (e2: PointerEvent) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+    if (dragging) {
+      update(e2.clientY)
+      const display = [...slide.value.els].reverse()
+      const from = display.findIndex(e => e.id === id)
+      let to = dropIndex
+      if (from >= 0 && to !== from && to !== from + 1) {
+        pushHistory()
+        const [moved] = display.splice(from, 1)
+        if (from < to) to -= 1
+        display.splice(Math.max(0, Math.min(to, display.length)), 0, moved)
+        slide.value.els = display.reverse()
+        selId.value = id
+      }
+    }
+    dragLayerId.value = ''; dropLayerId.value = ''
+  }
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
 }
-function layerDragOver(id: string, ev: DragEvent) {
-  if (!dragLayerId.value || dragLayerId.value === id) { dropLayerId.value = ''; return }
-  const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-  dropLayerId.value = id; dropLayerBefore.value = ev.clientY < r.top + r.height / 2
-}
-function layerDrop(targetId: string) {
-  const from = slide.value.els.findIndex(e => e.id === dragLayerId.value)
-  if (from < 0 || dragLayerId.value === targetId) { layerDragEnd(); return }
-  pushHistory()
-  const [moved] = slide.value.els.splice(from, 1)
-  let to = slide.value.els.findIndex(e => e.id === targetId)
-  // Danh sách hiển thị ngược: thả phía trên hàng đích = lớp cao hơn = chèn sau đích trong mảng els
-  if (dropLayerBefore.value) to += 1
-  slide.value.els.splice(to, 0, moved)
-  selId.value = moved.id
-  layerDragEnd()
-}
-function layerDragEnd() { dragLayerId.value = ''; dropLayerId.value = '' }
 function layer(dir: number) {
   const i = slide.value.els.findIndex(e => e.id === selId.value)
   const j = i + dir
@@ -2793,7 +2813,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .topbar .icon-btn.on{background:#eaf2fd;color:#1559b8}
 .layer-panel .hint{margin:0 0 12px}
 .layer-list{display:flex;flex-direction:column;gap:6px}
-.layer-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e3e3e3;border-radius:6px;background:#fff;cursor:grab;user-select:none}
+.layer-row{touch-action:none;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e3e3e3;border-radius:6px;background:#fff;cursor:grab;user-select:none}
 .layer-row:active{cursor:grabbing}
 .layer-row.dragging{opacity:.45}
 .layer-row.drop-before{box-shadow:inset 0 3px 0 #4182e0}
