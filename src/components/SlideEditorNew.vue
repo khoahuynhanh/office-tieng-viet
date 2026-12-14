@@ -169,7 +169,7 @@
       <button class="menu-col-btn" @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button>
       <hr>
       <button class="menu-col-btn" @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
-      <button class="menu-col-btn" @click="openMenu='';dialog='master'">▦ Slide Master</button>
+      <button class="menu-col-btn" @click="openMasterEdit()">▦ Slide Master</button>
       <button class="menu-col-btn" @click="openMenu='';newDeck()">+ Bài mới</button>
       <button class="menu-col-btn" @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
       <button class="menu-col-btn" @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
@@ -201,7 +201,52 @@
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
       <aside class="slides">
-        <template v-for="(s, i) in slides" :key="s.id">
+        <template v-if="masterMode">
+          <div class="master-tree-head">Slide Master</div>
+          <template v-for="m in masters" :key="m.id">
+            <div class="master-row" :class="{ on: m.id === editingMasterId && !editingLayoutId }" @click="switchMaster(m.id)">
+              <div class="thumb master-thumb"><div class="thumb-canvas" :style="slideStyle(realSlide)">
+                <div v-for="e in resolvedEls(m.els, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+              </div>
+              </div></div>
+              <div class="master-row-main">
+                <input class="master-name" :value="m.name" aria-label="Tên master" @click.stop @change="renameMaster(m, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+                <small>Master cha<span v-if="m.layouts.some(l => l.id === defaultLayoutId)" class="master-badge">Mặc định</span></small>
+              </div>
+              <button class="master-mini" title="Nhân bản master" @click.stop="duplicateMaster(m.id)">⧉</button>
+              <button class="master-mini" title="Xóa master" @click.stop="deleteMaster(m.id)">🗑</button>
+            </div>
+            <div v-for="l in m.layouts" :key="l.id" class="master-row layout-row" :class="{ on: l.id === editingLayoutId }" @click="switchLayout(m.id, l.id)">
+              <div class="thumb master-thumb"><div class="thumb-canvas" :style="slideStyle(realSlide)">
+                <div v-for="e in resolvedEls([...m.els, ...l.els], cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+              </div>
+              </div></div>
+              <div class="master-row-main">
+                <input class="master-name" :value="l.name" aria-label="Tên bố cục" @click.stop @change="renameLayout(l, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+                <small>Bố cục con<span v-if="l.id === defaultLayoutId" class="master-badge">Mặc định</span></small>
+              </div>
+              <button class="master-mini" title="Đặt làm bố cục mặc định cho slide mới" @click.stop="setDefaultLayout(l.id)">★</button>
+              <button class="master-mini" title="Nhân bản bố cục" @click.stop="duplicateLayout(m.id, l.id)">⧉</button>
+              <button class="master-mini" title="Xóa bố cục" @click.stop="deleteLayout(m.id, l.id)">🗑</button>
+            </div>
+          </template>
+          <div class="master-tree-add">
+            <button class="btn" @click="addMaster">+ Master mới</button>
+            <button class="btn" @click="addLayout()">+ Layout mới</button>
+          </div>
+          <div class="slides-foot">{{ masterTargetName }}</div>
+        </template>
+        <template v-else v-for="(s, i) in slides" :key="s.id">
         <div v-if="s.section" class="section-row" title="Tên mục — bấm để đổi">
           <input :value="s.section" aria-label="Tên mục" @click.stop @change="renameSection(s, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
         </div>
@@ -209,6 +254,13 @@
           <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
           <div class="thumb" @click="handleThumbClick($event, i)" @contextmenu.prevent="openThumbCtx($event, i)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
+              <div v-for="e in masterElsFor(s, i)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+              </div>
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
@@ -228,9 +280,24 @@
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
+        <div v-if="masterMode" class="master-banner">
+          <span class="master-banner-text">▦ Slide Master — đang sửa: <b>{{ masterTargetName }}</b></span>
+          <button class="btn" @click="insertMasterField('page')">＋ Số trang</button>
+          <button class="btn" @click="insertMasterField('date')">＋ Ngày tháng</button>
+          <button class="btn" @click="insertMasterField('footer')">＋ Chân trang</button>
+          <span class="spacer"></span>
+          <button class="btn primary" @click="closeMasterEdit">Đóng Master</button>
+        </div>
         <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
           <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
-            <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId || allSel, locked: e.locked }"
+            <div v-for="e in masterMode ? parentLayerEls : masterElsFor(realSlide, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+                <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+              </div>
+              <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId || allSel, locked: e.locked }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
@@ -249,12 +316,12 @@
                 </template>
               </template>
             </div>
-            <p v-if="!slide.els.length" class="empty">Slide trống — thêm chữ, hình, ảnh, bảng hoặc biểu đồ ở menu trái.</p>
+            <p v-if="!slide.els.length" class="empty">{{ masterMode ? 'Master trống — thêm chữ, hình, ảnh ở thanh công cụ, mọi slide dùng bố cục này sẽ hiện theo.' : 'Slide trống — thêm chữ, hình, ảnh, bảng hoặc biểu đồ ở thanh công cụ.' }}</p>
           </div>
         </div></div>
-        <div class="notes-area"><div class="notes-head"><b>Ghi chú thuyết trình</b><span class="spacer"></span><button class="btn notes-ai" @click="showAi=!showAi">AI viết ghi chú</button></div><textarea ref="notesRef" v-model="slide.notes" placeholder="Bấm để nhập ghi chú của người thuyết trình"></textarea></div>
+        <div v-if="!masterMode" class="notes-area"><div class="notes-head"><b>Ghi chú thuyết trình</b><span class="spacer"></span><button class="btn notes-ai" @click="showAi=!showAi">AI viết ghi chú</button></div><textarea ref="notesRef" v-model="slide.notes" placeholder="Bấm để nhập ghi chú của người thuyết trình"></textarea></div>
         <div class="statusbar">
-          <span>Slide {{ cur + 1 }} / {{ slides.length }}</span>
+          <span>{{ masterMode ? 'Slide Master · ' + masterTargetName : 'Slide ' + (cur + 1) + ' / ' + slides.length }}</span>
           <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
           <span class="status-sel">{{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
@@ -292,7 +359,15 @@
         <label class="check-row"><input type="checkbox" v-model="bgAll" /> Áp dụng nền cho tất cả</label>
         <button v-if="bgAll" class="btn wide" @click="applyBgAll">Áp nền này cho mọi slide</button>
         <div class="ratio-row"><select v-model="deckRatio"><option value="16:9">Màn rộng 16 : 9</option><option value="4:3">4 : 3</option><option value="16:10">16 : 10</option><option value="1:1">1 : 1</option></select><span>{{ ratioSize }}</span></div>
-        <p class="master-note">Bố cục 1 · Master 1 · Mặc định</p>
+        <h3 class="sec">Slide Master &amp; bố cục</h3>
+        <label>Bố cục của slide này<select :value="realSlide.layoutId || defaultLayoutId" @change="applyMasterLayout(($event.target as HTMLSelectElement).value, [cur])">
+          <optgroup v-for="m in masters" :key="m.id" :label="m.name">
+            <option v-for="l in m.layouts" :key="l.id" :value="l.id">{{ l.name }}{{ l.id === defaultLayoutId ? ' · Mặc định' : '' }}</option>
+          </optgroup>
+        </select></label>
+        <label class="check-row"><input type="checkbox" :checked="!!realSlide.hideMaster" @change="pushHistory(); realSlide.hideMaster = ($event.target as HTMLInputElement).checked" /> Ẩn Slide Master ở slide này</label>
+        <button class="btn wide" @click="openMasterEdit()">▦ Sửa Slide Master</button>
+        <button class="btn wide" @click="setDefaultLayout(realSlide.layoutId || defaultLayoutId)">★ Đặt bố cục này làm mặc định</button>
         <label>Tên slide<input v-model="slide.title" /></label>
         <h3 class="sec">Chủ đề toàn cục <button class="sec-more" @click="panelTab='style'">Thêm ›</button></h3>
         <label>Font chữ:<select v-model="globalFont"><option v-for="f in fonts" :key="f" :value="f">{{ f === 'Segoe UI' ? 'Font mặc định' : f }}</option></select></label>
@@ -412,10 +487,6 @@
         <button class="btn primary wide" @click="findReplace">Thay tất cả trong bài</button></template>
       <template v-else-if="dialog==='selection'"><h3>Ngăn chọn — phần tử slide {{ cur+1 }}</h3>
         <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="version-row"><button class="btn wide" :class="{on:e.id===selId}" @click="selId=e.id">{{ slide.els.length-i }}. {{ typeName(e.type) }} {{ e.text.slice(0,28) }}</button></div></template>
-      <template v-else-if="dialog==='master'"><h3>Slide Master</h3>
-        <label>Chân trang<input v-model="master.footer" /></label>
-        <label class="check-row"><input type="checkbox" v-model="master.showNumber"> Hiện số slide</label>
-        <button class="btn primary wide" @click="applyMaster">Áp dụng cho toàn bài</button></template>
       <template v-else-if="dialog==='tag'"><h3>Gắn nhãn loại slide</h3>
         <label>Nhãn<select v-model="slideTag"><option>Trang bìa</option><option>Nội dung</option><option>Biểu đồ</option><option>Bảng</option><option>Trích dẫn</option><option>Kết luận</option></select></label>
         <button class="btn primary wide" @click="tagSlide">Gắn nhãn</button></template>
@@ -450,14 +521,15 @@
         <div class="ctx-submenu-wrap">
           <button class="ctx-submenu-btn" aria-haspopup="menu">Áp dụng Layout <span aria-hidden="true">›</span></button>
           <div class="ctx-submenu" role="menu">
-            <button @click="applyLayoutToSelected('title')">Trang bìa</button>
-            <button @click="applyLayoutToSelected('bullets')">Tiêu đề + ý chính</button>
-            <button @click="applyLayoutToSelected('two')">Hai cột</button>
-            <button @click="applyLayoutToSelected('quote')">Câu trích dẫn lớn</button>
-            <button @click="applyLayoutToSelected('blank')">Trống</button>
+            <template v-for="m in masters" :key="m.id">
+              <div class="ctx-sub-head">{{ m.name }}</div>
+              <button v-for="l in m.layouts" :key="l.id" @click="applyMasterLayout(l.id)">{{ slides[ctx.slideIndex]?.layoutId === l.id ? '✓ ' : '' }}{{ l.name }}{{ l.id === defaultLayoutId ? ' · Mặc định' : '' }}</button>
+            </template>
           </div>
         </div>
         <button @click="addSection(ctx.slideIndex); ctx = null">Thêm mục</button>
+        <button @click="pushHistory(); slides[ctx.slideIndex].hideMaster = !slides[ctx.slideIndex].hideMaster; ctx = null">{{ slides[ctx.slideIndex]?.hideMaster ? 'Hiện Slide Master' : 'Ẩn Slide Master' }}</button>
+        <button @click="openMasterEdit(slides[ctx.slideIndex]?.layoutId)">▦ Slide Master &amp; Bố cục</button>
         <hr />
         <button @click="presentFrom(ctx.slideIndex)">Chiếu từ đây <small>Shift + F5</small></button>
       </template>
@@ -523,8 +595,15 @@
     </div>
 
     <div v-if="present" class="present" @click="presentNext">
-      <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
-        <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
+      <div :key="cur + realSlide.transition" class="canvas present-canvas" :class="'trans-' + realSlide.transition" :style="slideStyle(realSlide)">
+        <div v-for="e in masterElsFor(realSlide, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+          <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+        </div>
+        <div v-for="(e, ei) in realSlide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
@@ -536,11 +615,18 @@
         <button @click="presentPrev">‹ Trước</button><span>{{ cur + 1 }} / {{ slides.length }}</span>
         <button @click="presentNext">Tiếp ›</button><button @click="present = false">✕ Thoát (Esc)</button>
       </div>
-      <p v-if="slide.notes" class="present-notes">{{ slide.notes }}</p>
+      <p v-if="realSlide.notes" class="present-notes">{{ realSlide.notes }}</p>
     </div>
 
     <div class="print-area">
-      <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
+      <div v-for="(s, si) in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
+        <div v-for="e in masterElsFor(s, si)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
+          <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
+        </div>
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
@@ -572,7 +658,9 @@ interface El {
   parts?: El[]
 }
 type Transition = string
-interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string }
+interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
+interface MasterLayout { id: string; name: string; els: El[] }
+interface Master { id: string; name: string; els: El[]; layouts: MasterLayout[] }
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -609,7 +697,7 @@ const transitions: { value: Transition; label: string }[] = [
   ['none','Không hiệu ứng'],['fade','Mờ dần (Fade)'],['push','Đẩy ngang (Push)'],['wipe','Lau màn (Wipe)'],['zoom','Phóng to (Zoom)'],['split','Tách đôi (Split)'],['cover','Che phủ (Cover)'],['uncover','Mở ra (Uncover)'],['blinds','Mành sáo (Blinds)'],['checker','Ô cờ (Checkerboard)'],['circle','Vòng tròn (Circle)'],['diamond','Kim cương (Diamond)'],['dissolve','Tan biến (Dissolve)'],['randomBar','Thanh ngẫu nhiên'],['wheel','Bánh xe (Wheel)'],['wedge','Nêm (Wedge)'],
 ].map(([value,label])=>({value,label}))
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
-  return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '' }
+  return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '', layoutId: '', hideMaster: false }
 }
 function defaultDeck(): Slide[] {
   return [
@@ -624,11 +712,8 @@ function defaultDeck(): Slide[] {
     ]),
   ]
 }
-function normalize(raw: unknown): Slide[] | null {
-  if (!Array.isArray(raw) || !raw.length) return null
-  try {
-    return raw.map((s: any) => {
-      const els = (Array.isArray(s?.els) ? s.els : []).map((e: any) => mkEl({
+function normalizeEls(raw: unknown): El[] {
+  return (Array.isArray(raw) ? raw : []).map((e: any) => mkEl({
         ...e, id: String(e?.id || uid()),
         shape: e?.type === 'chart' ? (CHART_KINDS.includes(e?.shape) ? e.shape : 'bar') : (e?.shape || 'rect'),
         cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
@@ -636,8 +721,14 @@ function normalize(raw: unknown): Slide[] | null {
         data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
         parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
       }))
+}
+function normalize(raw: unknown): Slide[] | null {
+  if (!Array.isArray(raw) || !raw.length) return null
+  try {
+    return raw.map((s: any) => {
+      const els = normalizeEls(s?.els)
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
-      slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || ''); slide.section = String(s?.section || '')
+      slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || ''); slide.section = String(s?.section || ''); slide.layoutId = String(s?.layoutId || ''); slide.hideMaster = !!s?.hideMaster
       if (transitions.some(t => t.value === s?.transition)) slide.transition = s.transition
       return slide
     })
@@ -657,8 +748,41 @@ function loadDeck(): Slide[] {
   return defaultDeck()
 }
 
+function defaultMasters(): Master[] {
+  return [{ id: uid(), name: 'Master 1', els: [], layouts: [{ id: uid(), name: 'Bố cục 1', els: [] }] }]
+}
+function normalizeMasters(raw: any): { masters: Master[]; defaultLayoutId: string } {
+  // Dạng mới: masters cha-con. Dạng cũ: master {footer,showNumber} -> chân trang + số trang ở master cha.
+  if (Array.isArray(raw?.masters) && raw.masters.length) {
+    const masters: Master[] = raw.masters.map((m: any, mi: number) => ({
+      id: String(m?.id || uid()), name: String(m?.name || ('Master ' + (mi + 1))), els: normalizeEls(m?.els),
+      layouts: (Array.isArray(m?.layouts) && m.layouts.length ? m.layouts : [{ name: 'Bố cục 1', els: [] }]).map((l: any, li: number) => ({
+        id: String(l?.id || uid()), name: String(l?.name || ('Bố cục ' + (li + 1))), els: normalizeEls(l?.els),
+      })),
+    }))
+    const all = masters.flatMap(m => m.layouts.map(l => l.id))
+    return { masters, defaultLayoutId: all.includes(raw?.defaultLayoutId) ? raw.defaultLayoutId : all[0] }
+  }
+  const masters = defaultMasters()
+  if (raw?.master && typeof raw.master === 'object' && (raw.master.footer || raw.master.showNumber)) {
+    if (raw.master.footer) masters[0].els.push(mkEl({ text: String(raw.master.footer), x: 64, y: 500, w: 620, h: 28, fontSize: 14, color: '#64748b' }))
+    if (raw.master.showNumber) masters[0].els.push(mkEl({ text: '{{page}} / {{total}}', x: 800, y: 500, w: 110, h: 28, fontSize: 14, color: '#64748b', align: 'right' }))
+  }
+  return { masters, defaultLayoutId: masters[0].layouts[0].id }
+}
+function loadMasters() {
+  try { return normalizeMasters(JSON.parse(localStorage.getItem('office-slides-new-v2') || 'null')) }
+  catch { return normalizeMasters(null) }
+}
 const deckTitle = ref(localStorage.getItem('office-slides-new-title') || 'Bài thuyết trình chưa đặt tên')
 const slides = ref<Slide[]>(loadDeck())
+const loadedMaster = loadMasters()
+const masters = ref<Master[]>(loadedMaster.masters)
+const defaultLayoutId = ref(loadedMaster.defaultLayoutId)
+const masterMode = ref(false)
+const editingMasterId = ref(masters.value[0]?.id || '')
+const editingLayoutId = ref<string | null>(null)
+slides.value.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
 const cur = ref(0)
 const selId = ref('')
 const dragLayerId = ref('')
@@ -692,7 +816,6 @@ const aiSettings = ref({ provider:'free', model:'AI miễn phí (Pollinations)',
 const tableHover = ref({r:3,c:3})
 const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
 const slideTag = ref('')
-const master = ref({footer:'Huỳnh Anh Khoa — Office Tiếng Việt',showNumber:true})
 const grayMode = ref(false)
 
 const openMenu = ref('')
@@ -790,7 +913,122 @@ const thumbFocus = ref(false)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
 
-const slide = computed(() => slides.value[Math.min(cur.value, slides.value.length - 1)])
+// --- Slide Master cha-con (giống PPTist): phần tử cha hiện dưới mọi slide,
+// phần tử layout con hiện dưới slide dùng layout đó. Sửa master/layout là
+// mọi slide liên quan đổi theo, không chèn bản sao vào từng slide. ---
+const realSlide = computed(() => slides.value[Math.min(cur.value, slides.value.length - 1)])
+function findLayout(layoutId?: string): { master: Master; layout: MasterLayout } | null {
+  for (const m of masters.value) { const l = m.layouts.find(x => x.id === layoutId); if (l) return { master: m, layout: l } }
+  for (const m of masters.value) { const l = m.layouts.find(x => x.id === defaultLayoutId.value); if (l) return { master: m, layout: l } }
+  return masters.value[0]?.layouts[0] ? { master: masters.value[0], layout: masters.value[0].layouts[0] } : null
+}
+function resolveTokens(text: string, idx: number) {
+  return String(text || '')
+    .split('{{page}}').join(String(idx + 1))
+    .split('{{total}}').join(String(slides.value.length))
+    .split('{{date}}').join(new Date().toLocaleDateString('vi-VN'))
+    .split('{{footer}}').join(deckTitle.value)
+}
+function resolvedEls(els: El[], idx: number): El[] {
+  return els.map(e => ({ ...e, text: resolveTokens(e.text, idx), rows: e.rows?.map(r => r.map(c => resolveTokens(c, idx))) }))
+}
+function masterElsFor(s: Slide, idx: number): El[] {
+  if (s.hideMaster) return []
+  const f = findLayout(s.layoutId); if (!f) return []
+  return resolvedEls([...f.master.els, ...f.layout.els], idx)
+}
+const editingMaster = computed(() => masters.value.find(m => m.id === editingMasterId.value) || masters.value[0])
+const editingLayout = computed(() => editingLayoutId.value ? editingMaster.value?.layouts.find(l => l.id === editingLayoutId.value) || null : null)
+const parentLayerEls = computed<El[]>(() => masterMode.value && editingLayout.value ? resolvedEls(editingMaster.value?.els || [], cur.value) : [])
+const masterTargetName = computed(() => editingLayout.value ? `${editingMaster.value?.name} · ${editingLayout.value.name}` : (editingMaster.value?.name || 'Master'))
+// Canvas làm việc trên slide thật, hoặc slide giả chứa phần tử master/layout
+// đang sửa (els trỏ thẳng vào mảng master nên mọi công cụ sửa trực tiếp).
+const slide = computed<Slide>(() => {
+  const real = realSlide.value
+  if (!masterMode.value || !editingMaster.value) return real
+  const target: { els: El[] } = editingLayout.value || editingMaster.value
+  const pseudo: Slide = { ...real, id: 'master-edit', title: masterTargetName.value, notes: '', els: target.els }
+  Object.defineProperty(pseudo, 'els', { get: () => target.els, set: (v: El[]) => { target.els = v }, enumerable: true, configurable: true })
+  return pseudo
+})
+function openMasterEdit(layoutId?: string) {
+  const f = layoutId ? findLayout(layoutId) : findLayout(realSlide.value?.layoutId)
+  if (f) { editingMasterId.value = f.master.id; editingLayoutId.value = f.layout.id }
+  masterMode.value = true; selId.value = ''; dialog.value = ''; openMenu.value = ''
+  flash('Đang sửa Slide Master: sửa ở đây là mọi slide dùng bố cục này đổi theo.')
+}
+function closeMasterEdit() { masterMode.value = false; selId.value = '' }
+function switchMaster(id: string) { editingMasterId.value = id; editingLayoutId.value = null; selId.value = '' }
+function switchLayout(masterId: string, layoutId: string) { editingMasterId.value = masterId; editingLayoutId.value = layoutId; selId.value = '' }
+function nextName(prefix: string, names: string[]) {
+  let n = names.length + 1
+  while (names.includes(prefix + ' ' + n)) n++
+  return prefix + ' ' + n
+}
+function addMaster() {
+  pushHistory()
+  const m: Master = { id: uid(), name: nextName('Master', masters.value.map(x => x.name)), els: [], layouts: [{ id: uid(), name: 'Bố cục 1', els: [] }] }
+  masters.value.push(m); switchMaster(m.id)
+}
+function addLayout(masterId = editingMaster.value?.id) {
+  const m = masters.value.find(x => x.id === masterId) || editingMaster.value; if (!m) return
+  pushHistory()
+  const l: MasterLayout = { id: uid(), name: nextName('Bố cục', m.layouts.map(x => x.name)), els: [] }
+  m.layouts.push(l); switchLayout(m.id, l.id)
+}
+function duplicateLayout(masterId: string, layoutId: string) {
+  const m = masters.value.find(x => x.id === masterId); const src = m?.layouts.find(l => l.id === layoutId); if (!m || !src) return
+  pushHistory()
+  const copy: MasterLayout = JSON.parse(JSON.stringify(src)); copy.id = uid(); copy.name = src.name + ' (bản sao)'
+  copy.els.forEach(e => { e.id = uid() })
+  m.layouts.splice(m.layouts.indexOf(src) + 1, 0, copy); switchLayout(m.id, copy.id)
+}
+function deleteLayout(masterId: string, layoutId: string) {
+  const m = masters.value.find(x => x.id === masterId); if (!m) return
+  if (m.layouts.length <= 1) { flash('Không thể xóa bố cục cuối cùng của master.'); return }
+  pushHistory()
+  m.layouts = m.layouts.filter(l => l.id !== layoutId)
+  if (defaultLayoutId.value === layoutId) defaultLayoutId.value = masters.value[0].layouts[0].id
+  slides.value.forEach(s => { if (s.layoutId === layoutId) s.layoutId = defaultLayoutId.value })
+  if (editingLayoutId.value === layoutId) switchMaster(m.id)
+}
+function duplicateMaster(masterId: string) {
+  const src = masters.value.find(m => m.id === masterId); if (!src) return
+  pushHistory()
+  const copy: Master = JSON.parse(JSON.stringify(src)); copy.id = uid(); copy.name = src.name + ' (bản sao)'
+  copy.els.forEach(e => { e.id = uid() })
+  copy.layouts.forEach(l => { l.id = uid(); l.els.forEach(e => { e.id = uid() }) })
+  masters.value.splice(masters.value.indexOf(src) + 1, 0, copy); switchMaster(copy.id)
+}
+function deleteMaster(masterId: string) {
+  if (masters.value.length <= 1) { flash('Không thể xóa master cuối cùng.'); return }
+  pushHistory()
+  const gone = masters.value.find(m => m.id === masterId)
+  masters.value = masters.value.filter(m => m.id !== masterId)
+  if (gone?.layouts.some(l => l.id === defaultLayoutId.value)) defaultLayoutId.value = masters.value[0].layouts[0].id
+  const goneIds = new Set(gone?.layouts.map(l => l.id) || [])
+  slides.value.forEach(s => { if (s.layoutId && goneIds.has(s.layoutId)) s.layoutId = defaultLayoutId.value })
+  if (editingMasterId.value === masterId) switchMaster(masters.value[0].id)
+}
+function setDefaultLayout(layoutId: string) { pushHistory(); defaultLayoutId.value = layoutId; flash('Đã đặt bố cục mặc định cho slide mới.') }
+function applyMasterLayout(layoutId: string, indexes?: number[]) {
+  pushHistory()
+  const targets = indexes?.length ? indexes : selectedSlideIndexes()
+  targets.forEach(i => { if (slides.value[i]) { slides.value[i].layoutId = layoutId; slides.value[i].hideMaster = false } })
+  ctx.value = null
+  flash('Đã áp dụng bố cục cho ' + targets.length + ' slide.')
+}
+function insertMasterField(kind: 'page' | 'date' | 'footer') {
+  const text = kind === 'page' ? '{{page}} / {{total}}' : kind === 'date' ? '{{date}}' : '{{footer}}'
+  addEl(mkEl({ text, x: kind === 'page' ? 800 : kind === 'date' ? 740 : 64, y: 500, w: kind === 'footer' ? 620 : 160, h: 28, fontSize: 14, color: '#64748b', align: kind === 'footer' ? 'left' : 'right' }))
+}
+function renameMaster(m: Master, ev: Event) { const v = (ev.target as HTMLInputElement).value.trim(); if (v) m.name = v }
+function renameLayout(l: MasterLayout, ev: Event) { const v = (ev.target as HTMLInputElement).value.trim(); if (v) l.name = v }
+function resetMasters() {
+  const nm = normalizeMasters(null); masters.value = nm.masters; defaultLayoutId.value = nm.defaultLayoutId
+  editingMasterId.value = masters.value[0].id; editingLayoutId.value = null; masterMode.value = false
+  slides.value.forEach(s => { s.layoutId = defaultLayoutId.value; s.hideMaster = false })
+}
 const selected = computed(() => slide.value.els.find(e => e.id === selId.value) || null)
 const tableText = computed(() => selected.value?.rows.map(r => r.join(' | ')).join('\n') || '')
 const chartText = computed(() => selected.value?.data.map(d => `${d.label}: ${d.value}`).join('\n') || '')
@@ -958,7 +1196,7 @@ function flash(msg: string) {
 }
 
 // --- Lịch sử / lưu ---
-function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value }) }
+function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }) }
 function pushHistory() {
   undoStack.value.push(snapshot())
   if (undoStack.value.length > 50) undoStack.value.shift()
@@ -969,6 +1207,8 @@ function restore(json: string) {
   const deck = normalize(data.slides)
   if (!deck) return
   deckTitle.value = data.title || deckTitle.value; if (data.ratio) deckRatio.value = data.ratio
+  const nm = normalizeMasters(data); masters.value = nm.masters; defaultLayoutId.value = nm.defaultLayoutId
+  deck.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
   slides.value = deck
   cur.value = Math.min(data.cur || 0, deck.length - 1)
   selId.value = ''
@@ -985,14 +1225,14 @@ function redo() {
 }
 function save(manual = false) {
   try {
-    localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value }))
+    localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }))
     localStorage.setItem('office-slides-new-title', deckTitle.value); localStorage.setItem('office-slides-ratio', deckRatio.value)
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.') }
 }
 let saveTimer = 0
-watch([slides, deckTitle, deckRatio], () => {
+watch([slides, deckTitle, deckRatio, masters, defaultLayoutId], () => {
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
 }, { deep: true })
@@ -1033,11 +1273,13 @@ function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
   return copy
 }
 function addSlide(after = cur.value) {
+  if (masterMode.value) { addLayout(); return }
   pushHistory()
   const s = mkSlide('Slide ' + (slides.value.length + 1), '#ffffff', [
     titleEl('Tiêu đề mới', '#091540'),
     bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
   ])
+  s.layoutId = defaultLayoutId.value
   slides.value.splice(after + 1, 0, s)
   cur.value = after + 1; selId.value = ''; selectedSlideIds.value = [s.id]; thumbFocus.value = true
   return s
@@ -1049,7 +1291,7 @@ function duplicateSlideAt(i: number) {
   slides.value.splice(i + 1, 0, copy)
   cur.value = i + 1; selId.value = ''; selectedSlideIds.value = [copy.id]
 }
-function duplicateSlide() { duplicateSlideAt(cur.value) }
+function duplicateSlide() { if (masterMode.value) { if (editingLayoutId.value) duplicateLayout(editingMasterId.value, editingLayoutId.value); else duplicateMaster(editingMasterId.value); return } duplicateSlideAt(cur.value) }
 function duplicateSelectedSlides() {
   const indexes = selectedSlideIndexes()
   if (indexes.length === 1) { duplicateSlideAt(indexes[0]); return }
@@ -1085,7 +1327,7 @@ function deleteSlideAt(i: number) {
   if (slides.value.length <= 1) { flash('Bài phải còn ít nhất 1 slide.'); return }
   removeSlides([i], 'Đã xóa trang ' + (i + 1) + '.')
 }
-function deleteSlide() { deleteSlideAt(cur.value) }
+function deleteSlide() { if (masterMode.value) { if (editingLayoutId.value) deleteLayout(editingMasterId.value, editingLayoutId.value); else deleteMaster(editingMasterId.value); return } deleteSlideAt(cur.value) }
 function deleteSelectedSlides() {
   const indexes = selectedSlideIndexes()
   if (slides.value.length <= 1) { flash('Bài phải còn ít nhất 1 slide.'); return }
@@ -1818,6 +2060,7 @@ async function aiCreate() {
       title: String(it?.title || 'Nội dung'),
       bullets: (Array.isArray(it?.bullets) ? it.bullets : []).map(String).filter(Boolean),
     })))
+    resetMasters()
     cur.value = 0; selId.value = ''
     flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
   } catch {
@@ -1830,6 +2073,7 @@ async function aiCreate() {
       { title: 'Kế hoạch hành động', bullets: ['Tuần 1: khởi động', 'Tuần 2–3: triển khai', 'Tuần 4: tổng kết, cải tiến'] },
       { title: 'Kết luận', bullets: ['Thông điệp chính cần nhớ', 'Hành động tiếp theo ngay hôm nay'] },
     ].slice(0, Math.max(2, aiCount.value - 1)))
+    resetMasters()
     cur.value = 0; selId.value = ''
     flash('AI miễn phí đang bận nên em dựng dàn ý mẫu trước — chủ sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
   } finally { aiBusy.value = false }
@@ -1852,7 +2096,7 @@ const transitionXml: Record<Transition, string> = {
 
 // --- Xuất / nhập / in / trình chiếu ---
 function exportJson() {
-  const blob = new Blob([JSON.stringify({ app: 'Office Tiếng Việt — Slide', title: deckTitle.value, slides: slides.value, ratio: deckRatio.value }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ app: 'Office Tiếng Việt — Slide', title: deckTitle.value, slides: slides.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }, null, 2)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = (deckTitle.value || 'bai-thuyet-trinh').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.json'
@@ -1867,6 +2111,8 @@ function importJson(ev: Event) {
     const deck = normalize(Array.isArray(data) ? data : data.slides)
     if (!deck) { flash('File JSON không đúng định dạng bài thuyết trình.'); return }
     pushHistory()
+    const nm = normalizeMasters(data); masters.value = nm.masters; defaultLayoutId.value = nm.defaultLayoutId
+    deck.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
     slides.value = deck
     if (data.title) deckTitle.value = String(data.title); if (data.ratio) deckRatio.value = String(data.ratio)
     cur.value = 0; selId.value = ''
@@ -1888,10 +2134,10 @@ async function exportPptx() {
     const sx = (v: number) => v / W * sizeIn[0], sy = (v: number) => v / H * sizeIn[1]
     const hex = (c: string) => (c || '#000000').replace('#', '').slice(0, 6).toUpperCase()
     const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', circle: 'ellipse', triangle: 'triangle', line: 'rect', arrow: 'rightArrow' }
-    for (const s of slides.value) {
+    for (const [si, s] of slides.value.entries()) {
       const sl = pptx.addSlide()
       sl.background = s.bgImage ? (s.bgImage.startsWith('data:') ? { data: s.bgImage } : { path: s.bgImage }) : { color: hex(s.bg) }
-      for (const e of s.els) {
+      for (const e of [...masterElsFor(s, si), ...s.els]) {
         const box = { x: sx(e.x), y: sy(e.y), w: Math.max(sx(e.w), 0.1), h: Math.max(sy(e.h), 0.05), rotate: e.rotate || 0, transparency: Math.round((1 - e.opacity) * 100) }
         try {
           if (e.type === 'text') {
@@ -2154,6 +2400,7 @@ async function openPptx(ev: Event) {
     if (!out.length) throw new Error('Không đọc được slide nào trong file.')
     pushHistory()
     slides.value = out; cur.value = 0; selId.value = ''
+    resetMasters()
     deckTitle.value = file.name.replace(/\.pptx$/i, '')
     const r = cx / cy
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
@@ -2191,12 +2438,13 @@ async function importWord(ev: Event) {
     if (current && (current.bullets.length || !out.length)) out.push(...deckFromOutline(current.title, [{ title: current.title, bullets: current.bullets.slice(0, 6) }]).slice(1))
     pushHistory()
     slides.value = out.length ? out : deckFromOutline(file.name, [{ title: 'Nội dung', bullets: paras.slice(0, 4).map(p => p.text) }])
+    resetMasters()
     deckTitle.value = file.name.replace(/\.docx$/i, ''); cur.value = 0; selId.value = ''
     flash('Đã nhập Word thành ' + slides.value.length + ' slide (tiêu đề Heading 1 thành slide mới).')
   } catch (err) { flash('Nhập Word thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
 }
 async function exportImage(format:'png'|'jpeg'='png') {
-  const s = slide.value
+  const s = realSlide.value
   const scale = 2, cw = W * scale, ch = Math.round(W / ratioNum.value) * scale
   const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch
   const ctx = canvas.getContext('2d'); if (!ctx) return
@@ -2204,7 +2452,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
   const kx = cw / W, ky = ch / H
   const loadImg = (src: string) => new Promise<HTMLImageElement | null>(resolve => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src })
   if (s.bgImage) { const img = await loadImg(s.bgImage); if (img) ctx.drawImage(img, 0, 0, cw, ch) }
-  for (const e of s.els) {
+  for (const e of [...masterElsFor(s, cur.value), ...s.els]) {
     ctx.save(); ctx.globalAlpha = e.opacity
     ctx.translate((e.x + e.w / 2) * kx, (e.y + e.h / 2) * ky); ctx.rotate(e.rotate * Math.PI / 180); ctx.translate(-e.w / 2 * kx, -e.h / 2 * ky)
     if (e.type === 'shape') {
@@ -2265,7 +2513,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
 
 const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800','https://images.unsplash.com/photo-1552664730-d307ca884978?w=800','https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800','https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800']
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
-function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
+function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
 function saveAiSettings(){localStorage.setItem('office-ai-settings',JSON.stringify(aiSettings.value));dialog.value='';flash('Đã lưu cài đặt AI trên máy này.')}
 function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
@@ -2292,7 +2540,7 @@ async function driveSave(silent=false){
     if(!silent)driveStatus.value='Drive: đang lưu…'
     const token=await driveAuth(!silent)
     const name=(deckTitle.value||'Bài thuyết trình')+'.pptist'
-    const body=JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value})
+    const body=JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value})
     let fileId=localStorage.getItem('office-drive-file-id')||''
     const boundary='office'+Date.now()
     const meta=fileId?{name}:{name,mimeType:'application/json'}
@@ -2337,7 +2585,6 @@ function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pus
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
-function applyMaster(){pushHistory();slides.value.forEach((s,i)=>{s.els=s.els.filter(e=>!(e.y===500&&e.fontSize===14));s.els.push(mkEl({text:master.value.footer+(master.value.showNumber?' · '+(i+1):''),x:64,y:500,w:700,h:28,fontSize:14,color:'#64748b'}))});dialog.value='';flash('Đã áp Slide Master cho toàn bài.')}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
 function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
@@ -2404,8 +2651,8 @@ function checkDeck() {
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
-function printPdf() { save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
-function startPresent() { present.value = true }
+function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
+function startPresent() { closeMasterEdit(); present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
 function presentPrev() { if (cur.value > 0) cur.value-- }
@@ -2422,7 +2669,8 @@ function onKey(e: KeyboardEvent) {
   if (typing) return
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
-  if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
+  if (e.key === 'Escape' && masterMode.value && !ctx.value && !drawKind.value) { closeMasterEdit() }
+  else if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
   else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
   else if (mod && k === 'z') { e.preventDefault(); undo() }
@@ -3008,4 +3256,23 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .ctx-menu .ctx-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;padding:8px 14px;cursor:pointer;font:inherit;box-sizing:border-box}
 .ctx-menu .ctx-item:hover{background:#eaf2fd;color:#4182e0}
 @media print{.sub-ribbon{display:none!important}}
+
+.master-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eaf2fd;border-bottom:1px solid #bcd3f5;padding:8px 14px;font-size:13px;color:#1e3a5f}
+.master-banner .btn.primary{background:#1559b8;color:#fff;border-color:#1559b8}
+.master-tree-head{font-size:12px;font-weight:700;letter-spacing:.06em;color:#555;padding:4px 2px 10px}
+.master-row{display:flex;align-items:center;gap:8px;padding:7px 6px;border:2px solid transparent;border-radius:8px;cursor:pointer;margin-bottom:6px}
+.master-row:hover{background:#eef4fd}.master-row.on{border-color:#4182e0;background:#eaf2fd}
+.master-row.layout-row{margin-left:18px}
+.master-thumb{width:74px;flex:none}
+.master-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.master-row-main small{color:#888;font-size:11px;display:flex;gap:6px;align-items:center}
+.master-name{border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#333;width:100%;padding:1px 2px;border-radius:4px}
+.master-name:focus{outline:1px solid #4182e0;background:#fff}
+.master-badge{background:#4182e0;color:#fff;border-radius:99px;padding:0 7px;font-size:10px;font-weight:700}
+.master-mini{border:0;background:transparent;cursor:pointer;color:#666;padding:3px;border-radius:5px;flex:none}
+.master-mini:hover{background:#dbeafe;color:#1559b8}
+.master-tree-add{display:flex;gap:8px;padding:8px 2px}
+.master-el{pointer-events:none}
+.ctx-sub-head{font-size:11px;font-weight:700;color:#888;padding:6px 12px 2px}
+@media print{.master-banner{display:none!important}}
 </style>
