@@ -276,6 +276,72 @@ function insertHtml(html: string) {
   document.execCommand('insertHTML', false, html)
   onInput()
 }
+// Chèn khối cấp cao nhất trực tiếp vào DOM (không qua execCommand insertHTML):
+// execCommand khi con trỏ nằm trong đoạn văn dễ lồng/bỏ mất khối rỗng
+// .page-break vào trong <p>, vòng phân trang chỉ xét con trực tiếp của
+// editor nên không thấy ngắt trang -> mẫu dính cùng tờ với nội dung cũ.
+function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; caretAt?: 'start' | 'end' } = {}) {
+  const el = editor()
+  if (!el) return
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  const nodes = Array.from(tpl.content.childNodes)
+  if (!nodes.length) return
+  const sel = window.getSelection()
+  const hasCaret = !!(sel?.rangeCount && sel.anchorNode && el.contains(sel.anchorNode))
+  let firstInserted: Node | null = null
+  let lastInserted: Node | null = null
+  const place = (before: Node | null) => {
+    nodes.forEach(n => el.insertBefore(n, before))
+    firstInserted = nodes[0]; lastInserted = nodes[nodes.length - 1]
+  }
+  if (!hasCaret) {
+    place(opts.fallback === 'end' ? null : el.firstChild)
+  } else {
+    const range = sel!.getRangeAt(0)
+    if (!range.collapsed) range.deleteContents()
+    if (range.startContainer === el) {
+      place(el.childNodes[range.startOffset] || null)
+    } else {
+      let top: Node = range.startContainer
+      while (top.parentNode && top.parentNode !== el) top = top.parentNode
+      if (top.parentNode !== el || (top as HTMLElement).tagName === 'TABLE') {
+        // Con trỏ trong bảng: chèn sau bảng, không cắt bảng
+        place(top.nextSibling)
+      } else {
+        const topEl = top as HTMLElement
+        const beforeRange = document.createRange()
+        beforeRange.setStart(topEl, 0); beforeRange.setEnd(range.startContainer, range.startOffset)
+        const afterRange = document.createRange()
+        afterRange.setStart(range.startContainer, range.startOffset); afterRange.setEnd(topEl, topEl.childNodes.length)
+        const mkPart = (frag: DocumentFragment) => {
+          const c = topEl.cloneNode(false) as HTMLElement
+          c.appendChild(frag)
+          return (c.innerText?.trim() || c.querySelector('img,table')) ? c : null
+        }
+        const beforeNode = mkPart(beforeRange.cloneContents())
+        const afterNode = mkPart(afterRange.cloneContents())
+        const anchor = topEl.nextSibling
+        topEl.remove()
+        if (beforeNode) el.insertBefore(beforeNode, anchor)
+        place(anchor)
+        if (afterNode) el.insertBefore(afterNode, anchor)
+      }
+    }
+  }
+  focusEditor()
+  // Con trỏ không đặt vào khối ngắt trang rỗng
+  const usable = nodes.filter(n => !(n as HTMLElement).classList?.contains('page-break'))
+  const target = (opts.caretAt === 'start' ? (usable[0] || firstInserted) : (usable[usable.length - 1] || lastInserted)) as HTMLElement | null
+  if (target && sel) {
+    const r = document.createRange()
+    r.setStart(target, 0); r.collapse(true)
+    sel.removeAllRanges(); sel.addRange(r)
+  }
+  onInput()
+  // Phân trang ngay (không chờ debounce) để ngắt trang tạo tờ riêng tức thì
+  requestAnimationFrame(() => paginate())
+}
 function insertTable() {
   const rows = Math.min(20, Math.max(1, Number(prompt('Số hàng của bảng', '3')) || 0))
   const cols = Math.min(10, Math.max(1, Number(prompt('Số cột của bảng', '3')) || 0))
@@ -307,7 +373,7 @@ function insertLink() {
   if (sel && !sel.isCollapsed) exec('createLink', url)
   else insertHtml(`<a href="${url}">${url}</a>&nbsp;`)
 }
-function insertPageBreak() { insertHtml('<div class="page-break"></div><p></p>') }
+function insertPageBreak() { insertBlocksHtml('<div class="page-break"></div><p></p>', { fallback: 'end', caretAt: 'end' }) }
 function insertDate() {
   const d = new Date()
   insertHtml(`ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}&nbsp;`)
@@ -330,18 +396,24 @@ const templates = [
 ]
 function insertTemplate(t: { name: string; body: string }) {
   const el = editor()
-  const empty = !el?.innerText.trim()
-  // Mẫu bắt đầu ở trang mới riêng; nội dung phía sau mẫu cũng sang trang riêng
-  const after = caretTextAfter().trim()
-  insertHtml((empty ? '' : '<div class="page-break"></div>') + t.body + (after ? '<div class="page-break"></div><p></p>' : '<p></p>'))
+  if (!el) return
+  // Mẫu bắt đầu ở trang mới riêng; nội dung phía sau mẫu cũng sang trang riêng.
+  // Không có con trỏ trong văn bản thì chèn ở đầu: mẫu tờ 1, nội dung cũ tờ sau.
+  const sel = window.getSelection()
+  const hasCaret = !!(sel?.rangeCount && sel.anchorNode && el.contains(sel.anchorNode))
+  let before = '', after = el.innerText
+  if (hasCaret) {
+    const rBefore = document.createRange()
+    rBefore.setStart(el, 0); rBefore.setEnd(sel!.anchorNode!, sel!.anchorOffset)
+    before = rBefore.toString()
+    const rAfter = document.createRange()
+    rAfter.setStart(sel!.anchorNode!, sel!.anchorOffset); rAfter.setEnd(el, el.childNodes.length)
+    after = rAfter.toString()
+  }
+  const leadBreak = before.trim() ? '<div class="page-break"></div>' : ''
+  const tailBreak = after.trim() ? '<div class="page-break"></div>' : ''
+  insertBlocksHtml(leadBreak + t.body + tailBreak + '<p></p>', { fallback: 'start', caretAt: 'start' })
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Chủ sửa các chỗ … trực tiếp trên trang.')
-}
-function caretTextAfter(): string {
-  const el = editor(), sel = window.getSelection()
-  if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return ''
-  const r = document.createRange()
-  r.setStart(sel.anchorNode!, sel.anchorOffset); r.setEnd(el, el.childNodes.length)
-  return r.toString()
 }
 
 // --- Tìm & thay ---
@@ -511,10 +583,11 @@ function insertBreaksBeforeQuocHieu() {
   })
 }
 function normalizePageBreaks(el: HTMLElement) {
-  // span.page-break (từ DOCX) nằm trong đoạn -> tách đoạn, ngắt trang thành khối riêng
+  // .page-break bị lồng trong đoạn (span từ DOCX, div do execCommand cũ chèn)
+  // -> tách đoạn, đưa ngắt trang thành khối cấp cao nhất để phân trang thấy được
   let guard = 0
   while (guard++ < 200) {
-    const span = el.querySelector('span.page-break')
+    const span = Array.from(el.querySelectorAll('.page-break')).find(n => n.parentElement !== el)
     if (!span) break
     let top: HTMLElement = span as HTMLElement
     while (top.parentElement && top.parentElement !== el) top = top.parentElement
@@ -604,8 +677,14 @@ function paginate() {
       const next = child.nextElementSibling as HTMLElement | null
       if (child.classList.contains('page-break')) {
         const y = child.offsetTop + child.offsetHeight
-        // Đang ở đầu trang trống thì ngắt trang vẫn sang trang mới, trừ khi là phần tử đầu tiên
-        if (child.previousElementSibling || y > pageStart + 2) child.after(gapToNextPage(y))
+        // Ngắt trang luôn tạo tờ riêng kể cả nội dung trước ngắn/vừa trang;
+        // chỉ bỏ qua khi trước nó chưa có nội dung/ngắt trang nào (đầu văn bản,
+        // tránh tờ trắng thừa) — các ngắt trang liên tiếp vẫn tạo trang trắng.
+        let hasBefore = false
+        for (let p = child.previousElementSibling as HTMLElement | null; p; p = p.previousElementSibling as HTMLElement | null) {
+          if (p.classList.contains('page-break') || p.classList.contains('auto-gap') || p.innerText?.trim() || p.querySelector('img,table')) { hasBefore = true; break }
+        }
+        if (hasBefore || y > pageStart + 2) child.after(gapToNextPage(y))
         child = next; continue
       }
       const y = child.offsetTop, h = child.offsetHeight

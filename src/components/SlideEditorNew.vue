@@ -50,6 +50,9 @@
       </div>
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
+    <!-- Thông báo vàng nằm dưới thanh công cụ (navi thứ 2), trên banner master/canvas.
+         Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
+    <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
@@ -197,7 +200,6 @@
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
       <small>AI miễn phí, không cần key. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
     </div>
-    <p v-if="notice" class="notice">{{ notice }}</p>
 
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
@@ -2897,7 +2899,8 @@ button{font:inherit}
 .ai-bar .ai-spark{color:#38bdf8}
 .ai-bar input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid #253d8f;font-size:14.5px}
 .ai-bar select{padding:8px;border-radius:8px}.ai-bar small{color:#93c5fd}
-.notice{margin:0;padding:7px 14px;background:#fef9c3;color:#713f12;font-size:13.5px;flex:none}
+.notice-slot{height:32px;flex:none;background:#fff}
+.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* --- Ribbon kiểu PowerPoint --- */
 .themes-row{align-items:center;padding-top:8px;gap:6px}
 /* --- Bố cục 3 cột --- */
