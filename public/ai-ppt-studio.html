@@ -60,6 +60,7 @@
 <label class="cursor-pointer rounded-full bg-[#0037B0] text-white px-4 py-2"><span class="material-symbols-outlined">folder_open</span> Chọn thư mục cha<input id="folderInput" type="file" webkitdirectory directory multiple class="hidden"></label>
 <label class="cursor-pointer rounded-full border bg-white px-4 py-2"><span class="material-symbols-outlined">add_photo_alternate</span> Thêm ảnh lẻ<input id="filesInput" type="file" accept="image/*" multiple class="hidden"></label>
 </div></div>
+<label class="flex gap-2 items-start rounded-lg border bg-[#E6F3FF] p-3 text-sm cursor-pointer"><input type="checkbox" id="dedupeSimilar" checked class="mt-0.5"><span><b>AI tự bỏ ảnh giống/trùng</b><span class="block text-gray-600">So sánh nội dung ảnh trong cùng thư mục/slide, giữ ảnh nét và rõ hơn, bỏ ảnh mờ/xấu hơn.</span></span></label>
 <div class="rounded-lg border bg-[#F3F2FE] p-4"><div class="flex justify-between gap-2"><span class="font-medium" id="folderName">Chưa chọn thư mục</span><span class="text-xs text-[#0037B0]" id="folderCount">0 slide</span></div><div id="tree" class="grid sm:grid-cols-2 gap-2 mt-3 text-sm"></div></div>
 </section>
 
@@ -99,19 +100,19 @@
 <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold"><span class="material-symbols-outlined text-[#0037B0]">analytics</span> Tiến trình AI &amp; Đánh giá chất lượng ảnh</h3><span id="pipeText" class="text-xs rounded-full bg-[#E6F3FF] px-3 py-1 text-[#0037B0]">Sẵn sàng</span></div>
 <div class="h-2.5 rounded-full bg-gray-200 overflow-hidden"><div id="pipeBar" class="h-full bg-[#0037B0] rounded-full" style="width:0%"></div></div>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-center" id="metrics"></div>
-<p class="text-sm text-gray-600 border-t pt-3"><span class="material-symbols-outlined text-[#0037B0]">verified</span> AI Quality Control: Không slide trống · Không ảnh mờ · Không tràn chữ · Ảnh xuất giữ tối đa 1600px</p>
+<p class="text-sm text-gray-600 border-t pt-3"><span class="material-symbols-outlined text-[#0037B0]">verified</span> AI Quality Control: Tự bỏ ảnh giống/trùng và giữ ảnh nét nhất · Không slide trống · Không tràn chữ · Ảnh xuất giữ tối đa 1600px</p>
 </section>
 
 <section class="rounded-xl border bg-white p-6 flex flex-col gap-5">
 <div class="flex flex-wrap justify-between gap-3"><div><div class="text-xs tracking-wider text-[#0037B0]">XEM TRƯỚC &amp; CHỈNH SỬA</div><h3 class="font-semibold text-xl" id="deckTitle">Bài thuyết trình đã tạo</h3></div>
-<div class="flex gap-2"><button id="redesignOne" class="rounded-full border px-4 py-2 text-sm">AI thiết kế lại slide này</button><button id="redesignAll" class="rounded-full border border-[#0037B0] bg-[#E6F3FF] text-[#0037B0] px-4 py-2 text-sm">Thiết kế lại toàn bài</button></div></div>
+<div class="flex flex-wrap gap-2"><button id="likeLayout" class="rounded-full border border-pink-300 bg-pink-50 text-pink-700 px-4 py-2 text-sm">♡ Thích bố cục này</button><button id="newVariant" class="rounded-full border border-violet-300 bg-violet-50 text-violet-700 px-4 py-2 text-sm">AI sinh biến thể mới</button><button id="redesignOne" class="rounded-full border px-4 py-2 text-sm">AI thiết kế lại slide này</button><button id="redesignAll" class="rounded-full border border-[#0037B0] bg-[#E6F3FF] text-[#0037B0] px-4 py-2 text-sm">Thiết kế lại toàn bài</button></div></div>
 <div class="grid lg:grid-cols-12 gap-5 items-start">
 <div class="lg:col-span-4 min-w-0 flex flex-col gap-2"><div id="thumbs" class="flex flex-col gap-2"></div><button id="addSlide" class="rounded-lg border border-dashed py-2.5 text-[#0037B0]">+ Thêm slide mới</button></div>
 <div class="lg:col-span-8 min-w-0 flex flex-col gap-4">
 <div id="stage" class="rounded-xl bg-[#091540] text-white"></div>
 <div class="rounded-lg border bg-[#F3F2FE] p-4 flex flex-col gap-4 text-sm">
 <div class="grid sm:grid-cols-2 gap-4"><label>Sửa tiêu đề slide<input id="editTitle" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></label>
-<label>Đổi bố cục (AI tự sinh nhiều kiểu)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
+<label>Đổi bố cục (AI học lựa chọn của bạn · tự sinh biến thể mới)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
 <label>Sửa nội dung (dùng **từ khóa** để in đậm)<textarea id="editBody" rows="2" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></textarea></label>
 <div class="flex flex-wrap justify-between gap-2"><div class="flex gap-2"><button id="swapPhoto" class="rounded-full border bg-white px-3 py-1.5 text-[#0037B0]">Đổi ảnh khác</button><button id="moveUp" class="rounded-full border bg-white px-3 py-1.5">Lên</button><button id="moveDown" class="rounded-full border bg-white px-3 py-1.5">Xuống</button><button id="dupSlide" class="rounded-full border bg-white px-3 py-1.5">Nhân bản slide</button></div><button id="delSlide" class="rounded-full bg-[#FFDAD6] px-3 py-1.5">Xóa slide</button></div>
 </div></div></div>
@@ -139,12 +140,12 @@ function showPanel(k){renderNav(k);const p=$('sidePanel');if(k=='create'){p.clas
  if(k=='library')body=all.length?`<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">${all.map(src=>`<img src="${prevSrc(src)}" loading="lazy" decoding="async" class="w-full h-24 object-cover rounded-lg border">`).join('')}</div>`:'<p class="text-gray-600">Chưa có ảnh thật. Chọn thư mục ở mục Tạo PPT bằng AI.</p>';
  if(k=='templates')body=`<div class="grid sm:grid-cols-3 gap-3">${[['Corporate Professional','091540'],['Modern Minimalist','0E7490'],['Premium Business','0B2A5B']].map(t=>`<button class="rounded-lg border p-5 text-left hover:border-[#0037B0]" onclick="applyTemplate('${t[0]}','${t[1]}')"><b>${t[0]}</b><span class="block h-8 rounded mt-3" style="background:#${t[1]}"></span></button>`).join('')}</div>`;
  if(k=='history')body=hist.length?hist.map(h=>`<p class="border-b py-2 text-sm">${h}</p>`).join(''):'<p class="text-gray-600">Chưa xuất file nào.</p>';
- if(k=='settings')body=`<label class="flex gap-2 items-center"><input type="checkbox" id="autoSaveChk" ${localStorage.getItem('ai-ppt-autosave')!='0'?'checked':''}> Tự lưu bài trên máy này</label><button class="mt-4 rounded-full border px-4 py-2" onclick="localStorage.removeItem('ai-ppt-studio-v1');location.reload()">Xóa bản tự lưu, tạo lại từ đầu</button>`;
+ if(k=='settings')body=`<label class="flex gap-2 items-center"><input type="checkbox" id="autoSaveChk" ${localStorage.getItem('ai-ppt-autosave')!='0'?'checked':''}> Tự lưu bài trên máy này</label><div class="mt-4 rounded-lg border bg-[#F3F2FE] p-4"><b>AI học layout</b><p class="text-sm text-gray-600 mt-1">Đã ghi nhớ ${layoutLearningCount()} lựa chọn/thích bố cục trên máy này. AI dùng gu này để xếp hạng và sinh biến thể mới.</p><button class="mt-3 rounded-full border bg-white px-4 py-2" onclick="resetLayoutLearning()">Xóa gu layout đã học</button></div><button class="mt-4 rounded-full border px-4 py-2" onclick="localStorage.removeItem('ai-ppt-studio-v1');location.reload()">Xóa bản tự lưu, tạo lại từ đầu</button>`;
  p.innerHTML=`<h3 class="font-display text-2xl mb-4">${titles[k]}</h3>`+body;
  const chk=$('autoSaveChk');if(chk)chk.onchange=()=>{localStorage.setItem('ai-ppt-autosave',chk.checked?'1':'0');if(chk.checked)saveDraft()};
  p.scrollIntoView({behavior:'smooth',block:'start'});}
 function applyTemplate(style,color){$('cfgStyle').value=[...$('cfgStyle').options].find(o=>o.text==style)?.text||style;$('cfgColor').value=color;render();showPanel('create')}
-let slides=[],active=0,totalPhotos=0,logoData='',imgMeta={},previewMap={};
+let slides=[],active=0,totalPhotos=0,logoData='',imgMeta={},previewMap={},imgFingerprint={},removedSimilar=0,dedupeReport={};
 const prevSrc=src=>previewMap[src]||src;
 const layouts=['cover','split','two','gallery','split','closing'];
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<strong class="text-[#38BDF8]">$1</strong>')}
@@ -159,6 +160,7 @@ function autoLayout(n,i,total){return 0}
    Viết lại riêng cho slide: cùng số hình sinh NHIỀU layout khác nhau
    (ngắt hàng khác nhau, hero trái/phải/trên, cột, masonry, dải), chấm điểm
    theo tỉ lệ ảnh thật để chọn kiểu ít cắt ảnh nhất. */
+/* LAYOUT-GEN-BEGIN */
 function compositions(n,maxRows=3,maxPer=5){const out=[];const rec=(rem,rows)=>{if(rem==0){if(rows.length)out.push([...rows]);return}if(rows.length>=maxRows)return;for(let c=1;c<=Math.min(maxPer,rem);c++){rows.push(c);rec(rem-c,rows);rows.pop()}};rec(n,[]);return out}
 function rowsRects(rows,weights){const rects=[];const gap=.015;const totW=weights?weights.reduce((a,b)=>a+b,0):rows.length;let y=0;rows.forEach((c,r)=>{const h=(weights?weights[r]/totW:1/rows.length)-gap*(rows.length-1)/rows.length;let x=0;const w=(1-gap*(c-1))/c;for(let i=0;i<c;i++){rects.push({x,y,w,h});x+=w+gap}y+=h+gap});return rects}
 function colsRects(cols,weights){const rects=[];const gap=.015;const totW=weights?weights.reduce((a,b)=>a+b,0):cols.length;let x=0;cols.forEach((c,ci)=>{const w=(weights?weights[ci]/totW:1/cols.length)-gap*(cols.length-1)/cols.length;let y=0;const h=(1-gap*(c-1))/c;for(let i=0;i<c;i++){rects.push({x,y,w,h});y+=h+gap}x+=w+gap});return rects}
@@ -167,13 +169,82 @@ function heroRects(n,side,heroW=.52){const gap=.015;if(n==1)return[{x:0,y:0,w:1,
  const sub=rowsRects(rowsArr);const subW=1-heroW-gap;
  if(side=='left')return[{x:0,y:0,w:heroW,h:1},...sub.map(r=>({x:heroW+gap+r.x*subW,y:r.y,w:r.w*subW,h:r.h}))];
  return[...sub.map(r=>({x:r.x*subW,y:r.y,w:r.w*subW,h:r.h})),{x:subW+gap,y:0,w:heroW,h:1}]}
-function masonryRects(n,cols){const gap=.015;const heights=Array(cols).fill(0);const rects=[];const w=(1-gap*(cols-1))/cols;const pat=[1.25,.8,1.05,.7,1.35,.9,1.15,.75,1.2,.85];
+function masonryRects(n,cols,pattern){const gap=.015;const heights=Array(cols).fill(0);const rects=[];const w=(1-gap*(cols-1))/cols;const pat=pattern&&pattern.length?pattern:[1.25,.8,1.05,.7,1.35,.9,1.15,.75,1.2,.85];
  for(let i=0;i<n;i++){let c=0;for(let j=1;j<cols;j++)if(heights[j]<heights[c])c=j;const h=pat[i%pat.length]/cols;rects.push({x:c*(w+gap),y:heights[c],w,h});heights[c]+=h+gap}
  const maxH=Math.max(...heights)-gap;return rects.map(r=>({x:r.x,y:r.y/maxH,w:r.w,h:r.h/maxH}))}
+
+/* AI tự sinh layout: không chỉ danh sách cố định. Mỗi số hình có thêm
+   hàng chục biến thể thủ tục (chia không gian BSP, hàng/cột lệch trọng số,
+   hero tỉ lệ ngẫu nhiên, masonry, khung lệch) và biến thể đột biến từ
+   layout người dùng thích (bẻ trục x/y, gương, nới khoảng trắng). */
+function seededRng(seed){let a=(seed>>>0)||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rectSig(variant){return variant.textPos+'|'+variant.rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(3)).join(',')).join('|')}
+function validRects(rects,n){if(!rects||rects.length!=n)return false;
+ for(const r of rects){if(!(r.w>=.09&&r.h>=.09&&r.x>=-.001&&r.y>=-.001&&r.x+r.w<=1.001&&r.y+r.h<=1.001))return false}
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=rects[i],b=rects[j];
+  const ox=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x));
+  const oy=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+  if(ox*oy>.004)return false}
+ return true}
+function insetRects(rects,gap){return rects.map(r=>({x:r.x+gap,y:r.y+gap,w:Math.max(.02,r.w-gap*2),h:Math.max(.02,r.h-gap*2)}))}
+function bspRects(n,rng){const out=[];const gap=.0075;
+ const split=(r,count,depth)=>{if(count==1){out.push({x:r.x+gap,y:r.y+gap,w:r.w-gap*2,h:r.h-gap*2});return}
+  const first=1+Math.floor(rng()*(count-1));
+  const vertical=r.w>r.h*1.15?rng()<.82:r.h>r.w*1.15?rng()<.18:rng()<.5;
+  let ratio=first/count+(rng()-.5)*.34;ratio=Math.max(.24,Math.min(.76,ratio));
+  if(vertical){split({x:r.x,y:r.y,w:r.w*ratio,h:r.h},first,depth+1);split({x:r.x+r.w*ratio,y:r.y,w:r.w*(1-ratio),h:r.h},count-first,depth+1)}
+  else{split({x:r.x,y:r.y,w:r.w,h:r.h*ratio},first,depth+1);split({x:r.x,y:r.y+r.h*ratio,w:r.w,h:r.h*(1-ratio)},count-first,depth+1)}};
+ split({x:0,y:0,w:1,h:1},n,0);return out}
+function randomComposition(n,rng,maxParts){let parts=Math.min(n,2+Math.floor(rng()*Math.max(1,maxParts-1)));if(n<=2)parts=n;
+ const cuts=new Set();while(cuts.size<parts-1)cuts.add(1+Math.floor(rng()*(n-1)));
+ const sorted=[0,...[...cuts].sort((a,b)=>a-b),n];const out=[];for(let i=1;i<sorted.length;i++)out.push(sorted[i]-sorted[i-1]);return out}
+function proceduralVariant(n,i,rng){
+ rng=rng||seededRng(n*100003+i*9176+12345);
+ if(n==1){const kinds=[['khung lệch trái','left'],['khung lệch phải','right'],['toàn cảnh','top'],['khung giữa','top'],['dải ngang','top']];
+  const k=kinds[i%kinds.length];const a=.04+rng()*.12,b=.04+rng()*.14;
+  const rect=k[1]=='left'?{x:.52+a,y:b,w:.48-a*1.4,h:1-b*2}:k[1]=='right'?{x:a,y:b,w:.48-a*1.4,h:1-b*2}:
+   i%kinds.length==4?{x:a,y:.24+b,w:1-a*2,h:.52}: {x:a,y:b,w:1-a*2,h:1-b*2};
+  return{name:'AI tự sinh '+(i+1)+' · '+k[0],rects:[rect],textPos:k[1]}}
+ const family=i%6;let rects,name;
+ if(family==0){rects=bspRects(n,rng);name='chia không gian'}
+ else if(family==1){const rows=randomComposition(n,rng,Math.ceil(Math.sqrt(n))+1);rects=rowsRects(rows,rows.map(()=>.68+rng()*.85));name='hàng lệch '+rows.join('+')}
+ else if(family==2){const cols=randomComposition(n,rng,Math.ceil(Math.sqrt(n))+1);rects=colsRects(cols,cols.map(()=>.68+rng()*.85));name='cột lệch '+cols.join('+')}
+ else if(family==3){const sides=['left','right','top'];const side=sides[Math.floor(rng()*3)];rects=heroRects(n,side,.42+rng()*.27);
+  if(rng()<.35)rects=rects.map(r=>({x:r.x,y:1-r.y-r.h,w:r.w,h:r.h}));name='ảnh chính '+(side=='left'?'trái':side=='right'?'phải':'trên/dưới')}
+ else if(family==4){const cols=Math.min(n,2+Math.floor(rng()*3));rects=masonryRects(n,cols,Array.from({length:n},()=>.62+rng()*.85));name='masonry '+cols+' cột'}
+ else{const base=bspRects(n,rng);rects=insetRects(base,.006+rng()*.02);name='khung thoáng biên tập'}
+ if(rng()<.3)rects=rects.map(r=>({x:1-r.x-r.w,y:r.y,w:r.w,h:r.h}));
+ const textPos=n<=3&&i%5==3?'left':n<=3&&i%5==4?'right':'top';
+ return{name:'AI tự sinh '+(i+1)+' · '+name,rects,textPos}}
+function warpAxis(rects,axis,rng){const size=axis=='x'?'w':'h';
+ const pts=[...new Set(rects.flatMap(r=>[+r[axis].toFixed(4),+(r[axis]+r[size]).toFixed(4)]))].sort((a,b)=>a-b);
+ if(pts.length<3)return rects;
+ const moved=pts.map((v,i)=>i==0||i==pts.length-1?v:v+(rng()-.5)*.13);
+ for(let i=1;i<moved.length;i++)moved[i]=Math.max(moved[i],moved[i-1]+.055);
+ const scale=1/moved[moved.length-1];for(let i=0;i<moved.length;i++)moved[i]*=scale;
+ const map=v=>{const idx=pts.findIndex(p=>Math.abs(p-v)<.0002);return idx>=0?moved[idx]:v};
+ return rects.map(r=>{const a=map(r[axis]),b=map(r[axis]+r[size]);const out={...r};out[axis]=a;out[size]=Math.max(.03,b-a);return out})}
+function mutateVariant(base,rng){
+ let rects=base.rects.map(r=>({...r}));
+ if(rng()<.45)rects=warpAxis(rects,'x',rng);
+ if(rng()<.45)rects=warpAxis(rects,'y',rng);
+ if(rng()<.28)rects=rects.map(r=>({x:1-r.x-r.w,y:r.y,w:r.w,h:r.h}));
+ if(rng()<.22)rects=rects.map(r=>({x:r.x,y:1-r.y-r.h,w:r.w,h:r.h}));
+ if(rng()<.5)rects=insetRects(rects,rng()*.018);
+ if(rects.length>2&&rng()<.3){const k=1+Math.floor(rng()*(rects.length-1));rects=rects.slice(k).concat(rects.slice(0,k))}
+ return{name:'AI biến thể từ gu của bạn',rects,textPos:base.textPos||'top'}}
+function layoutFeatures(variant){const R=variant.rects,n=R.length;const areas=R.map(r=>r.w*r.h);
+ const area=areas.reduce((a,b)=>a+b,0);const focal=Math.max(...areas)/(area/n||1);
+ let cx=0,cy=0;R.forEach((r,i)=>{cx+=areas[i]*(r.x+r.w/2);cy+=areas[i]*(r.y+r.h/2)});if(area){cx/=area;cy/=area}
+ const rows=new Set(R.map(r=>r.y.toFixed(2))).size,cols=new Set(R.map(r=>r.x.toFixed(2))).size;
+ return{textPos:variant.textPos||'top',coverage:area,focal,cx,cy,rows,cols,
+  avgAspect:R.reduce((a,r)=>a+r.w/Math.max(.01,r.h),0)/n}}
+/* LAYOUT-GEN-END */
+
 const variantCache={};
 function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])return variantCache[n];
- const vars=[];const seen=new Set();
- const add=(name,rects,textPos='top')=>{if(rects.length!=n)return;const sig=textPos+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(2)).join(',')).join('|');if(seen.has(sig))return;seen.add(sig);vars.push({name,rects,textPos})};
+ let vars=[];const seen=new Set();
+ const add=(name,rects,textPos='top')=>{if(rects.length!=n)return;const sig=textPos+'|'+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(3)).join(',')).join('|');if(seen.has(sig))return;seen.add(sig);vars.push({name,rects,textPos})};
  if(n==1){add('Chữ trái · ảnh phải',[{x:.58,y:0,w:.42,h:1}],'left');add('Ảnh trái · chữ phải',[{x:0,y:0,w:.42,h:1}],'right');add('Ảnh toàn cảnh dưới',[{x:0,y:.38,w:1,h:.62}],'top');add('Ảnh lớn giữa',[{x:.18,y:.12,w:.64,h:.88}],'top')}
  else{
   const rowsAll=compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2).sort((a,b)=>(Math.max(...a)-Math.min(...a))-(Math.max(...b)-Math.min(...b))||a.length-b.length);
@@ -190,8 +261,83 @@ function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])retur
   if(n>=3){const rows=compositions(n).find(r=>r.length==2)||[1,n-1];add('Một phần ba · nhấn trên',rowsRects(rows,[1,2]));add('Một phần ba · nhấn dưới',rowsRects(rows,[2,1]));add('Thoáng · nhiều khoảng trắng',rowsRects(compositions(n)[0]||[n]).map(r=>({x:.06+r.x*.88,y:.05+r.y*.9,w:r.w*.88,h:r.h*.9})));add('Nhịp so le',rowsRects(compositions(n)[0]||[n]).map((r,i)=>i%2?{x:r.x+.012,y:r.y+.012,w:r.w-.024,h:r.h-.024}:r))}
   if(n>=4){add('Điểm nhấn góc',[{x:0,y:0,w:.66,h:.56},...rowsRects(compositions(n-1)[0]||[n-1]).map(r=>({x:r.x,y:.575+r.y*.425,w:r.w,h:r.h*.425}))]);add('Lưới biên tập',colsRects(compositions(n,3,4).find(c=>c.length==3&&Math.min(...c)>0)||[Math.ceil(n/2),Math.floor(n/2)]))}
  }
- variantCache[n]=vars.slice(0,24);return variantCache[n]}
-function slideVariant(s){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);let v=s.variant|0;if(v<0||v>=vars.length)v=0;return{vars,variant:vars[v],index:v,n}}
+ vars=vars.slice(0,24);
+ for(let i=0;i<220&&vars.length<64;i++){const g=proceduralVariant(n,i);if(validRects(g.rects,n))add(g.name,g.rects,g.textPos)}
+ const custom=(getLayoutLearning().custom||{})[n]||[];
+ custom.forEach(v=>{if(v&&validRects(v.rects,n))add(v.name||'AI biến thể từ gu của bạn',v.rects,v.textPos||'top')});
+ variantCache[n]=vars;return variantCache[n]}
+
+/* ===== AI học gu layout của người dùng =====
+   Ghi nhớ layout được chọn tay (trọng số 2), bấm Thích (5), xuất file (0.5)
+   vào localStorage trên máy. Gu gồm đúng layout đó + đặc trưng bố cục
+   (chữ trái/phải/trên, độ thoáng, điểm nhấn, trọng tâm, hàng/cột) để AI
+   ưu tiên kiểu tương tự và đột biến layout đã thích thành biến thể mới. */
+let layoutLearningCache=null;
+function getLayoutLearning(){if(layoutLearningCache)return layoutLearningCache;
+ try{layoutLearningCache=JSON.parse(localStorage.getItem('ai-ppt-layout-learning-v1')||'null')}catch(e){}
+ if(!layoutLearningCache||typeof layoutLearningCache!='object')layoutLearningCache={};
+ layoutLearningCache.count=layoutLearningCache.count||0;
+ layoutLearningCache.scores=layoutLearningCache.scores||{};
+ layoutLearningCache.liked=Array.isArray(layoutLearningCache.liked)?layoutLearningCache.liked:[];
+ layoutLearningCache.custom=layoutLearningCache.custom||{};
+ return layoutLearningCache}
+function saveLayoutLearning(){try{localStorage.setItem('ai-ppt-layout-learning-v1',JSON.stringify(getLayoutLearning()))}catch(e){}}
+function layoutLearningCount(){return getLayoutLearning().count||0}
+function resetLayoutLearning(){layoutLearningCache={count:0,scores:{},liked:[],custom:{}};saveLayoutLearning();
+ Object.keys(variantCache).forEach(k=>delete variantCache[k]);render();showPanel('settings')}
+function learnLayout(s,variant,weight=2){
+ if(!s||!variant)return;const n=Math.max(1,Math.min(10,s.images.length||1));
+ const L=getLayoutLearning(),sig=rectSig(variant),key=n+'|'+sig;
+ L.count=(L.count||0)+1;L.scores[key]=(L.scores[key]||0)+weight;
+ const old=L.liked.find(x=>x.n==n&&x.sig==sig);
+ if(old){old.weight=(old.weight||0)+weight;old.ts=Date.now();old.name=variant.name}
+ else L.liked.unshift({n,name:variant.name,sig,textPos:variant.textPos||'top',
+   rects:variant.rects.map(r=>({x:+r.x.toFixed(4),y:+r.y.toFixed(4),w:+r.w.toFixed(4),h:+r.h.toFixed(4)})),
+   weight,ts:Date.now()});
+ L.liked.sort((a,b)=>(b.weight||0)-(a.weight||0));L.liked=L.liked.slice(0,80);
+ saveLayoutLearning()}
+function learnDeckLayouts(weight=.5){slides.forEach(s=>{if(s.images&&s.images.length)learnLayout(s,slideVariant(s).variant,weight)})}
+function preferenceBonus(s,variant){
+ const L=getLayoutLearning();if(!L.count)return 0;
+ const n=Math.max(1,Math.min(10,s.images.length||1)),sig=rectSig(variant);
+ let bonus=Math.min(.42,Math.log1p(L.scores[n+'|'+sig]||0)*.17);
+ const liked=L.liked.filter(x=>x.n==n);const pool=liked.length?liked:L.liked;
+ if(pool.length){const f=layoutFeatures(variant);let tw=0,sim=0;
+  pool.slice(0,24).forEach(x=>{const g=layoutFeatures(x),w=Math.min(6,x.weight||1);tw+=w;
+   const d=Math.abs(f.coverage-g.coverage)*1.4+Math.abs(Math.log((f.focal+.01)/(g.focal+.01)))*.35+
+    Math.hypot(f.cx-g.cx,f.cy-g.cy)*1.1+Math.abs(f.rows-g.rows)*.08+Math.abs(f.cols-g.cols)*.08+
+    (f.textPos==g.textPos?0:.28);
+   sim+=w*Math.exp(-d*1.7)});
+  if(tw)bonus+=.34*(sim/tw)}
+ return Math.min(.68,bonus)}
+function setVariant(s,index){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
+ const v=Math.max(0,Math.min(vars.length-1,index|0));s.variant=v;s.variantSig=rectSig(vars[v]);return vars[v]}
+function generateFreshVariant(s){
+ const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
+ const existing=new Set(vars.map(rectSig));
+ const L=getLayoutLearning();
+ const bases=[...L.liked.filter(x=>x.n==n).slice(0,8),slideVariant(s).variant,
+   ...rankedVariants(s).slice(0,6).map(r=>vars[r.i])].filter(Boolean);
+ let best=null,bestScore=1e9;
+ for(let t=0;t<140;t++){
+  const rng=seededRng((Date.now()%1000000007)+t*2654435761+n*97);
+  let cand;
+  if(bases.length&&t%3!=2){const base=bases[Math.floor(rng()*bases.length)];cand=mutateVariant(base,rng);
+   cand.name='AI biến thể mới · từ “'+String(base.name||'gu của bạn').slice(0,34)+'”'}
+  else{cand=proceduralVariant(n,1000+Math.floor(rng()*100000),rng);cand.name='AI biến thể mới · '+cand.name.replace(/^AI tự sinh \d+ · /,'')}
+  if(!validRects(cand.rects,n)||existing.has(rectSig(cand)))continue;
+  const score=variantScore(s,cand)-preferenceBonus(s,cand)*.8+rng()*.05;
+  if(score<bestScore){bestScore=score;best=cand}}
+ if(!best)return null;
+ vars.push(best);existing.add(rectSig(best));
+ const custom=L.custom[n]=L.custom[n]||[];
+ custom.push({name:best.name,textPos:best.textPos,rects:best.rects.map(r=>({x:+r.x.toFixed(4),y:+r.y.toFixed(4),w:+r.w.toFixed(4),h:+r.h.toFixed(4)}))});
+ L.custom[n]=custom.slice(-120);saveLayoutLearning();
+ setVariant(s,vars.length-1);return{variant:best,index:vars.length-1,total:vars.length}}
+
+function slideVariant(s){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
+ let v=s.variantSig?vars.findIndex(x=>rectSig(x)==s.variantSig):-1;
+ if(v<0)v=s.variant|0;if(v<0||v>=vars.length)v=0;s.variant=v;return{vars,variant:vars[v],index:v,n}}
 /* ===== AI học bố cục đẹp (design scoring) =====
  Nguyên tắc: 1) ít cắt ảnh (tỉ lệ ô khớp tỉ lệ ảnh thật);
  2) cân bằng thị giác: trọng tâm diện tích gần tâm khung (lệch có chủ ý
@@ -219,9 +365,9 @@ function variantScore(s,variant){
  return crop*1.6+balance*.85+thirds*.35+whitespace+focalScore+rhythm+align+textBreath}
 function variantQuality(s,variant){return Math.max(0,Math.round(100-variantScore(s,variant)*38))}
 function rankedVariants(s,usedNames){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
- return vars.map((v,i)=>({i,name:v.name,score:variantScore(s,v)+(usedNames&&usedNames.has(v.name+n)?0.55:0)})).sort((a,b)=>a.score-b.score)}
+ return vars.map((v,i)=>({i,name:v.name,score:variantScore(s,v)-preferenceBonus(s,v)+(usedNames&&usedNames.has(v.name+n)?0.55:0)})).sort((a,b)=>a.score-b.score)}
 function bestVariant(s,offset=0,usedNames){const ranked=rankedVariants(s,usedNames);return ranked[Math.min(offset,ranked.length-1)].i}
-function assignDeckVariants(){const used=new Set();slides.forEach((s,j)=>{s.variant=bestVariant(s,j%2,used);const v=layoutVariants(Math.max(1,Math.min(10,s.images.length||1)))[s.variant];if(v)used.add(v.name+Math.min(10,s.images.length||1))})}
+function assignDeckVariants(){const used=new Set();slides.forEach((s,j)=>{const v=setVariant(s,bestVariant(s,j%2,used));if(v)used.add(v.name+Math.min(10,s.images.length||1))})}
 
 
 function normRects(rects){const x0=Math.min(...rects.map(r=>r.x)),y0=Math.min(...rects.map(r=>r.y));const x1=Math.max(...rects.map(r=>r.x+r.w)),y1=Math.max(...rects.map(r=>r.y+r.h));const bw=Math.max(.01,x1-x0),bh=Math.max(.01,y1-y0);
@@ -231,30 +377,142 @@ function slideZones(s){const {variant}=slideVariant(s);const n=Math.min(10,s.ima
  if(variant.textPos=='right')return{variant,n,text:{x:.67,y:.13,w:.29,h:.74},gallery:{x:.04,y:.13,w:.59,h:.74},rects:normRects(variant.rects)};
  const th=n>=7?.28:.32;return{variant,n,text:{x:.04,y:.105,w:.92,h:th},gallery:{x:.04,y:.105+th+.025,w:.92,h:.885-(.105+th+.025)},rects:normRects(variant.rects)}}
 function fitFont(text,base,min,perLine){const len=String(text||'').length;const lines=Math.max(1,Math.ceil(len/perLine));return Math.max(min,Math.min(base,base/Math.sqrt(lines)))}
-function splitSlides(){slides=slides.flatMap(s=>{if(!s.images||s.images.length<=10)return[s];const out=[];for(let j=0;j<s.images.length;j+=10){const chunk=s.images.slice(j,j+10);out.push({...s,folder:s.folder+(j?' · phần '+(j/10+1):''),title:j?s.title+' (TIẾP THEO)':s.title,variant:0,images:chunk})}return out})}
+function splitSlides(){slides=slides.flatMap(s=>{if(!s.images||s.images.length<=10)return[s];const out=[];for(let j=0;j<s.images.length;j+=10){const chunk=s.images.slice(j,j+10);out.push({...s,folder:s.folder+(j?' · phần '+(j/10+1):''),title:j?s.title+' (TIẾP THEO)':s.title,variant:0,variantSig:'',images:chunk})}return out})}
 function bodyFor(k,n){const lang=$('cfgLang').value,d=$('cfgDensity').value,name=clean(k);
  if(lang=='English')return d=='Ngắn gọn'?`**${n} photos** · ${name}.`:`A selection of **${n} photos** from **${name}**, arranged in a balanced layout.`+(d=='Chi tiết'?' Key moments are highlighted for a clear, professional presentation.':'');
  if(lang=='Japanese')return d=='Ngắn gọn'?`**${n}枚** · ${name}。`:`**${name}** の **${n}枚** の写真を、見やすいレイアウトでまとめました。`+(d=='Chi tiết'?' 重要な場面を分かりやすく紹介します。':'');
  return d=='Ngắn gọn'?`**${n} hình ảnh** · ${name}.`:`Tổng hợp **${n} hình ảnh** từ thư mục **${k}**, tự động chọn ảnh sắc nét và bố cục cân đối.`+(d=='Chi tiết'?' Nội dung được sắp xếp theo trình tự, làm nổi bật khoảnh khắc quan trọng và giữ slide thoáng, dễ đọc.':'')}
 function layoutCount(l){return{cover:1,split:1,closing:1,two:2,gallery:3,grid4:4,grid5:5,grid6:6,grid7:7,grid8:8,grid9:9,grid10:10}[l]||1}
-function saveDraft(){if(localStorage.getItem('ai-ppt-autosave')=='0')return;const bytes=slides.reduce((a,x)=>a+x.images.reduce((b,src)=>b+src.length,0),logoData.length);if(bytes>4500000){$('pipeText').textContent='Bài nhiều ảnh: bỏ qua tự lưu để không treo máy';return}try{localStorage.setItem('ai-ppt-studio-v1',JSON.stringify({slides,active,totalPhotos,logoData,imgMeta,cfg:{title:$('cfgTitle').value,org:$('cfgOrg').value,ratio:$('cfgRatio').value,lang:$('cfgLang').value,style:$('cfgStyle').value,density:$('cfgDensity').value,color:$('cfgColor').value}}));$('pipeText').textContent='Đã tự lưu '+new Date().toLocaleTimeString('vi-VN')}catch(e){$('pipeText').textContent='Ảnh quá lớn, chưa tự lưu được trên máy'}}
+
+/* ===== AI nhận diện ảnh giống/trùng, giữ ảnh nét =====
+   Vân tay ảnh: lưới xám 18x18 ở 3 mức cắt giữa (chịu được zoom/cắt nhẹ),
+   dHash 64-bit, histogram màu 4x4x4. Độ nét: phương sai Laplacian +
+   tương phản + độ phân giải + phơi sáng. Ảnh giống nhau trong cùng
+   thư mục/slide: giữ ảnh điểm chất lượng cao hơn, bỏ ảnh mờ/xấu hơn. */
+/* DEDUPE-BEGIN */
+const SIMILAR_THRESHOLD=.855;
+function sampleGrayGrid(data,w,h,size,crop){
+ const x0=w*(1-crop)/2,y0=h*(1-crop)/2,cw=w*crop,ch=h*crop,out=new Array(size*size);
+ for(let gy=0;gy<size;gy++)for(let gx=0;gx<size;gx++){
+  const sx=Math.min(w-1,Math.max(0,Math.floor(x0+(gx+.5)/size*cw)));
+  const sy=Math.min(h-1,Math.max(0,Math.floor(y0+(gy+.5)/size*ch)));
+  const o=(sy*w+sx)*4;out[gy*size+gx]=.299*data[o]+.587*data[o+1]+.114*data[o+2]}
+ return out}
+function fingerprintFromPixels(data,w,h,origW,origH,bytes){
+ origW=origW||w;origH=origH||h;
+ const grids=[1,.88,.76].map(c=>sampleGrayGrid(data,w,h,18,c));
+ const dhGrid=sampleGrayGrid(data,w,h,9,1);const dhash=[];
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++)dhash.push(dhGrid[y*9+x]>dhGrid[y*9+x+1]?1:0);
+ const hist=new Array(64).fill(0);let sampled=0;
+ const stride=Math.max(1,Math.floor(Math.sqrt(w*h/9000)));
+ for(let y=0;y<h;y+=stride)for(let x=0;x<w;x+=stride){const o=(y*w+x)*4;
+  hist[((data[o]>>6)<<4)|((data[o+1]>>6)<<2)|(data[o+2]>>6)]++;sampled++}
+ for(let i=0;i<64;i++)hist[i]/=Math.max(1,sampled);
+ // độ nét + phơi sáng trên ảnh xám phân tích
+ const gray=new Float32Array(w*h);let mean=0;
+ for(let i=0;i<w*h;i++){gray[i]=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];mean+=gray[i]}
+ mean/=Math.max(1,w*h);let variance=0,clip=0;
+ for(let i=0;i<w*h;i++){variance+=(gray[i]-mean)**2;if(gray[i]<8||gray[i]>247)clip++}
+ variance/=Math.max(1,w*h);const contrast=Math.sqrt(variance);
+ let lapMean=0,lapCount=0;const laps=[];
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
+  const lap=4*gray[i]-gray[i-1]-gray[i+1]-gray[i-w]-gray[i+w];laps.push(lap);lapMean+=lap;lapCount++}
+ lapMean/=Math.max(1,lapCount);let lapVar=0;
+ for(const v of laps)lapVar+=(v-lapMean)**2;lapVar/=Math.max(1,lapCount);
+ const sharpness=Math.log1p(lapVar);
+ const megapixels=origW*origH/1e6;
+ const exposurePenalty=Math.abs(mean-128)/128*.55+(clip/Math.max(1,w*h))*.8;
+ const quality=sharpness*1.55+Math.min(2.2,Math.log1p(megapixels))*0.85+
+  Math.min(1.2,contrast/55)*0.55-exposurePenalty+
+  (bytes?Math.min(.5,Math.log1p(bytes/Math.max(1,origW*origH))*0.22):0);
+ return{grids,dhash,hist,sharpness,contrast,mean,quality,w:origW,h:origH}}
+function gridSimilarity(a,b){
+ const corr=(x,y)=>{const n=x.length;let mx=0,my=0;
+  for(let i=0;i<n;i++){mx+=x[i];my+=y[i]}mx/=n;my/=n;
+  let num=0,dx=0,dy=0;for(let i=0;i<n;i++){num+=(x[i]-mx)*(y[i]-my);dx+=(x[i]-mx)**2;dy+=(y[i]-my)**2}
+  if(dx<1||dy<1)return Math.abs(mx-my)<12?.92:.25;
+  return num/Math.sqrt(dx*dy)};
+ let best=-1;for(const ga of a.grids)for(const gb of b.grids)best=Math.max(best,corr(ga,gb));
+ return Math.max(0,Math.min(1,(best+1)/2))}
+function imageSimilarity(a,b){
+ if(!a||!b)return 0;
+ let ham=0;for(let i=0;i<64;i++)if(a.dhash[i]!=b.dhash[i])ham++;
+ const hashSim=1-ham/64;
+ let histSim=0;for(let i=0;i<64;i++)histSim+=Math.min(a.hist[i],b.hist[i]);
+ const gridSim=gridSimilarity(a,b);
+ const aspectSim=1-Math.min(1,Math.abs(Math.log((a.w/a.h)/(b.w/b.h)))/1.1);
+ return gridSim*.52+hashSim*.23+histSim*.17+aspectSim*.08}
+function dedupeByFingerprint(items,threshold){
+ threshold=threshold==null?SIMILAR_THRESHOLD:threshold;
+ const kept=[];let removed=0;const details=[];
+ for(const item of items){
+  let hit=-1,hitSim=0;
+  for(let i=0;i<kept.length;i++){
+   const sim=item.src&&kept[i].src&&item.src==kept[i].src?1:imageSimilarity(item.fp,kept[i].fp);
+   if(sim>=threshold&&sim>hitSim){hit=i;hitSim=sim}}
+  if(hit<0){kept.push(item);continue}
+  removed++;
+  const old=kept[hit];
+  const keepNew=(item.fp?item.fp.quality:0)>(old.fp?old.fp.quality:0);
+  details.push({similarity:+hitSim.toFixed(3),keptQuality:+(keepNew?item.fp.quality:old.fp.quality).toFixed(2),
+   removedQuality:+(keepNew?old.fp.quality:item.fp.quality).toFixed(2)});
+  if(keepNew)kept[hit]=item; // giữ vị trí đầu tiên, thay bằng ảnh nét hơn
+ }
+ return{kept,removed,details}}
+/* DEDUPE-END */
+function dedupeSrcList(srcs){
+ const items=srcs.map(src=>({src,fp:imgFingerprint[src]||null}));
+ const withFp=items.filter(x=>x.fp),without=items.filter(x=>!x.fp);
+ const r=dedupeByFingerprint(withFp);
+ // ảnh chưa có vân tay: chỉ bỏ trùng hệt nhau
+ const seen=new Set(r.kept.map(x=>x.src));let extra=0;
+ const rest=without.filter(x=>{if(seen.has(x.src)){extra++;return false}seen.add(x.src);return true});
+ return{kept:[...r.kept,...rest].map(x=>x.src),removed:r.removed+extra,details:r.details}}
+async function fingerprintFromSrc(src){
+ if(imgFingerprint[src])return imgFingerprint[src];
+ try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
+  const meta=imgMeta[src]||{};
+  const fp=analyzeBitmap(bmp,meta.w||bmp.width,meta.h||bmp.height,blob.size);
+  if(bmp.close)bmp.close();
+  imgFingerprint[src]=fp;
+  if(!imgMeta[src])imgMeta[src]={w:fp.w,h:fp.h};
+  imgMeta[src].quality=+fp.quality.toFixed(2);imgMeta[src].sharpness=+fp.sharpness.toFixed(2);
+  return fp}catch(e){return null}}
+async function dedupeExistingSlides(){
+ if(!$('dedupeSimilar')||!$('dedupeSimilar').checked)return 0;
+ const all=[...new Set(slides.flatMap(s=>s.images||[]))];
+ for(let i=0;i<all.length;i++){await fingerprintFromSrc(all[i]);
+  if(i%6==5){$('pipeText').textContent='AI đang so sánh ảnh giống nhau '+(i+1)+'/'+all.length+'...';await yieldUI()}}
+ let removedNow=0;
+ slides.forEach(s=>{if(!s.images||s.images.length<2)return;
+  const r=dedupeSrcList(s.images);
+  if(r.removed){removedNow+=r.removed;s.images=r.kept;
+   if(/hình ảnh|photos|枚/.test(s.body))s.body=bodyFor(s.folder.replace(/ · phần \d+$/,''),s.images.length)}});
+ if(removedNow){removedSimilar+=removedNow;active=Math.min(active,Math.max(0,slides.length-1))}
+ return removedNow}
+
+function saveDraft(){if(localStorage.getItem('ai-ppt-autosave')=='0')return;const bytes=slides.reduce((a,x)=>a+x.images.reduce((b,src)=>b+src.length,0),logoData.length);if(bytes>4500000){$('pipeText').textContent='Bài nhiều ảnh: bỏ qua tự lưu để không treo máy';return}try{localStorage.setItem('ai-ppt-studio-v1',JSON.stringify({slides,active,totalPhotos,removedSimilar,dedupeReport,logoData,imgMeta,cfg:{title:$('cfgTitle').value,org:$('cfgOrg').value,ratio:$('cfgRatio').value,lang:$('cfgLang').value,style:$('cfgStyle').value,density:$('cfgDensity').value,color:$('cfgColor').value}}));$('pipeText').textContent='Đã tự lưu '+new Date().toLocaleTimeString('vi-VN')}catch(e){$('pipeText').textContent='Ảnh quá lớn, chưa tự lưu được trên máy'}}
 let saveT;function queueSave(){clearTimeout(saveT);saveT=setTimeout(saveDraft,2500)}
 let renderT;function queueRender(){clearTimeout(renderT);renderT=setTimeout(render,220)}
 function makeSlides(groups,parent){
   const keys=Object.keys(groups).sort();totalPhotos=Object.values(groups).flat().length;
+  removedSimilar=0;dedupeReport={};
+  if($('dedupeSimilar')&&$('dedupeSimilar').checked){
+   keys.forEach(k=>{const r=dedupeSrcList(groups[k]||[]);groups[k]=r.kept;
+    if(r.removed){dedupeReport[k]=r.removed;removedSimilar+=r.removed}})}
   slides=[];const treeRows=[];
   keys.forEach((k,i)=>{const imgs=groups[k],chunks=[];if(!imgs.length)chunks.push([]);for(let j=0;j<imgs.length;j+=10)chunks.push(imgs.slice(j,j+10));
     const start=slides.length+1;
     chunks.forEach((chunk,ci)=>slides.push({folder:k+(ci?' · phần '+(ci+1):''),title:(ci?clean(k)+' (tiếp theo)':i==0?$('cfgTitle').value:clean(k)).toUpperCase(),body:bodyFor(k,chunk.length),variant:0,images:chunk}));
-    treeRows.push(`<div class="rounded-md bg-white border px-3 py-2 flex justify-between gap-2"><span>${k}</span><span class="text-[#0037B0] text-xs">${imgs.length} ảnh · S${start}${chunks.length>1?'–S'+(start+chunks.length-1):''}</span></div>`)});
+    treeRows.push(`<div class="rounded-md bg-white border px-3 py-2 flex justify-between gap-2"><span>${k}</span><span class="text-[#0037B0] text-xs">${imgs.length} ảnh${dedupeReport[k]?' · AI bỏ '+dedupeReport[k]+' giống':''} · S${start}${chunks.length>1?'–S'+(start+chunks.length-1):''}</span></div>`)});
   if(slides.length>1&&slides[slides.length-1].images.length<=1)slides[slides.length-1].variant=0;
   assignDeckVariants();active=0;$('folderName').textContent=parent;$('folderCount').textContent=keys.length+' thư mục con = '+slides.length+' slide (tối đa 10 hình/slide)';
   $('tree').innerHTML=treeRows.join('');
   render();
 }
 function demo(){const names=['01. Khai mạc','02. Đại biểu tham dự','03. Phát biểu','04. Giới thiệu sản phẩm','05. Trình diễn công nghệ','06. Tham quan thực tế','07. Chụp ảnh lưu niệm'];const g={};names.forEach(n=>g[n]=[]);makeSlides(g,'HỘI THẢO NÔNG NGHIỆP');renderMetrics()}
-function renderMetrics(){const all0=slides.flatMap(x=>x.images);if(!all0.length)totalPhotos=0;else if(totalPhotos<all0.length)totalPhotos=all0.length;const all=slides.flatMap(x=>x.images);const used=slides.reduce((a,x)=>a+Math.min(x.images.length,10),0);const dup=all.length-new Set(all).size;const small=all.filter(src=>imgMeta[src]&&Math.min(imgMeta[src].w,imgMeta[src].h)<400).length;
- $('metrics').innerHTML=[['Tổng ảnh thư mục',totalPhotos+' ảnh'],['Ảnh đang dùng trên slide',used+' ảnh'],['Ảnh nhỏ / có thể mờ',small+' ảnh'],['Ảnh trùng lặp',dup+' ảnh']].map(m=>`<div class="rounded-lg bg-[#F3F2FE] border p-4"><div class="text-xs text-gray-500">${m[0]}</div><div class="font-display text-2xl mt-1">${m[1]}</div></div>`).join('')}
+function renderMetrics(){const all0=slides.flatMap(x=>x.images);if(!all0.length)totalPhotos=0;else if(totalPhotos<all0.length)totalPhotos=all0.length;const all=slides.flatMap(x=>x.images);const used=slides.reduce((a,x)=>a+Math.min(x.images.length,10),0);const dup=removedSimilar+(all.length-new Set(all).size);const small=all.filter(src=>imgMeta[src]&&Math.min(imgMeta[src].w,imgMeta[src].h)<400).length;
+ $('metrics').innerHTML=[['Tổng ảnh thư mục',totalPhotos+' ảnh'],['Ảnh đang dùng trên slide',used+' ảnh'],['Ảnh nhỏ / có thể mờ',small+' ảnh'],['Ảnh giống/trùng đã bỏ',dup+' ảnh']].map(m=>`<div class="rounded-lg bg-[#F3F2FE] border p-4"><div class="text-xs text-gray-500">${m[0]}</div><div class="font-display text-2xl mt-1">${m[1]}</div></div>`).join('')}
 function imgTag(s,cls,idx=0){return s.images&&s.images[idx]?`<img src="${prevSrc(s.images[idx])}" decoding="async" class="${cls} object-cover rounded-lg border border-[#253D8F]">`:`<div class="${cls} rounded-lg border border-[#253D8F] bg-[#11225E] grid place-items-center text-[#38BDF8]"><span class="material-symbols-outlined" style="font-size:clamp(16px,5cqw,44px)">image</span></div>`}
 function render(){
   $('deckTitle').textContent=`Bài thuyết trình đã tạo (${slides.length} slide · 1–10 hình mỗi slide)`;renderMetrics();
@@ -266,10 +524,10 @@ function render(){
   const pct=v=>(v*100).toFixed(2)+'%';
   const head=`<div class="stage-head"><span class="text-[#38BDF8] uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="text-[#B8C7F0] ellipsis">Slide ${active+1}/${slides.length}</span></div>`;
   const foot=`<div class="stage-foot"><span class="text-[#B8C7F0] ellipsis" style="max-width:72%">${esc($('cfgOrg').value)} · AI PowerPoint Studio</span><span class="text-[#38BDF8] ellipsis">Office Tiếng Việt</span></div>`;
-  const textZone=`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}"><h4 class="stage-title">${esc(s.title)}</h4><p class="stage-body">${esc(s.body)}</p><p class="stage-meta">Bố cục ${vi+1}/${vars.length}: ${variant.name} · điểm đẹp ${variantQuality(s,variant)}/100 · ${n} hình</p></div>`;
+  const textZone=`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}"><h4 class="stage-title">${esc(s.title)}</h4><p class="stage-body">${esc(s.body)}</p><p class="stage-meta">Bố cục ${vi+1}/${vars.length}: ${variant.name} · điểm đẹp ${variantQuality(s,variant)}/100 · ${n} hình${layoutLearningCount()?' · AI đã học '+layoutLearningCount()+' lựa chọn':''}</p></div>`;
   const gallery=`<div class="stage-gallery" style="left:${pct(z.gallery.x)};top:${pct(z.gallery.y)};width:${pct(z.gallery.w)};height:${pct(z.gallery.h)}">${z.rects.map((r,i)=>`<div class="stage-cell" style="left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}">${imgTag(s,'',i)}</div>`).join('')}</div>`;
   $('stage').innerHTML=head+textZone+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
-  $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
+  $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${(getLayoutLearning().scores[n+'|'+rectSig(v)]?'★ ':'')}${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
 }
 /* ===== Tối ưu ảnh: nén khi nạp, xem trước nhẹ, không treo giao diện =====
    Ảnh gốc điện thoại 5-15MB đọc thẳng thành dataURL + giải mã full-size
@@ -297,17 +555,27 @@ async function loadBitmap(file){
     return{width:im.naturalWidth,height:im.naturalHeight,close(){URL.revokeObjectURL(url)},_img:im}}
   catch(e){URL.revokeObjectURL(url);throw e}
 }
-async function processImage(file,maxDim=1600,previewDim=800){
+function analyzeBitmap(bmp,origW,origH,bytes){
+  const scale=Math.min(1,192/Math.max(bmp.width,bmp.height));
+  const w=Math.max(8,Math.round(bmp.width*scale)),h=Math.max(8,Math.round(bmp.height*scale));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(bmp._img||bmp,0,0,w,h);
+  const img=ctx.getImageData(0,0,w,h);
+  return fingerprintFromPixels(img.data,w,h,origW||bmp.width,origH||bmp.height,bytes);
+}
+async function processImage(file,maxDim=1600,previewDim=800,analyze=true){
   const bmp=await loadBitmap(file);
   const w=bmp.width,h=bmp.height;
   const keepAlpha=/png|webp|gif|svg/.test(file.type);
   try{
+    const fingerprint=analyze?analyzeBitmap(bmp,w,h,file.size):null;
     const mainBlob=await encodeBitmap(bmp,maxDim,.84,keepAlpha);
     const useOriginal=mainBlob&&mainBlob.size>=file.size&&Math.max(w,h)<=maxDim;
     const src=await blobToDataURL(useOriginal?file:mainBlob);
     let preview=src;
     if(Math.max(w,h)>previewDim){const pb=await encodeBitmap(bmp,previewDim,.72,keepAlpha);if(pb)preview=await blobToDataURL(pb)}
-    return{src,preview,w,h};
+    return{src,preview,w,h,fingerprint};
   }finally{if(bmp.close)bmp.close()}
 }
 async function readFiles(fileList,byFolder){
@@ -326,7 +594,7 @@ async function readFiles(fileList,byFolder){
     const parts=(f.webkitRelativePath||f.name).split('/');
     if(byFolder&&parts.length>1)parent=parts[0];
     const key=byFolder?(parts.length>2?parts[1]:parts[0]):'Thư mục chính';
-    imgMeta[r.src]={w:r.w,h:r.h};previewMap[r.src]=r.preview;
+    imgMeta[r.src]={w:r.w,h:r.h,quality:r.fingerprint?+r.fingerprint.quality.toFixed(2):0,sharpness:r.fingerprint?+r.fingerprint.sharpness.toFixed(2):0};previewMap[r.src]=r.preview;if(r.fingerprint)imgFingerprint[r.src]=r.fingerprint;
     (groups[key]=groups[key]||[]).push(r.src)});
   if(!Object.keys(groups).length){$('pipeText').textContent='Không đọc được ảnh nào';return}
   makeSlides(groups,parent);runPipeline();
@@ -334,25 +602,35 @@ async function readFiles(fileList,byFolder){
 $('folderInput').onchange=e=>readFiles(e.target.files,true);
 $('filesInput').onchange=e=>readFiles(e.target.files,false);
 $('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();readFiles(e.dataTransfer.files,false)};
-function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(b=>{b.disabled=true;b.classList.add('opacity-60')});
- const steps=['Phân tích ảnh thật trong thư mục...','Loại ảnh trùng, đếm ảnh nhỏ...','Viết nội dung theo ngôn ngữ & mật độ...','Dàn layout 1–10 hình mỗi slide...','Hoàn tất · Sẵn sàng xuất PPTX'];let i=0;
+async function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(b=>{b.disabled=true;b.classList.add('opacity-60')});
+ const removedNow=await dedupeExistingSlides();if(removedNow)render();
+ const steps=['Phân tích ảnh thật trong thư mục...','AI bỏ '+removedSimilar+' ảnh giống/trùng, giữ ảnh nét nhất...','Viết nội dung theo ngôn ngữ & mật độ...','Dàn layout 1–10 hình mỗi slide...','Hoàn tất · Sẵn sàng xuất PPTX'];let i=0;
  const t=setInterval(()=>{$('pipeText').textContent=steps[i]+' '+((i+1)*20)+'%';$('pipeBar').style.width=((i+1)*20)+'%';
   if(i==2)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
   if(i==3)assignDeckVariants();
   if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});render();$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
-['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value]}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512)).src}catch(err){logoData=await blobToDataURL(f)}render()};
+['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value]}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512,false)).src}catch(err){logoData=await blobToDataURL(f)}render()};
 $('editTitle').oninput=e=>{slides[active].title=e.target.value;queueRender()};
 $('editBody').oninput=e=>{slides[active].body=e.target.value;queueRender()};
-$('editLayout').onchange=e=>{slides[active].variant=+e.target.value;render()};
+$('editLayout').onchange=e=>{const s=slides[active];const v=setVariant(s,+e.target.value);learnLayout(s,v,2);
+ $('pipeText').textContent='AI đã ghi nhớ bố cục bạn chọn: '+v.name+' (đã học '+layoutLearningCount()+' lựa chọn)';render()};
+$('likeLayout').onclick=()=>{const s=slides[active];if(!s)return;const {variant}=slideVariant(s);learnLayout(s,variant,5);
+ $('pipeText').textContent='♥ AI đã học gu của bạn: '+variant.name+'. Lần sau AI ưu tiên kiểu tương tự và sinh biến thể từ kiểu này.';render()};
+$('newVariant').onclick=()=>{const s=slides[active];if(!s)return;const r=generateFreshVariant(s);
+ if(r)$('pipeText').textContent='AI vừa sinh biến thể mới: '+r.variant.name+' · điểm đẹp '+variantQuality(s,r.variant)+'/100 ('+(r.index+1)+'/'+r.total+' kiểu). Thích thì bấm ♡ để AI học gu này.';
+ render()};
+$('dedupeSimilar').onchange=async e=>{if(e.target.checked){const removedNow=await dedupeExistingSlides();
+  $('pipeText').textContent=removedNow?'AI đã bỏ '+removedNow+' ảnh giống/trùng, giữ ảnh nét hơn.':'AI đã kiểm tra: không còn ảnh giống/trùng trong cùng slide.';
+  render()}else $('pipeText').textContent='Đã tắt tự bỏ ảnh giống/trùng cho lần chọn ảnh tiếp theo.'};
 $('cfgColor').onchange=render;$('cfgOrg').oninput=queueRender;
 $('swapPhoto').onclick=()=>{const s=slides[active];if(s.images.length>1)s.images.push(s.images.shift());render()};
 $('moveUp').onclick=()=>{if(active>0){[slides[active-1],slides[active]]=[slides[active],slides[active-1]];active--;render()}};
 $('moveDown').onclick=()=>{if(active<slides.length-1){[slides[active+1],slides[active]]=[slides[active],slides[active+1]];active++;render()}};
 $('addSlide').onclick=()=>{slides.push({folder:'Slide bổ sung',title:'NỘI DUNG MỚI',body:'Mô tả ngắn gọn và **từ khóa trọng tâm**.',variant:0,images:[]});active=slides.length-1;render()};
 $('delSlide').onclick=()=>{if(slides.length>1){slides.splice(active,1);active=Math.max(0,active-1);render()}};
-$('redesignOne').onclick=()=>{const s=slides[active];const {vars,index}=slideVariant(s);const used=new Set(slides.filter((x,j)=>j!=active).map(x=>{const v=layoutVariants(Math.max(1,Math.min(10,x.images.length||1)))[x.variant|0];return v?v.name+Math.min(10,x.images.length||1):''}));const ranked=rankedVariants(s,used);const pos=ranked.findIndex(r=>r.i==index);s.variant=ranked[(pos+1)%ranked.length].i;$('pipeText').textContent='AI đổi bố cục đẹp: '+vars[s.variant].name+' · điểm '+variantQuality(s,vars[s.variant])+'/100 ('+(s.variant+1)+'/'+vars.length+')';render()};
-$('redesignAll').onclick=()=>{const used=new Set();slides.forEach((s,i)=>{const ranked=rankedVariants(s,used);s.variant=ranked[Math.min(1+i%3,ranked.length-1)].i;const v=layoutVariants(Math.max(1,Math.min(10,s.images.length||1)))[s.variant];if(v)used.add(v.name+Math.min(10,s.images.length||1))});$('pipeText').textContent='AI đã đổi bố cục toàn bài theo điểm đẹp, tránh lặp giữa các slide';render()};
-$('exportPptx').onclick=async()=>{splitSlides();
+$('redesignOne').onclick=()=>{const s=slides[active];const {vars,index}=slideVariant(s);const used=new Set(slides.filter((x,j)=>j!=active).map(x=>{const v=layoutVariants(Math.max(1,Math.min(10,x.images.length||1)))[x.variant|0];return v?v.name+Math.min(10,x.images.length||1):''}));const ranked=rankedVariants(s,used);const pos=ranked.findIndex(r=>r.i==index);setVariant(s,ranked[(pos+1)%ranked.length].i);$('pipeText').textContent='AI đổi bố cục theo gu đã học: '+vars[s.variant].name+' · điểm '+variantQuality(s,vars[s.variant])+'/100 ('+(s.variant+1)+'/'+vars.length+' kiểu)';render()};
+$('redesignAll').onclick=()=>{const used=new Set();slides.forEach((s,i)=>{const ranked=rankedVariants(s,used);const v=setVariant(s,ranked[Math.min(1+i%3,ranked.length-1)].i);if(v)used.add(v.name+Math.min(10,s.images.length||1))});$('pipeText').textContent='AI đã đổi bố cục toàn bài theo điểm đẹp + gu đã học, tránh lặp giữa các slide';render()};
+$('exportPptx').onclick=async()=>{learnDeckLayouts(.5);splitSlides();
   const pptx=new PptxGenJS();const W=$('cfgRatio').value=='4:3'?10:13.33,H=7.5;pptx.defineLayout({name:'W',width:W,height:H});pptx.layout='W';pptx.author='Huỳnh Anh Khoa — Office Tiếng Việt';pptx.title=$('cfgTitle').value;
   slides.forEach(s=>{const sl=pptx.addSlide();sl.background={color:$('cfgColor').value};
     const z=slideZones(s),n=z.n;
@@ -365,7 +643,7 @@ $('exportPptx').onclick=async()=>{splitSlides();
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';
 };
-$('openSlide').onclick=()=>{splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
+$('openSlide').onclick=()=>{learnDeckLayouts(.5);splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
  const els=(s)=>{const z=slideZones(s),n=z.n;const out=[{id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:'#ffffff',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:'#b8c7f0',align:'left',opacity:1,rotate:0}];
   z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:s.images[j],x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});return out};
@@ -568,5 +846,5 @@ $('dupSlide').onclick=()=>{const s=slides[active];slides.splice(active+1,0,JSON.
 $('genBtn').onclick=runPipeline;$('genBtn2').onclick=runPipeline;
 
 renderNav('create');
-try{const d=JSON.parse(localStorage.getItem('ai-ppt-studio-v1')||'null');if(d&&d.slides&&d.slides.length){slides=d.slides;splitSlides();active=Math.min(d.active||0,slides.length-1);totalPhotos=d.totalPhotos||0;logoData=d.logoData||'';imgMeta=d.imgMeta||{};const c=d.cfg||{};$('cfgTitle').value=c.title||$('cfgTitle').value;$('cfgOrg').value=c.org||$('cfgOrg').value;$('cfgRatio').value=c.ratio||'16:9';$('cfgLang').value=c.lang||'Tiếng Việt';$('cfgStyle').value=c.style||$('cfgStyle').value;$('cfgDensity').value=c.density||'Tiêu chuẩn';$('cfgColor').value=c.color||'091540';$('folderName').textContent='Bài đã tự lưu';$('folderCount').textContent=slides.length+' slide';render();buildPreviewsIdle()}else demo()}catch(e){demo()}
+try{const d=JSON.parse(localStorage.getItem('ai-ppt-studio-v1')||'null');if(d&&d.slides&&d.slides.length){slides=d.slides;splitSlides();active=Math.min(d.active||0,slides.length-1);totalPhotos=d.totalPhotos||0;removedSimilar=d.removedSimilar||0;dedupeReport=d.dedupeReport||{};logoData=d.logoData||'';imgMeta=d.imgMeta||{};const c=d.cfg||{};$('cfgTitle').value=c.title||$('cfgTitle').value;$('cfgOrg').value=c.org||$('cfgOrg').value;$('cfgRatio').value=c.ratio||'16:9';$('cfgLang').value=c.lang||'Tiếng Việt';$('cfgStyle').value=c.style||$('cfgStyle').value;$('cfgDensity').value=c.density||'Tiêu chuẩn';$('cfgColor').value=c.color||'091540';$('folderName').textContent='Bài đã tự lưu';$('folderCount').textContent=slides.length+' slide';render();buildPreviewsIdle()}else demo()}catch(e){demo()}
 </script></body></html>
