@@ -649,6 +649,17 @@ function applyInlineStyle(prop: string, value: string): boolean {
     if (t.start > 0) segment = segment.splitText(t.start)
     const span = document.createElement('span')
     span.style.setProperty(prop, value)
+    // Span mới tự mang đậm/nghiêng/gạch chân đang có của đoạn chữ: nếu chỉ
+    // dựa vào thẻ cha bao ngoài, các bước sau (phân trang gộp khối bằng
+    // innerHTML, cắt khối qua trang) có thể làm mất thẻ cha và chữ mất
+    // đậm/nghiêng dù cỡ chữ vẫn đổi.
+    const parent = segment.parentElement
+    if (parent) {
+      const cs = getComputedStyle(parent)
+      if (parseInt(cs.fontWeight) >= 600 || cs.fontWeight === 'bold') span.style.fontWeight = cs.fontWeight
+      if (cs.fontStyle === 'italic' || cs.fontStyle === 'oblique') span.style.fontStyle = cs.fontStyle
+      if (cs.textDecorationLine && cs.textDecorationLine !== 'none') span.style.textDecorationLine = cs.textDecorationLine
+    }
     segment.parentNode?.insertBefore(span, segment)
     span.appendChild(segment)
     wrapped.unshift(span)
@@ -659,7 +670,16 @@ function applyInlineStyle(prop: string, value: string): boolean {
   r.setEnd(wrapped[wrapped.length - 1], wrapped[wrapped.length - 1].childNodes.length)
   el.focus()
   sel.removeAllRanges(); sel.addRange(r)
-  saveRange(); onInput()
+  saveRange(); syncSelection(); onInput()
+  // Phân trang chạy sau onInput (debounce) và trình duyệt có thể trả tiêu
+  // điểm về ô chọn cỡ/font sau khi đóng danh sách: chọn lại vùng vừa sửa
+  // sau khi phân trang xong để vùng chọn + nút B/I không bị mất.
+  const offsets = caretOffset()
+  window.setTimeout(() => {
+    paginate()
+    restoreCaret(offsets, true)
+    saveRange(); syncSelection()
+  }, 260)
   return true
 }
 function applyFontName() {
@@ -709,7 +729,16 @@ function syncSelection() {
     const node = sel?.anchorNode
     const host = node?.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node?.parentElement
     if (host) {
-      const px = parseFloat(getComputedStyle(host).fontSize)
+      // queryCommandState ở ranh giới đầu vùng chọn có thể báo sai: bổ sung
+      // bằng kiểu chữ thật đang hiển thị để nút B/I/U sáng đúng.
+      const cs = getComputedStyle(host)
+      fmt.value = {
+        ...fmt.value,
+        bold: fmt.value.bold || parseInt(cs.fontWeight) >= 600 || cs.fontWeight === 'bold',
+        italic: fmt.value.italic || cs.fontStyle === 'italic' || cs.fontStyle === 'oblique',
+        underline: fmt.value.underline || (cs.textDecorationLine || '').includes('underline'),
+      }
+      const px = parseFloat(cs.fontSize)
       if (px) fontPt.value = Math.round(px * 72 / 96)
       const ff = getComputedStyle(host).fontFamily.replace(/['"]/g, '').split(',')[0].trim()
       if (ff) fontName.value = ff
@@ -1358,6 +1387,13 @@ function insertTemplate(t: { name: string; body: string }) {
   if (!el) return
   // Mẫu luôn chèn ở trang mới riêng SAU toàn bộ nội dung hiện có, bất kể
   // con trỏ đang ở đâu: không tách đoạn tại con trỏ, không sinh tờ thừa.
+  // Đây là đường chèn mẫu duy nhất (nút mẫu cột phải); không dùng
+  // insertBlocksHtml tại con trỏ cho mẫu.
+  el.querySelectorAll('.auto-gap').forEach(n => n.remove())
+  el.querySelectorAll('[data-cont]').forEach(n => {
+    const prev = n.previousElementSibling as HTMLElement | null
+    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+  })
   const isJunk = (n: Element) => n.classList.contains('page-break') || n.classList.contains('auto-gap')
     || (!n.textContent?.trim() && !n.querySelector('img,table'))
   // Dọn đệm/ngắt trang/khối rỗng ở cuối để không tạo tờ gần trắng thừa
@@ -1377,7 +1413,8 @@ function insertTemplate(t: { name: string; body: string }) {
     sel?.removeAllRanges(); sel?.addRange(r)
   }
   saveRange(); onInput()
-  requestAnimationFrame(() => { paginate(); goPage(pageCount.value) })
+  paginate()
+  requestAnimationFrame(() => goPage(pageCount.value))
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Sửa các chỗ … trực tiếp trên trang.')
 }
 // --- Tìm & thay nâng cao: hoa/thường, từ nguyên vẹn, đếm chỗ ---
@@ -1562,9 +1599,14 @@ function caretOffset(): { start: number; end: number } | null {
   const b = sel.focusNode && el.contains(sel.focusNode) ? toOffset(sel.focusNode, sel.focusOffset) : a
   return { start: Math.min(a, b), end: Math.max(a, b) }
 }
-function restoreCaret(pos: { start: number; end: number } | null) {
+function restoreCaret(pos: { start: number; end: number } | null, force = false) {
   const el = editor(); if (!el || !pos) return
-  if (document.activeElement !== el) return
+  // Sau khi chọn cỡ/font ở ribbon, tiêu điểm có thể nằm ở ô select chứ
+  // không ở editor: vùng chọn không thu gọn vẫn phải khôi phục, nếu không
+  // phân trang gộp/cắt khối sẽ làm mất vùng chọn. Con trỏ thu gọn thì chỉ
+  // khôi phục khi đang gõ trong editor, tránh cướp tiêu điểm ô nhập khác.
+  if (document.activeElement !== el && !force && pos.end <= pos.start) return
+  if (force || pos.end > pos.start) el.focus()
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   let acc = 0, startNode: Text | null = null, startOff = 0, endNode: Text | null = null, endOff = 0, last: Text | null = null
   while (walker.nextNode()) {
