@@ -1,10 +1,10 @@
 <template>
 <div class="landing">
 <section class="hero-wrap">
-<nav class="topnav"><button class="brand" @click="$emit('home')"><span>P</span>Office Tiếng Việt</button><div class="links"><a href="#pdf-tools">Bộ công cụ</a><a href="#pdf-tools">Kho mẫu</a><a href="#pdf-tools">AI miễn phí</a></div><button class="open" @click="$emit('open')">Mở ứng dụng</button></nav>
+<nav class="topnav"><button class="brand" @click="$emit('home')"><span>P</span>Office Tiếng Việt</button><div class="links"><a href="#pdf-tools">12 công cụ PDF</a></div><button class="open" @click="$emit('open')">Mở ứng dụng</button></nav>
 <div class="hero">
-<div><div class="badge">📕 BỘ CÔNG CỤ PDF TRỰC TUYẾN</div><h1>Xử lý, chuyển đổi và ký PDF <span>ngay trên web</span></h1><p>Gộp tệp, tách trang, nén dung lượng, chuyển PDF sang Word hoặc Slide và tóm tắt bằng AI miễn phí — bảo mật trực tiếp trên trình duyệt.</p></div>
-<div class="drop" @click="$emit('open')"><b>● Sẵn sàng nhận tệp PDF</b><div class="box"><div class="up">⬆</div><h3>Kéo và thả tệp PDF vào đây</h3><p>Hỗ trợ gộp, tách, nén, ký số và chuyển đổi định dạng tức thì</p><button>Chọn tệp PDF</button></div><small>✓ Xử lý cục bộ trên trình duyệt · Không lưu trữ máy chủ</small></div>
+<div><div class="badge">📕 BỘ CÔNG CỤ PDF TRỰC TUYẾN</div><h1>Xử lý, chuyển đổi và ký PDF <span>ngay trên web</span></h1><p>Chuyển Word sang PDF, gộp tệp, tách trang, ký tên và tóm tắt bằng AI miễn phí — xử lý trực tiếp trên trình duyệt.</p></div>
+<div class="drop" @click="$emit('open')"><b>● Bấm để vào trình PDF</b><div class="box"><div class="up">⬆</div><h3>Mở trình xử lý PDF</h3><p>Trong đó chọn file PDF, hoặc bấm Word → PDF để chuyển file Word</p><button>Mở trình PDF</button></div><small>✓ Xử lý cục bộ trên trình duyệt · Không lưu trữ máy chủ</small></div>
 </div>
 </section>
 <section class="tools" id="pdf-tools">
@@ -18,7 +18,7 @@
 </template>
 <script lang="ts" setup>
 defineEmits<{ (e:'home'):void; (e:'open'):void }>()
-const tools=[['PDF sang Word','article','Giữ nguyên định dạng đoạn văn, phông chữ và bảng biểu.'],['PDF sang Slide','slideshow','Biến tài liệu PDF thành slide để chỉnh sửa ngay.'],['PDF sang Bảng tính','table_chart','Trích xuất bảng số liệu sang Excel.'],['Ảnh / Word sang PDF','image','Tạo PDF chuẩn in ấn từ DOC, JPG hoặc PNG.'],['Gộp nhiều tệp PDF','call_merge','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','content_cut','Trích xuất từng trang hoặc chia nhỏ tài liệu.'],['Xoay & Đổi thứ tự','rotate_right','Kéo thả sắp xếp, xoay ngang hoặc xóa trang.'],['Chỉnh sửa & Ghi chú','edit_note','Thêm văn bản, đánh dấu và chèn hình ảnh.'],['Nén dung lượng PDF','compress','Giảm kích thước tệp, giữ độ nét.'],['Ký tên & Đóng dấu','draw','Vẽ chữ ký, chèn ngày ký và điền biểu mẫu.'],['Đặt mật khẩu PDF','lock','Khóa quyền xem và sao chép an toàn.'],['Tóm tắt PDF bằng AI','auto_awesome','Đọc hiểu tài liệu dài, rút gọn ý chính.']]
+const tools=[['Word sang PDF','article','Chọn file .docx, chuyển thành PDF giữ dấu tiếng Việt.'],['Ảnh sang PDF','image','Tạo PDF từ ảnh JPG, PNG và các ảnh khác.'],['PDF sang ảnh','slideshow','Xuất từng trang PDF thành ảnh PNG.'],['Trích xuất chữ','table_chart','Lấy toàn bộ chữ trong PDF ra file văn bản.'],['Gộp nhiều tệp PDF','call_merge','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','content_cut','Tách mỗi trang thành một file PDF riêng.'],['Xoay & sắp xếp trang','rotate_right','Kéo thả đổi thứ tự, xoay hoặc xóa trang.'],['Chỉnh sửa & tô sáng','edit_note','Sửa dòng chữ, thêm text, gắn link, tô sáng.'],['Nén dung lượng PDF','compress','Tối ưu file và báo rõ dung lượng trước/sau.'],['Ký tên & đóng dấu','draw','Chèn tên ký và đóng dấu mờ lên trang.'],['Tìm, thay & che chữ','lock','Tìm chữ, thay chữ và che nội dung nhạy cảm.'],['Tóm tắt PDF bằng AI','auto_awesome','Đọc tài liệu, tóm tắt và trả lời câu hỏi.']]
 </script>
 <style lang="scss" scoped>
 .landing{position:fixed;inset:0;z-index:9500;overflow:auto;scrollbar-gutter:stable;background:#faf8ff;color:#1a1b23;font-family:'Segoe UI',Arial,sans-serif}

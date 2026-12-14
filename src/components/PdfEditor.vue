@@ -6,16 +6,18 @@
       <div class="spacer"></div>
       <label class="btn">Mở PDF<input type="file" accept="application/pdf" hidden @change="openPdf" /></label>
       <label class="btn">Gộp PDF<input type="file" accept="application/pdf" multiple hidden @change="mergePdf" /></label>
+      <label class="btn word">{{ wordBusy ? 'Đang chuyển Word…' : '📄 Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
       <button class="btn primary" :disabled="!bytes" @click="download">Tải PDF</button>
     </header>
-    <div class="pdf-tabs"><span class="tab active">{{ fileName || 'PDF chưa đặt tên' }} ×</span><span class="plus">+</span></div>
+    <div class="pdf-tabs"><span class="tab active">{{ fileName || 'PDF chưa đặt tên' }} ×</span><span class="plus" title="Tạo PDF trắng mới" @click="blankPdf">+</span></div>
     <div class="pdf-ribbon">
-      <button @click="rotateAll">⟳ Xoay trang</button>
+      <button @click="rotateAll">⟳ Xoay tất cả trang</button>
       <button @click="addPageNumbers">1 Đánh số trang</button>
       <button @click="addWatermark">◐ Đóng dấu mờ</button>
       <button @click="splitPdf">✂ Tách từng trang</button>
       <button @click="extractText">T Trích xuất chữ</button>
       <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
+      <label class="ribbon-btn word">{{ wordBusy ? 'Đang chuyển Word…' : '📄 Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
       <button @click="signPdf">✍ Ký tên</button>
       <button :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button @click="addTextBox">+ Thêm text</button>
       <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button><button @click="pdfToImages">🖼 PDF → ảnh</button><button @click="compressPdf">🗜 Nén PDF</button><button @click="blankPdf">📄 PDF trắng</button><button @click="findText">🔍 Tìm trong PDF</button><button @click="printPdf">🖨 In file</button><button @click="undoPdf">↩ Hoàn tác</button><button @click="highlightText">🖍 Tô sáng</button><button @click="findReplace">🔎 Tìm & thay</button><button @click="cropPage">✂ Cắt lề</button><button @click="aiSummary">✦ AI tóm tắt</button><button @click="redactText">🛡 Che nhạy cảm</button>
@@ -32,13 +34,13 @@
         <div class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
 </div>
-        <p v-if="!pageCount" class="empty">📕<br />Mở file PDF hoặc tạo PDF từ ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
+        <p v-if="!pageCount" class="empty">📕<br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
           <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
         </div>
       </section>
       <aside class="pdf-panel">
-        <div class="panel-tabs"><span class="active">Công cụ</span><span>Chữ</span></div>
+        <div class="panel-tabs"><span class="active">Công cụ</span></div>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
@@ -57,7 +59,7 @@ const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1)
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
-const editMode = ref(false); const textItems = ref<any[]>([])
+const editMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
 let bytes: Uint8Array | null = null
 let pdfDoc: any = null
 let dragPage = 0
@@ -107,8 +109,9 @@ const renderThumbs = async () => {
 }
 const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); renderPage() }
 const openPdf = async (e: Event) => {
-  const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
-  fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh()
+  const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return
+  try { fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
+  catch { bytes = null; pageCount.value = 0; status.value = 'Không mở được file này. PDF có mật khẩu hoặc file hỏng chưa hỗ trợ ạ.'; message.info(status.value) }
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void) => {
@@ -127,7 +130,7 @@ const addWatermark = () => edit(async (doc, w) => {
 })
 const signPdf = () => edit(async (doc, w) => {
   const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
-  const font = await doc.embedFont(w.PDFLib.StandardFonts.TimesRomanItalic)
+  const font = (await embeddedFonts(doc)).italic
   const page = doc.getPages()[current.value - 1]; const { width } = page.getSize()
   page.drawText(name, { x: width - 220, y: 70, size: 22, font, color: w.PDFLib.rgb(0.1, 0.2, 0.8) })
 })
@@ -163,7 +166,7 @@ const imagesToPdf = async (e: Event) => {
   const w = await libs(); const doc = await w.PDFLib.PDFDocument.create()
   for (const f of files) {
     const data = await f.arrayBuffer()
-    const img = f.type.includes('png') ? await doc.embedPng(data) : await doc.embedJpg(data)
+    const img = f.type.includes('png') ? await doc.embedPng(data) : f.type.includes('jpeg') || f.type.includes('jpg') ? await doc.embedJpg(data) : await doc.embedPng(await imageToPngBytes(f))
     const page = doc.addPage([595, 842]); const scale = Math.min(535 / img.width, 782 / img.height)
     page.drawImage(img, { x: (595 - img.width * scale) / 2, y: (842 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale })
   }
@@ -186,7 +189,8 @@ const addLink = () => edit(async (doc, w) => {
   page.drawText(url, { x: 56, y: height - 110, size: 12, font, color: w.PDFLib.rgb(0, 0.3, 0.9) })
   const annot = doc.context.flateStream('', { Type: 'Annot', Subtype: 'Link', Rect: [56, height - 114, 56 + url.length * 7, height - 98], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: w.PDFLib.PDFString.of(url) } })
   const ref = doc.context.register(annot)
-  page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([ref]))
+  const existing = page.node.Annots()
+  if (existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([ref]))
 })
 const dropPage = async (target: number) => {
   if (!bytes || !dragPage || dragPage === target) return
@@ -199,14 +203,17 @@ const dropPage = async (target: number) => {
 const toggleEdit = () => { editMode.value = !editMode.value; message.info(editMode.value ? 'Bấm vào dòng text để sửa, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
 const applyText = async (t:any, newText:string) => {
   await edit(async (doc,w)=>{
-    const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
+    const font = (await embeddedFonts(doc)).regular
     const page = doc.getPages()[current.value-1]
     page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-2, width:t.pdfW+4, height:t.pdfSize*1.35, color:w.PDFLib.rgb(1,1,1) })
-    const safe = newText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
-    page.drawText(safe, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(0,0,0) })
+    page.drawText(newText, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(0,0,0) })
   })
 }
 const clickText = async (t:any) => {
+  if (highlightMode.value && !t.dragged) {
+    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]; page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-2, width:t.pdfW+2, height:t.pdfSize*1.3, color:w.PDFLib.rgb(1,0.92,0.35), opacity:0.45 }) })
+    message.success('Đã tô sáng dòng text'); return
+  }
   if(!editMode.value || t.dragged) return
   const v = prompt('Sửa dòng text này', t.text); if(v===null || v===t.text) return
   t.text=v; await applyText(t,v)
@@ -243,17 +250,274 @@ const linkMenu = (t:any) => {
   })
 }
 let history: Uint8Array[] = []
-const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; c.toBlob(b=>b&&downloadBytes(new Uint8Array(),''), 'image/png'); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
-const compressPdf = () => edit(async(doc)=>{ doc.setTitle(fileName.value); message.success('Đã nén tối ưu PDF') })
+const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
+const compressPdf = async () => {
+  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
+  history.push(bytes.slice()); if (history.length > 20) history.shift()
+  const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+  doc.setTitle(''); doc.setAuthor(''); doc.setSubject(''); doc.setKeywords([]); doc.setProducer('Office Tiếng Việt'); doc.setCreator('Office Tiếng Việt')
+  const out = await doc.save({ useObjectStreams: true })
+  if (out.length < before) { bytes = out; await refresh(); status.value = `Đã nén PDF: ${(before/1024).toFixed(0)} KB → ${(out.length/1024).toFixed(0)} KB`; message.success(status.value) }
+  else { history.pop(); status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
+}
 const blankPdf = async () => { const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); if(prev){ bytes=prev; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { editMode.value=true; message.info('Bấm dòng text để tô sáng') }
+const highlightText = () => { highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
 const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
 const redactText = async () => { const q=prompt('Nhập chữ nhạy cảm cần che'); if(!q) return; const t=textItems.value.find((x:any)=>x.text.includes(q)); if(t) await applyText(t,'██████'); else message.info('Không thấy ở trang này ạ') }
+// --- Word (.docx) → PDF: đọc OOXML bằng JSZip, vẽ bằng pdf-lib + font Roboto nhúng (giữ dấu tiếng Việt) ---
+const FONT_URLS = {
+  regular: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf',
+  bold: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Bold.ttf',
+  italic: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Italic.ttf',
+  boldItalic: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-BoldItalic.ttf',
+}
+const fontCache: Record<string, ArrayBuffer> = {}
+const embeddedFonts = async (doc: any) => {
+  const w = window as any
+  await loadScript('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js')
+  if (!w.fontkit) throw new Error('không tải được bộ nhúng font')
+  doc.registerFontkit(w.fontkit)
+  const out: Record<string, any> = {}
+  for (const [k, url] of Object.entries(FONT_URLS)) {
+    if (!fontCache[k]) {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error('không tải được font tiếng Việt từ CDN')
+      fontCache[k] = await res.arrayBuffer()
+    }
+    out[k] = await doc.embedFont(fontCache[k], { subset: true })
+  }
+  return out
+}
+const imageToPngBytes = async (blob: Blob): Promise<Uint8Array> => {
+  const bmp = await createImageBitmap(blob)
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height
+  c.getContext('2d')!.drawImage(bmp, 0, 0)
+  const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png'))
+  if (!b) throw new Error('không chuyển được ảnh')
+  return new Uint8Array(await b.arrayBuffer())
+}
+const wordToPdf = async (e: Event) => {
+  const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''
+  if (!file) return
+  if (/\.doc$/i.test(file.name)) { message.info('File .doc cũ chưa hỗ trợ ạ. Chủ lưu lại thành .docx rồi chuyển nhé.'); return }
+  wordBusy.value = true; status.value = `Đang chuyển ${file.name} sang PDF…`
+  try {
+    const buf = await file.arrayBuffer(); const head = new Uint8Array(buf.slice(0, 4))
+    if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('file .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ')
+    const { default: JSZip } = await import('jszip')
+    let zip: any
+    try { zip = await JSZip.loadAsync(buf) } catch { throw new Error('không đọc được file — DOCX có mật khẩu hoặc file hỏng chưa hỗ trợ') }
+    if (zip.file('EncryptionInfo')) throw new Error('DOCX có mật khẩu chưa hỗ trợ')
+    const docFile = zip.file('word/document.xml')
+    if (!docFile) throw new Error('không thấy word/document.xml — file không phải DOCX chuẩn')
+    const xml = new DOMParser().parseFromString(await docFile.async('string'), 'application/xml')
+    if (xml.querySelector('parsererror')) throw new Error('XML trong DOCX bị lỗi')
+    const rels = new Map<string, string>()
+    const relFile = zip.file('word/_rels/document.xml.rels')
+    if (relFile) {
+      const relXml = new DOMParser().parseFromString(await relFile.async('string'), 'application/xml')
+      Array.from(relXml.getElementsByTagName('*')).filter((n: any) => n.localName === 'Relationship')
+        .forEach((n: any) => { const id = n.getAttribute('Id'), t = n.getAttribute('Target'); if (id && t) rels.set(id, t) })
+    }
+    const child = (n: Element, name: string) => Array.from(n.children).find(c => c.localName === name)
+    const attr = (n: Element, name: string) => n.getAttribute('w:' + name) || n.getAttribute(name) || ''
+    const desc = (n: Element, name: string) => Array.from(n.getElementsByTagName('*')).filter(c => c.localName === name)
+
+    // Khổ trang + lề từ sectPr (twips → pt)
+    let pageW = 595, pageH = 842, mT = 56, mB = 56, mL = 64, mR = 56
+    const sect = desc(xml.documentElement, 'sectPr').pop()
+    if (sect) {
+      const pgSz = child(sect, 'pgSz'), pgMar = child(sect, 'pgMar')
+      if (pgSz) { pageW = Number(attr(pgSz, 'w')) / 20 || pageW; pageH = Number(attr(pgSz, 'h')) / 20 || pageH }
+      if (pgMar) { mT = Number(attr(pgMar, 'top')) / 20 || mT; mB = Number(attr(pgMar, 'bottom')) / 20 || mB; mL = Number(attr(pgMar, 'left')) / 20 || mL; mR = Number(attr(pgMar, 'right')) / 20 || mR }
+    }
+    const contentW = pageW - mL - mR
+
+    const w = await libs(); const doc = await w.PDFLib.PDFDocument.create()
+    let fonts: any
+    try { fonts = await embeddedFonts(doc) }
+    catch { throw new Error('không tải được font tiếng Việt từ CDN nên chưa xuất PDF để tránh mất dấu — chủ kiểm tra mạng rồi thử lại') }
+    const fontOf = (r: any) => r.b && r.i ? fonts.boldItalic : r.b ? fonts.bold : r.i ? fonts.italic : fonts.regular
+    const rgbOf = (hex: string) => {
+      const m = /^([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return w.PDFLib.rgb(0, 0, 0)
+      const n = parseInt(m[1], 16); return w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
+    }
+    let page = doc.addPage([pageW, pageH]); let y = pageH - mT
+    const newPage = () => { page = doc.addPage([pageW, pageH]); y = pageH - mT }
+    const ensure = (h: number) => { if (y - h < mB) newPage() }
+
+    const parseRun = (r: Element, baseSize: number, baseBold: boolean) => {
+      const rPr = child(r, 'rPr')
+      const has = (name: string) => !!rPr && !!child(rPr, name) && attr(child(rPr, name)!, 'val') !== 'false' && attr(child(rPr, name)!, 'val') !== '0'
+      const sz = rPr && child(rPr, 'sz') ? Number(attr(child(rPr, 'sz')!, 'val')) / 2 : 0
+      const color = rPr && child(rPr, 'color') ? attr(child(rPr, 'color')!, 'val') : ''
+      return { b: baseBold || has('b'), i: has('i'), u: has('u'), size: sz || baseSize, color: color === 'auto' ? '' : color }
+    }
+    // Đoạn văn → các khối chữ/ảnh theo thứ tự
+    const paraBlocks = async (p: Element): Promise<any[]> => {
+      const pPr = child(p, 'pPr')
+      const styleId = pPr && child(pPr, 'pStyle') ? attr(child(pPr, 'pStyle')!, 'val') : ''
+      const heading = /heading1|title/i.test(styleId) ? 1 : /heading2/i.test(styleId) ? 2 : /heading3/i.test(styleId) ? 3 : 0
+      const baseSize = heading === 1 ? 22 : heading === 2 ? 18 : heading === 3 ? 15 : 12
+      const jc = pPr && child(pPr, 'jc') ? attr(child(pPr, 'jc')!, 'val') : ''
+      const align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : jc === 'both' || jc === 'justify' ? 'justify' : 'left'
+      const isList = !!(pPr && child(pPr, 'numPr'))
+      const spacing = pPr ? child(pPr, 'spacing') : undefined
+      const spaceAfter = spacing ? Number(attr(spacing, 'after')) / 20 : NaN
+      const blocks: any[] = []; let runs: any[] = isList ? [{ text: '• ', b: false, i: false, u: false, size: baseSize, color: '' }] : []
+      const flush = () => { if (runs.length) blocks.push({ kind: 'p', runs, align, heading, indent: isList ? 14 : 0, spaceAfter: isNaN(spaceAfter) ? (heading ? 8 : 6) : spaceAfter }); runs = [] }
+      const addRun = async (r: Element) => {
+        const st = parseRun(r, baseSize, heading > 0)
+        for (const node of Array.from(r.children)) {
+          if (node.localName === 't' || node.localName === 'instrText') runs.push({ ...st, text: node.textContent || '' })
+          else if (node.localName === 'tab') runs.push({ ...st, text: '    ' })
+          else if (node.localName === 'br') { if (attr(node, 'type') === 'page') { flush(); blocks.push({ kind: 'pagebreak' }) } else runs.push({ ...st, text: '\n' }) }
+          else if (node.localName === 'drawing' || node.localName === 'pict') {
+            const blip = desc(node, 'blip')[0]; const embed = blip?.getAttribute('r:embed') || blip?.getAttribute('embed') || ''
+            let target = (rels.get(embed) || '').replace(/^\//, '')
+            const path = target.startsWith('word/') ? target : 'word/' + target.replace(/^\.\//, '')
+            const mf = target ? (zip.file(path) || zip.file(decodeURIComponent(path))) : null
+            if (mf) {
+              const ext = (path.split('.').pop() || 'png').toLowerCase()
+              const data = new Uint8Array(await mf.async('arraybuffer'))
+              const extent = desc(node, 'extent')[0]
+              const iw = Number(extent?.getAttribute('cx') || 0) / 12700, ih = Number(extent?.getAttribute('cy') || 0) / 12700
+              flush(); blocks.push({ kind: 'img', data, ext, w: iw, h: ih })
+            }
+          }
+        }
+      }
+      for (const node of Array.from(p.children)) {
+        if (node.localName === 'r') await addRun(node)
+        else if (node.localName === 'hyperlink') for (const r of Array.from(node.children).filter(c => c.localName === 'r')) await addRun(r)
+      }
+      flush()
+      if (!blocks.length) blocks.push({ kind: 'p', runs: [], align, heading, indent: 0, spaceAfter: 6 })
+      return blocks
+    }
+    const wrapRuns = (runs: any[], maxW: number) => {
+      const lines: any[][] = []; let line: any[] = [], lineW = 0
+      const pushWord = (tok: any) => {
+        if (lineW + tok.w > maxW && line.length) { lines.push(line); line = []; lineW = 0; if (!tok.text.trim()) return }
+        line.push(tok); lineW += tok.w
+      }
+      for (const r of runs) {
+        const font = fontOf(r)
+        const parts = String(r.text).split('\n')
+        parts.forEach((part: string, pi: number) => {
+          if (pi > 0) { lines.push(line); line = []; lineW = 0 }
+          if (!part) return
+          for (const word of part.split(/(\s+)/).filter(Boolean)) {
+            let text = word
+            while (font.widthOfTextAtSize(text, r.size) > maxW && text.length > 1) {
+              let cut = text.length - 1
+              while (cut > 1 && font.widthOfTextAtSize(text.slice(0, cut), r.size) > maxW) cut--
+              pushWord({ ...r, text: text.slice(0, cut), w: font.widthOfTextAtSize(text.slice(0, cut), r.size) }); text = text.slice(cut)
+            }
+            pushWord({ ...r, text, w: font.widthOfTextAtSize(text, r.size) })
+          }
+        })
+      }
+      if (line.length || !lines.length) lines.push(line)
+      return lines
+    }
+    const drawPara = (b: any, x0 = mL, maxW = contentW, dryRun = false) => {
+      const avail = maxW - (b.indent || 0)
+      const lines = wrapRuns(b.runs, avail)
+      let used = 0
+      lines.forEach((line: any[], li: number) => {
+        const size = Math.max(10, ...line.map((t: any) => t.size), b.heading ? 16 : 12)
+        const lh = size * 1.35; used += lh
+        if (dryRun) return
+        ensure(lh)
+        const lineW = line.reduce((a: number, t: any) => a + t.w, 0)
+        let x = x0 + (b.indent || 0)
+        if (b.align === 'center') x += (avail - lineW) / 2
+        else if (b.align === 'right') x += avail - lineW
+        const gaps = line.filter((t: any) => t.text.trim()).length - 1
+        const extra = b.align === 'justify' && li < lines.length - 1 && gaps > 0 ? (avail - lineW) / gaps : 0
+        for (const t of line) {
+          if (t.text.trim() || extra === 0) {
+            page.drawText(t.text, { x, y: y - size, size: t.size, font: fontOf(t), color: rgbOf(t.color) })
+            if (t.u) page.drawLine({ start: { x, y: y - size - 2 }, end: { x: x + t.w, y: y - size - 2 }, thickness: 0.7, color: rgbOf(t.color) })
+          }
+          x += t.w + (t.text.trim() ? extra : 0)
+        }
+        y -= lh
+      })
+      if (!dryRun) y -= b.spaceAfter ?? 6
+      return used + (b.spaceAfter ?? 6)
+    }
+    const drawImage = async (b: any) => {
+      let img: any
+      try { img = b.ext === 'png' ? await doc.embedPng(b.data) : (b.ext === 'jpg' || b.ext === 'jpeg') ? await doc.embedJpg(b.data) : await doc.embedPng(await imageToPngBytes(new Blob([b.data as any]))) }
+      catch { status.value = 'Có ảnh trong Word không đọc được, đã bỏ qua ảnh đó ạ.'; return }
+      let iw = b.w || img.width * 0.75, ih = b.h || img.height * 0.75
+      const scale = Math.min(1, contentW / iw, (pageH - mT - mB) / ih); iw *= scale; ih *= scale
+      ensure(ih + 6)
+      page.drawImage(img, { x: mL + (contentW - iw) / 2, y: y - ih, width: iw, height: ih })
+      y -= ih + 8
+    }
+    const drawTable = async (tbl: Element) => {
+      const grid = child(tbl, 'tblGrid')
+      let cols = grid ? Array.from(grid.children).filter(c => c.localName === 'gridCol').map(c => Number(attr(c, 'w')) / 20) : []
+      const rows = Array.from(tbl.children).filter(c => c.localName === 'tr')
+      const nCol = Math.max(1, ...rows.map(tr => Array.from(tr.children).filter(c => c.localName === 'tc').length))
+      if (cols.length !== nCol || cols.some(c => !c)) cols = Array(nCol).fill(contentW / nCol)
+      const total = cols.reduce((a, b) => a + b, 0); cols = cols.map(c => c / total * contentW)
+      for (const tr of rows) {
+        const cells = Array.from(tr.children).filter(c => c.localName === 'tc')
+        const cellBlocks: any[][] = []
+        for (const tc of cells) {
+          const bs: any[] = []
+          for (const node of Array.from(tc.children)) {
+            if (node.localName === 'p') bs.push(...await paraBlocks(node))
+            else if (node.localName === 'tbl') for (const p of desc(node, 'p')) bs.push(...await paraBlocks(p))
+          }
+          cellBlocks.push(bs.length ? bs : [{ kind: 'p', runs: [], align: 'left', heading: 0, indent: 0, spaceAfter: 2 }])
+        }
+        const heights = cellBlocks.map((bs, i) => bs.reduce((a, b) => a + (b.kind === 'p' ? drawPara(b, 0, cols[i] - 10, true) : 0), 0))
+        const rowH = Math.max(20, ...heights) + 8
+        ensure(Math.min(rowH, pageH - mT - mB))
+        const top = y; let x = mL
+        cells.forEach((tc, i) => {
+          const tcPr = child(tc, 'tcPr'); const shd = tcPr ? child(tcPr, 'shd') : undefined
+          const fill = shd ? attr(shd, 'fill') : ''
+          if (fill && fill !== 'auto') page.drawRectangle({ x, y: top - rowH, width: cols[i], height: rowH, color: rgbOf(fill) })
+          page.drawRectangle({ x, y: top - rowH, width: cols[i], height: rowH, borderColor: w.PDFLib.rgb(0.6, 0.65, 0.72), borderWidth: 0.7 })
+          const savedY = y; y = top - 4
+          for (const b of cellBlocks[i]) if (b.kind === 'p') drawPara({ ...b, spaceAfter: 2 }, x + 5, cols[i] - 10)
+          y = savedY; x += cols[i]
+        })
+        y = top - rowH
+      }
+      y -= 8
+    }
+    const body = desc(xml.documentElement, 'body')[0]
+    if (!body) throw new Error('DOCX thiếu phần body')
+    for (const node of Array.from(body.children)) {
+      if (node.localName === 'p') for (const b of await paraBlocks(node)) {
+        if (b.kind === 'p') drawPara(b); else if (b.kind === 'img') await drawImage(b); else if (b.kind === 'pagebreak') newPage()
+      }
+      else if (node.localName === 'tbl') await drawTable(node)
+    }
+    doc.setTitle(file.name.replace(/\.docx$/i, '')); doc.setAuthor('Office Tiếng Việt')
+    bytes = await doc.save()
+    fileName.value = file.name.replace(/\.docx$/i, '') + '.pdf'; current.value = 1
+    await refresh()
+    status.value = `Đã chuyển ${file.name} → ${fileName.value} (${pageCount.value} trang)`
+    downloadBytes(bytes, fileName.value)
+    message.success(status.value)
+  } catch (err) {
+    status.value = 'Chưa chuyển được Word sang PDF: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + ' ạ.'
+    message.info(status.value)
+  } finally { wordBusy.value = false }
+}
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
@@ -277,7 +541,7 @@ const askAi = async () => {
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}
 .pdf-title{font-size:14px;font-weight:500;color:#334155}.spacer{flex:1}
 .btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
-.btn.primary{background:#dc2626;color:#fff;border-color:#dc2626}.btn:disabled{opacity:.5}
+.btn.primary{background:#dc2626;color:#fff;border-color:#dc2626}.btn.word{background:#2563eb;color:#fff;border-color:#2563eb}.ribbon-btn.word{color:#1d4ed8;font-weight:700}.pdf-tabs .plus{cursor:pointer}.btn:disabled{opacity:.5}
 .pdf-tabs{display:flex;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
 .pdf-tabs .tab{padding:8px 14px;background:#fff;border-top:2px solid #dc2626;font-weight:600}
 .pdf-tabs .plus{padding:8px;color:#64748b}
