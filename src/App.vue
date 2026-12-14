@@ -6,8 +6,8 @@
   <WordEditorNew v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
   <SheetLanding v-else-if="appMode === 'sheet'" @home="appMode = 'home'" @open="appMode = 'sheetapp'" />
   <SheetEditor v-else-if="appMode === 'sheetapp'" @home="appMode = 'sheet'" />
-  <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
-  <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'pdf'" />
+  <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="pdfTool = $event || ''; appMode = 'pdfapp'" />
+  <PdfEditor v-else-if="appMode === 'pdfapp'" :initial-tool="pdfTool" @home="appMode = 'pdf'" />
   <ToolsEditor v-else-if="appMode === 'tools'" @home="appMode = 'home'" />
 </template>
 
@@ -37,6 +37,7 @@ const ToolsEditor = lazy(() => import('@/components/ToolsEditor.vue'))
 
 type AppMode = 'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'tools' | 'slideapp' | 'wordapp' | 'sheetapp' | 'pdfapp'
 const appMode = ref<AppMode>('home')
+const pdfTool = ref('')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 // Khi máy rảnh sau khi trang chủ hiện, nạp trước các trang con nhỏ

@@ -10,15 +10,15 @@
 <section class="tools" id="pdf-tools">
 <small class="eye">12 CÔNG CỤ CHUYÊN BIỆT</small><h2>Mọi thao tác PDF bạn cần</h2>
 <div class="grid">
-<button v-for="t in tools" :key="t[0]" @click="$emit('open')"><span class="material-symbols-outlined">{{t[1]}}</span><h3>{{t[0]}}</h3><p>{{t[2]}}</p></button>
+<button v-for="t in tools" :key="t[0]" @click="$emit('open', t[3])"><span class="material-symbols-outlined">{{t[1]}}</span><h3>{{t[0]}}</h3><p>{{t[2]}}</p></button>
 </div>
 </section>
 <footer><span>Huỳnh Anh Khoa</span><span>Office Tiếng Việt</span></footer>
 </div>
 </template>
 <script lang="ts" setup>
-defineEmits<{ (e:'home'):void; (e:'open'):void }>()
-const tools=[['PDF sang Word','article','Giữ nguyên định dạng đoạn văn, phông chữ và bảng biểu.'],['PDF sang Slide','slideshow','Biến tài liệu PDF thành slide để chỉnh sửa ngay.'],['PDF sang Bảng tính','table_chart','Trích xuất bảng số liệu sang Excel.'],['Ảnh / Word sang PDF','image','Tạo PDF chuẩn in ấn từ DOC, JPG hoặc PNG.'],['Gộp nhiều tệp PDF','call_merge','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','content_cut','Trích xuất từng trang hoặc chia nhỏ tài liệu.'],['Xoay & Đổi thứ tự','rotate_right','Kéo thả sắp xếp, xoay ngang hoặc xóa trang.'],['Chỉnh sửa & Ghi chú','edit_note','Thêm văn bản, đánh dấu và chèn hình ảnh.'],['Nén dung lượng PDF','compress','Giảm kích thước tệp, giữ độ nét.'],['Ký tên & Đóng dấu','draw','Vẽ chữ ký, chèn ngày ký và điền biểu mẫu.'],['Đặt mật khẩu PDF','lock','Khóa quyền xem và sao chép an toàn.'],['Tóm tắt PDF bằng AI','auto_awesome','Đọc hiểu tài liệu dài, rút gọn ý chính.']]
+defineEmits<{ (e:'home'):void; (e:'open', tool?: string):void }>()
+const tools=[['PDF sang Word','article','Giữ nguyên định dạng đoạn văn, phông chữ và bảng biểu.', 'convert-word', 'convert-slide', 'convert-sheet', 'image-pdf', 'merge', 'split', 'rotate', 'edit', 'compress', 'sign', 'password', 'ai'],['PDF sang Slide','slideshow','Biến tài liệu PDF thành slide để chỉnh sửa ngay.'],['PDF sang Bảng tính','table_chart','Trích xuất bảng số liệu sang Excel.'],['Ảnh / Word sang PDF','image','Tạo PDF chuẩn in ấn từ DOC, JPG hoặc PNG.'],['Gộp nhiều tệp PDF','call_merge','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','content_cut','Trích xuất từng trang hoặc chia nhỏ tài liệu.'],['Xoay & Đổi thứ tự','rotate_right','Kéo thả sắp xếp, xoay ngang hoặc xóa trang.'],['Chỉnh sửa & Ghi chú','edit_note','Thêm văn bản, đánh dấu và chèn hình ảnh.'],['Nén dung lượng PDF','compress','Giảm kích thước tệp, giữ độ nét.'],['Ký tên & Đóng dấu','draw','Vẽ chữ ký, chèn ngày ký và điền biểu mẫu.'],['Đặt mật khẩu PDF','lock','Khóa quyền xem và sao chép an toàn.'],['Tóm tắt PDF bằng AI','auto_awesome','Đọc hiểu tài liệu dài, rút gọn ý chính.']]
 </script>
 <style lang="scss" scoped>
 .landing{position:fixed;inset:0;z-index:9500;overflow:auto;background:#faf8ff;color:#1a1b23;font-family:'Segoe UI',Arial,sans-serif}
