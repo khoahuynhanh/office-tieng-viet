@@ -3,6 +3,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><title>Office Tiếng Việt — Tạo PPT AI (AI PowerPoint Studio)</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Alata&family=Radio+Canada+Big:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=block" rel="stylesheet">
 <style>body{font-family:"Radio Canada Big",sans-serif;background:#FAF8FF;color:#1A1B23}.font-display{font-family:Alata,sans-serif}.material-symbols-outlined{vertical-align:middle}.grid-bg{background-image:linear-gradient(to right,rgba(184,199,240,.08) 1px,transparent 1px),linear-gradient(to bottom,rgba(184,199,240,.08) 1px,transparent 1px);background-size:48px 48px}html{scrollbar-gutter:stable}body{margin:0;overflow-x:hidden}</style>
@@ -62,6 +63,23 @@
 <button id="genBtn2" class="w-full rounded-xl bg-[#0037B0] text-white py-3.5"><span class="material-symbols-outlined">auto_awesome</span> TẠO PPT NGAY — TỰ ĐỘNG TỪ A ĐẾN Z</button>
 </section></div>
 
+<section class="rounded-xl border-2 border-[#38BDF8] bg-white p-6 flex flex-col gap-4">
+<div class="flex flex-wrap justify-between gap-2"><div><div class="text-xs tracking-wider text-[#0037B0]">PPT MẪU + NỘI DUNG</div><h3 class="font-semibold text-xl">Áp nội dung vào PPT mẫu — giữ nguyên layout</h3><p class="text-sm text-gray-600">Layout, màu, font, hình nền, vị trí khung của mẫu <b>không thay đổi</b>. Chỉ thay chữ trong khung tiêu đề/nội dung có sẵn (và ảnh nếu chọn).</p></div><span id="tplBadge" class="text-xs rounded-full bg-[#E6F3FF] px-3 py-1 text-[#0037B0] h-fit">Chưa chọn mẫu</span></div>
+<div class="grid md:grid-cols-2 gap-4 text-sm">
+<label class="rounded-lg border-2 border-dashed bg-[#E6F3FF] p-4 cursor-pointer"><span class="material-symbols-outlined text-[#0037B0]">slideshow</span> <b>1. Chọn file PPTX mẫu</b><span id="tplName" class="block text-gray-600 mt-1">Chưa chọn file .pptx</span><input id="tplFile" type="file" accept=".pptx" class="hidden"></label>
+<label>Nguồn nội dung<select id="tplSource" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2"><option value="deck">Bài đang tạo ở trên (tiêu đề + nội dung + ảnh)</option><option value="paste">Dán nội dung bên dưới</option></select></label>
+</div>
+<label class="text-sm">2. Nội dung dán vào (mỗi slide cách nhau bằng dòng <b>---</b> hoặc tiêu đề bắt đầu bằng <b>#</b>; dòng đầu là tiêu đề, các dòng sau là ý chính)
+<textarea id="tplContent" rows="6" class="w-full mt-1 rounded-lg border bg-[#F3F2FE] px-3 py-2" placeholder="# Tiêu đề slide 1&#10;- Ý chính 1&#10;- Ý chính 2&#10;---&#10;# Tiêu đề slide 2&#10;- Ý chính..."></textarea></label>
+<div class="flex flex-wrap gap-4 text-sm">
+<label class="flex gap-2 items-center"><input type="checkbox" id="tplReplaceImg"> Thay ảnh trong mẫu bằng ảnh của bài (giữ nguyên khung/cắt ảnh)</label>
+<label class="flex gap-2 items-center"><input type="checkbox" id="tplShrink" checked> Tự giảm cỡ chữ nếu nội dung dài (giữ font/màu)</label>
+<label class="flex gap-2 items-center"><input type="checkbox" id="tplRemoveExtra" checked> Bỏ slide mẫu thừa / nhân bản slide mẫu nếu nội dung nhiều hơn</label>
+</div>
+<div id="tplInfo" class="rounded-lg border bg-[#F3F2FE] p-4 text-sm text-gray-600">Chọn PPTX mẫu để xem phân tích: số slide, khung tiêu đề/nội dung/ảnh từng slide và cách ghép nội dung.</div>
+<button id="tplApply" class="w-full rounded-xl bg-[#0037B0] text-white py-3.5 disabled:opacity-50" disabled><span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP NỘI DUNG VÀO MẪU &amp; TẢI PPTX</button>
+</section>
+
 <section class="rounded-xl border bg-white p-6 flex flex-col gap-4">
 <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold"><span class="material-symbols-outlined text-[#0037B0]">analytics</span> Tiến trình AI &amp; Đánh giá chất lượng ảnh</h3><span id="pipeText" class="text-xs rounded-full bg-[#E6F3FF] px-3 py-1 text-[#0037B0]">Sẵn sàng</span></div>
 <div class="h-2.5 rounded-full bg-gray-200 overflow-hidden"><div id="pipeBar" class="h-full bg-[#0037B0] rounded-full" style="width:0%"></div></div>
@@ -80,7 +98,7 @@
 <div class="grid sm:grid-cols-2 gap-4"><label>Sửa tiêu đề slide<input id="editTitle" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></label>
 <label>Đổi bố cục (AI tự sinh nhiều kiểu)<select id="editLayout" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></select></label></div>
 <label>Sửa nội dung (dùng **từ khóa** để in đậm)<textarea id="editBody" rows="2" class="w-full mt-1 rounded-lg border bg-white px-3 py-2"></textarea></label>
-<div class="flex flex-wrap justify-between gap-2"><div class="flex gap-2"><button id="swapPhoto" class="rounded-full border bg-white px-3 py-1.5 text-[#0037B0]">Đổi ảnh khác</button><button id="moveUp" class="rounded-full border bg-white px-3 py-1.5">Lên</button><button id="moveDown" class="rounded-full border bg-white px-3 py-1.5">Xuống</button></div><button id="delSlide" class="rounded-full bg-[#FFDAD6] px-3 py-1.5">Xóa slide</button></div>
+<div class="flex flex-wrap justify-between gap-2"><div class="flex gap-2"><button id="swapPhoto" class="rounded-full border bg-white px-3 py-1.5 text-[#0037B0]">Đổi ảnh khác</button><button id="moveUp" class="rounded-full border bg-white px-3 py-1.5">Lên</button><button id="moveDown" class="rounded-full border bg-white px-3 py-1.5">Xuống</button><button id="dupSlide" class="rounded-full border bg-white px-3 py-1.5">Nhân bản slide</button></div><button id="delSlide" class="rounded-full bg-[#FFDAD6] px-3 py-1.5">Xóa slide</button></div>
 </div></div></div>
 </section>
 
@@ -277,6 +295,196 @@ $('openSlide').onclick=()=>{splitSlides();const W=960,H=$('cfgRatio').value=='4:
   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:852,y:20,w:64,h:40,opacity:1,rotate:0});return out};
  localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
  localStorage.setItem('office-slides-new-title',$('cfgTitle').value);localStorage.setItem('office-slides-ratio',$('cfgRatio').value);location.href='./?app=slideapp'};
+/* ===== Áp nội dung vào PPTX mẫu: GIỮ NGUYÊN layout/màu/font =====
+   Chỉ sửa text bên trong khung có sẵn của file mẫu (giữ nguyên vị trí,
+   kích thước, master, theme, nền, hiệu ứng). Ảnh chỉ thay khi người dùng
+   chọn, vẫn giữ nguyên khung và crop. */
+let tplZip=null,tplSlides=[],tplFileName='';
+const NS={a:'http://schemas.openxmlformats.org/drawingml/2006/main',p:'http://schemas.openxmlformats.org/presentationml/2006/main',r:'http://schemas.openxmlformats.org/officeDocument/2006/relationships'};
+const byLocal=(root,name)=>[...root.getElementsByTagNameNS('*',name)];
+const firstLocal=(root,name)=>byLocal(root,name)[0]||null;
+function shapeInfo(sp){
+ const ph=firstLocal(sp,'ph');const off=firstLocal(sp,'off'),ext=firstLocal(sp,'ext');
+ const szs=byLocal(sp,'rPr').map(e=>+e.getAttribute('sz')||0);
+ return{sp,phType:ph?ph.getAttribute('type')||'body':'',x:off?+off.getAttribute('x'):0,y:off?+off.getAttribute('y'):0,cx:ext?+ext.getAttribute('cx'):0,cy:ext?+ext.getAttribute('cy'):0,maxSz:Math.max(0,...szs),text:byLocal(sp,'t').map(e=>e.textContent).join(' ').trim()};
+}
+function slideShapes(doc){
+ const shapes=byLocal(doc,'sp').filter(sp=>firstLocal(sp,'txBody')).map(shapeInfo);
+ let title=shapes.find(x=>x.phType=='title'||x.phType=='ctrTitle');
+ if(!title&&shapes.length)title=[...shapes].sort((a,b)=>(b.maxSz-a.maxSz)||(a.y-b.y))[0];
+ let bodies=shapes.filter(x=>x!==title&&(x.phType=='body'||x.phType=='subTitle'));
+ if(!bodies.length){const cand=shapes.filter(x=>x!==title&&x.text).sort((a,b)=>(b.cx*b.cy)-(a.cx*a.cy));const main=cand[0];bodies=main?cand.filter(x=>x.cx*x.cy>=main.cx*main.cy*.3).sort((a,b)=>a.y-b.y||a.x-b.x):[]}
+ const pics=byLocal(doc,'pic');
+ return{shapes,title,bodies,pics};
+}
+async function analyzeTemplate(file){
+ tplFileName=file.name;$('tplName').textContent=file.name;$('tplBadge').textContent='Đang đọc mẫu...';
+ tplZip=await JSZip.loadAsync(file);
+ const presDoc=new DOMParser().parseFromString(await tplZip.file('ppt/presentation.xml').async('string'),'application/xml');
+ const presRels=new DOMParser().parseFromString(await tplZip.file('ppt/_rels/presentation.xml.rels').async('string'),'application/xml');
+ const relMap={};byLocal(presRels,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r.getAttribute('Target'));
+ tplSlides=[];
+ for(const idEl of byLocal(presDoc,'sldId')){
+  const rid=idEl.getAttributeNS(NS.r,'id')||idEl.getAttribute('r:id');
+  let target=relMap[rid]||'';const part=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'');
+  const xml=await tplZip.file(part).async('string');
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  tplSlides.push({part,doc,...slideShapes(doc)});
+ }
+ $('tplApply').disabled=!tplSlides.length;
+ $('tplBadge').textContent='Mẫu: '+tplSlides.length+' slide';
+ renderTplInfo();
+}
+function parsePastedContent(){
+ const raw=$('tplContent').value.trim();if(!raw)return[];
+ const blocks=raw.split(/^\s*---+\s*$/m).flatMap(b=>{
+   const lines=b.split(/\r?\n/);const out=[];let cur=[];
+   lines.forEach(l=>{if(/^#\s+/.test(l)&&cur.join('').trim()){out.push(cur.join('\n'));cur=[l]}else cur.push(l)});
+   if(cur.join('').trim())out.push(cur.join('\n'));return out});
+ return blocks.map(b=>{const lines=b.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const title=(lines[0]||'').replace(/^#+\s*/,'').replace(/^slide\s*\d+\s*[:.\-]\s*/i,'');
+   return{title,lines:lines.slice(1).map(x=>x.replace(/^[-•*]\s*/,'')),images:[]}});
+}
+function tplContentList(){
+ if($('tplSource').value=='paste')return parsePastedContent();
+ splitSlides();return slides.map(s=>({title:s.title,lines:s.body.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),images:s.images||[]}));
+}
+function renderTplInfo(){
+ if(!tplSlides.length)return;
+ const content=tplContentList();
+ const rows=tplSlides.map((t,i)=>{const c=content[i%Math.max(1,content.length)];
+  return `<tr class="border-t"><td class="py-1.5 pr-2">${i+1}</td><td class="py-1.5 pr-2">${t.title?'✓ tiêu đề':'—'} · ${t.bodies.length} khung nội dung · ${t.pics.length} ảnh</td><td class="py-1.5 text-gray-500 truncate max-w-[220px]">${esc(t.title?t.title.text:'')}</td><td class="py-1.5 text-[#0037B0]">→ ${c?esc(c.title):'(chưa có nội dung)'}</td></tr>`}).join('');
+ $('tplInfo').innerHTML=`<b>${esc(tplFileName)}</b> · ${tplSlides.length} slide mẫu · nội dung ${content.length} slide. Layout/màu/font giữ nguyên, chỉ thay chữ trong khung.${content.length>tplSlides.length?' Nội dung nhiều hơn: slide mẫu được nhân bản theo vòng lặp.':''}${content.length&&content.length<tplSlides.length?' Nội dung ít hơn: slide mẫu thừa sẽ bị bỏ (nếu tick).':''}
+ <table class="w-full mt-2"><tr class="text-left text-gray-500"><th class="pr-2">Slide mẫu</th><th class="pr-2">Khung có sẵn</th><th class="pr-2">Chữ mẫu hiện tại</th><th>Nội dung sẽ áp</th></tr>${rows}</table>`;
+}
+function setShapeLines(info,lines){
+ if(!info)return;const tx=firstLocal(info.sp,'txBody');if(!tx)return;
+ const paras=byLocal(tx,'p');if(!paras.length)return;
+ const template=paras[0].cloneNode(true);
+ // ước lượng tràn chữ -> giảm cỡ chữ, giữ font/màu
+ let scale=1;
+ if($('tplShrink').checked&&info.cx&&info.cy&&info.maxSz){
+  const wIn=info.cx/914400,hIn=info.cy/914400,pt=info.maxSz/100;
+  const charsPerLine=Math.max(8,wIn*72/(pt*.52));const estLines=lines.reduce((a,l)=>a+Math.max(1,Math.ceil(l.replace(/\*\*/g,'').length/charsPerLine)),0);
+  const capacity=Math.max(1,hIn*72/(pt*1.25));
+  if(estLines>capacity)scale=Math.max(.55,Math.sqrt(capacity/estLines));
+ }
+ paras.forEach(p=>p.remove());
+ (lines.length?lines:['']).forEach(line=>{
+  const p=template.cloneNode(true);
+  const runs=byLocal(p,'r');const runTpl=runs[0]?runs[0].cloneNode(true):null;
+  runs.forEach(r=>r.remove());byLocal(p,'fld').forEach(r=>r.remove());byLocal(p,'br').forEach(r=>r.remove());
+  const parts=String(line).split(/(\*\*.+?\*\*)/g).filter(x=>x!=='');
+  (parts.length?parts:['']).forEach(part=>{
+   const bold=/^\*\*.+\*\*$/.test(part);const text=bold?part.slice(2,-2):part;
+   let r;
+   if(runTpl){r=runTpl.cloneNode(true)}else{r=p.ownerDocument.createElementNS(NS.a,'a:r');r.appendChild(p.ownerDocument.createElementNS(NS.a,'a:rPr'));r.appendChild(p.ownerDocument.createElementNS(NS.a,'a:t'))}
+   const rPr=firstLocal(r,'rPr');
+   if(rPr){if(bold)rPr.setAttribute('b','1');const sz=+rPr.getAttribute('sz');if(sz&&scale<1)rPr.setAttribute('sz',String(Math.round(sz*scale)))}
+   const t=firstLocal(r,'t');if(t)t.textContent=text;
+   p.appendChild(r);
+  });
+  tx.appendChild(p);
+ });
+}
+function applyContentToSlide(t,c){
+ // placeholder {{title}} {{body}} nếu mẫu có dùng
+ byLocal(t.doc,'t').forEach(e=>{e.textContent=e.textContent.replace(/\{\{\s*(title|tiêu đề)\s*\}\}/gi,c.title).replace(/\{\{\s*(body|content|nội dung)\s*\}\}/gi,c.lines.join('\n'))});
+ if(t.title)setShapeLines(t.title,[c.title]);
+ if(t.bodies.length){
+  const per=Math.ceil(Math.max(1,c.lines.length)/t.bodies.length);
+  t.bodies.forEach((b,i)=>setShapeLines(b,c.lines.slice(i*per,(i+1)*per)));
+ }
+}
+async function replaceSlideImages(zip,slidePart,doc,images){
+ if(!images||!images.length)return;
+ const pics=byLocal(doc,'pic');if(!pics.length)return;
+ const relsPart=slidePart.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');
+ let relsDoc=zip.file(relsPart)?new DOMParser().parseFromString(await zip.file(relsPart).async('string'),'application/xml'):null;
+ if(!relsDoc)return;
+ const ctDoc=new DOMParser().parseFromString(await zip.file('[Content_Types].xml').async('string'),'application/xml');
+ pics.forEach((pic,i)=>{
+  const src=images[i%images.length];if(!src||!src.startsWith('data:'))return;
+  const m=src.match(/^data:image\/(\w+);base64,(.*)$/);if(!m)return;
+  const ext=m[1]=='jpeg'?'jpg':m[1];
+  const name='ppt/media/tplimg'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,7)+'.'+ext;
+  zip.file(name,m[2],{base64:true});
+  if(!byLocal(ctDoc,'Default').some(d=>d.getAttribute('Extension')==ext)){
+   const d=ctDoc.createElementNS(ctDoc.documentElement.namespaceURI,'Default');d.setAttribute('Extension',ext);d.setAttribute('ContentType','image/'+m[1]);ctDoc.documentElement.appendChild(d);}
+  const rid='rIdTpl'+i+'_'+Math.random().toString(36).slice(2,8);
+  const rel=relsDoc.createElementNS(relsDoc.documentElement.namespaceURI,'Relationship');
+  rel.setAttribute('Id',rid);rel.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');
+  rel.setAttribute('Target','../media/'+name.split('/').pop());relsDoc.documentElement.appendChild(rel);
+  const blip=firstLocal(pic,'blip');if(blip)blip.setAttributeNS(NS.r,'r:embed',rid);
+ });
+ zip.file(relsPart,new XMLSerializer().serializeToString(relsDoc));
+ zip.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDoc));
+}
+$('tplFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await analyzeTemplate(f)}catch(err){$('tplInfo').textContent='Không đọc được file mẫu: '+err.message;$('tplApply').disabled=true}};
+$('tplContent').oninput=()=>{if($('tplContent').value.trim())$('tplSource').value='paste';renderTplInfo()};
+$('tplSource').onchange=renderTplInfo;
+$('tplApply').onclick=async()=>{
+ if(!tplZip||!tplSlides.length)return;
+ const content=tplContentList();
+ if(!content.length){$('tplInfo').textContent='Chưa có nội dung: tạo bài ở trên hoặc dán nội dung vào ô 2.';return}
+ const btn=$('tplApply');btn.disabled=true;btn.textContent='Đang áp nội dung vào mẫu...';
+ try{
+  const zip=await JSZip.loadAsync(await tplZip.generateAsync({type:'blob'}));
+  const presDoc=new DOMParser().parseFromString(await zip.file('ppt/presentation.xml').async('string'),'application/xml');
+  const presRels=new DOMParser().parseFromString(await zip.file('ppt/_rels/presentation.xml.rels').async('string'),'application/xml');
+  const ctDoc=new DOMParser().parseFromString(await zip.file('[Content_Types].xml').async('string'),'application/xml');
+  const sldIdLst=firstLocal(presDoc,'sldIdLst');const sldIds=byLocal(sldIdLst,'sldId');
+  const finalSlides=[];
+  const maxNum=Math.max(0,...Object.keys(zip.files).map(n=>{const m=n.match(/ppt\/slides\/slide(\d+)\.xml$/);return m?+m[1]:0}));
+  let nextNum=maxNum+1,nextSldId=Math.max(255,...sldIds.map(e=>+e.getAttribute('id')||255))+1;
+  const usedRids=new Set(byLocal(presRels,'Relationship').map(r=>r.getAttribute('Id')));
+  const newRid=()=>{let r;do{r='rId'+Math.floor(Math.random()*1e9)}while(usedRids.has(r));usedRids.add(r);return r};
+  for(let i=0;i<content.length;i++){
+   const src=tplSlides[i%tplSlides.length];
+   if(i<tplSlides.length){finalSlides.push({part:src.part,doc:new DOMParser().parseFromString(await zip.file(src.part).async('string'),'application/xml')})}
+   else{
+    // nhân bản slide mẫu: giữ nguyên layout/màu/font/hình nền
+    const part='ppt/slides/slide'+(nextNum++)+'.xml';
+    zip.file(part,await zip.file(src.part).async('string'));
+    const srcRels=src.part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');
+    if(zip.file(srcRels))zip.file(part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels'),await zip.file(srcRels).async('string'));
+    const ov=ctDoc.createElementNS(ctDoc.documentElement.namespaceURI,'Override');
+    ov.setAttribute('PartName','/'+part);ov.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.presentationml.slide+xml');ctDoc.documentElement.appendChild(ov);
+    const rid=newRid();const rel=presRels.createElementNS(presRels.documentElement.namespaceURI,'Relationship');
+    rel.setAttribute('Id',rid);rel.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide');
+    rel.setAttribute('Target','slides/'+part.split('/').pop());presRels.documentElement.appendChild(rel);
+    const sldId=presDoc.createElementNS(NS.p,'p:sldId');sldId.setAttribute('id',String(nextSldId++));sldId.setAttributeNS(NS.r,'r:id',rid);sldIdLst.appendChild(sldId);
+    finalSlides.push({part,doc:new DOMParser().parseFromString(await zip.file(part).async('string'),'application/xml')});
+   }
+  }
+  if($('tplRemoveExtra').checked&&content.length<tplSlides.length){
+   const keep=new Set(finalSlides.map(x=>x.part));
+   const relMap={};byLocal(presRels,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r);
+   [...sldIdLst.children].forEach(el=>{
+    const rid=el.getAttributeNS(NS.r,'id')||el.getAttribute('r:id');const rel=relMap[rid];
+    const part=rel?'ppt/'+rel.getAttribute('Target').replace(/^\.\//,''):'';
+    if(part&&!keep.has(part)){el.remove();zip.remove(part);zip.remove(part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels'))}
+   });
+  }
+  for(let i=0;i<finalSlides.length;i++){
+   const f=finalSlides[i];const info=slideShapes(f.doc);
+   applyContentToSlide({doc:f.doc,...info},content[i]);
+   if($('tplReplaceImg').checked)await replaceSlideImages(zip,f.part,f.doc,content[i].images);
+   zip.file(f.part,new XMLSerializer().serializeToString(f.doc));
+  }
+  zip.file('ppt/presentation.xml',new XMLSerializer().serializeToString(presDoc));
+  zip.file('ppt/_rels/presentation.xml.rels',new XMLSerializer().serializeToString(presRels));
+  zip.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDoc));
+  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=($('cfgTitle').value||'AI-PPT').replace(/[\\/:*?"<>|]/g,'-')+'-theo-mau.pptx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('tplInfo').innerHTML='<b>Đã áp xong '+content.length+' slide nội dung vào mẫu</b> — layout, màu, font, vị trí khung giữ nguyên như file mẫu. File đã tải về.';
+ }catch(err){$('tplInfo').textContent='Lỗi áp nội dung vào mẫu: '+err.message}
+ btn.disabled=false;btn.innerHTML='<span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP NỘI DUNG VÀO MẪU &amp; TẢI PPTX';
+};
+$('dupSlide').onclick=()=>{const s=slides[active];slides.splice(active+1,0,JSON.parse(JSON.stringify(s)));active++;render()};
+$('genBtn').onclick=runPipeline;$('genBtn2').onclick=runPipeline;
+
 renderNav('create');
 try{const d=JSON.parse(localStorage.getItem('ai-ppt-studio-v1')||'null');if(d&&d.slides&&d.slides.length){slides=d.slides;splitSlides();active=Math.min(d.active||0,slides.length-1);totalPhotos=d.totalPhotos||0;logoData=d.logoData||'';imgMeta=d.imgMeta||{};const c=d.cfg||{};$('cfgTitle').value=c.title||$('cfgTitle').value;$('cfgOrg').value=c.org||$('cfgOrg').value;$('cfgRatio').value=c.ratio||'16:9';$('cfgLang').value=c.lang||'Tiếng Việt';$('cfgStyle').value=c.style||$('cfgStyle').value;$('cfgDensity').value=c.density||'Tiêu chuẩn';$('cfgColor').value=c.color||'091540';$('folderName').textContent='Bài đã tự lưu';$('folderCount').textContent=slides.length+' slide';render()}else demo()}catch(e){demo()}
 </script></body></html>
