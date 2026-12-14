@@ -18,35 +18,28 @@
       <button class="tab-add" title="Bài mới" @click="addSlide()">+</button>
     </div>
     <div class="toolbar">
-      <button class="tool-add" @click="addSlide()">+ Thêm slide</button>
-      <button class="icon-btn" title="Nhân bản slide" @click="duplicateSlide"><span class="ms">expand_more</span></button>
-      <span class="tool-sep"></span>
-      <button class="icon-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác"><span class="ms">undo</span></button>
-      <button class="icon-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại"><span class="ms">redo</span></button>
-      <button class="icon-btn" title="Ghi chú thuyết trình" @click="focusNotes"><span class="ms">sticky_note_2</span></button>
-      <button class="icon-btn" title="Trình chiếu" @click="startPresent"><span class="ms">play_arrow</span></button>
-      <button class="icon-btn" title="Ngăn chọn" @click="dialog='selection'"><span class="ms">layers</span></button><button class="icon-btn" title="Tìm & thay" @click="dialog='find'"><span class="ms">search</span></button>
-      <span class="spacer"></span>
-      <button class="icon-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tool-letter">T</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><span class="ms">category</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" title="Cắt ảnh / khung" @click="cropSelected"><span class="ms">crop</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><span class="ms">image</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='line'}" title="Thêm đường kẻ" @click.stop="toggleMenu('line')"><span class="ms">show_chart</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='chart'}" title="Thêm biểu đồ" @click.stop="toggleMenu('chart')"><span class="ms">pie_chart</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='table'}" title="Thêm bảng" @click.stop="toggleMenu('table')"><span class="ms">table_chart</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='formula'}" title="Thêm công thức" @click.stop="toggleMenu('formula')"><span class="tool-letter">Σ</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tool-letter">Ω</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" :class="{on:openMenu==='media'}" title="Video / âm thanh" @click.stop="toggleMenu('media')"><span class="ms">smart_display</span></button>
-      <button class="icon-btn" title="Hợp nhất hình" @click="mergeShapes"><span class="ms">join_inner</span></button>
-      <button class="icon-btn" title="Hiệu ứng phần tử" @click="panelTab='design';showPanel=true"><span class="ms">graphic_eq</span></button>
-      <span class="spacer"></span>
-      <button class="tool-text" @click="panelTab='design';showPanel=true"><span class="ms">transition_fade</span>Chuyển slide</button>
-      <button class="tool-text" @click="panelTab='design';showPanel=true"><span class="ms">animation</span>Hiệu ứng</button>
-      <span class="tool-sep"></span>
-      <button class="icon-btn" title="Thu nhỏ" @click="zoom=Math.max(40,zoom-10)">−</button>
-      <span class="zoom-val">{{ zoom }}%</span>
-      <button class="icon-btn" title="Phóng to" @click="zoom=Math.min(160,zoom+10)">+</button>
-      <button class="icon-btn" title="Toàn màn hình / trình chiếu" @click="startPresent"><span class="ms">fullscreen</span></button>
+      <div class="tb-left">
+      <button class="tb-btn" :disabled="!undoStack.length" @click="undo" title="Hoàn tác"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="tb-btn" :disabled="!redoStack.length" @click="redo" title="Làm lại"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <span class="tb-gap"></span>
+      <button class="tb-btn" @click="focusNotes" title="Ghi chú thuyết trình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg></button>
+      <button class="tb-btn" @click="dialog='selection'" title="Ngăn chọn"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3l7 18 2.5-7.5L21 11z"/><path d="M13.5 13.5 20 20"/></svg></button>
+      <button class="tb-btn" @click="dialog='find'" title="Tìm & thay"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+      </div>
+      <div class="tb-right">
+      <button class="tb-btn" :class="{on:openMenu==='text'}" title="Thêm chữ" @click.stop="toggleMenu('text')"><span class="tb-letter">T</span><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='shape'}" title="Thêm hình" @click.stop="toggleMenu('shape')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button class="tb-btn" @click="cropSelected" title="Cắt ảnh / khung"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='image'}" title="Thêm ảnh" @click.stop="toggleMenu('image')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='line'}" title="Thêm đường kẻ" @click.stop="toggleMenu('line')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg><svg class="tb-caret" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='chart'}" title="Thêm biểu đồ" @click.stop="toggleMenu('chart')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 2.5A9 9 0 0 1 21.5 9H15z"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='table'}" title="Thêm bảng" @click.stop="toggleMenu('table')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='formula'}" title="Thêm công thức" @click.stop="toggleMenu('formula')"><span class="tb-letter sigma">Σ</span></button>
+      <button class="tb-btn" :class="{on:openMenu==='media'}" title="Video / âm thanh" @click.stop="toggleMenu('media')"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></button>
+      <button class="tb-btn" :class="{on:openMenu==='symbol'}" title="Ký tự đặc biệt" @click.stop="toggleMenu('symbol')"><span class="tb-letter omega">Ω</span></button>
+      <button class="tb-btn" @click="mergeShapes" title="Hợp nhất hình"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></button>
+      <button class="tb-btn" @click="panelTab='design';showPanel=true" title="Chuyển slide / hiệu ứng"><svg class="tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-7 4 14 3-10 2 3h5"/></svg></button>
+      </div>
     </div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
@@ -58,14 +51,33 @@
         </div>
       </template>
     </div>
-    <div v-else-if="openMenu==='text'" class="tool-menu list-menu" @click.stop>
-      <div class="menu-head">Chữ</div>
-      <button @click="addTextPreset('title')"><b style="font-size:20px">Tiêu đề</b></button>
-      <button @click="addTextPreset('subtitle')">Tiêu đề phụ</button>
-      <button @click="addTextPreset('body')">Hộp chữ thường</button>
-      <button @click="addTextPreset('bullet')">• Danh sách ý chính</button>
-      <button @click="addTextPreset('caption')"><small>Chú thích nhỏ</small></button>
-      <button @click="addTextPreset('quote')"><i>“Trích dẫn nổi bật”</i></button>
+    <div v-else-if="openMenu==='text'" class="text-ribbon" @click.stop>
+      <span class="tr-label">Chèn chữ</span>
+      <button class="tr-btn" :class="{on:fmtTarget?.dir==='vertical'}" title="Hướng chữ dọc/ngang" @click="toggleTextDir"><svg viewBox="0 0 24 24"><path d="M5 4h14M12 4v13M8 13l4 4 4-4"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtTarget?.list==='bullet'}" title="Danh sách dấu đầu dòng" @click="toggleTextList('bullet')"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtTarget?.list==='number'}" title="Danh sách đánh số" @click="toggleTextList('number')"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 6h2M3 11h2l-2 3h2M3 17h2l-2 3h2"/></svg></button>
+      <span class="tr-sep"></span>
+      <select class="tr-font" :value="fmtTarget?.fontFamily||'Segoe UI'" @change="setTextFont(($event.target as HTMLSelectElement).value)" title="Font chữ">
+        <option value="Segoe UI">Font mặc định</option><option>Arial</option><option>Times New Roman</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Calibri</option>
+      </select>
+      <select class="tr-size" :value="fmtTarget?.fontSize||16" @change="setTextSize(Number(($event.target as HTMLSelectElement).value))" title="Cỡ chữ">
+        <option v-for="n in [12,14,16,18,20,24,28,32,36,40,48,60,72]" :key="n" :value="n">{{ n }}px</option>
+      </select>
+      <span class="tr-sep"></span>
+      <button class="tr-btn tr-b" :class="{on:fmtTarget?.bold}" title="Đậm" @click="toggleTextFmt('bold')">B</button>
+      <button class="tr-btn tr-i" :class="{on:fmtTarget?.italic}" title="Nghiêng" @click="toggleTextFmt('italic')">I</button>
+      <button class="tr-btn tr-u" :class="{on:fmtTarget?.underline}" title="Gạch chân" @click="toggleTextFmt('underline')">U</button>
+      <button class="tr-btn tr-s" :class="{on:fmtTarget?.strike}" title="Gạch ngang" @click="toggleTextFmt('strike')">S</button>
+      <span class="tr-sep"></span>
+      <button class="tr-btn tr-case" title="CHỮ HOA" @click="setTextCase(true)">AA</button>
+      <button class="tr-btn tr-case small" title="chữ thường" @click="setTextCase(false)">aa</button>
+      <span class="tr-sep"></span>
+      <label class="tr-color" title="Màu chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.color||'#1a1b23'" @input="setTextColor(($event.target as HTMLInputElement).value)" /></label>
+      <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.highlight||'#fff59d'" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
+      <span class="tr-sep"></span>
+      <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:(fmtTarget?.align||'left')===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
+      <span class="spacer"></span>
+      <button class="tr-insert" @click="insertFormattedText">+ Chèn hộp chữ</button>
     </div>
     <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Ảnh</div>
@@ -152,7 +164,7 @@
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
@@ -179,7 +191,7 @@
             <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId, locked: e.locked }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
-              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
               <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
@@ -392,6 +404,7 @@
         <hr />
         <button @click="ctx = null; alignElement('centerH')">Căn giữa ngang</button>
         <button @click="ctx = null; alignElement('middle')">Căn giữa dọc</button>
+        <button v-if="selected.shape === 'merged' && selected.parts?.length" @click="ctx = null; unmergeShapes()">Tách hình đã hợp nhất</button>
         <button @click="ctx = null; toggleLock()">{{ selected.locked ? '🔓 Mở khóa' : '🔒 Khóa phần tử' }}</button>
         <hr />
         <button class="ctx-danger" @click="ctx = null; deleteElement()">🗑 Xóa phần tử <small>Delete</small></button>
@@ -413,7 +426,7 @@
       <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="slideStyle(slide)">
         <div v-for="(e, ei) in slide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's' }">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -430,7 +443,7 @@
       <div v-for="s in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -451,10 +464,11 @@ interface El {
   id: string; type: ElType; x: number; y: number; w: number; h: number
   text: string; src: string; shape: string; fill: string; color: string
   fontSize: number; fontFamily: string; bold: boolean; italic: boolean
-  underline: boolean; align: 'left' | 'center' | 'right'
+  underline: boolean; strike?: boolean; highlight?: string; dir?: 'horizontal'|'vertical'; list?: 'none'|'bullet'|'number'; align: 'left' | 'center' | 'right' | 'justify'
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
+  parts?: El[]
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[] }
@@ -478,9 +492,9 @@ function mkEl(partial: Partial<El>): El {
   return {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
-    italic: false, underline: false, align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
+    italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0,
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, parts: [],
     ...partial,
   }
 }
@@ -519,6 +533,7 @@ function normalize(raw: unknown): Slide[] | null {
         cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
         rows: Array.isArray(e?.rows) ? e.rows.map((r: any) => (Array.isArray(r) ? r.map(String) : [String(r)])) : [],
         data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
+        parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
       }))
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
       slide.notes = String(s?.notes || ''); slide.bgImage = String(s?.bgImage || '')
@@ -662,7 +677,18 @@ function elStyle(e: El) {
     filter: e.shadow ? 'drop-shadow(0 1.04cqw 2.08cqw rgba(0,0,0,.35))' : undefined,
   }
 }
+function partStyle(part: El) {
+  return {
+    left: (part.x * 100) + '%', top: (part.y * 100) + '%',
+    width: (part.w * 100) + '%', height: (part.h * 100) + '%',
+    background: part.fill, clipPath: shapeClips[part.shape], opacity: part.opacity,
+    borderRadius: ['round','round1','round2','calloutRound'].includes(part.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(part.shape) ? '50%' : '2px',
+    border: part.borderWidth > 0 ? `${part.borderWidth / 9.6}cqw ${part.borderStyle || 'solid'} ${part.borderColor || '#333333'}` : undefined,
+    boxSizing: 'border-box' as const, transform: `rotate(${part.rotate}deg)`,
+  }
+}
 function shapeStyle(e: El) {
+  if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fill,
     clipPath: shapeClips[e.shape],
@@ -683,7 +709,7 @@ function textStyle(e: El) {
   return {
     fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
-    textDecoration: e.underline ? 'underline' : 'none', textAlign: e.align,
+    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
 }
 function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
@@ -951,6 +977,21 @@ function addChart() {
   }))
 }
 
+const textDefaults = ref({ fontFamily:'Segoe UI', fontSize:16, bold:false, italic:false, underline:false, strike:false, color:'#1a1b23', highlight:'', align:'left' as El['align'], dir:'horizontal' as const, list:'none' as const })
+const fmtTarget = computed(() => selected.value && ['text','shape','table','chart'].includes(selected.value.type) ? selected.value : null)
+function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value }); addEl(e); return e }
+function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:e.fontFamily,fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
+function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ pushHistory(); const e=ensureTextTarget(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
+function setTextFont(v:string){ pushHistory(); const e=ensureTextTarget(); e.fontFamily=v; syncDefaults(e) }
+function setTextSize(v:number){ pushHistory(); const e=ensureTextTarget(); e.fontSize=v; syncDefaults(e) }
+function setTextColor(v:string){ const e=ensureTextTarget(); e.color=v; syncDefaults(e) }
+function setTextHighlight(v:string){ const e=ensureTextTarget(); e.highlight=v; syncDefaults(e) }
+function setTextAlign(v:El['align']){ pushHistory(); const e=ensureTextTarget(); e.align=v; syncDefaults(e) }
+function toggleTextDir(){ pushHistory(); const e=ensureTextTarget(); e.dir=e.dir==='vertical'?'horizontal':'vertical'; if(e.dir==='vertical'){const w=e.w;e.w=Math.min(160,e.h+40);e.h=Math.max(220,w/2)} syncDefaults(e) }
+function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d+[.)])\s+/,'')).join('\n') }
+function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
+function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
+function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; addShape() }
 function addTextPreset(kind: string) {
   openMenu.value=''
@@ -1395,6 +1436,16 @@ async function exportPptx() {
         try {
           if (e.type === 'text') {
             sl.addText(e.text, { ...box, fontSize: Math.max(8, Math.round(e.fontSize * 0.75)), fontFace: e.fontFamily, color: hex(e.color), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+          } else if (e.type === 'shape' && e.shape === 'merged' && e.parts?.length) {
+            for (const part of e.parts) {
+              sl.addShape(shapeMap[part.shape] || 'rect', {
+                x: box.x + part.x * box.w, y: box.y + part.y * box.h,
+                w: Math.max(part.w * box.w, 0.05), h: Math.max(part.h * box.h, 0.03),
+                rotate: (e.rotate || 0) + (part.rotate || 0),
+                transparency: Math.round((1 - e.opacity * part.opacity) * 100),
+                fill: { color: hex(part.fill) }, line: { type: 'none' },
+              })
+            }
           } else if (e.type === 'shape') {
             sl.addShape(shapeMap[e.shape] || 'rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
           } else if (e.type === 'image' && e.src) {
@@ -1697,10 +1748,17 @@ async function exportImage(format:'png'|'jpeg'='png') {
     ctx.save(); ctx.globalAlpha = e.opacity
     ctx.translate((e.x + e.w / 2) * kx, (e.y + e.h / 2) * ky); ctx.rotate(e.rotate * Math.PI / 180); ctx.translate(-e.w / 2 * kx, -e.h / 2 * ky)
     if (e.type === 'shape') {
-      ctx.fillStyle = e.fill
-      if (e.shape === 'circle') { ctx.beginPath(); ctx.ellipse(e.w / 2 * kx, e.h / 2 * ky, e.w / 2 * kx, e.h / 2 * ky, 0, 0, Math.PI * 2); ctx.fill() }
-      else if (e.shape === 'triangle') { ctx.beginPath(); ctx.moveTo(e.w / 2 * kx, 0); ctx.lineTo(e.w * kx, e.h * ky); ctx.lineTo(0, e.h * ky); ctx.closePath(); ctx.fill() }
-      else ctx.fillRect(0, 0, e.w * kx, e.h * ky)
+      const drawShape = (shape: string, fill: string, x: number, y: number, w: number, h: number, alpha: number) => {
+        ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = fill
+        if (['circle','ellipse','oval','smiley'].includes(shape)) { ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill() }
+        else if (shape === 'triangle' || shape === 'isoTriangle') { ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill() }
+        else if (shape === 'diamond') { ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x + w / 2, y + h); ctx.lineTo(x, y + h / 2); ctx.closePath(); ctx.fill() }
+        else ctx.fillRect(x, y, w, h)
+        ctx.restore()
+      }
+      if (e.shape === 'merged' && e.parts?.length) {
+        for (const part of e.parts) drawShape(part.shape, part.fill, part.x * e.w * kx, part.y * e.h * ky, part.w * e.w * kx, part.h * e.h * ky, e.opacity * part.opacity)
+      } else drawShape(e.shape, e.fill, 0, 0, e.w * kx, e.h * ky, e.opacity)
     } else if (e.type === 'image' && e.src) {
       const img = await loadImg(e.src)
       if (img) {
@@ -1769,7 +1827,43 @@ function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
 function submitMediaUrl(){const u=urlInput.value.trim();if(!/^https?:\/\//.test(u)){flash('Link chưa đúng, cần bắt đầu bằng https://');return}dialog.value='';addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?70:338}))}
 function addLatex(){latexInput.value='';dialog.value='latex'}
 function submitLatex(){const f=latexInput.value.trim();if(!f){flash('Nhập công thức trước.');return}dialog.value='';addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
-function mergeShapes(){const shapes=slide.value.els.filter(e=>e.type==='shape');if(shapes.length<2){flash('Cần ít nhất 2 hình trên slide để hợp nhất.');return}pushHistory();const x=Math.min(...shapes.map(e=>e.x)),y=Math.min(...shapes.map(e=>e.y)),r=Math.max(...shapes.map(e=>e.x+e.w)),b=Math.max(...shapes.map(e=>e.y+e.h));slide.value.els=slide.value.els.filter(e=>e.type!=='shape');addEl(mkEl({type:'shape',shape:shapes[0].shape,x,y,w:r-x,h:b-y,fill:shapes[0].fill})) ;flash('Đã hợp nhất '+shapes.length+' hình thành một khối.')}
+function mergeShapes() {
+  const shapes = slide.value.els.filter(e => e.type === 'shape' && !e.locked)
+  if (shapes.length < 2) { flash('Cần ít nhất 2 hình chưa khóa trên slide để hợp nhất.'); return }
+  pushHistory()
+  const x = Math.min(...shapes.map(e => e.x)), y = Math.min(...shapes.map(e => e.y))
+  const w = Math.max(...shapes.map(e => e.x + e.w)) - x, h = Math.max(...shapes.map(e => e.y + e.h)) - y
+  // Giữ nguyên từng hình con (vị trí tương đối 0..1 trong khối) thay vì biến thành một khối bao ngoài.
+  const parts: El[] = []
+  for (const e of shapes) {
+    if (e.shape === 'merged' && e.parts?.length) {
+      for (const part of e.parts) parts.push(mkEl({ ...part, id: uid(), type: 'shape', parts: [],
+        x: (e.x + part.x * e.w - x) / w, y: (e.y + part.y * e.h - y) / h,
+        w: part.w * e.w / w, h: part.h * e.h / h, rotate: (e.rotate || 0) + (part.rotate || 0), opacity: e.opacity * part.opacity }))
+    } else {
+      parts.push(mkEl({ ...e, id: uid(), type: 'shape', parts: [],
+        x: (e.x - x) / w, y: (e.y - y) / h, w: e.w / w, h: e.h / h }))
+    }
+  }
+  const insertAt = Math.max(...shapes.map(e => slide.value.els.indexOf(e)))
+  const merged = mkEl({ type: 'shape', shape: 'merged', x, y, w, h, fill: shapes[0].fill, parts })
+  slide.value.els = slide.value.els.filter(e => !shapes.includes(e))
+  slide.value.els.splice(Math.min(insertAt, slide.value.els.length), 0, merged)
+  selId.value = merged.id
+  flash('Đã hợp nhất ' + parts.length + ' hình thành một khối, giữ nguyên hình dáng và màu từng hình. Chuột phải để tách lại.')
+}
+function unmergeShapes() {
+  const e = selected.value
+  if (!e || e.shape !== 'merged' || !e.parts?.length) return
+  pushHistory()
+  const restored = e.parts.map(part => mkEl({ ...part, id: uid(), type: 'shape', parts: [],
+    x: e.x + part.x * e.w, y: e.y + part.y * e.h, w: part.w * e.w, h: part.h * e.h,
+    rotate: (e.rotate || 0) + (part.rotate || 0), opacity: e.opacity * part.opacity }))
+  const idx = slide.value.els.indexOf(e)
+  slide.value.els.splice(idx, 1, ...restored)
+  selId.value = restored[0]?.id || ''
+  flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
+}
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
   const found: { slide: number; text: string }[] = []
@@ -1914,7 +2008,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .table-el td.editing{cursor:text;user-select:text}
 .table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
 .chart-title-editor{position:absolute;top:2%;left:8%;width:84%;box-sizing:border-box;text-align:center;font-size:2.3cqw;font-weight:700;padding:.35em .5em;border:2px solid #2563eb;border-radius:8px;background:rgba(255,255,255,.94);outline:none;z-index:6}
-.shape-el{width:100%;height:100%}
+.shape-el{width:100%;height:100%;position:relative}
+.merged-part{position:absolute}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
 .img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
@@ -2109,11 +2204,18 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .deck-tab{display:flex;align-items:center;gap:8px;height:35px;padding:0 10px;border-bottom:2px solid #4182e0;font-size:13px;color:#333;max-width:260px}
 .deck-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .deck-tab button,.tab-add{background:none;border:none;cursor:pointer;color:#888;font-size:16px}
-.toolbar{height:40px;flex:none;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 8px;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.toolbar{height:40px;flex:none;background:#fff;border-bottom:1px solid #e8e8e8;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .toolbar::-webkit-scrollbar{display:none}
-.toolbar .icon-btn{width:32px;height:32px;color:#555;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.toolbar .icon-btn:hover:not(:disabled){background:#f0f0f0;color:#4182e0}
-.toolbar .ms{font-size:19px}
+.tb-left,.tb-right{display:flex;align-items:center;flex:none}
+.tb-left{gap:14px}.tb-right{gap:17px;margin-left:32px}
+.tb-gap{width:18px}
+.tb-btn{height:32px;min-width:20px;padding:0 1px;border:0;background:transparent;color:#3d4451;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.tb-btn:hover:not(:disabled),.tb-btn.on{color:#2f6fd0;background:#f3f7fd}
+.tb-btn:disabled{color:#c3c8d0;cursor:default}
+.tb-ico{width:19px;height:19px;display:block}
+.tb-caret{width:9px;height:6px;color:#7a828e;margin-top:1px}
+.tb-letter{font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1;color:inherit}
+.tb-letter.sigma{font-size:18px}.tb-letter.omega{font-size:18px}
 .tool-add{background:none;border:none;border-right:1px solid #e5e5e5;padding:6px 12px 6px 4px;font-size:13.5px;color:#333;cursor:pointer;white-space:nowrap}
 .tool-sep{width:1px;height:22px;background:#e5e5e5;margin:0 8px;flex:none}
 .tool-letter{font-size:16px;font-weight:600}
@@ -2216,4 +2318,20 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .layer-btn{flex:none;width:26px;height:26px;border:1px solid #d9d9d9;border-radius:4px;background:#fff;color:#444;cursor:pointer}
 .layer-btn:hover:not(:disabled){border-color:#4182e0;color:#1559b8;background:#eaf2fd}
 .layer-btn:disabled{opacity:.35;cursor:default}
+.text-ribbon{position:relative;z-index:61;height:44px;background:#fff;border-bottom:1px solid #e8e8e8;display:flex;align-items:center;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none}
+.text-ribbon::-webkit-scrollbar{display:none}
+.tr-label{font-size:13px;color:#555;white-space:nowrap;margin-right:4px}
+.tr-btn{width:30px;height:30px;flex:none;border:0;background:transparent;color:#3d4451;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px}
+.tr-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tr-btn:hover,.tr-btn.on{background:#eaf2fd;color:#2f6fd0}
+.tr-sep{width:1px;height:22px;background:#e3e6eb;flex:none;margin:0 4px}
+.tr-font{height:30px;min-width:128px;border:1px solid #d8dce3;border-radius:4px;background:#fff;color:#333;padding:0 6px;font-size:13px}
+.tr-size{height:30px;width:72px;border:1px solid #d8dce3;border-radius:4px;background:#fff;color:#333;padding:0 4px;font-size:13px}
+.tr-b{font-weight:700}.tr-i{font-style:italic;font-family:Georgia,serif}.tr-u{text-decoration:underline}.tr-s{text-decoration:line-through}
+.tr-case{font-size:13px;font-weight:600;width:34px}.tr-case.small{font-weight:400}
+.tr-color{position:relative;width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;color:#3d4451}
+.tr-color:hover{background:#f3f7fd}.tr-a{font-weight:700;border-bottom:3px solid #e53935;line-height:1;padding-bottom:1px}
+.tr-color.hl .tr-a{border-bottom-color:#fdd835;background:#fff59d;padding:0 3px}
+.tr-color input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.tr-insert{height:30px;flex:none;border:1px solid #2f6fd0;background:#2f6fd0;color:#fff;border-radius:4px;padding:0 12px;cursor:pointer;font-size:13px}
 </style>
