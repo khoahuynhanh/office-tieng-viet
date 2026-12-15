@@ -97,6 +97,14 @@
           </select>
           <label class="stamp-label">Bắt đầu từ số</label>
           <input v-model.number="numStart" type="number" min="0" max="9999" class="stamp-input" />
+          <label class="stamp-label">Font chữ số</label>
+          <select v-model="numFont" class="stamp-input" :style="{fontFamily:NUM_FONTS[numFont].css}">
+            <option value="times">Times New Roman</option>
+            <option value="arial">Arial</option>
+            <option value="tahoma">Tahoma</option>
+            <option value="roboto">Roboto</option>
+          </select>
+          <p v-if="NUM_FONTS[numFont].note" class="stamp-hint">{{ NUM_FONTS[numFont].note }}</p>
           <label class="stamp-label">Cỡ chữ: {{ numSize }} pt</label>
           <input v-model.number="numSize" type="range" min="8" max="36" class="stamp-range" />
           <label class="stamp-label">Màu chữ</label>
@@ -190,6 +198,21 @@ const numAlign = ref<'left'|'center'|'right'>('center'); const numVertical = ref
 const numCustom = ref(false); const numX = ref(0.5); const numY = ref(0.96)
 const numSize = ref(12); const numColor = ref('#334155'); const numOpacity = ref(100)
 const numFormat = ref<'plain'|'padded'|'trang'|'fraction'>('plain'); const numStart = ref(1)
+// Font số trang: xem trước dùng font thật trên máy (thiếu thì bản nguồn mở tương đương),
+// áp dụng nhúng bản nguồn mở cùng dáng chữ, đủ dấu tiếng Việt.
+const NUM_FONTS = {
+  times: { css: "'Times New Roman',Tinos,serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf', note: 'Khi ghi vào PDF dùng Tinos (nguồn mở, cùng dáng Times New Roman).' },
+  arial: { css: "Arial,Arimo,sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/arimo/Arimo%5Bwght%5D.ttf', note: 'Khi ghi vào PDF dùng Arimo (nguồn mở, cùng dáng Arial).' },
+  tahoma: { css: "Tahoma,'DejaVu Sans',sans-serif", url: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', note: 'Tahoma không có bản nguồn mở: khi ghi vào PDF dùng DejaVu Sans gần nhất.' },
+  roboto: { css: "Roboto,sans-serif", url: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf', note: '' },
+} as const
+const numFont = ref<keyof typeof NUM_FONTS>('roboto')
+const ensureNumPreviewFonts = () => {
+  if (document.querySelector('link[data-num-fonts]')) return
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.numFonts = '1'
+  l.href = 'https://fonts.googleapis.com/css2?family=Arimo&family=Roboto&family=Tinos&display=swap'
+  document.head.appendChild(l)
+}
 const numScope = ref<'current'|'all'>('all'); const numSkipFirst = ref(false)
 const numIconType = ref<'none'|'material'|'image'>('none'); const numIcon = ref('star'); const numIconSize = ref(18)
 const numIconPresets = ['star', 'favorite', 'bookmark', 'picture_as_pdf', 'school', 'auto_awesome', 'verified', 'eco']
@@ -207,9 +230,9 @@ const numPreviewStyle = computed(() => ({
   top: (numCustom.value ? numY.value * 100 : numVertical.value === 'top' ? 4 : 96) + '%',
   opacity: (numSkipFirst.value && current.value === 1 ? 0.25 : 1) * numOpacity.value / 100,
   transform: 'translate(-50%,-50%)',
-  fontSize: (numSize.value * 1.4) + 'px', color: numColor.value,
+  fontSize: (numSize.value * 1.4) + 'px', color: numColor.value, fontFamily: NUM_FONTS[numFont.value].css,
 }))
-const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) stampOpen.value = false }
+const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; ensureNumPreviewFonts() } }
 const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) numOpen.value = false }
 const setNumAlign = (a: 'left'|'center'|'right') => { numAlign.value = a; numCustom.value = false }
 const setNumVertical = (v: 'top'|'bottom') => { numVertical.value = v; numCustom.value = false }
@@ -382,7 +405,7 @@ const applyPageNumbers = async () => {
   if (numIconType.value === 'image' && !numImageBytes) { message.info('Chủ chọn hình cạnh số trang trước ạ'); return }
   applyBusy.value = true
   try { await edit(async (doc, w) => {
-    const font = (await embeddedFonts(doc)).regular // Roboto nhúng: giữ dấu tiếng Việt ("Trang 1")
+    const font = await embeddedNumFont(doc) // font đã chọn, nhúng subset: giữ dấu tiếng Việt ("Trang 1")
     const hex = numColor.value.replace('#', ''); const n = parseInt(hex, 16)
     const color = w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
     const opacity = numOpacity.value / 100
@@ -411,7 +434,8 @@ const applyPageNumbers = async () => {
     })
   }, numScope.value === 'all' ? 'Đã đánh số tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đánh số trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
   numOpen.value = false // tắt xem trước/khung nét đứt: chỉ còn bản đã ghi, icon không bị đôi
-  } finally { applyBusy.value = false }
+  } catch { message.info('Chưa áp dụng được ạ — không tải được font số trang, chủ kiểm tra mạng rồi thử lại nhé.') }
+  finally { applyBusy.value = false }
 }
 const pickStampImage = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
@@ -656,6 +680,20 @@ const embeddedFonts = async (doc: any) => {
     out[k] = await doc.embedFont(fontCache[k], { subset: true })
   }
   return out
+}
+// Nhúng đúng font số trang đã chọn (bản nguồn mở tương đương, xem NUM_FONTS).
+const embeddedNumFont = async (doc: any) => {
+  const w = window as any
+  await loadScript('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js')
+  if (!w.fontkit) throw new Error('không tải được bộ nhúng font')
+  doc.registerFontkit(w.fontkit)
+  const key = 'num-' + numFont.value
+  if (!fontCache[key]) {
+    const res = await fetch(NUM_FONTS[numFont.value].url)
+    if (!res.ok) throw new Error('không tải được font số trang từ CDN')
+    fontCache[key] = await res.arrayBuffer()
+  }
+  return doc.embedFont(fontCache[key], { subset: true })
 }
 const imageToPngBytes = async (blob: Blob): Promise<Uint8Array> => {
   const bmp = await createImageBitmap(blob)
