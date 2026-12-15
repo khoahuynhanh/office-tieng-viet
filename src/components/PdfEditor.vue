@@ -2552,4 +2552,7 @@ Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Tr�
 .home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .pdf-bar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
+
+/* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
+.pdf-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
 </style>

@@ -16,7 +16,7 @@
         <tbody>
           <tr v-for="r in rows" :key="r">
             <th>{{ r }}</th>
-            <td v-for="c in cols" :key="c" :class="{ active: sel.r === r && sel.c === c }" @click="select(r, c)">
+            <td v-for="c in cols" :key="c" :class="{ active: sel.r === r && sel.c === c, 'ai-wrote': aiWrote.includes(key(r,c)) }" @click="select(r, c)">
               <input v-if="sel.r === r && sel.c === c" v-model="cells[key(r,c)]" @keydown.enter="moveDown" />
               <span v-else>{{ display(r, c) }}</span>
             </td>
@@ -26,9 +26,19 @@
       <aside class="sheet-panel">
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Dữ liệu</span></div>
         <h4>BẢNG TÍNH</h4><p>Gõ số, dùng công thức =SUM, =AVERAGE, =A1+B1. Tải CSV mở bằng Excel.</p>
-        <h4>AI PHÂN TÍCH BẢNG TÍNH</h4>
-        <button class="ai-btn" :disabled="aiBusy" @click="aiAnalyze">{{ aiBusy ? 'AI đang phân tích…' : '✦ AI phân tích số liệu' }}</button>
+        <h4>AI LÀM THEO LỆNH</h4>
+        <p>Ra lệnh tiếng Việt, AI đọc bảng, tự ghi công thức vào ô và cho kết quả luôn. Ví dụ: “Tính tổng bảng lương”, “Tính thành tiền = số lượng nhân đơn giá”.</p>
+        <textarea class="ai-cmd" v-model="aiCmd" rows="3" placeholder="Ví dụ: Tính tổng cột Lương" @keydown.enter.exact.prevent="aiRun"></textarea>
+        <div class="ai-chips">
+          <button @click="aiCmd='Tính tổng bảng lương';aiRun()">Tổng bảng lương</button>
+          <button @click="aiCmd='Tính trung bình';aiRun()">Trung bình</button>
+          <button @click="aiCmd='Tìm giá trị lớn nhất';aiRun()">Lớn nhất</button>
+        </div>
+        <button class="ai-btn" :disabled="aiBusy" @click="aiRun">{{ aiBusy ? 'AI đang làm…' : '✦ AI làm theo lệnh' }}</button>
+        <button class="ai-undo" v-if="aiUndoSnap" @click="aiUndo">↩ Hoàn tác lần AI vừa ghi</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
+        <h4>AI PHÂN TÍCH BẢNG TÍNH</h4>
+        <button class="ai-btn alt" :disabled="aiBusy" @click="aiAnalyze">{{ aiBusy ? 'AI đang phân tích…' : '✦ AI phân tích số liệu' }}</button>
       </aside>
     </div>
   </div>
@@ -64,7 +74,11 @@ const calc = (expr: string): number => {
   if (sum) { let t = 0; for (let r = +sum[2]; r <= +sum[4]; r++) t += num(`${sum[1].toUpperCase()}${r}`); return t }
   const avg = /^AVERAGE\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
   if (avg) { let t = 0, n = 0; for (let r = +avg[2]; r <= +avg[4]; r++) { t += num(`${avg[1].toUpperCase()}${r}`); n++ } return n ? t / n : 0 }
+  const fn = /^(MAX|MIN|COUNT)\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
+  if (fn) { const vals: number[] = []; for (let r = +fn[3]; r <= +fn[5]; r++) { const raw = cells[`${fn[2].toUpperCase()}${r}`] || ''; if (raw !== '') vals.push(num(`${fn[2].toUpperCase()}${r}`)) } if (!vals.length) return 0; return fn[1].toUpperCase() === 'MAX' ? Math.max(...vals) : fn[1].toUpperCase() === 'MIN' ? Math.min(...vals) : vals.length }
   const safe = expr.replace(/([A-Z]+\d+)/gi, m => String(num(m.toUpperCase())))
+  const pct = safe.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)')
+  if (/^[0-9+\-*/(). ]+$/.test(pct)) { try { return Function(`return (${pct})`)() } catch { return 0 } }
   if (/^[0-9+\-*/(). ]+$/.test(safe)) { try { return Function(`return (${safe})`)() } catch { return 0 } }
   return 0
 }
@@ -81,6 +95,121 @@ const aiAnalyze = async () => {
   for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) row.push(display(r, c)); if (row.some(Boolean)) data.push(row.join(' | ')) }
   try { aiResult.value = await askAiText('Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n')) }
   catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
+  aiBusy.value = false
+}
+// ===== AI Excel làm theo lệnh tiếng Việt =====
+// Lớp 1 (tại máy, tức thì): hiểu các lệnh tính toán phổ biến, tự ghi công thức thật vào ô.
+// Lớp 2: lệnh khó hơn thì gọi AI chung (Gemini/key hoặc AI miễn phí) đọc bảng và trả về
+// danh sách ô + giá trị/công thức dạng JSON, app kiểm tra rồi mới ghi vào bảng.
+const aiCmd = ref(''); const aiWrote = ref<string[]>([]); const aiUndoSnap = ref<Record<string, string> | null>(null)
+const stripAcc = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+const isNumCell = (refName: string) => { const v = (cells[refName] || '').trim(); return v !== '' && (v.startsWith('=') || /^-?[\d.,\s]+$/.test(v)) }
+// Cột số liệu: các cột có ô số, kèm hàng đầu/cuối của vùng số liên tục dưới tiêu đề
+const numericCols = () => {
+  const out: { c: number; header: string; first: number; last: number }[] = []
+  for (let c = 1; c <= cols.value; c++) {
+    let first = 0, last = 0
+    for (let r = 1; r <= rows.value; r++) if (isNumCell(key(r, c))) { if (!first) first = r; last = r }
+    if (first && last >= first) out.push({ c, header: (cells[key(1, c)] || '').trim(), first, last })
+  }
+  return out
+}
+const findCol = (cmdNorm: string) => {
+  const list = numericCols(); if (!list.length) return null
+  // 1) khớp tên tiêu đề cột xuất hiện trong lệnh (vd "lương", "số tiền")
+  let best: typeof list[0] | null = null, bestLen = 0
+  for (const col of list) {
+    const h = stripAcc(col.header); if (!h || isNumCell(key(1, col.c))) continue
+    const words = h.split(/\s+/).filter(w => w.length >= 3)
+    for (const w of [h, ...words]) if (cmdNorm.includes(w) && w.length > bestLen) { best = col; bestLen = w.length }
+  }
+  if (best) return best
+  // 2) lệnh nhắc cột chữ cái, vd "cột B"
+  const m = /\bcot\s+([a-t])\b/.exec(cmdNorm)
+  if (m) { const c = m[1].toUpperCase().charCodeAt(0) - 64; const hit = list.find(x => x.c === c); if (hit) return hit }
+  // 3) mặc định cột số dài nhất (nhiều dòng dữ liệu nhất)
+  return list.sort((a, b) => (b.last - b.first) - (a.last - a.first))[0]
+}
+const applyAiWrites = (writes: { cell: string; value: string }[], message: string) => {
+  aiUndoSnap.value = { ...cells }
+  const done: string[] = []
+  for (const w of writes) {
+    const m = /^([A-T])(\d+)$/.exec(w.cell.toUpperCase()); if (!m) continue
+    const r = +m[2]; if (r > rows.value) rows.value = r
+    cells[w.cell.toUpperCase()] = w.value; done.push(w.cell.toUpperCase())
+  }
+  aiWrote.value = done
+  const results = done.filter(c => (cells[c] || '').startsWith('=')).map(c => `${c} ${cells[c]} = ${display(+c.slice(1), c.charCodeAt(0) - 64)}`)
+  aiResult.value = message + (results.length ? '\n' + results.join('\n') : '')
+  if (done.length) { const last = done[done.length - 1]; select(+last.slice(1), last.charCodeAt(0) - 64) }
+}
+const aiUndo = () => {
+  if (!aiUndoSnap.value) return
+  for (const k of Object.keys(cells)) delete cells[k]
+  Object.assign(cells, aiUndoSnap.value); aiUndoSnap.value = null; aiWrote.value = []
+  aiResult.value = 'Đã hoàn tác lần AI vừa ghi.'
+}
+// Lớp 1: lệnh tính toán phổ biến
+const localAiCommand = (raw: string): boolean => {
+  const cmd = stripAcc(raw)
+  const col = findCol(cmd); if (!col) return false
+  const L = colName(col.c), range = `${L}${col.first}:${L}${col.last}`
+  const labelCol = col.c > 1 ? colName(col.c - 1) : 'A'
+  const outRow = col.last + 1
+  const agg: [RegExp, string, string][] = [
+    [/\b(tong|cong tat ca|sum)\b/, 'SUM', 'Tổng'],
+    [/\b(trung binh|average|avg)\b/, 'AVERAGE', 'Trung bình'],
+    [/\b(lon nhat|cao nhat|max)\b/, 'MAX', 'Lớn nhất'],
+    [/\b(nho nhat|thap nhat|min)\b/, 'MIN', 'Nhỏ nhất'],
+    [/\b(dem|so luong dong|count)\b/, 'COUNT', 'Số dòng'],
+  ]
+  // Nhân/trừ/chia/cộng hai cột theo từng hàng, vd "thành tiền = số lượng nhân đơn giá"
+  const opM = /(nhan|tru|chia|cong)/.exec(cmd)
+  const headers = numericCols().filter(x => x.header && stripAcc(x.header).split(/\s+/).some(w => w.length >= 3 && cmd.includes(w)))
+  if (opM && headers.length >= 2 && !/\btong\b/.test(cmd)) {
+    const [a, b] = headers; const op = { nhan: '*', tru: '-', chia: '/', cong: '+' }[opM[1]] as string
+    const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
+    const first = Math.max(a.first, b.first), last = Math.min(a.last, b.last)
+    const titleM = /tính\s+(.+?)(?:\s*=|\s+bằng\b|$)/i.exec(raw) || /tinh\s+(.+?)(?:\s*=|\s+bang\b|$)/.exec(cmd)
+    const writes = [{ cell: `${colName(newC)}1`, value: titleM ? titleM[1].trim().replace(/\b\w/g, ch => ch.toUpperCase()) : 'Kết quả' }]
+    for (let r = first; r <= last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: `=${colName(a.c)}${r}${op}${colName(b.c)}${r}` })
+    applyAiWrites(writes, `AI đã ghi công thức cột ${colName(newC)}: ${colName(a.c)}${op}${colName(b.c)} cho ${last - first + 1} hàng.`)
+    return true
+  }
+  // Phần trăm của một cột, vd "tính thuế 10% cột lương"
+  const pctM = /(\d+(?:[.,]\d+)?)\s*%/.exec(raw)
+  if (pctM && /\b(tinh|thue|phan tram|%)\b/.test(cmd) && !agg.some(([re]) => re.test(cmd))) {
+    const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
+    const writes = [{ cell: `${colName(newC)}1`, value: `${pctM[1]}% ${col.header || L}` }]
+    for (let r = col.first; r <= col.last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: `=${L}${r}*${pctM[1].replace(',', '.')}%` })
+    applyAiWrites(writes, `AI đã ghi công thức ${pctM[1]}% cột ${col.header || L} vào cột ${colName(newC)}.`)
+    return true
+  }
+  for (const [re, fn, label] of agg) {
+    if (!re.test(cmd)) continue
+    const writes = [{ cell: `${labelCol}${outRow}`, value: `${label}${col.header ? ' ' + col.header : ''}` }, { cell: `${L}${outRow}`, value: `=${fn}(${range})` }]
+    applyAiWrites(writes, `AI đã ghi công thức vào ô ${L}${outRow}:`)
+    return true
+  }
+  return false
+}
+// Lớp 2: gọi AI chung, nhận JSON ô/công thức rồi ghi vào bảng
+const aiRun = async () => {
+  const raw = aiCmd.value.trim(); if (!raw || aiBusy.value) return
+  if (localAiCommand(raw)) return
+  aiBusy.value = true; aiResult.value = 'AI đang đọc bảng và tính…'
+  const data: string[] = []
+  for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) { const v = cells[key(r, c)]; if (v) row.push(`${key(r, c)}=${v}`) } if (row.length) data.push(row.join(' | ')) }
+  try {
+    const reply = await askAiText(
+      'Bạn là AI bảng tính. Bảng hiện tại (ô=giá trị, công thức bắt đầu bằng =):\n' + data.join('\n') +
+      `\nLệnh của người dùng: "${raw}"\nHãy thực hiện lệnh bằng cách ghi giá trị/công thức vào ô. Ưu tiên ghi công thức Excel (=SUM, =AVERAGE, =MAX, =MIN, =COUNT, =A1*B1...) để bảng tự tính, đặt kết quả ở hàng trống ngay dưới dữ liệu hoặc cột trống bên phải, kèm ô nhãn tiếng Việt.\nChỉ trả về JSON đúng dạng {"message":"giải thích ngắn tiếng Việt","writes":[{"cell":"B6","value":"=SUM(B2:B5)"}]} không markdown, không chữ nào khác.`)
+    const jsonM = /\{[\s\S]*\}/.exec(reply)
+    const parsed = jsonM ? JSON.parse(jsonM[0]) : null
+    const writes = Array.isArray(parsed?.writes) ? parsed.writes.filter((w: any) => /^[A-T]\d+$/i.test(w?.cell || '') && typeof w?.value === 'string') : []
+    if (!writes.length) { aiResult.value = reply || 'AI chưa làm được lệnh này, chủ thử nói rõ hơn ạ.' }
+    else applyAiWrites(writes, parsed.message || 'AI đã ghi vào bảng:')
+  } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
   aiBusy.value = false
 }
 const exportCsv = () => {
@@ -122,10 +251,20 @@ td input{width:100%;border:0;outline:0;font:inherit}
 .ai-btn{width:100%;border:0;background:linear-gradient(90deg,#16a34a,#06b6d4);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
 .ai-result{margin-top:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#14532d}
 
+.ai-cmd{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;font-size:13px;resize:vertical;margin-bottom:8px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ai-chips button{border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.ai-btn.alt{background:#fff;color:#16a34a;border:1px solid #16a34a}
+.ai-undo{width:100%;margin-top:7px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;padding:8px;border-radius:8px;cursor:pointer;font-size:13px}
+td.ai-wrote{background:#dcfce7;box-shadow:inset 0 0 0 2px #16a34a}
+
 /* Icon Trang chủ đồng nhất toàn Office: nút xanh nổi bật, cùng icon nhà/cỡ/màu/vị trí đầu thanh trên */
 .home-btn.icon-btn{width:31px;height:31px;flex:none;display:grid;place-items:center;padding:0;border:1px solid #1559b8;border-radius:9px;background:#1559b8;color:#fff;cursor:pointer;box-shadow:none}
 .home-btn.icon-btn:hover{background:#0f47a0;border-color:#0f47a0;color:#fff}
 .home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .sheet-bar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
+
+/* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
+.sheet-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
 </style>

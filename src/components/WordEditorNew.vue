@@ -2855,4 +2855,7 @@ onMounted(() => {
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .word-bar{height:48px;min-height:48px;box-sizing:border-box;align-items:center;padding:0 12px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .word-bar .btn{white-space:nowrap}
+
+/* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
+.word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
 </style>
