@@ -473,13 +473,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Mô hình
       <input id="office-ai-model" list="office-ai-models" placeholder="Tên mô hình" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box">
       <datalist id="office-ai-models"></datalist></label>
-    <label id="office-ai-keywrap" style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">API key
+    <label id="office-ai-keywrap" style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">API key <span id="office-ai-key-dot" title="Key đã gắn và đã lưu" style="display:none;width:9px;height:9px;border-radius:50%;background:#22c55e;vertical-align:middle;margin-left:4px"></span>
       <input id="office-ai-key" type="password" placeholder="Chỉ lưu trên máy này" autocomplete="off" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box"></label>
     <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Tông giọng
       <select id="office-ai-tone" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
         <option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option>
       </select></label>
     <p id="office-ai-msg" style="font-size:13px;margin:0 0 12px;display:none"></p>
+    <p id="office-ai-saved" role="status" style="font-size:13px;font-weight:600;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#f1f5f9;color:#475569;display:none"></p>
     <div style="display:flex;gap:10px;justify-content:flex-end">
       <button id="office-ai-test" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Kiểm tra key</button>
       <button id="office-ai-save" type="button" style="border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Lưu cài đặt</button>
@@ -493,7 +494,25 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   var provider=document.getElementById('office-ai-provider'),model=document.getElementById('office-ai-model'),
       key=document.getElementById('office-ai-key'),tone=document.getElementById('office-ai-tone'),
       msg=document.getElementById('office-ai-msg'),models=document.getElementById('office-ai-models'),
-      keywrap=document.getElementById('office-ai-keywrap'),testBtn=document.getElementById('office-ai-test');
+      keywrap=document.getElementById('office-ai-keywrap'),testBtn=document.getElementById('office-ai-test'),
+      saveBtn=document.getElementById('office-ai-save'),savedEl=document.getElementById('office-ai-saved'),
+      keyDot=document.getElementById('office-ai-key-dot');
+  var savedSnapshot=null,hasSaved=false;
+  function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function providerName(p){return p==='gemini'?'Gemini':p==='muse'?'Muse':'AI miễn phí Pollinations';}
+  function savedTimeText(){try{var t=localStorage.getItem('office-ai-settings-saved-at');if(!t)return '';
+    var d=new Date(t);if(isNaN(d))return '';
+    return ' lúc '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' '+d.toLocaleDateString('vi-VN');}catch(e){return '';}}
+  function showSaved(){var s=current();
+    savedEl.style.display='block';savedEl.style.background='#dcfce7';savedEl.style.color='#15803d';
+    savedEl.innerHTML='✓ Đã lưu'+esc(savedTimeText())+' — '+esc(providerName(s.provider))+' · '+esc(s.model)
+      +(s.provider!=='free'&&s.key.trim()?' · key đã gắn <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;vertical-align:middle"></span>':'');
+    keyDot.style.display=(s.provider!=='free'&&s.key.trim())?'inline-block':'none';
+    saveBtn.textContent='✓ Đã lưu';}
+  function showUnsaved(){savedEl.style.display='block';savedEl.style.background='#fef3c7';savedEl.style.color='#92400e';
+    savedEl.textContent='● Chưa lưu thay đổi — chủ bấm Lưu cài đặt để áp dụng cho toàn Office.';
+    keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
+  function updateSavedStatus(){if(hasSaved&&savedSnapshot&&JSON.stringify(current())===savedSnapshot)showSaved();else showUnsaved();}
   function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp'};}
   function refreshDot(){var s=load();dot.style.display=(s.provider!=='free'&&s.key&&s.key.trim())?'block':'none';}
   function refresh(){
@@ -504,7 +523,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   }
   function open(){var s=load();provider.value=s.provider;model.value=s.model||DEFAULTS[s.provider];key.value=s.key||'';tone.value=s.tone||'chuyên nghiệp';
     if(!model.value||(model.value===DEFAULTS.free&&provider.value!=='free'))model.value=DEFAULTS[provider.value];
-    msg.style.display='none';refresh();box.style.display='flex';}
+    msg.style.display='none';refresh();
+    try{hasSaved=!!localStorage.getItem('office-ai-settings');}catch(e){hasSaved=false;}
+    savedSnapshot=hasSaved?JSON.stringify(current()):null;
+    if(hasSaved)showSaved();
+    else{savedEl.style.display='block';savedEl.style.background='#f1f5f9';savedEl.style.color='#475569';
+      savedEl.textContent='Chưa lưu cài đặt nào trên máy này.';keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
+    box.style.display='flex';}
   function close(){box.style.display='none';}
   function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value};}
   gear.addEventListener('click',open);
@@ -512,9 +537,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   box.addEventListener('click',function(e){if(e.target===box)close();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   provider.addEventListener('change',function(){model.value=DEFAULTS[provider.value];msg.style.display='none';refresh();});
-  document.getElementById('office-ai-save').addEventListener('click',function(){
-    try{localStorage.setItem('office-ai-settings',JSON.stringify(current()));}catch(e){}
-    refreshDot();close();
+  saveBtn.addEventListener('click',function(){
+    try{localStorage.setItem('office-ai-settings',JSON.stringify(current()));
+      localStorage.setItem('office-ai-settings-saved-at',new Date().toISOString());}catch(e){}
+    hasSaved=true;savedSnapshot=JSON.stringify(current());
+    refreshDot();showSaved();
+  });
+  [provider,model,key,tone].forEach(function(el){
+    el.addEventListener('input',updateSavedStatus);
+    el.addEventListener('change',updateSavedStatus);
   });
   function errText(name,status,detail){
     if(status===400&&/api key|api_key|invalid/i.test(detail))return '✗ Key '+name+' không đúng hoặc đã bị thu hồi. Chủ kiểm tra lại key rồi bấm Kiểm tra key.';
@@ -552,7 +583,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     var s=current(),name=s.provider==='gemini'?'Gemini':s.provider==='muse'?'Muse':'AI miễn phí';
     testBtn.disabled=true;testBtn.textContent='Đang kiểm tra…';
     msg.style.display='block';msg.style.color='#475569';msg.textContent='Đang kiểm tra…';
-    var done=function(ok,text){msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';};
+    var done=function(ok,text){msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';updateSavedStatus();};
     var prompt='Trả lời đúng một từ: OK',req;
     if(s.provider==='gemini'){
       if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Chủ dán key rồi bấm Kiểm tra key.');return;}
