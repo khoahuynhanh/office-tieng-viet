@@ -34,7 +34,8 @@
         <button class="rbtn" title="Chỉnh sửa text trên trang" :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit"><span class="ms">edit_note</span>Sửa text</button>
         <button class="rbtn" title="Thêm text: bấm rồi click/kéo trên trang, gõ trực tiếp tại chỗ" :disabled="!pageCount" :class="{active:addTextMode}" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
         <button class="rbtn" title="Tạo link" :disabled="!pageCount" @click="addLink"><span class="ms">link</span>Tạo link</button>
-        <button class="rbtn" title="Tô sáng dòng chữ" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
+        <button class="rbtn" title="Tô sáng: bấm 1 dòng hoặc kéo chuột quét chọn nhiều dòng; bấm lại dòng đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
+        <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights"><span class="ms">format_color_reset</span>Xóa tô</button>
         <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm và thay chữ" :disabled="!pageCount" @click="findReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
@@ -63,7 +64,8 @@
       </aside>
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :title="editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ${Math.round(t.pdfSize)}pt` : ''" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px',fontFamily:t.cssFont,fontWeight:t.bold?700:400,fontStyle:t.italic?'italic':'normal'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted}" :title="editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : ''" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px',fontFamily:t.cssFont,fontWeight:t.bold?700:400,fontStyle:t.italic?'italic':'normal'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
+<div v-if="hlSelect" class="hl-select" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
@@ -220,7 +222,7 @@ const stampFont = ref<keyof typeof NUM_FONTS>('roboto') // mặc định Roboto 
 const ensureNumPreviewFonts = () => {
   if (document.querySelector('link[data-num-fonts]')) return
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.numFonts = '1'
-  l.href = 'https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Roboto:wght@400;700&family=Tinos:wght@400;700&display=swap'
+  l.href = 'https://fonts.googleapis.com/css2?family=Anton&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=Be+Vietnam+Pro:ital,wght@0,400;0,700;1,400;1,700&family=Comic+Neue:ital,wght@0,400;0,700;1,400;1,700&family=Dancing+Script:wght@400;700&family=Roboto:ital,wght@0,400;0,700;1,400;1,700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap'
   document.head.appendChild(l)
 }
 const numScope = ref<'current'|'all'>('all'); const numSkipFirst = ref(false)
@@ -254,6 +256,7 @@ const stampPreviewStyle = computed(() => ({
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
 const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
+const hlSelect = ref<any>(null); let hlSelectedIds: string[] = []
 let suppressTextClickUntil = 0
 const inlineItem = ref<any>(null); const inlineText = ref(''); const inlineInput = ref<HTMLInputElement>()
 const inlineStyle = computed(() => { const t = inlineItem.value; if (!t) return {}; const c = t.color || [0,0,0]
@@ -354,27 +357,62 @@ const refresh = async () => {
   await nextTick(); await renderPage(); await renderThumbs()
 }
 
-// Phân loại font gốc. QUAN TRỌNG: kiểm tra sans TRƯỚC serif, vì "sans-serif"
-// (fontFamily pdf.js trả về cho Arial/Helvetica) chứa chữ "serif" — regex cũ
-// /serif/ khớp cả sans-serif nên chữ sans bị ghi bằng Tinos (serif) là sai.
-const fontKind = (fontName: string): 'serif'|'sans'|'tahoma'|'roboto'|'mono' => {
-  const f = (fontName || '').toLowerCase().replace(/^[a-z]{6}\+/, '') // bỏ tiền tố subset ABCDEE+
-  if (/courier|mono|consolas|menlo/.test(f)) return 'mono'
+// Nhận diện font gốc phổ thông -> font nguồn mở gần nhất cùng dáng, đủ dấu tiếng Việt.
+// Chuẩn hóa tên trước: bỏ tiền tố subset ABCDEE+, bỏ khoảng trắng/dấu -_, viết thường,
+// nên "ABCDEE+TimesNewRomanPS-BoldItalicMT", "Times New Roman,Italic" đều nhận đúng.
+// QUAN TRỌNG: kiểm tra sans TRƯỚC serif generic, vì "sans-serif" chứa chữ "serif".
+type FontKind = 'serif'|'sans'|'tahoma'|'roboto'|'bevietnam'|'mono'|'comic'|'impact'|'script'
+const fontKind = (fontName: string): FontKind => {
+  const f = (fontName || '').toLowerCase().replace(/^[a-z]{6}\+/, '').replace(/[^a-z0-9]/g, '')
+  // Chữ ký / viết tay (kiểm tra trước sans: "Segoe Script" không phải sans)
+  if (/dancingscript|script|handwriting|cursive|brush|calligraph|pacifico|greatvibes|allura|satisfy|caveat|kalam|patrickhand|architectsdaughter|shadowsintolight|indieflower|amatic/.test(f)) return 'script'
+  if (/comicsans|comicneue|comic/.test(f)) return 'comic'
+  if (/impact|anton|oswald|bebas|haettenschweiler|franklingothicmediumcond|arialnarrow/.test(f)) return 'impact'
+  if (/courier|consolas|menlo|monaco|lucidaconsole|jetbrainsmono|firacode|sourcecode|ibmplexmono|roboto ?mono|mono/.test(f)) return 'mono'
   if (/tahoma|verdana/.test(f)) return 'tahoma'
+  if (/bevietnam/.test(f)) return 'bevietnam'
   if (/roboto/.test(f) && !/slab/.test(f)) return 'roboto'
-  // Sans: họ generic sans-serif + các font không chân quen thuộc
-  if (/sans|arial|helvetica|calibri|segoe|inter|lato|montserrat|poppins|ubuntu|arimo|nimbus ?sans|liberation ?sans|dejavu ?sans|noto ?sans|open ?sans|source ?sans|sf ?pro|system|gothic/.test(f)) return 'sans'
-  // Serif: chỉ tới đây khi không phải sans
-  if (/serif|times|georgia|garamond|cambria|palatino|book|roman|liberation ?serif|dejavu ?serif|noto ?serif|source ?serif|playfair|merriweather|lora|tinos|slab/.test(f)) return 'serif'
+  // Serif cụ thể (Times/Georgia/...): kiểm tra trước sans generic
+  if (/times|georgia|cambria|garamond|bookantiqua|palatino|century|constantia|didot|bodoni|baskerville|caslon|minion|charter|sitka|calisto|rockwell|clarendon|playfair|merriweather|lora|crimson|cormorant|spectral|bitter|arvo|slab|roman|vntime|vnitimes|tinos/.test(f)) return 'serif'
+  // Sans: họ generic sans-serif + font không chân phổ thông
+  if (/sans|arial|helvetica|calibri|segoe|opensans|lato|montserrat|inter|poppins|ubuntu|arimo|nimbus|liberation|dejavu|noto|source|sfpro|system|gothic|trebuchet|candara|corbel|optima|futura|avenir|nunito|raleway|worksans|publicsans|ibmplex|dmsans|manrope|plusjakarta|outfit|rubik|karla|barlow|mulish|assistant|heebo|cabin|vnarial|vnihelve/.test(f)) return 'sans'
+  if (/serif|book/.test(f)) return 'serif'
   return 'sans' // không rõ: mặc định sans (Arimo), không tự ý đổi sang serif
 }
-const cssFontOf = (fontName: string) => ({
-  serif: "'Times New Roman',Tinos,serif",
-  sans: "Arial,Arimo,sans-serif",
-  tahoma: "Tahoma,'DejaVu Sans',sans-serif",
-  roboto: "Roboto,sans-serif",
-  mono: "'Courier New','DejaVu Sans Mono',monospace",
-}[fontKind(fontName)])
+// Font ghi vào PDF theo loại đã nhận diện: bản nguồn mở cùng dáng, đủ đậm/nghiêng + dấu tiếng Việt.
+const WRITE_FONTS: Record<FontKind, { name: string; css: string; reg: string; bold: string; ital: string; boldItal: string }> = {
+  serif: { name: 'Tinos', css: "'Times New Roman',Tinos,serif",
+    reg: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Italic.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-BoldItalic.ttf' },
+  sans: { name: 'Arimo', css: 'Arial,Arimo,sans-serif',
+    reg: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Italic.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-BoldItalic.ttf' },
+  tahoma: { name: 'DejaVu Sans', css: "Tahoma,'DejaVu Sans',sans-serif",
+    reg: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', bold: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Oblique.ttf', boldItal: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-BoldOblique.ttf' },
+  roboto: { name: 'Roboto', css: 'Roboto,sans-serif',
+    reg: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Italic.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-BoldItalic.ttf' },
+  bevietnam: { name: 'Be Vietnam Pro', css: "'Be Vietnam Pro',sans-serif",
+    reg: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bevietnampro/BeVietnamPro-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bevietnampro/BeVietnamPro-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bevietnampro/BeVietnamPro-Italic.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bevietnampro/BeVietnamPro-BoldItalic.ttf' },
+  mono: { name: 'DejaVu Sans Mono', css: "'Courier New','DejaVu Sans Mono',monospace",
+    reg: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf', bold: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Oblique.ttf', boldItal: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-BoldOblique.ttf' },
+  comic: { name: 'Comic Neue', css: "'Comic Sans MS','Comic Neue',cursive",
+    reg: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/comicneue/ComicNeue-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/comicneue/ComicNeue-Bold.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/comicneue/ComicNeue-Italic.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/comicneue/ComicNeue-BoldItalic.ttf' },
+  // Anton chỉ có 1 độ đậm (đã đậm sẵn như Impact), dùng cho mọi kiểu
+  impact: { name: 'Anton', css: "Impact,Anton,sans-serif",
+    reg: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf', bold: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf' },
+  // Dancing Script là font biến thiên 1 file, dùng cho mọi kiểu
+  script: { name: 'Dancing Script', css: "'Dancing Script',cursive",
+    reg: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dancingscript/DancingScript%5Bwght%5D.ttf', bold: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dancingscript/DancingScript%5Bwght%5D.ttf',
+    ital: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dancingscript/DancingScript%5Bwght%5D.ttf', boldItal: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dancingscript/DancingScript%5Bwght%5D.ttf' },
+}
+const cssFontOf = (fontName: string) => WRITE_FONTS[fontKind(fontName)].css
+const writeFontOf = (fontName: string) => WRITE_FONTS[fontKind(fontName)].name
 const renderPage = async () => {
   if (!pdfDoc || !canvasRef.value) return
   const page = await pdfDoc.getPage(current.value)
@@ -432,6 +470,9 @@ const renderPage = async () => {
     } catch {}
     return false
   }
+  // Vệt tô sáng thật trong PDF là annotation Highlight: đọc để biết dòng nào đã tô (bấm lại là xóa).
+  let hlRects: number[][] = []
+  try { const annots = await page.getAnnotations(); hlRects = annots.filter((a:any)=>a.subtype==='Highlight' && a.rect).map((a:any)=>a.rect) } catch {}
   textItems.value = lines.map((line:any,idx:number)=>{
     let text = ''
     line.runs.forEach((r:any,i:number)=>{
@@ -448,9 +489,10 @@ const renderPage = async () => {
     const f = (main.fontName||'').toLowerCase()
     return { id:'t'+idx, text, shown:'', x, y, w:Math.max(pdfW*1.4,20), h:size*1.25, size,
       pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName,
-      bold:/bold|black|heavy|semibold|demi/.test(f), italic:/italic|oblique/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
-      cssFont:cssFontOf(main.fontName),
-      color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false }
+      bold:/bold|black|heavy|semibold|demi|extrabold/.test(f), italic:/italic|oblique|boldit|[^a-z]it$/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
+      cssFont:cssFontOf(main.fontName), writeFont:writeFontOf(main.fontName),
+      color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false,
+      highlighted: hlRects.some(r => Math.min(r[2], pdfX+pdfW) > Math.max(r[0], pdfX) && Math.min(r[3], main.pdfY+main.pdfSize) > Math.max(r[1], main.pdfY-main.pdfSize*0.4)) }
   })
 }
 const renderThumbs = async () => {
@@ -674,29 +716,16 @@ const dropPage = async (target: number) => {
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
   current.value = target; selectOnly(target); await saveBytes(out); message.success('Đã di chuyển trang')
 }
-const toggleEdit = () => { addTextMode.value = false; editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
+const toggleEdit = () => { ensureNumPreviewFonts(); addTextMode.value = false; editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
 // Font ghi lại gần nhất với font gốc của dòng (cùng họ serif/sans/mono, đậm/nghiêng),
 // giữ nguyên size gốc — font gốc trong PDF thường không nhúng lại được nên dùng bản nguồn mở cùng dáng.
 const lineFont = (t:any) => {
-  const kind = fontKind(t.fontName||''); const b = !!t.bold, i = !!t.italic
-  const pick = (name:string, reg:string, bold:string, ital:string, boldItal:string) =>
-    ({ name: name + (b&&i?' Bold Italic':b?' Bold':i?' Italic':''), url: b&&i?boldItal:b?bold:i?ital:reg })
-  // serif/Times -> Tinos · sans/Arial/Helvetica -> Arimo · Tahoma -> DejaVu Sans
-  // Roboto -> Roboto · mono -> DejaVu Sans Mono (fontKind kiểm tra sans trước serif)
-  if (kind === 'serif')
-    return pick('Tinos','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Italic.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-BoldItalic.ttf')
-  if (kind === 'mono')
-    return pick('DejaVu Sans Mono','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-BoldOblique.ttf')
-  if (kind === 'tahoma')
-    return pick('DejaVu Sans','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-BoldOblique.ttf')
-  if (kind === 'roboto')
-    return pick('Roboto',FONT_URLS.regular,FONT_URLS.bold,FONT_URLS.italic,FONT_URLS.boldItalic)
-  return pick('Arimo','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Italic.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-BoldItalic.ttf')
+  const wf = WRITE_FONTS[fontKind(t.fontName||'')]; const b = !!t.bold, i = !!t.italic
+  return { name: wf.name + (b&&i?' Bold Italic':b?' Bold':i?' Italic':''), url: b&&i?wf.boldItal:b?wf.bold:i?wf.ital:wf.reg }
 }
 const applyText = async (t:any, newText:string) => {
   const lf = lineFont(t)
-  const note = t.fontName && !lf.name.toLowerCase().startsWith(t.fontName.toLowerCase().split(/[-,]/)[0].trim())
-    ? `Đã sửa dòng · font gốc ${t.fontName} ${Math.round(t.pdfSize)}pt, ghi bằng ${lf.name} cùng cỡ` : 'Đã sửa dòng text'
+  const note = `Đã sửa dòng · font gốc ${t.fontName || 'không rõ'} ${Math.round(t.pdfSize)}pt, ghi bằng ${lf.name} cùng cỡ`
   await edit(async (doc,w)=>{
     const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
     const page = doc.getPages()[current.value-1]
@@ -709,10 +738,7 @@ const applyText = async (t:any, newText:string) => {
 }
 const clickText = async (t:any) => {
   if (addTextMode.value || Date.now() < suppressTextClickUntil) return
-  if (highlightMode.value && !t.dragged) {
-    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]; page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-2, width:t.pdfW+2, height:t.pdfSize*1.3, color:w.PDFLib.rgb(1,0.92,0.35), opacity:0.45 }) })
-    message.success('Đã tô sáng dòng text'); return
-  }
+  if (highlightMode.value && !t.dragged) { await toggleHighlightLines([t]); return }
   if(!editMode.value || t.dragged) return
   startInline(t)
 }
@@ -740,6 +766,7 @@ const addTextBox = () => {
   if (addTextMode.value) { highlightMode.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
 const pageMouseDown = (e: MouseEvent) => {
+  if (highlightMode.value && canvasRef.value) { startHighlightSweep(e); return }
   if (!addTextMode.value || !canvasRef.value) return
   const target = e.target as HTMLElement
   if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
@@ -772,7 +799,7 @@ const pageMouseDown = (e: MouseEvent) => {
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
 }
 const startDrag = (e:MouseEvent,t:any) => {
-  if(!editMode.value || addTextMode.value || inlineItem.value === t) return
+  if(!editMode.value || addTextMode.value || highlightMode.value || inlineItem.value === t) return
   const sx=e.clientX-t.x, sy=e.clientY-t.y, ox=e.clientX, oy=e.clientY; t.dragged=false; t.origX=t.pdfX; t.origY=t.pdfY
   const move=(ev:MouseEvent)=>{ if (!t.dragged && Math.hypot(ev.clientX-ox, ev.clientY-oy) < 5) return; t.x=ev.clientX-sx; t.y=ev.clientY-sy; t.dragged=true }
   const up=async()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
@@ -829,7 +856,83 @@ const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); cons
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { addTextMode.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
+const highlightText = () => { addTextMode.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
+// Tô sáng thật bằng annotation Highlight trong PDF: vệt vàng trong suốt, màu chữ gốc giữ nguyên,
+// xóa được bằng cách gỡ annotation (không cần Ctrl+Z), Hoàn tác vẫn qua history như thường.
+const hlRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
+const removeHighlightAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
+  const annots = page.node.Annots(); if (!annots) return 0
+  const keep:any[] = []; let removed = 0
+  for (let i=0;i<annots.size();i++) {
+    const ref = annots.get(i); const dict:any = doc.context.lookup(ref)
+    const sub = dict?.get?.(w.PDFLib.PDFName.of('Subtype'))?.toString()
+    let drop = false
+    if (sub === '/Highlight') {
+      const r = dict.get(w.PDFLib.PDFName.of('Rect'))?.asArray?.().map((v:any)=>doc.context.lookup(v)?.asNumber?.() ?? v.asNumber())
+      if (r && rects.some(q => Math.min(r[2],q[2]) > Math.max(r[0],q[0]) && Math.min(r[3],q[3]) > Math.max(r[1],q[1]))) drop = true
+    }
+    if (drop) removed++; else keep.push(ref)
+  }
+  if (keep.length) page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(keep))
+  else page.node.delete(w.PDFLib.PDFName.of('Annots'))
+  return removed
+}
+const addHighlightAnnots = (doc:any, w:any, page:any, lines:any[]) => {
+  const refs:any[] = []
+  for (const t of lines) {
+    const [x1,y1,x2,y2] = hlRectOf(t)
+    const annot = doc.context.flateStream('', { Type:'Annot', Subtype:'Highlight', Rect:[x1,y1,x2,y2],
+      QuadPoints:[x1,y2,x2,y2,x1,y1,x2,y1], C:[1,0.92,0.35], CA:0.5, F:4,
+      Contents: w.PDFLib.PDFString.of('Office Tieng Viet highlight') })
+    refs.push(doc.context.register(annot))
+  }
+  const existing = page.node.Annots()
+  if (existing) refs.forEach(r=>existing.push(r))
+  else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(refs))
+}
+// Bấm 1 dòng / quét nhóm: chưa tô thì tô, đã tô hết thì xóa tô của đúng các dòng đó.
+const toggleHighlightLines = async (lines:any[]) => {
+  if (!lines.length) return
+  const toAdd = lines.filter(t=>!t.highlighted)
+  if (toAdd.length) {
+    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+      removeHighlightAnnots(doc,w,page,toAdd.map(hlRectOf)) // tránh chồng 2 vệt cùng dòng
+      addHighlightAnnots(doc,w,page,toAdd) }, `Đã tô sáng ${toAdd.length} dòng, màu chữ giữ nguyên`)
+  } else {
+    await edit(async (doc,w)=>{ removeHighlightAnnots(doc,w,doc.getPages()[current.value-1],lines.map(hlRectOf)) },
+      `Đã xóa tô sáng ${lines.length} dòng`)
+  }
+}
+// Nút Xóa tô: xóa nhóm vừa quét chọn, chưa chọn nhóm thì xóa mọi vệt tô trên trang này.
+const clearHighlights = async () => {
+  const lines = hlSelectedIds.length ? textItems.value.filter((t:any)=>hlSelectedIds.includes(t.id) && t.highlighted)
+    : textItems.value.filter((t:any)=>t.highlighted)
+  if (!lines.length) { message.info('Trang này chưa có vệt tô sáng nào để xóa ạ'); return }
+  await edit(async (doc,w)=>{ removeHighlightAnnots(doc,w,doc.getPages()[current.value-1],lines.map(hlRectOf)) },
+    `Đã xóa tô sáng ${lines.length} dòng`)
+  hlSelectedIds = []
+}
+// Kéo chuột quét chọn nhóm nhiều dòng/đoạn để tô (hoặc xóa tô) một lượt.
+const startHighlightSweep = (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
+  const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
+    return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
+  const start = toCanvas(e); let moved = false
+  const move = (ev: MouseEvent) => { const p = toCanvas(ev)
+    if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
+    if (moved) hlSelect.value = { x:Math.min(start.x,p.x), y:Math.min(start.y,p.y), w:Math.abs(p.x-start.x), h:Math.abs(p.y-start.y) } }
+  const up = async () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    const sel = hlSelect.value; hlSelect.value = null
+    if (!moved || !sel) return // bấm thường: clickText tự xử lý 1 dòng
+    suppressTextClickUntil = Date.now() + 400
+    const lines = textItems.value.filter((t:any)=> t.x < sel.x+sel.w && t.x+t.w > sel.x && t.y < sel.y+sel.h && t.y+t.h > sel.y)
+    if (!lines.length) { message.info('Chưa quét trúng dòng nào ạ'); return }
+    hlSelectedIds = lines.map((t:any)=>t.id)
+    await toggleHighlightLines(lines) }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
 const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
@@ -1159,7 +1262,7 @@ const askAi = async () => {
 .thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#f1f5f9;border-color:#cbd5e1;color:#64748b;outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
-.page-wrap{position:relative;display:inline-block}.page-wrap.placing{cursor:crosshair}.page-wrap.placing canvas{cursor:crosshair}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
+.page-wrap{position:relative;display:inline-block}.page-wrap.placing{cursor:crosshair}.page-wrap.placing canvas{cursor:crosshair}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.text-box.hl{background:rgba(255,235,90,.42)}.hl-select{position:absolute;z-index:5;border:1.5px solid #eab308;background:rgba(255,235,90,.28);pointer-events:none}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
 .empty{text-align:center;color:#64748b;font-size:20px;line-height:1.7;margin-top:15vh}
 .empty small{font-size:13px}
 .pager{display:flex;gap:14px;align-items:center;margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 14px}
