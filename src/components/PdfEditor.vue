@@ -64,8 +64,8 @@
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
-        <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkSelectedIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
+        <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown" @click.capture="swallowSweepClick"><canvas ref="canvasRef"></canvas>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode && !highlightMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkWholeLineIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg.style">{{ sg.text }}</div>
@@ -397,11 +397,13 @@ const linkPreviewSegs = computed(() => {
     const text = edited ? (i===0 ? linkDisplayText.value : '') : sg.text
     return { text, style:{ left:(sg.x1*1.4)+'px', top:t.y+'px', minWidth:Math.max(2,(sg.x2-sg.x1)*1.4)+'px', height:t.h+'px',
       fontSize:t.size+'px', fontFamily:t.cssFont, fontWeight:linkBold.value?700:400,
-      fontStyle:t.italic?'italic':'normal', textDecoration:linkUnderline.value?'underline':'none', color:linkColor.value } }
+      fontStyle:t.italic?'italic':'normal', textDecoration:linkUnderline.value?'underline':'none', color:linkColor.value, outline:'1.5px solid #2563eb', outlineOffset:'1px' } }
   }).filter(Boolean)
 })
 let linkPage = 0
 const linkSelectedLines = computed(() => textItems.value.filter((t:any)=>linkSelectedIds.value.includes(t.id)))
+// Chỉ viền đặc cả dòng khi đoạn chọn phủ gần hết dòng; quét 2 chữ thì chỉ khung đoạn đó (link-seg-preview), không viền cả dòng.
+const linkWholeLineIds = computed(() => linkSegs.value.filter((sg:any)=>{ const t=textItems.value.find((x:any)=>x.id===sg.id); return t && (sg.x2-sg.x1) >= t.pdfW*0.95 }).map((sg:any)=>sg.id))
 // Chuẩn hóa URL: thiếu giao thức thì tự thêm https://, kiểm tra hợp lệ thật.
 const normalizeUrl = (raw: string): string => {
   let u = (raw || '').trim(); if (!u || /\s/.test(u)) return ''
@@ -427,6 +429,8 @@ const HL_COLORS = [
 ]
 const hlColor = ref('#ffeb59'); const hlOpacity = ref(55); let hlBusy = false
 let suppressTextClickUntil = 0
+// Click ngay sau khi thả chuột quét đoạn: nuốt ở capture, tuyệt đối không để clickText chọn lại cả dòng.
+const swallowSweepClick = (e: MouseEvent) => { if (Date.now() < suppressTextClickUntil) { e.stopPropagation(); e.preventDefault() } }
 
 // --- Ký tên + Dấu giáp lai: hộp điều khiển panel phải ---
 // Kích thước mặc định giữ nguyên bản: hình 300dpi -> inch = px/300 -> pt = px/300*72,
@@ -1326,18 +1330,22 @@ const deleteLink = async () => {
 const startLinkSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
   if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
-  const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
-  const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
+  e.preventDefault() // không cho trình duyệt kéo chọn text gốc làm hỏng quét đoạn
+  const canvas = canvasRef.value!
+  const toCanvas = (ev: MouseEvent) => { const r = canvas.getBoundingClientRect()
     return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
+  const dispScale = () => { const r = canvas.getBoundingClientRect(); return r.width/Math.max(1,canvas.width) }
   const start = toCanvas(e); let moved = false
   const move = (ev: MouseEvent) => { const p = toCanvas(ev)
-    if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
-    if (moved) hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4, y:sg.t.y, w:Math.max(2,(sg.x2-sg.x1)*1.4), h:sg.t.h })) }
+    if (Math.hypot(p.x-start.x, p.y-start.y) > 3) moved = true
+    if (moved) { const ds = dispScale(); hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4*ds, y:sg.t.y*ds, w:Math.max(2,(sg.x2-sg.x1)*1.4*ds), h:sg.t.h*ds })) } }
   const up = (ev: MouseEvent) => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
     hlPreview.value = []
-    if (!moved) return
-    suppressTextClickUntil = Date.now() + 400
-    const segs = hlSegmentsFromSweep(start, toCanvas(ev))
+    const end = toCanvas(ev)
+    if (!moved && Math.hypot(end.x-start.x, end.y-start.y) > 3) moved = true // kéo nhanh: tính cả lúc thả chuột
+    if (!moved) return // bấm thường: clickText chọn cả dòng
+    suppressTextClickUntil = Date.now() + 800
+    const segs = hlSegmentsFromSweep(start, end)
     if (!segs.length) { message.info('Chưa quét trúng chữ nào ạ'); return }
     selectLinkSegments(segs)
     message.info(`Đã chọn đoạn chữ “${linkOrigText.value.slice(0,40)}” — sửa chữ trong hộp nếu muốn, nhập link rồi Áp dụng`) }
@@ -1676,6 +1684,11 @@ const hlSegmentsFromSweep = (start:any, end:any) => {
     if (a.line===b.line && from===to) { // quét ngắn trong 1 chữ: tô chữ đó
       if (to < (t.text||'').length) to++; else if (from>0) from--
     }
+    if (a.line===b.line) { // kéo trong dòng: đầu/cuối đoạn không được nở ra mép dòng nếu điểm kéo ở giữa dòng
+      const len=(t.text||'').length
+      if (from===0 && a.x > edges[0] + (edges[1]-edges[0])) from = Math.min(1, Math.max(0, hlNearestChar(edges,a.x)))
+      if (to===len && b.x < edges[len] - (edges[len]-edges[len-1])) to = Math.max(from+1, Math.min(len, hlNearestChar(edges,b.x)))
+    }
     from=Math.max(0,Math.min(from,(t.text||'').length)); to=Math.max(0,Math.min(to,(t.text||'').length))
     if (to>from) segs.push({ t, x1:edges[from], x2:edges[to], from, to, text:(t.text||'').slice(from,to) })
   }
@@ -1738,18 +1751,22 @@ const clearHighlights = async (mode?: string) => {
 const startHighlightSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
   if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
-  const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
-  const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
+  e.preventDefault() // không cho trình duyệt kéo chọn text gốc làm hỏng quét đoạn
+  const canvas = canvasRef.value!
+  const toCanvas = (ev: MouseEvent) => { const r = canvas.getBoundingClientRect()
     return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
+  const dispScale = () => { const r = canvas.getBoundingClientRect(); return r.width/Math.max(1,canvas.width) }
   const start = toCanvas(e); let moved = false
   const move = (ev: MouseEvent) => { const p = toCanvas(ev)
-    if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
-    if (moved) hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4, y:sg.t.y, w:Math.max(2,(sg.x2-sg.x1)*1.4), h:sg.t.h })) }
+    if (Math.hypot(p.x-start.x, p.y-start.y) > 3) moved = true
+    if (moved) { const ds = dispScale(); hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4*ds, y:sg.t.y*ds, w:Math.max(2,(sg.x2-sg.x1)*1.4*ds), h:sg.t.h*ds })) } }
   const up = async (ev: MouseEvent) => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
     hlPreview.value = []
+    const end = toCanvas(ev)
+    if (!moved && Math.hypot(end.x-start.x, end.y-start.y) > 3) moved = true // kéo nhanh: tính cả lúc thả chuột
     if (!moved) return // bấm thường: clickText tự xử lý
-    suppressTextClickUntil = Date.now() + 400
-    const segs = hlSegmentsFromSweep(start, toCanvas(ev))
+    suppressTextClickUntil = Date.now() + 800
+    const segs = hlSegmentsFromSweep(start, end)
     if (!segs.length) { message.info('Chưa quét trúng chữ nào ạ'); return }
     hlSelectedIds = segs.map((sg:any)=>sg.t.id)
     await toggleHighlightSegments(segs) }
