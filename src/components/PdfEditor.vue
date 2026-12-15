@@ -23,8 +23,8 @@
         <button class="rbtn" title="Thêm trang" :disabled="!pageCount" @click="addPage"><span class="ms">post_add</span>Thêm trang</button>
         <button class="rbtn" title="Xóa trang hiện tại" :disabled="!pageCount" @click="deletePage"><span class="ms">delete</span>Xóa trang</button>
         <button class="rbtn" title="Xoay tất cả trang" :disabled="!pageCount" @click="rotateAll"><span class="ms">rotate_right</span>Xoay trang</button>
-        <button class="rbtn" title="Đánh số trang" :disabled="!pageCount" @click="addPageNumbers"><span class="ms">format_list_numbered</span>Đánh số</button>
-        <button class="rbtn" title="Đóng dấu mờ: mở khung chỉnh sửa bên phải" :disabled="!pageCount" :class="{active:stampOpen}" @click="stampOpen=!stampOpen"><span class="ms">branding_watermark</span>Đóng dấu</button>
+        <button class="rbtn" title="Đánh số trang: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:numOpen}" @click="toggleNum"><span class="ms">format_list_numbered</span>Đánh số</button>
+        <button class="rbtn" title="Đóng dấu mờ: mở khung chỉnh sửa bên phải" :disabled="!pageCount" :class="{active:stampOpen}" @click="toggleStamp"><span class="ms">branding_watermark</span>Đóng dấu</button>
         <button class="rbtn" :title="selectedPages.length > 1 ? `Tách ${selectedPages.length} trang đã chọn thành 1 file PDF` : 'Tách trang đang xem thành 1 file PDF — Shift+click thumbnail để chọn nhiều trang'" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>{{ selectedPages.length > 1 ? `Tách ${selectedPages.length} trang` : 'Tách trang' }}</button>
         <button class="rbtn" title="Cắt lề trang" :disabled="!pageCount" @click="cropPage"><span class="ms">crop</span>Cắt lề</button>
         <button class="rbtn" title="Nén PDF" :disabled="!pageCount" @click="compressPdf"><span class="ms">compress</span>Nén PDF</button>
@@ -64,6 +64,7 @@
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
+<div v-if="numOpen && pageCount" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-if="stampOpen" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
         <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
@@ -73,6 +74,61 @@
       </section>
       <aside class="pdf-panel">
         <div class="panel-tabs"><span class="active">Công cụ</span></div>
+        <template v-if="numOpen">
+          <div class="stamp-head"><h4>ĐÁNH SỐ TRANG</h4><button class="stamp-close" title="Đóng hộp đánh số" @click="numOpen=false">×</button></div>
+          <label class="stamp-label">Vị trí ngang</label>
+          <div class="stamp-seg">
+            <button :class="{active:!numCustom && numAlign==='left'}" @click="setNumAlign('left')">Trái</button>
+            <button :class="{active:!numCustom && numAlign==='center'}" @click="setNumAlign('center')">Giữa</button>
+            <button :class="{active:!numCustom && numAlign==='right'}" @click="setNumAlign('right')">Phải</button>
+          </div>
+          <label class="stamp-label">Vị trí dọc</label>
+          <div class="stamp-seg">
+            <button :class="{active:!numCustom && numVertical==='top'}" @click="setNumVertical('top')">Trên</button>
+            <button :class="{active:!numCustom && numVertical==='bottom'}" @click="setNumVertical('bottom')">Dưới</button>
+          </div>
+          <p v-if="numCustom" class="stamp-hint">Đang ở vị trí tự do (kéo chuột). Bấm Trái/Giữa/Phải hoặc Trên/Dưới để đặt lại.</p>
+          <label class="stamp-label">Kiểu số</label>
+          <select v-model="numFormat" class="stamp-input">
+            <option value="plain">1, 2, 3</option>
+            <option value="padded">01, 02, 03</option>
+            <option value="trang">Trang 1, Trang 2</option>
+            <option value="fraction">1/N, 2/N</option>
+          </select>
+          <label class="stamp-label">Bắt đầu từ số</label>
+          <input v-model.number="numStart" type="number" min="0" max="9999" class="stamp-input" />
+          <label class="stamp-label">Cỡ chữ: {{ numSize }} pt</label>
+          <input v-model.number="numSize" type="range" min="8" max="36" class="stamp-range" />
+          <label class="stamp-label">Màu chữ</label>
+          <input v-model="numColor" type="color" class="stamp-color" />
+          <label class="stamp-label">Hình / icon cạnh số trang</label>
+          <div class="stamp-seg">
+            <button :class="{active:numIconType==='none'}" @click="numIconType='none'">Không</button>
+            <button :class="{active:numIconType==='material'}" @click="numIconType='material'">Icon</button>
+            <button :class="{active:numIconType==='image'}" @click="numIconType='image'">Hình</button>
+          </div>
+          <template v-if="numIconType==='material'">
+            <div class="num-icons">
+              <button v-for="ic in numIconPresets" :key="ic" type="button" :class="{active:numIcon===ic}" :title="ic" @click="numIcon=ic"><span class="ms">{{ ic }}</span></button>
+            </div>
+          </template>
+          <template v-else-if="numIconType==='image'">
+            <label class="stamp-file">{{ numImageName || 'Chọn ảnh từ máy' }}<input type="file" accept="image/*" hidden @change="pickNumImage" /></label>
+            <img v-if="numImageUrl" :src="numImageUrl" class="stamp-thumb" alt="Xem trước hình cạnh số trang" />
+          </template>
+          <template v-if="numIconType!=='none'">
+            <label class="stamp-label">Kích cỡ hình/icon: {{ numIconSize }} pt</label>
+            <input v-model.number="numIconSize" type="range" min="8" max="64" class="stamp-range" />
+          </template>
+          <label class="stamp-label">Độ mờ: {{ numOpacity }}%</label>
+          <input v-model.number="numOpacity" type="range" min="5" max="100" class="stamp-range" />
+          <p class="stamp-hint">Xem trước trực tiếp trên trang — kéo số trang bằng chuột để đặt vị trí tự do.</p>
+          <label class="stamp-radio"><input v-model="numScope" type="radio" value="current" /> Trang hiện tại</label>
+          <label class="stamp-radio"><input v-model="numScope" type="radio" value="all" /> Tất cả trang</label>
+          <label class="stamp-radio"><input v-model="numSkipFirst" type="checkbox" /> Bỏ qua trang đầu</label>
+          <button class="panel-btn" @click="applyPageNumbers">Áp dụng đánh số</button>
+          <button class="stamp-cancel" @click="numOpen=false">Hủy (bỏ xem trước)</button>
+        </template>
         <template v-if="stampOpen">
           <div class="stamp-head"><h4>ĐÓNG DẤU</h4><button class="stamp-close" title="Đóng khung đóng dấu" @click="stampOpen=false">×</button></div>
           <div class="stamp-seg">
@@ -128,6 +184,35 @@ const stampImageUrl = ref(''); const stampImageName = ref(''); const stampImageW
 const stampOpacity = ref(35); const stampAngle = ref(-30); const stampScope = ref<'current'|'all'>('all')
 const stampX = ref(0.5); const stampY = ref(0.5)
 let stampImageBytes: Uint8Array | null = null; let stampImageMime = ''
+// --- Đánh số trang: hộp điều khiển panel phải giống Đóng dấu ---
+const numOpen = ref(false)
+const numAlign = ref<'left'|'center'|'right'>('center'); const numVertical = ref<'top'|'bottom'>('bottom')
+const numCustom = ref(false); const numX = ref(0.5); const numY = ref(0.96)
+const numSize = ref(12); const numColor = ref('#334155'); const numOpacity = ref(100)
+const numFormat = ref<'plain'|'padded'|'trang'|'fraction'>('plain'); const numStart = ref(1)
+const numScope = ref<'current'|'all'>('all'); const numSkipFirst = ref(false)
+const numIconType = ref<'none'|'material'|'image'>('none'); const numIcon = ref('star'); const numIconSize = ref(18)
+const numIconPresets = ['star', 'favorite', 'bookmark', 'picture_as_pdf', 'school', 'auto_awesome', 'verified', 'eco']
+const numImageUrl = ref(''); const numImageName = ref('')
+let numImageBytes: Uint8Array | null = null; let numImageMime = ''
+const numLabel = (idx: number) => {
+  const n = (Number(numStart.value) || 0) + idx
+  if (numFormat.value === 'padded') return String(n).padStart(2, '0')
+  if (numFormat.value === 'trang') return 'Trang ' + n
+  if (numFormat.value === 'fraction') return n + '/' + ((Number(numStart.value) || 0) + pageCount.value - 1)
+  return String(n)
+}
+const numPreviewStyle = computed(() => ({
+  left: (numCustom.value ? numX.value * 100 : numAlign.value === 'left' ? 7 : numAlign.value === 'right' ? 93 : 50) + '%',
+  top: (numCustom.value ? numY.value * 100 : numVertical.value === 'top' ? 4 : 96) + '%',
+  opacity: (numSkipFirst.value && current.value === 1 ? 0.25 : 1) * numOpacity.value / 100,
+  transform: 'translate(-50%,-50%)',
+  fontSize: (numSize.value * 1.4) + 'px', color: numColor.value,
+}))
+const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) stampOpen.value = false }
+const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) numOpen.value = false }
+const setNumAlign = (a: 'left'|'center'|'right') => { numAlign.value = a; numCustom.value = false }
+const setNumVertical = (v: 'top'|'bottom') => { numVertical.value = v; numCustom.value = false }
 const stampPreviewStyle = computed(() => ({
   left: (stampX.value * 100) + '%', top: (stampY.value * 100) + '%',
   opacity: stampOpacity.value / 100,
@@ -170,7 +255,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; stampOpen.value = false; editMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; stampOpen.value = false; numOpen.value = false; editMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -262,10 +347,68 @@ const edit = async (fn: (doc: any, w: any) => Promise<void> | void, successMsg =
   await fn(doc, w); await saveBytes(doc); message.success(successMsg)
 }
 const rotateAll = () => edit(doc => doc.getPages().forEach((p: any) => p.setRotation((window as any).PDFLib.degrees(((p.getRotation().angle || 0) + 90) % 360))))
-const addPageNumbers = () => edit(async (doc, w) => {
-  const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
-  doc.getPages().forEach((p: any, i: number) => { const { width } = p.getSize(); p.drawText(`${i + 1}`, { x: width / 2, y: 24, size: 11, font }) })
-})
+const pickNumImage = async (e: Event) => {
+  const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
+  if (!f) return
+  if (numImageUrl.value) URL.revokeObjectURL(numImageUrl.value)
+  numImageBytes = new Uint8Array(await f.arrayBuffer()); numImageMime = f.type
+  numImageUrl.value = URL.createObjectURL(f); numImageName.value = f.name
+}
+const startNumDrag = (e: MouseEvent) => {
+  const wrap = (e.currentTarget as HTMLElement).parentElement; if (!wrap) return
+  const move = (ev: MouseEvent) => {
+    const r = wrap.getBoundingClientRect()
+    numCustom.value = true
+    numX.value = Math.min(0.98, Math.max(0.02, (ev.clientX - r.left) / r.width))
+    numY.value = Math.min(0.98, Math.max(0.02, (ev.clientY - r.top) / r.height))
+  }
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up) }
+  document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
+}
+// Icon Material mẫu → vẽ ra PNG bằng chính font icon đang hiển thị để nhúng vào PDF.
+const materialIconPng = async (name: string, color: string): Promise<Uint8Array> => {
+  try { await (document as any).fonts?.load('96px "Material Symbols Outlined"') } catch {}
+  const c = document.createElement('canvas'); c.width = 192; c.height = 192
+  const ctx = c.getContext('2d')!
+  ctx.font = '160px "Material Symbols Outlined"'; ctx.fillStyle = color
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillText(name, 96, 100)
+  const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png'))
+  if (!b) throw new Error('không vẽ được icon')
+  return new Uint8Array(await b.arrayBuffer())
+}
+const applyPageNumbers = async () => {
+  if (numIconType.value === 'image' && !numImageBytes) { message.info('Chủ chọn hình cạnh số trang trước ạ'); return }
+  await edit(async (doc, w) => {
+    const font = (await embeddedFonts(doc)).regular // Roboto nhúng: giữ dấu tiếng Việt ("Trang 1")
+    const hex = numColor.value.replace('#', ''); const n = parseInt(hex, 16)
+    const color = w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
+    const opacity = numOpacity.value / 100
+    let icon: any = null
+    if (numIconType.value === 'material') icon = await doc.embedPng(await materialIconPng(numIcon.value, numColor.value))
+    else if (numIconType.value === 'image') icon = numImageMime.includes('png') ? await doc.embedPng(numImageBytes!)
+      : (numImageMime.includes('jpeg') || numImageMime.includes('jpg')) ? await doc.embedJpg(numImageBytes!)
+      : await doc.embedPng(await imageToPngBytes(new Blob([numImageBytes as any], { type: numImageMime })))
+    const pages = doc.getPages()
+    const targets = numScope.value === 'all' ? pages.map((p: any, i: number) => i) : [current.value - 1]
+    targets.forEach((i: number) => {
+      if (numSkipFirst.value && i === 0) return
+      const p = pages[i]; const { width, height } = p.getSize()
+      const label = numLabel(i)
+      const tw = font.widthOfTextAtSize(label, numSize.value)
+      const ih = icon ? numIconSize.value : 0
+      const iw = icon ? ih * icon.width / icon.height : 0
+      const gap = icon ? 5 : 0
+      const totalW = iw + gap + tw
+      // Tâm khối số trang theo vị trí đã chọn / vị trí tự do đã kéo.
+      const cx = numCustom.value ? numX.value * width : numAlign.value === 'left' ? 36 + totalW / 2 : numAlign.value === 'right' ? width - 36 - totalW / 2 : width / 2
+      const cy = numCustom.value ? (1 - numY.value) * height : numVertical.value === 'top' ? height - 30 : 30
+      const x0 = cx - totalW / 2
+      if (icon) p.drawImage(icon, { x: x0, y: cy - ih / 2, width: iw, height: ih, opacity })
+      p.drawText(label, { x: x0 + iw + gap, y: cy - numSize.value / 3, size: numSize.value, font, color, opacity })
+    })
+  }, numScope.value === 'all' ? 'Đã đánh số tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đánh số trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
+}
 const pickStampImage = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
   if (!f) return
@@ -823,5 +966,11 @@ const askAi = async () => {
 .stamp-hint{font-size:12px;color:#94a3b8;margin:10px 0 4px}
 .stamp-radio{display:flex;gap:7px;align-items:center;font-size:13px;color:#334155;margin:7px 0;cursor:pointer}
 .stamp-cancel{width:100%;margin-top:8px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-weight:600;padding:10px;border-radius:8px;cursor:pointer}
+.num-preview{position:absolute;z-index:5;display:flex;align-items:center;gap:5px;cursor:move;user-select:none;white-space:nowrap;line-height:1.1;outline:1px dashed rgba(100,116,139,.6);outline-offset:4px}
+.num-preview img{display:block;pointer-events:none}
+.num-icons{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.num-icons button{width:38px;height:38px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.num-icons button:hover{border-color:#dc2626;color:#dc2626}
+.num-icons button.active{background:#dc2626;border-color:#dc2626;color:#fff}
 .ai-result{margin-top:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#7c2d12}
 </style>
