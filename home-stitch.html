@@ -150,9 +150,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       main>div:first-child{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
       main>div:first-child>header{flex:none;padding-top:clamp(10px,2vh,24px);padding-bottom:clamp(4px,1vh,12px)}
       main>div:first-child>section{flex:1;min-height:0;padding-top:clamp(4px,1.2vh,16px);padding-bottom:clamp(8px,1.6vh,20px)}
-      main>div:first-child>section>div{height:100%;align-items:stretch}
+      main>div:first-child>section>div{height:100%;align-items:stretch!important}
       /* Cột trái canh bằng cột phải: badge ngang mép trên khung, Mở nhanh ngang mép dưới khung */
-      main>div:first-child>section>div>div:first-child{justify-content:space-between;gap:clamp(10px,2.2vh,24px);min-height:0;height:100%}
+      main>div:first-child>section>div>div:first-child{justify-content:space-between;gap:clamp(10px,2.2vh,24px);min-height:0;height:100%;align-self:stretch}
+      main>div:first-child>section>div>div:last-child{align-self:stretch}
       main>div:first-child>section>div>div:first-child>*{flex:none}
       main h1{font-size:clamp(34px,7vh,56px)!important;line-height:1.08!important}
       main>div:first-child>section p{font-size:clamp(14px,2vh,18px);line-height:1.45}
@@ -169,6 +170,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       #bo-cong-cu a:hover{border-color:#38BDF8}
       #bo-cong-cu a>div:first-child{flex:1;min-height:0;border-bottom:0;background:linear-gradient(180deg,#eef6ff,#c9dcf2)}
       #bo-cong-cu a img,#bo-cong-cu a svg{height:100%!important;width:100%;display:block}
+      /* Word/Excel/PDF: hiện trọn chủ thể (đỉnh bút/cột/khiên không bị cắt), phóng nhẹ để vẫn tràn khung */
+      #bo-cong-cu a:nth-child(2) img,#bo-cong-cu a:nth-child(3) img,#bo-cong-cu a:nth-child(4) img{object-fit:contain!important;transform:scale(1.12)}
+      #bo-cong-cu a:nth-child(2)>div:first-child{background:#d7e2e8}
+      #bo-cong-cu a:nth-child(3)>div:first-child{background:#d3e6f7}
+      #bo-cong-cu a:nth-child(4)>div:first-child{background:#dcecf8}
       #bo-cong-cu a>div:last-child{flex:none;padding:12px 16px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
       #bo-cong-cu h3{color:#fff;font-size:17px;line-height:22px;margin:0}
       #bo-cong-cu a p{color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0}
