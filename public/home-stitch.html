@@ -479,6 +479,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <select id="office-ai-tone" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
         <option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option>
       </select></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:600;margin-bottom:12px;cursor:pointer">
+      <input id="office-ai-fallback" type="checkbox" checked style="margin-top:2px">
+      <span>Tự động dự phòng <span style="font-weight:400;color:#475569">— Gemini/Muse lỗi máy chủ (503), hết quota hoặc mạng thì tự chuyển AI miễn phí Pollinations làm tiếp trong im lặng, có quota lại tự dùng Gemini. Key sai vẫn báo lỗi, không tự chuyển.</span></span></label>
+    <p id="office-ai-status" style="font-size:12px;color:#64748b;margin:0 0 12px"></p>
     <p id="office-ai-msg" style="font-size:13px;margin:0 0 12px;display:none"></p>
     <p id="office-ai-saved" role="status" style="font-size:13px;font-weight:600;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#f1f5f9;color:#475569;display:none"></p>
     <div style="display:flex;gap:10px;justify-content:flex-end">
@@ -496,24 +500,33 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       msg=document.getElementById('office-ai-msg'),models=document.getElementById('office-ai-models'),
       keywrap=document.getElementById('office-ai-keywrap'),testBtn=document.getElementById('office-ai-test'),
       saveBtn=document.getElementById('office-ai-save'),savedEl=document.getElementById('office-ai-saved'),
-      keyDot=document.getElementById('office-ai-key-dot');
+      keyDot=document.getElementById('office-ai-key-dot'),fallback=document.getElementById('office-ai-fallback'),statusEl=document.getElementById('office-ai-status');
   var savedSnapshot=null,hasSaved=false;
   function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function providerName(p){return p==='gemini'?'Gemini':p==='muse'?'Muse':'AI miễn phí Pollinations';}
+  // Trạng thái nhỏ: mỗi lần dùng AI app thử Gemini trước nên có quota lại tự dùng Gemini ngay.
+  function showAiStatus(){var s=load(),st=null;
+    try{st=JSON.parse(localStorage.getItem('office-ai-status')||'null');}catch(e){}
+    if(s.provider==='free'){statusEl.textContent='● Đang dùng AI miễn phí Pollinations';return;}
+    var name=providerName(s.provider);
+    if(st&&st.state==='fallback'&&st.provider===s.provider)
+      statusEl.textContent='● Đang dự phòng AI miễn phí ('+name+' '+(st.reason||'đang lỗi')+', sẽ tự thử lại '+name+' ở lần dùng sau)';
+    else statusEl.textContent='● Đang dùng '+name;}
   function savedTimeText(){try{var t=localStorage.getItem('office-ai-settings-saved-at');if(!t)return '';
     var d=new Date(t);if(isNaN(d))return '';
     return ' lúc '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' '+d.toLocaleDateString('vi-VN');}catch(e){return '';}}
   function showSaved(){var s=current();
     savedEl.style.display='block';savedEl.style.background='#dcfce7';savedEl.style.color='#15803d';
     savedEl.innerHTML='✓ Đã lưu'+esc(savedTimeText())+' — '+esc(providerName(s.provider))+' · '+esc(s.model)
-      +(s.provider!=='free'&&s.key.trim()?' · key đã gắn <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;vertical-align:middle"></span>':'');
+      +(s.provider!=='free'&&s.key.trim()?' · key đã gắn <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;vertical-align:middle"></span>':'')
+      +' · tự động dự phòng '+(s.autoFallback===false?'tắt':'bật');
     keyDot.style.display=(s.provider!=='free'&&s.key.trim())?'inline-block':'none';
     saveBtn.textContent='✓ Đã lưu';}
   function showUnsaved(){savedEl.style.display='block';savedEl.style.background='#fef3c7';savedEl.style.color='#92400e';
     savedEl.textContent='● Chưa lưu thay đổi — chủ bấm Lưu cài đặt để áp dụng cho toàn Office.';
     keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
   function updateSavedStatus(){if(hasSaved&&savedSnapshot&&JSON.stringify(current())===savedSnapshot)showSaved();else showUnsaved();}
-  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp'};}
+  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp',autoFallback:true};}
   function refreshDot(){var s=load();dot.style.display=(s.provider!=='free'&&s.key&&s.key.trim())?'block':'none';}
   function refresh(){
     var p=provider.value;model.disabled=(p==='free');keywrap.style.display=(p==='free')?'none':'block';
@@ -521,9 +534,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       :p==='muse'?['claude-3-5-haiku-latest','claude-3-5-sonnet-latest']:[];
     models.innerHTML=list.map(function(m){return '<option value="'+m+'"></option>';}).join('');
   }
-  function open(){var s=load();provider.value=s.provider;model.value=s.model||DEFAULTS[s.provider];key.value=s.key||'';tone.value=s.tone||'chuyên nghiệp';
+  function open(){var s=load();provider.value=s.provider;model.value=s.model||DEFAULTS[s.provider];key.value=s.key||'';tone.value=s.tone||'chuyên nghiệp';fallback.checked=s.autoFallback!==false;
     if(!model.value||(model.value===DEFAULTS.free&&provider.value!=='free'))model.value=DEFAULTS[provider.value];
-    msg.style.display='none';refresh();
+    msg.style.display='none';refresh();showAiStatus();
     try{hasSaved=!!localStorage.getItem('office-ai-settings');}catch(e){hasSaved=false;}
     savedSnapshot=hasSaved?JSON.stringify(current()):null;
     if(hasSaved)showSaved();
@@ -531,7 +544,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       savedEl.textContent='Chưa lưu cài đặt nào trên máy này.';keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
     box.style.display='flex';}
   function close(){box.style.display='none';}
-  function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value};}
+  function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value,autoFallback:fallback.checked};}
   gear.addEventListener('click',open);
   document.getElementById('office-ai-x').addEventListener('click',close);
   box.addEventListener('click',function(e){if(e.target===box)close();});
@@ -543,7 +556,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     hasSaved=true;savedSnapshot=JSON.stringify(current());
     refreshDot();showSaved();
   });
-  [provider,model,key,tone].forEach(function(el){
+  [provider,model,key,tone,fallback].forEach(function(el){
     el.addEventListener('input',updateSavedStatus);
     el.addEventListener('change',updateSavedStatus);
   });
@@ -583,7 +596,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     var s=current(),name=s.provider==='gemini'?'Gemini':s.provider==='muse'?'Muse':'AI miễn phí';
     testBtn.disabled=true;testBtn.textContent='Đang kiểm tra…';
     msg.style.display='block';msg.style.color='#475569';msg.textContent='Đang kiểm tra…';
-    var done=function(ok,text){msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';updateSavedStatus();};
+    var done=function(ok,text){if(ok&&s.provider!=='free'){try{localStorage.setItem('office-ai-status',JSON.stringify({state:'primary',provider:s.provider,reason:'',at:Date.now()}));}catch(e){}showAiStatus();}
+      msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';updateSavedStatus();};
     var prompt='Trả lời đúng một từ: OK',req;
     if(s.provider==='gemini'){
       if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Chủ dán key rồi bấm Kiểm tra key.');return;}
