@@ -67,7 +67,8 @@
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkSelectedIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
-<div v-for="(r,i) in hlPreview" :key="'hlp'+i" class="hl-select" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
+<div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
+<div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg.style">{{ sg.text }}</div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-for="o in placedObjs" v-show="sign.open || seal.open || editMode" :key="o.id" class="placed-obj" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — kéo để di chuyển, chuột phải chọn lớp'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
@@ -199,9 +200,12 @@
         </template>
         <template v-if="linkOpen">
           <div class="stamp-head"><h4>TẠO LINK</h4><button class="stamp-close" title="Đóng hộp tạo link" @click="linkOpen=false">×</button></div>
-          <p class="stamp-hint">Bấm chọn 1 dòng text, hoặc kéo chuột quét chọn nhóm nhiều dòng để gắn link một lượt. Dòng đã có link bấm vào sẽ hiện link hiện tại để sửa/xóa.</p>
-          <p v-if="linkSelectedLines.length" class="link-selinfo">Đã chọn {{ linkSelectedLines.length }} dòng: “{{ linkSelectedLines.map((t:any)=>t.text).join(' / ').slice(0,90) }}”</p>
-          <p v-else class="link-selinfo">Chưa chọn dòng nào ạ.</p>
+          <p class="stamp-hint">Kéo chuột quét ngang trong dòng để chọn đúng đoạn chữ muốn gắn link (không bắt buộc cả dòng); quét nhiều dòng cũng được, bấm 1 dòng chọn cả dòng. Đoạn đã có link bấm vào sẽ hiện link hiện tại để sửa/xóa.</p>
+          <p v-if="linkSegs.length" class="link-selinfo">Đã chọn đoạn chữ: “{{ linkOrigText.slice(0,90) }}”</p>
+          <p v-else class="link-selinfo">Chưa chọn đoạn chữ nào ạ.</p>
+          <label class="stamp-label">Chữ hiển thị của link (sửa/xóa được)</label>
+          <textarea v-model="linkDisplayText" class="stamp-input link-display" rows="2" :disabled="!linkSegs.length" placeholder="Chữ hiện trên trang, bấm vào mở link"></textarea>
+          <p class="stamp-hint">Xóa/sửa chữ trong ô trên là chữ trên trang đổi theo khi áp dụng, vẫn giữ font/cỡ gốc.</p>
           <label class="stamp-label">Địa chỉ link (URL)</label>
           <input v-model="linkUrl" class="stamp-input" placeholder="vd: khoahuynhanh.github.io/office-tieng-viet" @keydown.enter.prevent="applyLink" />
           <p v-if="linkUrl.trim() && linkNormalized" class="stamp-hint">Sẽ gắn: {{ linkNormalized }}</p>
@@ -211,8 +215,8 @@
           <label class="stamp-radio"><input v-model="linkUnderline" type="checkbox" /> Gạch chân</label>
           <label class="stamp-radio"><input v-model="linkBold" type="checkbox" /> Chữ đậm</label>
           <p class="stamp-hint">Xem trước trực tiếp trên dòng đã chọn, giữ nguyên font và cỡ chữ gốc.</p>
-          <button class="panel-btn" :disabled="applyBusy || !linkSelectedLines.length || !linkNormalized" @click="applyLink">{{ applyBusy ? 'Đang áp dụng…' : (linkSelectedLines.some((t:any)=>t.link) ? 'Áp dụng sửa link' : 'Áp dụng gắn link') }}</button>
-          <button v-if="linkSelectedLines.some((t:any)=>t.link)" class="stamp-cancel link-delete" :disabled="applyBusy" @click="deleteLink">Xóa link khỏi dòng đã chọn</button>
+          <button class="panel-btn" :disabled="applyBusy || !linkSegs.length || !linkDisplayText.trim() || !linkNormalized" @click="applyLink">{{ applyBusy ? 'Đang áp dụng…' : (linkSelectedLines.some((t:any)=>t.link) ? 'Áp dụng sửa link' : 'Áp dụng gắn link') }}</button>
+          <button v-if="linkSelectedLines.some((t:any)=>t.link)" class="stamp-cancel link-delete" :disabled="applyBusy" @click="deleteLink">Xóa link khỏi đoạn đã chọn</button>
           <button class="stamp-cancel" @click="linkOpen=false">Hủy (bỏ xem trước)</button>
         </template>
         <template v-if="highlightMode">
@@ -383,6 +387,19 @@ const editMode = ref(false); const addTextMode = ref(false); const wordBusy = re
 // --- Tạo link: hộp điều khiển panel phải giống Đóng dấu ---
 const linkOpen = ref(false); const linkUrl = ref(''); const linkColor = ref('#2563eb')
 const linkUnderline = ref(true); const linkBold = ref(false); const linkSelectedIds = ref<string[]>([])
+// Đoạn chữ đã chọn gắn link (quét trong dòng như tô sáng): mỗi đoạn {id,x1,x2,from,to,text}
+const linkSegs = ref<any[]>([]); const linkDisplayText = ref(''); const linkOrigText = ref('')
+const linkPreviewSegs = computed(() => {
+  if (!linkOpen.value || !linkSegs.value.length) return []
+  const edited = linkDisplayText.value !== linkOrigText.value
+  return linkSegs.value.map((sg:any,i:number)=>{
+    const t = textItems.value.find((x:any)=>x.id===sg.id); if (!t) return null
+    const text = edited ? (i===0 ? linkDisplayText.value : '') : sg.text
+    return { text, style:{ left:(sg.x1*1.4)+'px', top:t.y+'px', minWidth:Math.max(2,(sg.x2-sg.x1)*1.4)+'px', height:t.h+'px',
+      fontSize:t.size+'px', fontFamily:t.cssFont, fontWeight:linkBold.value?700:400,
+      fontStyle:t.italic?'italic':'normal', textDecoration:linkUnderline.value?'underline':'none', color:linkColor.value } }
+  }).filter(Boolean)
+})
 let linkPage = 0
 const linkSelectedLines = computed(() => textItems.value.filter((t:any)=>linkSelectedIds.value.includes(t.id)))
 // Chuẩn hóa URL: thiếu giao thức thì tự thêm https://, kiểm tra hợp lệ thật.
@@ -399,11 +416,8 @@ const linkNormalized = computed(() => normalizeUrl(linkUrl.value))
 const hexOf = (c:any) => '#' + (c||[0,0,0]).map((v:number)=>Math.round(Math.min(1,Math.max(0,v))*255).toString(16).padStart(2,'0')).join('')
 // Kiểu hiển thị dòng text: khi đang chọn gắn link, dòng đã chọn xem trước đúng màu/đậm/gạch chân sẽ ghi, font/cỡ gốc giữ nguyên.
 const textBoxStyle = (t:any) => {
-  const sel = linkOpen.value && linkSelectedIds.value.includes(t.id)
-  return { left:t.x+'px', top:t.y+'px', width:(sel?t.w+10:t.w)+'px', height:t.h+'px', fontSize:t.size+'px', fontFamily:t.cssFont,
-    fontWeight:(sel ? linkBold.value : t.bold) ? 700 : 400, fontStyle:t.italic?'italic':'normal',
-    textDecoration: sel && linkUnderline.value ? 'underline' : 'none',
-    color: sel ? linkColor.value : undefined, background: sel ? '#fff' : undefined }
+  return { left:t.x+'px', top:t.y+'px', width:t.w+'px', height:t.h+'px', fontSize:t.size+'px', fontFamily:t.cssFont,
+    fontWeight:t.bold ? 700 : 400, fontStyle:t.italic?'italic':'normal' }
 }
 const hlSelect = ref<any>(null); const hlPreview = ref<any[]>([]); let hlSelectedIds: string[] = []; let hlSelectedRects: number[][] = []
 const HL_COLORS = [
@@ -611,7 +625,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; closeObjPanels(); linkSelectedIds.value = []; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; closeObjPanels(); linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -796,7 +810,7 @@ const renderPage = async () => {
     placedObjs.value = annots.filter((a:any)=>a.rect && String(a.contentsObj?.str || a.contents?.str || '').startsWith('OTV-OBJ '))
       .map((a:any)=>{ try { return { ...JSON.parse(String(a.contentsObj?.str || a.contents?.str).slice(8)), rect:a.rect } } catch { return null } }).filter(Boolean)
   } catch {}
-  if (linkPage !== current.value) { linkPage = current.value; linkSelectedIds.value = [] }
+  if (linkPage !== current.value) { linkPage = current.value; linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value='' }
   textItems.value = lines.map((line:any,idx:number)=>{
     let text = ''
     line.runs.forEach((r:any,i:number)=>{
@@ -821,7 +835,7 @@ const renderPage = async () => {
       ...(() => { const la = linkAnnots.find((a:any)=> Math.min(a.rect[2], pdfX+pdfW) > Math.max(a.rect[0], pdfX) && Math.min(a.rect[3], main.pdfY+main.pdfSize) > Math.max(a.rect[1], main.pdfY-main.pdfSize*0.4))
         if (!la) return { link:'', linkMeta:null }
         let meta:any = null
-        try { const c = la.contents?.str || la.title || ''; if (String(c).startsWith('OTV-LINK ')) meta = JSON.parse(String(c).slice(9)) } catch {}
+        try { const c = la.contentsObj?.str || la.contents?.str || la.title || ''; if (String(c).startsWith('OTV-LINK ')) meta = JSON.parse(String(c).slice(9)) } catch {}
         return { link: la.url || la.unsafeUrl || '', linkMeta: meta } })() }
   })
 }
@@ -1203,20 +1217,25 @@ const editText = () => edit(async (doc, w) => {
 const toggleLink = () => {
   linkOpen.value = !linkOpen.value
   if (linkOpen.value) { stampOpen.value = false; numOpen.value = false; closeObjPanels(); editMode.value = false; highlightMode.value = false; addTextMode.value = false; inlineItem.value = null; ensureNumPreviewFonts(); linkPage = current.value
-    message.info('Bấm chọn dòng text hoặc kéo quét nhóm dòng để gắn link') }
+    message.info('Kéo quét chọn đoạn chữ trong dòng để gắn link, hoặc bấm 1 dòng chọn cả dòng') }
 }
-const selectLinkLines = (lines:any[]) => {
-  linkSelectedIds.value = lines.map((t:any)=>t.id)
-  if (!lines.length) return
+const selectLinkSegments = (segs:any[]) => {
+  linkSegs.value = segs.map((sg:any)=>({ id:sg.t.id, x1:sg.x1, x2:sg.x2, from:sg.from, to:sg.to, text:sg.text }))
+  linkSelectedIds.value = [...new Set(segs.map((sg:any)=>sg.t.id))]
+  linkOrigText.value = segs.map((sg:any)=>sg.text).join(' ')
+  linkDisplayText.value = linkOrigText.value // ô chữ hiển thị sửa/xóa được trong hộp
+  if (!segs.length) return
+  const lines = segs.map((sg:any)=>sg.t)
   const links = [...new Set(lines.map((t:any)=>t.link).filter(Boolean))]
   if (links.length === 1 && lines.every((t:any)=>t.link)) {
-    // Dòng đã có link: hiện link hiện tại + kiểu chữ hiện tại để sửa.
     linkUrl.value = links[0]
     linkColor.value = hexOf(lines[0].color); linkBold.value = !!lines[0].bold; linkUnderline.value = !!lines[0].underline
   } else if (lines.length === 1) {
-    linkBold.value = !!lines[0].bold // mặc định giữ độ đậm gốc, chủ bật/tắt trong hộp
+    linkBold.value = !!lines[0].bold
   }
 }
+const selectLinkLines = (lines:any[]) =>
+  selectLinkSegments(lines.map((t:any)=>({ t, x1:t.pdfX, x2:t.pdfX+t.pdfW, from:0, to:(t.text||'').length, text:t.text })))
 const linkRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
 const removeLinkAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
   const annots = page.node.Annots(); if (!annots) return 0
@@ -1235,63 +1254,75 @@ const removeLinkAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
   else page.node.delete(w.PDFLib.PDFName.of('Annots'))
   return removed
 }
-// Vẽ lại dòng chữ đúng font/cỡ gốc với màu/đậm/gạch chân đã chọn (che chữ cũ vừa khít dòng).
-const redrawLine = async (doc:any, w:any, page:any, t:any, style:{color:number[],bold:boolean,underline:boolean}) => {
+// Vẽ lại đoạn chữ đúng font/cỡ gốc với màu/đậm/gạch chân đã chọn (che chữ cũ vừa khít đoạn).
+const redrawSeg = async (doc:any, w:any, page:any, t:any, x1:number, x2:number, text:string, style:{color:number[],bold:boolean,underline:boolean}) => {
   const lf = lineFont({ ...t, bold: style.bold })
   const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
-  page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
+  const tw = text ? font.widthOfTextAtSize(text,t.pdfSize) : 0
+  page.drawRectangle({ x:x1-1, y:t.pdfY-t.pdfSize*0.38, width:Math.max(x2-x1,tw)+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
   const c = style.color; const col = w.PDFLib.rgb(c[0],c[1],c[2])
-  page.drawText(t.text, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:col })
-  if (style.underline) page.drawLine({ start:{x:t.pdfX, y:t.pdfY-t.pdfSize*0.14}, end:{x:t.pdfX+font.widthOfTextAtSize(t.text,t.pdfSize), y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
+  if (text) page.drawText(text, { x:x1, y:t.pdfY, size:t.pdfSize, font, color:col })
+  if (style.underline && text) page.drawLine({ start:{x:x1, y:t.pdfY-t.pdfSize*0.14}, end:{x:x1+tw, y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
+  return tw
 }
+const redrawLine = async (doc:any, w:any, page:any, t:any, style:{color:number[],bold:boolean,underline:boolean}) =>
+  redrawSeg(doc,w,page,t,t.pdfX,t.pdfX+t.pdfW,t.text,style)
+const segRectOf = (t:any, x1:number, x2:number) => [x1-1, t.pdfY-t.pdfSize*0.32, x2+1, t.pdfY+t.pdfSize*0.98]
 const applyLink = async () => {
   if (applyBusy.value) return
-  const lines = linkSelectedLines.value
-  if (!lines.length) { message.info('Chủ bấm chọn dòng text để gắn link trước ạ'); return }
+  const segs = linkSegs.value.map((sg:any)=>({ ...sg, t:textItems.value.find((x:any)=>x.id===sg.id) })).filter((sg:any)=>sg.t)
+  if (!segs.length) { message.info('Chủ quét chọn đoạn chữ để gắn link trước ạ'); return }
+  const display = linkDisplayText.value.trim()
+  if (!display) { message.info('Chữ hiển thị của link đang trống ạ — chủ nhập chữ vào ô trong hộp nhé.'); return }
   const url = linkNormalized.value
   if (!url) { message.info('Link chưa hợp lệ ạ — chủ kiểm tra lại địa chỉ nhé.'); return }
   const hex = linkColor.value.replace('#',''); const n = parseInt(hex,16)
   const color = [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]
+  const edited = linkDisplayText.value !== linkOrigText.value
   applyBusy.value = true
   try { await edit(async (doc,w)=>{
     const page = doc.getPages()[current.value-1]
-    removeLinkAnnots(doc,w,page,lines.map(linkRectOf)) // sửa link: gỡ annotation cũ, không chồng 2 link
+    removeLinkAnnots(doc,w,page,segs.map((sg:any)=>segRectOf(sg.t,sg.x1,sg.x2)))
     const refs:any[] = []
-    for (const t of lines) {
-      // Nhớ kiểu chữ gốc trong Contents để xóa link là khôi phục đúng màu/đậm/gạch chân ban đầu.
+    for (let i=0;i<segs.length;i++) {
+      const sg = segs[i], t = sg.t
       const orig = t.linkMeta?.orig || { color:t.color||[0,0,0], bold:!!t.bold, underline:!!t.underline }
-      await redrawLine(doc,w,page,t,{ color, bold:linkBold.value, underline:linkUnderline.value })
-      const annot = doc.context.obj({ Type:'Annot', Subtype:'Link', Rect:linkRectOf(t), Border:[0,0,0],
+      // Chữ hiển thị đã sửa/xóa trong hộp: đoạn đầu mang chữ mới, các đoạn sau để trống.
+      const text = edited ? (i===0 ? display : '') : sg.text
+      const tw = await redrawSeg(doc,w,page,t,sg.x1,sg.x2,text,{ color, bold:linkBold.value, underline:linkUnderline.value })
+      if (!text) continue
+      const annot = doc.context.obj({ Type:'Annot', Subtype:'Link', Rect:segRectOf(t,sg.x1,sg.x1+Math.max(tw,sg.x2-sg.x1)), Border:[0,0,0],
         A:{ Type:'Action', S:'URI', URI:w.PDFLib.PDFString.of(url) },
-        Contents: w.PDFLib.PDFString.of('OTV-LINK ' + JSON.stringify({ orig })) })
+        Contents: w.PDFLib.PDFString.of('OTV-LINK ' + JSON.stringify({ orig:{ ...orig, text:sg.text, x1:sg.x1, x2:sg.x2 } })) })
       refs.push(doc.context.register(annot))
     }
     const existing = page.node.Annots()
     if (existing) refs.forEach(r=>existing.push(r))
     else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(refs))
-  }, `Đã gắn link cho ${lines.length} dòng — bấm vào dòng trong trình xem để mở, Hoàn tác để khôi phục`)
-  linkOpen.value = false; linkSelectedIds.value = []
+  }, `Đã gắn link cho đoạn chữ “${display.slice(0,40)}” — bấm vào đoạn chữ trong trình xem để mở, Hoàn tác để khôi phục`)
+  linkOpen.value = false; linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''
   } catch { message.info('Chưa gắn được link ạ — không tải được font, chủ kiểm tra mạng rồi thử lại nhé.') }
   finally { applyBusy.value = false }
 }
 const deleteLink = async () => {
   if (applyBusy.value) return
-  const lines = linkSelectedLines.value.filter((t:any)=>t.link)
-  if (!lines.length) { message.info('Dòng đã chọn chưa có link để xóa ạ'); return }
+  const segs = linkSegs.value.map((sg:any)=>({ ...sg, t:textItems.value.find((x:any)=>x.id===sg.id) })).filter((sg:any)=>sg.t?.link)
+  if (!segs.length) { message.info('Đoạn đã chọn chưa có link để xóa ạ'); return }
   applyBusy.value = true
   try { await edit(async (doc,w)=>{
     const page = doc.getPages()[current.value-1]
-    removeLinkAnnots(doc,w,page,lines.map(linkRectOf))
-    for (const t of lines) {
-      const orig = t.linkMeta?.orig
-      if (orig) await redrawLine(doc,w,page,t,{ color:orig.color||[0,0,0], bold:!!orig.bold, underline:!!orig.underline })
+    removeLinkAnnots(doc,w,page,segs.map((sg:any)=>segRectOf(sg.t,sg.x1,sg.x2)))
+    for (const sg of segs) {
+      const orig = sg.t.linkMeta?.orig
+      if (orig) await redrawSeg(doc,w,page,sg.t,orig.x1??sg.x1,orig.x2??sg.x2,orig.text??sg.text,
+        { color:orig.color||[0,0,0], bold:!!orig.bold, underline:!!orig.underline })
     }
-  }, `Đã xóa link khỏi ${lines.length} dòng — bấm Hoàn tác để khôi phục`)
-  linkOpen.value = false; linkSelectedIds.value = []; linkUrl.value = ''
+  }, `Đã xóa link khỏi đoạn đã chọn — bấm Hoàn tác để khôi phục`)
+  linkOpen.value = false; linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''; linkUrl.value = ''
   } catch { message.info('Chưa xóa được link ạ — chủ thử lại nhé.') }
   finally { applyBusy.value = false }
 }
-// Kéo chuột quét chọn nhóm dòng để gắn link một lượt (giống quét tô sáng).
+// Kéo chuột quét ngang chọn đoạn chữ trong dòng (như tô sáng) để gắn link đúng đoạn.
 const startLinkSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
   if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
@@ -1301,15 +1332,15 @@ const startLinkSweep = (e: MouseEvent) => {
   const start = toCanvas(e); let moved = false
   const move = (ev: MouseEvent) => { const p = toCanvas(ev)
     if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
-    if (moved) hlSelect.value = { x:Math.min(start.x,p.x), y:Math.min(start.y,p.y), w:Math.abs(p.x-start.x), h:Math.abs(p.y-start.y) } }
-  const up = () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
-    const sel = hlSelect.value; hlSelect.value = null
-    if (!moved || !sel) return // bấm thường: clickText chọn 1 dòng
+    if (moved) hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4, y:sg.t.y, w:Math.max(2,(sg.x2-sg.x1)*1.4), h:sg.t.h })) }
+  const up = (ev: MouseEvent) => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    hlPreview.value = []
+    if (!moved) return
     suppressTextClickUntil = Date.now() + 400
-    const lines = textItems.value.filter((t:any)=> t.x < sel.x+sel.w && t.x+t.w > sel.x && t.y < sel.y+sel.h && t.y+t.h > sel.y)
-    if (!lines.length) { message.info('Chưa quét trúng dòng nào ạ'); return }
-    selectLinkLines(lines)
-    message.info(`Đã chọn ${lines.length} dòng — nhập link rồi bấm Áp dụng gắn link`) }
+    const segs = hlSegmentsFromSweep(start, toCanvas(ev))
+    if (!segs.length) { message.info('Chưa quét trúng chữ nào ạ'); return }
+    selectLinkSegments(segs)
+    message.info(`Đã chọn đoạn chữ “${linkOrigText.value.slice(0,40)}” — sửa chữ trong hộp nếu muốn, nhập link rồi Áp dụng`) }
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
 const dropPage = async (target: number) => {
@@ -1646,7 +1677,7 @@ const hlSegmentsFromSweep = (start:any, end:any) => {
       if (to < (t.text||'').length) to++; else if (from>0) from--
     }
     from=Math.max(0,Math.min(from,(t.text||'').length)); to=Math.max(0,Math.min(to,(t.text||'').length))
-    if (to>from) segs.push({ t, x1:edges[from], x2:edges[to], text:(t.text||'').slice(from,to) })
+    if (to>from) segs.push({ t, x1:edges[from], x2:edges[to], from, to, text:(t.text||'').slice(from,to) })
   }
   return segs
 }
@@ -2059,6 +2090,8 @@ const askAi = async () => {
 .text-box.linkmode{outline:1px dashed rgba(37,99,235,.55);cursor:pointer}
 .text-box.linksel{outline:1.5px solid #2563eb;z-index:4}
 .text-box.haslink{cursor:pointer}
+.link-seg-preview{position:absolute;background:#fff;white-space:nowrap;overflow:visible;pointer-events:none;z-index:3;line-height:1.25}
+.link-display{resize:vertical;font-family:inherit}
 .link-selinfo{font-size:12.5px;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;line-height:1.5;word-break:break-word}
 .link-error{font-size:12px;color:#dc2626;margin:6px 0 0}
 .link-delete{color:#dc2626;border-color:#fecaca}
