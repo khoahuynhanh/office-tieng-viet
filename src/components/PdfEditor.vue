@@ -656,8 +656,8 @@ const askAi = async () => {
 .thumb-delete .ms{font-size:16px}
 .thumb:hover .thumb-delete,.thumb-delete:focus-visible{opacity:1}
 .thumb-delete:hover,.thumb-delete:focus-visible{background:#dc2626;border-color:#dc2626;color:#fff;outline:none}
-.thumb-insert{display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:5px auto;padding:0;border:2px solid #dc2626;border-radius:50%;background:#fff;color:#dc2626;font-size:20px;font-weight:800;line-height:1;cursor:pointer;opacity:1;box-shadow:0 2px 8px rgba(220,38,38,.25);transition:background .15s,color .15s,transform .15s}
-.thumb-insert:hover,.thumb-insert:focus-visible{background:#dc2626;color:#fff;transform:scale(1.08);outline:none}
+.thumb-insert{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:4px auto;padding:0;border:1px solid #e2e8f0;border-radius:50%;background:rgba(255,255,255,.92);color:#94a3b8;font-size:16px;font-weight:600;line-height:1;cursor:pointer;opacity:.55;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#f1f5f9;border-color:#cbd5e1;color:#64748b;outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
 .page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
