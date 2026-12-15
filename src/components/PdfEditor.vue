@@ -63,7 +63,7 @@
       </aside>
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :title="editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ${Math.round(t.pdfSize)}pt` : ''" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px',fontFamily:t.cssFont,fontWeight:t.bold?700:400,fontStyle:t.italic?'italic':'normal'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
@@ -353,9 +353,59 @@ const renderPage = async () => {
   const canvas = canvasRef.value; canvas.width = viewport.width; canvas.height = viewport.height
   await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
   const content = await page.getTextContent()
-  textItems.value = content.items.filter((i:any)=>i.str.trim()).map((i:any,idx:number)=>{
-    const tr = i.transform; const size = Math.hypot(tr[2],tr[3]) * 1.4
-    return { id:'t'+idx, text:i.str, shown:'', x:tr[4]*1.4, y:viewport.height - tr[5]*1.4 - size, w:Math.max(i.width*1.4,20), h:size*1.25, size, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize:Math.hypot(tr[2],tr[3]), added:false }
+  // Gộp các đoạn text cùng một dòng (cùng baseline, kề nhau) thành 1 khung chung:
+  // PDF thường tách mỗi chữ thành 1 item, sửa từng chữ rất khó dùng.
+  const raw = content.items.filter((i:any)=>i.str.trim()).map((i:any)=>{
+    const tr = i.transform; const pdfSize = Math.hypot(tr[2],tr[3])
+    const fontName = (content.styles?.[i.fontName]?.fontFamily || i.fontName || '') as string
+    return { text:i.str, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize, fontName }
+  }).sort((a:any,b:any)=> (Math.abs(b.pdfY-a.pdfY) > Math.max(2, Math.max(a.pdfSize,b.pdfSize)*0.3) ? b.pdfY-a.pdfY : a.pdfX-b.pdfX))
+  const lines: any[] = []
+  for (const it of raw) {
+    const line = lines[lines.length-1]
+    const prev = line?.runs[line.runs.length-1]
+    const gap = prev ? it.pdfX - (prev.pdfX + prev.pdfW) : 0
+    // Cùng dòng: baseline lệch không quá 30% cỡ chữ và khoảng ngang không quá 3 cỡ chữ (xa hơn là cột khác).
+    if (line && Math.abs(it.pdfY - line.pdfY) <= Math.max(2, Math.max(it.pdfSize, line.pdfSize)*0.3) && gap >= -it.pdfSize && gap <= Math.max(it.pdfSize, line.pdfSize)*3) {
+      line.runs.push(it)
+    } else lines.push({ runs:[it], pdfY:it.pdfY, pdfSize:it.pdfSize })
+  }
+  // Màu chữ gốc: pdf.js không cho màu text, lấy màu đậm nhất trong vùng dòng trên canvas đã vẽ.
+  const ctx = canvas.getContext('2d')
+  const sampleColor = (x:number,y:number,w:number,h:number) => {
+    try {
+      const img = ctx!.getImageData(Math.max(0,Math.floor(x)), Math.max(0,Math.floor(y)), Math.max(1,Math.min(canvas.width-Math.floor(x),Math.ceil(w))), Math.max(1,Math.min(canvas.height-Math.floor(y),Math.ceil(h))))
+      const buckets = new Map<string,{n:number,r:number,g:number,b:number}>()
+      for (let p=0;p<img.data.length;p+=8) { // bước 2px
+        const r=img.data[p], g=img.data[p+1], b=img.data[p+2]
+        const lum = 0.299*r+0.587*g+0.114*b, sat = Math.max(r,g,b)-Math.min(r,g,b)
+        if (lum > 205 && sat < 60) continue // nền trắng/xám nhạt
+        const k = `${r>>5},${g>>5},${b>>5}`; const cur = buckets.get(k) || {n:0,r:0,g:0,b:0}
+        cur.n++; cur.r+=r; cur.g+=g; cur.b+=b; buckets.set(k,cur)
+      }
+      const best = [...buckets.values()].sort((a,b)=>b.n-a.n)[0]
+      return best ? [best.r/best.n/255, best.g/best.n/255, best.b/best.n/255] : [0,0,0]
+    } catch { return [0,0,0] }
+  }
+  textItems.value = lines.map((line:any,idx:number)=>{
+    let text = ''
+    line.runs.forEach((r:any,i:number)=>{
+      if (i>0) { const p=line.runs[i-1]; const gap=r.pdfX-(p.pdfX+p.pdfW)
+        if (gap > r.pdfSize*0.22 && !/\s$/.test(text) && !/^\s/.test(r.text)) text += ' ' }
+      text += r.text
+    })
+    // Font/size/baseline của dòng lấy theo đoạn dài nhất (đoạn chính của dòng).
+    const main = [...line.runs].sort((a:any,b:any)=>b.text.length-a.text.length)[0]
+    const pdfX = Math.min(...line.runs.map((r:any)=>r.pdfX))
+    const pdfW = Math.max(...line.runs.map((r:any)=>r.pdfX+r.pdfW)) - pdfX
+    const size = main.pdfSize * 1.4
+    const x = pdfX*1.4, y = viewport.height - main.pdfY*1.4 - size
+    const f = (main.fontName||'').toLowerCase()
+    return { id:'t'+idx, text, shown:'', x, y, w:Math.max(pdfW*1.4,20), h:size*1.25, size,
+      pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName,
+      bold:/bold|black|heavy|semibold|demi/.test(f), italic:/italic|oblique/.test(f),
+      cssFont:/times|serif|georgia|garamond|cambria|palatino|book/.test(f) ? "'Times New Roman',Tinos,serif" : /courier|mono/.test(f) ? "'Courier New',monospace" : /tahoma/.test(f) ? "Tahoma,'DejaVu Sans',sans-serif" : /roboto/.test(f) ? "Roboto,sans-serif" : "Arial,Arimo,sans-serif",
+      color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false }
   })
 }
 const renderThumbs = async () => {
@@ -580,13 +630,34 @@ const dropPage = async (target: number) => {
   current.value = target; selectOnly(target); await saveBytes(out); message.success('Đã di chuyển trang')
 }
 const toggleEdit = () => { editMode.value = !editMode.value; message.info(editMode.value ? 'Bấm vào dòng text để sửa, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
+// Font ghi lại gần nhất với font gốc của dòng (cùng họ serif/sans/mono, đậm/nghiêng),
+// giữ nguyên size gốc — font gốc trong PDF thường không nhúng lại được nên dùng bản nguồn mở cùng dáng.
+const lineFont = (t:any) => {
+  const f = (t.fontName||'').toLowerCase(); const b = !!t.bold, i = !!t.italic
+  const pick = (name:string, reg:string, bold:string, ital:string, boldItal:string) =>
+    ({ name: name + (b&&i?' Bold Italic':b?' Bold':i?' Italic':''), url: b&&i?boldItal:b?bold:i?ital:reg })
+  if (/times|serif|georgia|garamond|cambria|palatino|book/.test(f))
+    return pick('Tinos','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Italic.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-BoldItalic.ttf')
+  if (/courier|mono/.test(f))
+    return pick('DejaVu Sans Mono','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-BoldOblique.ttf')
+  if (/tahoma|verdana/.test(f))
+    return pick('DejaVu Sans','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-BoldOblique.ttf')
+  if (/roboto/.test(f))
+    return pick('Roboto',FONT_URLS.regular,FONT_URLS.bold,FONT_URLS.italic,FONT_URLS.boldItalic)
+  return pick('Arimo','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Italic.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-BoldItalic.ttf')
+}
 const applyText = async (t:any, newText:string) => {
+  const lf = lineFont(t)
+  const note = t.fontName && !lf.name.toLowerCase().startsWith(t.fontName.toLowerCase().split(/[-,]/)[0].trim())
+    ? `Đã sửa dòng · font gốc ${t.fontName} ${Math.round(t.pdfSize)}pt, ghi bằng ${lf.name} cùng cỡ` : 'Đã sửa dòng text'
   await edit(async (doc,w)=>{
-    const font = (await embeddedFonts(doc)).regular
+    const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
     const page = doc.getPages()[current.value-1]
-    page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-2, width:t.pdfW+4, height:t.pdfSize*1.35, color:w.PDFLib.rgb(1,1,1) })
-    page.drawText(newText, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(0,0,0) })
-  })
+    // Che chữ cũ vừa khít dòng, ghi chữ mới cùng vị trí/baseline, size và màu gốc.
+    page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-t.pdfSize*0.28, width:t.pdfW+2, height:t.pdfSize*1.3, color:w.PDFLib.rgb(1,1,1) })
+    const c = t.color || [0,0,0]
+    page.drawText(newText, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(c[0],c[1],c[2]) })
+  }, note)
 }
 const clickText = async (t:any) => {
   if (highlightMode.value && !t.dragged) {
