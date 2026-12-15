@@ -8,7 +8,7 @@ import { reactive } from 'vue'
 export type AiProvider = 'free' | 'gemini' | 'muse'
 export const AI_DEFAULT_MODELS: Record<string, string> = {
   free: 'AI miễn phí (Pollinations)',
-  gemini: 'gemini-2.0-flash',
+  gemini: 'gemini-3.8-flash',
   muse: 'claude-3-5-haiku-latest',
 }
 export interface AiSettings { provider: AiProvider; model: string; key: string; tone: string }
@@ -19,6 +19,7 @@ function loadSettings(): AiSettings {
     const saved = JSON.parse(localStorage.getItem('office-ai-settings') || 'null')
     if (saved?.provider) {
       const s = { ...base, ...saved } as AiSettings
+      if (s.provider === 'gemini' && s.model === 'gemini-2.0-flash') s.model = AI_DEFAULT_MODELS.gemini // tự nâng mô hình cũ
       if (!s.model || (s.model === AI_DEFAULT_MODELS.free && s.provider !== 'free')) s.model = AI_DEFAULT_MODELS[s.provider] || AI_DEFAULT_MODELS.free
       return s
     }
@@ -152,7 +153,7 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
     model.disabled = p === 'free'
     ;($('[data-keywrap]') as HTMLElement).style.display = p === 'free' ? 'none' : 'block'
     models.innerHTML = (p === 'gemini'
-      ? ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']
+      ? ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-2.0-flash']
       : p === 'muse' ? ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest'] : [])
       .map(m => `<option value="${m}"></option>`).join('')
   }

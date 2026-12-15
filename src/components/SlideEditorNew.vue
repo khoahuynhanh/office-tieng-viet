@@ -464,7 +464,7 @@
       <template v-else-if="dialog==='settings'"><h3>Cài đặt AI</h3>
         <label>Nhà cung cấp<select v-model="aiSettings.provider" @change="onAiProviderChange"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
         <label>Mô hình<input v-model="aiSettings.model" :list="aiSettings.provider==='gemini'?'gemini-models':aiSettings.provider==='muse'?'muse-models':undefined" :disabled="aiSettings.provider==='free'" placeholder="Tên mô hình" /></label>
-        <datalist id="gemini-models"><option value="gemini-2.0-flash"/><option value="gemini-2.0-flash-lite"/><option value="gemini-1.5-flash"/><option value="gemini-1.5-pro"/></datalist>
+        <datalist id="gemini-models"><option value="gemini-3.8-flash"/><option value="gemini-3.7-flash"/><option value="gemini-2.0-flash"/></datalist>
         <datalist id="muse-models"><option value="claude-3-5-haiku-latest"/><option value="claude-3-5-sonnet-latest"/></datalist>
         <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" autocomplete="off" /></label>
         <label>Tông giọng<select v-model="aiSettings.tone"><option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option></select></label>
