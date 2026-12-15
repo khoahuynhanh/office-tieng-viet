@@ -150,16 +150,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       main>div:first-child{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
       main>div:first-child>header{flex:none;padding-top:clamp(10px,2vh,24px);padding-bottom:clamp(4px,1vh,12px)}
       main>div:first-child>section{flex:1;min-height:0;padding-top:clamp(4px,1.2vh,16px);padding-bottom:clamp(8px,1.6vh,20px)}
-      main>div:first-child>section>div{height:100%;align-items:stretch!important}
-      /* Cột trái canh bằng cột phải: badge ngang mép trên khung, Mở nhanh ngang mép dưới khung */
-      main>div:first-child>section>div>div:first-child{justify-content:space-between;gap:clamp(10px,2.2vh,24px);min-height:0;height:100%;align-self:stretch}
-      /* Khung phải thẳng hàng cột trái: mép trên ngang badge, mép dưới ngang hàng Mở nhanh */
-      main>div:first-child>section>div>div:last-child{align-self:stretch;margin:0;min-height:0;height:100%}
+      main>div:first-child>section>div{height:100%;align-items:center!important}
+      /* Cột trái thu vào đúng chiều cao khung phải (JS đo khung rồi gán height):
+         badge hạ xuống ngang mép trên khung, Mở nhanh nâng lên ngang mép dưới khung */
+      main>div:first-child>section>div>div:first-child{justify-content:space-between;gap:clamp(10px,2.2vh,24px);min-height:0;align-self:center}
+      /* Khung phải giữ nguyên: không kéo giãn, canh giữa như cũ */
+      main>div:first-child>section>div>div:last-child{align-self:center;margin:0;min-height:0;height:auto}
       main>div:first-child>section>div>div:first-child>*{flex:none}
       main h1{font-size:clamp(34px,7vh,56px)!important;line-height:1.08!important}
       main>div:first-child>section p{font-size:clamp(14px,2vh,18px);line-height:1.45}
       main>div:first-child>section>div>div:last-child{min-height:0}
-      main>div:first-child>section>div>div:last-child>div{height:100%;min-height:0;gap:clamp(6px,1.2vh,16px);padding:clamp(10px,1.6vh,16px)}
+      main>div:first-child>section>div>div:last-child>div{height:auto;min-height:0;gap:clamp(6px,1.2vh,16px);padding:clamp(10px,1.6vh,16px)}
       main>div:first-child>section>div>div:last-child>div>div:nth-child(2){flex:1;min-height:0}
       main>div:first-child>section>div>div:last-child img{height:100%;width:100%;object-fit:cover}
       #bo-cong-cu{flex:none;background:#091540;border-bottom:0;
@@ -512,5 +513,26 @@ document.addEventListener('click',function(e){
   else if(href.indexOf('ToolsEditor')>-1) app='tools';
   if(app){e.preventDefault();parent.postMessage({type:'office-choose',app:app},'*');}
 });
+</script>
+<script>
+/* Canh cột trái hero theo khung phải (khung giữ nguyên):
+   đo chiều cao thật của khung phải rồi gán cho cột trái, hai cột cùng canh giữa
+   nên badge ngang mép trên khung, hàng Mở nhanh ngang mép dưới khung. */
+(function(){
+  var grid=document.querySelector('main>div:first-child>section>div');
+  if(!grid||grid.children.length<2) return;
+  var left=grid.children[0], frame=grid.children[1].firstElementChild;
+  if(!left||!frame) return;
+  function align(){
+    if(window.innerWidth<1024){left.style.height='';return;}
+    var h=frame.getBoundingClientRect().height;
+    if(h>0) left.style.height=h+'px';
+  }
+  align();
+  window.addEventListener('load',align);
+  window.addEventListener('resize',align);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(align);
+  if(window.ResizeObserver) new ResizeObserver(align).observe(frame);
+})();
 </script>
 </body></html>
