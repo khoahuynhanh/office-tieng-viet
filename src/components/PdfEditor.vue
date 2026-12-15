@@ -64,8 +64,8 @@
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
-<div v-if="numOpen && pageCount" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
-<div v-if="stampOpen" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
+<div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
+<div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
         <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
@@ -126,7 +126,7 @@
           <label class="stamp-radio"><input v-model="numScope" type="radio" value="current" /> Trang hiện tại</label>
           <label class="stamp-radio"><input v-model="numScope" type="radio" value="all" /> Tất cả trang</label>
           <label class="stamp-radio"><input v-model="numSkipFirst" type="checkbox" /> Bỏ qua trang đầu</label>
-          <button class="panel-btn" @click="applyPageNumbers">Áp dụng đánh số</button>
+          <button class="panel-btn" :disabled="applyBusy" @click="applyPageNumbers">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng đánh số' }}</button>
           <button class="stamp-cancel" @click="numOpen=false">Hủy (bỏ xem trước)</button>
         </template>
         <template v-if="stampOpen">
@@ -157,7 +157,7 @@
           <p class="stamp-hint">Kéo dấu trên trang để di chuyển tới vị trí tùy ý.</p>
           <label class="stamp-radio"><input v-model="stampScope" type="radio" value="current" /> Trang hiện tại</label>
           <label class="stamp-radio"><input v-model="stampScope" type="radio" value="all" /> Tất cả trang</label>
-          <button class="panel-btn" @click="applyStamp">Áp dụng đóng dấu</button>
+          <button class="panel-btn" :disabled="applyBusy" @click="applyStamp">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng đóng dấu' }}</button>
           <button class="stamp-cancel" @click="stampOpen=false">Hủy (bỏ xem trước)</button>
         </template>
         <h4>PDF</h4><p>{{ status }}</p>
@@ -185,7 +185,7 @@ const stampOpacity = ref(35); const stampAngle = ref(-30); const stampScope = re
 const stampX = ref(0.5); const stampY = ref(0.5)
 let stampImageBytes: Uint8Array | null = null; let stampImageMime = ''
 // --- Đánh số trang: hộp điều khiển panel phải giống Đóng dấu ---
-const numOpen = ref(false)
+const numOpen = ref(false); const applyBusy = ref(false) // khóa Áp dụng: bấm đúp không ghi chồng 2 lần
 const numAlign = ref<'left'|'center'|'right'>('center'); const numVertical = ref<'top'|'bottom'>('bottom')
 const numCustom = ref(false); const numX = ref(0.5); const numY = ref(0.96)
 const numSize = ref(12); const numColor = ref('#334155'); const numOpacity = ref(100)
@@ -378,8 +378,10 @@ const materialIconPng = async (name: string, color: string): Promise<Uint8Array>
   return new Uint8Array(await b.arrayBuffer())
 }
 const applyPageNumbers = async () => {
+  if (applyBusy.value) return
   if (numIconType.value === 'image' && !numImageBytes) { message.info('Chủ chọn hình cạnh số trang trước ạ'); return }
-  await edit(async (doc, w) => {
+  applyBusy.value = true
+  try { await edit(async (doc, w) => {
     const font = (await embeddedFonts(doc)).regular // Roboto nhúng: giữ dấu tiếng Việt ("Trang 1")
     const hex = numColor.value.replace('#', ''); const n = parseInt(hex, 16)
     const color = w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
@@ -408,6 +410,8 @@ const applyPageNumbers = async () => {
       p.drawText(label, { x: x0 + iw + gap, y: cy - numSize.value / 3, size: numSize.value, font, color, opacity })
     })
   }, numScope.value === 'all' ? 'Đã đánh số tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đánh số trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
+  numOpen.value = false // tắt xem trước/khung nét đứt: chỉ còn bản đã ghi, icon không bị đôi
+  } finally { applyBusy.value = false }
 }
 const pickStampImage = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
@@ -427,12 +431,14 @@ const startStampDrag = (e: MouseEvent) => {
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
 }
 const applyStamp = async () => {
+  if (applyBusy.value) return
   if (stampType.value === 'text' && !stampText.value.trim()) { message.info('Chủ nhập chữ đóng dấu trước ạ'); return }
   if (stampType.value === 'image' && !stampImageBytes) { message.info('Chủ chọn hình đóng dấu trước ạ'); return }
   const angle = -stampAngle.value // CSS quay theo chiều kim đồng hồ, PDF ngược lại
   const rad = angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
   const centered = (cx: number, cy: number, dx: number, dy: number) => ({ x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos })
-  await edit(async (doc, w) => {
+  applyBusy.value = true
+  try { await edit(async (doc, w) => {
     const pages = stampScope.value === 'all' ? doc.getPages() : [doc.getPages()[current.value - 1]]
     const opacity = stampOpacity.value / 100
     if (stampType.value === 'text') {
@@ -458,6 +464,8 @@ const applyStamp = async () => {
       })
     }
   }, stampScope.value === 'all' ? 'Đã đóng dấu tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đóng dấu trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
+  stampOpen.value = false // tắt xem trước sau áp dụng, tránh chồng dấu đôi
+  } finally { applyBusy.value = false }
 }
 const signPdf = () => edit(async (doc, w) => {
   const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
