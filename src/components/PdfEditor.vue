@@ -65,7 +65,7 @@
       </aside>
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown" @click.capture="swallowSweepClick"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode && !highlightMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkWholeLineIds.includes(t.id)}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t,$event)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode && !highlightMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkWholeLineIds.includes(t.id)}" :title="linkOpen ? (t.hoverLink ? `Đã có link: ${t.hoverLink} — bấm để sửa` : 'Kéo quét chọn đoạn chữ gắn link, hoặc bấm chọn cả dòng') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.hoverLink || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @mousemove="hoverText(t,$event)" @mouseleave="t.hoverLink=''" @contextmenu.prevent="linkMenu(t,$event)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg.style">{{ sg.text }}</div>
@@ -422,7 +422,19 @@ const hexOf = (c:any) => '#' + (c||[0,0,0]).map((v:number)=>Math.round(Math.min(
 // Kiểu hiển thị dòng text: khi đang chọn gắn link, dòng đã chọn xem trước đúng màu/đậm/gạch chân sẽ ghi, font/cỡ gốc giữ nguyên.
 const textBoxStyle = (t:any) => {
   return { left:t.x+'px', top:t.y+'px', width:t.w+'px', height:t.h+'px', fontSize:t.size+'px', fontFamily:t.cssFont,
-    fontWeight:t.bold ? 700 : 400, fontStyle:t.italic?'italic':'normal' }
+    fontWeight:t.bold ? 700 : 400, fontStyle:t.italic?'italic':'normal',
+    // Con trỏ tay CHỈ khi chuột đang nằm đúng đoạn chữ có link, chữ đen còn lại trong dòng là con trỏ thường.
+    cursor: (!editMode.value && t.hoverLink) ? 'pointer' : '' }
+}
+// Hover theo đúng Rect đoạn link: tooltip + con trỏ tay chỉ hiện trên đoạn chữ xanh có link,
+// trỏ vào chữ đen còn lại trong cùng dòng tuyệt đối không ra link.
+const hoverText = (t:any, e: MouseEvent) => {
+  const r = (e.currentTarget as HTMLElement)?.getBoundingClientRect?.()
+  if (!r || !r.width || !(t.linkRects||[]).length) { if (t.hoverLink) t.hoverLink = ''; return }
+  const px = t.pdfX + (e.clientX-r.left)/r.width*t.pdfW
+  const hit = (t.linkRects||[]).find((x:any)=> px >= x.rect[0] && px <= x.rect[2])
+  const url = hit?.url || ''
+  if (t.hoverLink !== url) t.hoverLink = url
 }
 const hlSelect = ref<any>(null); const hlPreview = ref<any[]>([]); let hlSelectedIds: string[] = []; let hlSelectedRects: number[][] = []
 const HL_COLORS = [
@@ -844,9 +856,85 @@ const renderPage = async () => {
           .map((a:any)=>{ let meta:any = null
             try { const c = a.contentsObj?.str || a.contents?.str || a.title || ''; if (String(c).startsWith('OTV-LINK ')) meta = JSON.parse(String(c).slice(9)) } catch {}
             return { rect:a.rect, url:a.url || a.unsafeUrl || '', meta } })
-        if (!rects.length) return { link:'', linkMeta:null, linkRects:[] }
-        return { link: rects[0].url, linkMeta: rects[0].meta, linkRects: rects } })() }
+        if (!rects.length) return { link:'', linkMeta:null, linkRects:[], hoverLink:'' }
+        return { link: rects[0].url, linkMeta: rects[0].meta, linkRects: rects, hoverLink:'' } })() }
   })
+  // TỰ SỬA file cũ: annotation Link bản cũ phủ CẢ DÒNG dù chỉ mấy chữ xanh/gạch chân là link.
+  // Nhận diện đoạn chữ có màu link (màu bão hòa khác chữ đen) hoặc gạch chân trong dòng,
+  // thu hẹp Rect về đúng đoạn đó ngay khi mở file — chủ không phải gắn lại.
+  // Ưu tiên tọa độ đoạn gốc trong meta OTV-LINK nếu có; không có thì dò màu/gạch chân trên canvas.
+  const repairs: { url:string, oldRect:number[], newRect:number[] }[] = []
+  for (const t of textItems.value as any[]) {
+    for (const r of (t.linkRects || [])) {
+      const rectW = r.rect[2]-r.rect[0]
+      if (rectW < t.pdfW*0.9) continue // Rect đã đúng đoạn ngắn, không đụng vào
+      let seg: [number,number] | null = null
+      const mo = r.meta?.orig
+      if (mo && Number.isFinite(mo.x1) && Number.isFinite(mo.x2) && mo.x2-mo.x1 > 2 && mo.x2-mo.x1 < rectW-4)
+        seg = [mo.x1, mo.x2]
+      if (!seg) {
+        const edges = hlCharEdges(t); const text = t.text || ''
+        const styled: boolean[] = []; const inked: boolean[] = []
+        for (let i=0;i<text.length;i++) {
+          const cx = edges[i]*1.4, cw = Math.max(2,(edges[i+1]-edges[i])*1.4)
+          const c = sampleColor(cx, t.y, cw, t.size*1.1)
+          const sat = (Math.max(c[0],c[1],c[2]) - Math.min(c[0],c[1],c[2]))*255
+          const lum = (0.299*c[0]+0.587*c[1]+0.114*c[2])*255
+          inked.push(!/\s/.test(text[i]) && lum < 235)
+          styled.push(inked[i] && sat > 55) // chữ màu link (xanh/đỏ...) khác hẳn chữ đen
+        }
+        if (styled.filter(Boolean).length < 2) { // link màu đen: dò gạch chân từng chữ
+          for (let i=0;i<text.length;i++)
+            styled[i] = inked[i] && hasUnderline(edges[i]*1.4, t.y+t.size, Math.max(2,(edges[i+1]-edges[i])*1.4), t.size)
+        }
+        const idx = styled.map((s,i)=>s?i:-1).filter(i=>i>=0)
+        if (idx.length >= 2) {
+          const from = idx[0], to = idx[idx.length-1]+1
+          const blackOutside = inked.filter((v,i)=>v && !styled[i] && (i<from || i>=to)).length
+          // Chỉ thu hẹp khi bằng chứng rõ: đoạn màu/gạch chân ngắn hơn hẳn Rect và còn chữ đen ngoài đoạn.
+          if (blackOutside >= 2 && edges[to]-edges[from] < rectW*0.85) seg = [edges[from], edges[to]]
+        }
+      }
+      if (seg) {
+        const oldRect = [...r.rect]
+        r.rect = [seg[0]-1, r.rect[1], seg[1]+1, r.rect[3]] // trình xem đúng ngay: hover/click chỉ đoạn xanh
+        repairs.push({ url:r.url, oldRect, newRect:[...r.rect] })
+      }
+    }
+  }
+  if (repairs.length) await persistLinkRepairs(repairs)
+}
+// Ghi Rect đã thu hẹp vào chính annotation trong file (bỏ QuadPoints cũ phủ cả dòng),
+// để tải xuống/mở trình đọc khác cũng chỉ bấm được đúng đoạn chữ link.
+const linkRepairDone = new Set<string>()
+const persistLinkRepairs = async (repairs:{url:string,oldRect:number[],newRect:number[]}[]) => {
+  const pageNo = current.value
+  const fresh = repairs.filter(rp => {
+    const k = fileName.value+'|'+pageNo+'|'+rp.url+'|'+rp.oldRect.map(n=>Math.round(n)).join(',')
+    if (linkRepairDone.has(k)) return false
+    linkRepairDone.add(k); return true
+  })
+  if (!fresh.length || !bytes) return
+  const bytesAtStart = bytes
+  try {
+    const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytesAtStart.slice())
+    const page = doc.getPages()[pageNo-1]; if (!page) return
+    const annots = page.node.Annots(); if (!annots) return
+    const num = (v:any) => { const o:any = doc.context.lookup(v); return o?.asNumber?.() ?? v?.asNumber?.() ?? Number(o?.toString?.() ?? v?.toString?.()) }
+    let changed = 0
+    for (let i=0;i<annots.size();i++) {
+      const dict:any = doc.context.lookup(annots.get(i))
+      if (dict?.get?.(w.PDFLib.PDFName.of('Subtype'))?.toString() !== '/Link') continue
+      const r = dict.get(w.PDFLib.PDFName.of('Rect'))?.asArray?.().map(num)
+      if (!r || r.length < 4) continue
+      const rp = fresh.find(x => x.oldRect.every((n,j)=> Math.abs(n-r[j]) < 2))
+      if (!rp) continue
+      dict.set(w.PDFLib.PDFName.of('Rect'), doc.context.obj(rp.newRect))
+      dict.delete(w.PDFLib.PDFName.of('QuadPoints'))
+      changed++
+    }
+    if (changed && bytes === bytesAtStart) { bytes = await doc.save(); snapshotTab() }
+  } catch { /* trình xem đã thu hẹp; ghi file lỗi thì lần mở sau thử lại */ }
 }
 const renderThumbs = async () => {
   for (let n = 1; n <= Math.min(pageCount.value, 30); n++) {
