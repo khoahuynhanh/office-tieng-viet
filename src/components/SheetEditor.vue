@@ -2,13 +2,13 @@
   <div class="sheet-app">
     <header class="sheet-bar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
-      <div class="sheet-title">Bảng tính chưa đặt tên</div>
+      <div class="sheet-title">{{ activeSheet()?.name || 'Bảng tính chưa đặt tên' }}</div>
       <div class="spacer"></div>
       <button class="btn" @click="addRow">+ Hàng</button>
       <button class="btn" @click="addCol">+ Cột</button>
       <button class="btn" @click="windowPrint">Xuất PDF</button><button class="btn primary" @click="exportCsv">Tải CSV</button>
     </header>
-    <div class="sheet-tabs"><span class="tab active">Bảng tính chưa đặt tên ×</span><span class="plus">+</span></div>
+    <div class="sheet-tabs"><span v-for="sh in sheets" :key="sh.id" class="tab" :class="{active: sh.id===activeId}" @click="switchSheet(sh.id)">{{ sh.name }} <button class="tab-x" title="Đóng bảng tính" @click.stop="closeSheet(sh.id)">×</button></span><button class="plus" title="Thêm bảng tính" @click="addSheet">+</button></div>
     <div class="formula-bar"><span>fx</span><input v-model="formula" @keydown.enter="commitFormula" placeholder="Nhập giá trị hoặc công thức, ví dụ =SUM(A1:A5)" /></div>
     <div class="sheet-main">
       <table>
@@ -33,6 +33,10 @@
           <button @click="aiCmd='Tính tổng bảng lương';aiRun()">Tổng bảng lương</button>
           <button @click="aiCmd='Tính trung bình';aiRun()">Trung bình</button>
           <button @click="aiCmd='Tìm giá trị lớn nhất';aiRun()">Lớn nhất</button>
+          <button @click="aiCmd='Tạo bảng lương mẫu';aiRun()">Bảng lương mẫu</button>
+          <button @click="aiCmd='Tạo bảng bán hàng mẫu';aiRun()">Bán hàng mẫu</button>
+          <button @click="aiCmd='Tạo bảng điểm mẫu';aiRun()">Bảng điểm mẫu</button>
+          <button @click="aiCmd='Tạo bảng tồn kho mẫu';aiRun()">Tồn kho mẫu</button>
         </div>
         <button class="ai-btn" :disabled="aiBusy" @click="aiRun">{{ aiBusy ? 'AI đang làm…' : '✦ AI làm theo lệnh' }}</button>
         <button class="ai-undo" v-if="aiUndoSnap" @click="aiUndo">↩ Hoàn tác lần AI vừa ghi</button>
@@ -49,14 +53,47 @@ import { reactive, ref, watch } from 'vue'
 import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const rows = ref(20); const cols = ref(8)
-const cells = reactive<Record<string, string>>({ A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' })
+type SheetTab = { id: number; name: string; cells: Record<string, string>; rows: number; cols: number }
+const defaultCells = { A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' }
+const sheets = ref<SheetTab[]>([{ id: 1, name: 'Bảng tính chưa đặt tên', cells: { ...defaultCells }, rows: 20, cols: 8 }])
+const activeId = ref(1)
+try {
+  const savedTabs = localStorage.getItem('office-sheets-v2')
+  if (savedTabs) { const parsed = JSON.parse(savedTabs); if (Array.isArray(parsed.sheets) && parsed.sheets.length) { sheets.value = parsed.sheets; activeId.value = parsed.activeId || parsed.sheets[0].id } }
+  else { const saved = localStorage.getItem('office-sheet'); if (saved) sheets.value[0].cells = JSON.parse(saved) }
+} catch {}
+const activeSheet = () => sheets.value.find(x => x.id === activeId.value) || sheets.value[0]
+const cells = reactive<Record<string, string>>({ ...(activeSheet()?.cells || defaultCells) })
+rows.value = activeSheet()?.rows || 20; cols.value = activeSheet()?.cols || 8
 const sel = reactive({ r: 1, c: 1 }); const formula = ref('')
-try { const saved = localStorage.getItem('office-sheet'); if (saved) Object.assign(cells, JSON.parse(saved)) } catch {}
 let sheetSaveTimer = 0
-watch(cells, () => {
-  window.clearTimeout(sheetSaveTimer)
-  sheetSaveTimer = window.setTimeout(() => localStorage.setItem('office-sheet', JSON.stringify(cells)), 500)
-}, { deep: true })
+const persistSheets = () => {
+  const cur = activeSheet(); if (cur) { cur.cells = { ...cells }; cur.rows = rows.value; cur.cols = cols.value }
+  try { localStorage.setItem('office-sheets-v2', JSON.stringify({ sheets: sheets.value, activeId: activeId.value })); localStorage.setItem('office-sheet', JSON.stringify(cells)) } catch {}
+}
+watch(cells, () => { window.clearTimeout(sheetSaveTimer); sheetSaveTimer = window.setTimeout(persistSheets, 500) }, { deep: true })
+const loadSheet = (sh: SheetTab) => {
+  activeId.value = sh.id
+  for (const k of Object.keys(cells)) delete cells[k]
+  Object.assign(cells, sh.cells || {}); rows.value = sh.rows || 20; cols.value = sh.cols || 8
+  sel.r = 1; sel.c = 1; formula.value = cells['A1'] || ''
+}
+const switchSheet = (id: number) => { if (id === activeId.value) return; persistSheets(); const sh = sheets.value.find(x => x.id === id); if (sh) { loadSheet(sh); persistSheets() } }
+const addSheet = () => {
+  persistSheets()
+  const id = Date.now(); const n = sheets.value.length + 1
+  const sh: SheetTab = { id, name: `Bảng tính ${n}`, cells: {}, rows: 20, cols: 8 }
+  sheets.value.push(sh); loadSheet(sh); persistSheets()
+}
+const closeSheet = (id: number) => {
+  persistSheets()
+  const idx = sheets.value.findIndex(x => x.id === id); if (idx < 0) return
+  const wasActive = id === activeId.value
+  sheets.value.splice(idx, 1)
+  if (!sheets.value.length) sheets.value.push({ id: Date.now(), name: 'Bảng tính chưa đặt tên', cells: {}, rows: 20, cols: 8 })
+  if (wasActive) loadSheet(sheets.value[Math.min(idx, sheets.value.length - 1)])
+  persistSheets()
+}
 const key = (r: number, c: number) => `${colName(c)}${r}`
 const colName = (c: number) => String.fromCharCode(64 + c)
 const select = (r: number, c: number) => { sel.r = r; sel.c = c; formula.value = cells[key(r, c)] || '' }
@@ -66,25 +103,40 @@ const addRow = () => rows.value++
 const addCol = () => cols.value = Math.min(20, cols.value + 1)
 const num = (refName: string): number => {
   const v = cells[refName] || ''
-  if (v.startsWith('=')) return calc(v.slice(1))
+  if (v.startsWith('=')) { const r = evalValue(v.slice(1)); return typeof r === 'number' ? r : 0 }
   return parseFloat(v.replace(/[^\d.-]/g, '')) || 0
 }
+const splitArgs = (t: string) => { const out: string[] = []; let d = 0, cur = '', q = ''; for (const ch of t) { if (q) { cur += ch; if (ch === q) q = '' } else if (ch === '"' || ch === "'") { q = ch; cur += ch } else if (ch === '(') { d++; cur += ch } else if (ch === ')') { d--; cur += ch } else if (ch === ',' && !d) { out.push(cur); cur = '' } else cur += ch } if (cur) out.push(cur); return out }
+const evalValue = (expr: string): number | string => {
+  const t = expr.trim()
+  if (/^".*"$/.test(t) || /^'.*'$/.test(t)) return t.slice(1, -1)
+  const ifM = /^IF\((.*)\)$/i.exec(t)
+  if (ifM) {
+    const args = splitArgs(ifM[1]); if (args.length < 2) return 0
+    const cond = args[0].trim().replace(/([A-Z]+\d+)/gi, m => String(num(m.toUpperCase())))
+    let ok = false
+    const cm = /^(-?[\d.]+)\s*(>=|<=|<>|>|<|=)\s*(-?[\d.]+)$/.exec(cond)
+    if (cm) { const a = +cm[1], b = +cm[3]; ok = cm[2] === '>=' ? a >= b : cm[2] === '<=' ? a <= b : cm[2] === '>' ? a > b : cm[2] === '<' ? a < b : cm[2] === '<>' ? a !== b : a === b }
+    return evalValue(ok ? args[1] : (args[2] || '0'))
+  }
+  return calc(t)
+}
 const calc = (expr: string): number => {
-  const sum = /^SUM\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
-  if (sum) { let t = 0; for (let r = +sum[2]; r <= +sum[4]; r++) t += num(`${sum[1].toUpperCase()}${r}`); return t }
-  const avg = /^AVERAGE\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
-  if (avg) { let t = 0, n = 0; for (let r = +avg[2]; r <= +avg[4]; r++) { t += num(`${avg[1].toUpperCase()}${r}`); n++ } return n ? t / n : 0 }
-  const fn = /^(MAX|MIN|COUNT)\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
-  if (fn) { const vals: number[] = []; for (let r = +fn[3]; r <= +fn[5]; r++) { const raw = cells[`${fn[2].toUpperCase()}${r}`] || ''; if (raw !== '') vals.push(num(`${fn[2].toUpperCase()}${r}`)) } if (!vals.length) return 0; return fn[1].toUpperCase() === 'MAX' ? Math.max(...vals) : fn[1].toUpperCase() === 'MIN' ? Math.min(...vals) : vals.length }
+  const rangeVals = (a: string, r1: number, b: string, r2: number) => {
+    const vals: number[] = []; const c1 = a.charCodeAt(0) - 64, c2 = b.charCodeAt(0) - 64
+    for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) { const ref = `${colName(c)}${r}`; if ((cells[ref] || '') !== '') vals.push(num(ref)) }
+    return vals
+  }
+  const fnM = /^(SUM|AVERAGE|MAX|MIN|COUNT)\(([A-Z])(\d+):([A-Z])(\d+)\)$/i.exec(expr.trim())
+  if (fnM) { const vals = rangeVals(fnM[2].toUpperCase(), +fnM[3], fnM[4].toUpperCase(), +fnM[5]); if (!vals.length) return 0; const fn = fnM[1].toUpperCase(); return fn === 'SUM' ? vals.reduce((a, b) => a + b, 0) : fn === 'AVERAGE' ? vals.reduce((a, b) => a + b, 0) / vals.length : fn === 'MAX' ? Math.max(...vals) : fn === 'MIN' ? Math.min(...vals) : vals.length }
   const safe = expr.replace(/([A-Z]+\d+)/gi, m => String(num(m.toUpperCase())))
   const pct = safe.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)')
   if (/^[0-9+\-*/(). ]+$/.test(pct)) { try { return Function(`return (${pct})`)() } catch { return 0 } }
-  if (/^[0-9+\-*/(). ]+$/.test(safe)) { try { return Function(`return (${safe})`)() } catch { return 0 } }
   return 0
 }
 const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
-  const out = v.startsWith('=') ? String(calc(v.slice(1))) : v
+  const out = v.startsWith('=') ? String(evalValue(v.slice(1))) : v
   return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }
 const windowPrint = () => window.print()
@@ -107,10 +159,15 @@ const isNumCell = (refName: string) => { const v = (cells[refName] || '').trim()
 // Cột số liệu: các cột có ô số, kèm hàng đầu/cuối của vùng số liên tục dưới tiêu đề
 const numericCols = () => {
   const out: { c: number; header: string; first: number; last: number }[] = []
+  const isTotalRow = (r: number) => /^(tong|trung binh|lon nhat|nho nhat|so dong)\b/.test(stripAcc(cells[key(r, 1)] || ''))
   for (let c = 1; c <= cols.value; c++) {
-    let first = 0, last = 0
-    for (let r = 1; r <= rows.value; r++) if (isNumCell(key(r, c))) { if (!first) first = r; last = r }
-    if (first && last >= first) out.push({ c, header: (cells[key(1, c)] || '').trim(), first, last })
+    let bestFirst = 0, bestLast = 0, curFirst = 0
+    for (let r = 1; r <= rows.value + 1; r++) {
+      const ok = r <= rows.value && isNumCell(key(r, c)) && !isTotalRow(r)
+      if (ok && !curFirst) curFirst = r
+      if (!ok && curFirst) { if (r - curFirst > bestLast - bestFirst + (bestFirst ? 1 : 0)) { bestFirst = curFirst; bestLast = r - 1 } curFirst = 0 }
+    }
+    if (bestFirst) out.push({ c, header: (cells[key(1, c)] || '').trim(), first: bestFirst, last: bestLast })
   }
   return out
 }
@@ -218,8 +275,40 @@ const simpleLocalCommand = (rawInput: string): boolean => {
   if (m && !isCalcPhrase(m[1])) return writeSimple(`A${firstEmptyRow()}`, m[1])
   return false
 }
+
+// Ví dụ huấn luyện tại máy: tạo bảng mẫu có sẵn công thức để người dùng/AI học theo
+const exampleTable = (raw: string): boolean => {
+  const cmd = stripAcc(raw)
+  if (!/(tao|lap|dung).*(bang|vi du|mau)/.test(cmd) && !/bang (luong|ban hang|diem|ton kho) mau/.test(cmd)) return false
+  const W = (rowsData: string[][]) => rowsData.flatMap((row, i) => row.map((value, j) => ({ cell: `${colName(j + 1)}${i + 1}`, value })))
+  if (/luong/.test(cmd)) { applyAiWrites(W([
+    ['Nhân viên','Lương cơ bản','Phụ cấp','Thuế','Lương thực nhận'],
+    ['Nguyễn Văn A','10000000','1000000','500000','=B2+C2-D2'],
+    ['Trần Thị B','12000000','1500000','700000','=B3+C3-D3'],
+    ['Lê Văn C','9000000','800000','400000','=B4+C4-D4'],
+    ['Tổng lương','','','','=SUM(E2:E4)']]), 'Đã tạo bảng lương mẫu: Lương thực nhận = Lương cơ bản + Phụ cấp − Thuế, kèm tổng lương.'); return true }
+  if (/ban hang|doanh thu|hoa don/.test(cmd)) { applyAiWrites(W([
+    ['Mặt hàng','Số lượng','Đơn giá','Thành tiền','Giảm giá 10%','Phải trả'],
+    ['Áo thun','10','150000','=B2*C2','=D2*10%','=D2-E2'],
+    ['Quần jean','5','350000','=B3*C3','=D3*10%','=D3-E3'],
+    ['Giày','3','800000','=B4*C4','=D4*10%','=D4-E4'],
+    ['Tổng doanh thu','','','','','=SUM(F2:F4)']]), 'Đã tạo bảng bán hàng mẫu: Thành tiền = Số lượng × Đơn giá, giảm giá 10%, phải trả và tổng doanh thu.'); return true }
+  if (/ton kho|nhap xuat|kho/.test(cmd)) { applyAiWrites(W([
+    ['Mặt hàng','Nhập','Xuất','Tồn kho'],
+    ['Áo thun','100','35','=B2-C2'],['Quần jean','60','20','=B3-C3'],['Giày','40','12','=B4-C4'],
+    ['Tổng tồn kho','','','=SUM(D2:D4)']]), 'Đã tạo bảng tồn kho mẫu: Tồn kho = Nhập − Xuất, kèm tổng tồn kho.'); return true }
+  if (/diem|hoc sinh|xep loai/.test(cmd)) { applyAiWrites(W([
+    ['Học sinh','Toán','Văn','Anh','Điểm trung bình','Xếp loại'],
+    ['Nguyễn Văn A','8','7','9','=AVERAGE(B2:D2)','=IF(E2>=8,"Giỏi",IF(E2>=6.5,"Khá",IF(E2>=5,"Trung bình","Yếu")))'],
+    ['Trần Thị B','9','8','8','=AVERAGE(B3:D3)','=IF(E3>=8,"Giỏi",IF(E3>=6.5,"Khá",IF(E3>=5,"Trung bình","Yếu")))'],
+    ['Lê Văn C','5','6','4','=AVERAGE(B4:D4)','=IF(E4>=8,"Giỏi",IF(E4>=6.5,"Khá",IF(E4>=5,"Trung bình","Yếu")))']]),
+    'Đã tạo bảng điểm mẫu: Điểm trung bình = AVERAGE(Toán:Văn:Anh), Xếp loại bằng IF Giỏi/Khá/Trung bình/Yếu.'); return true }
+  return false
+}
+
 // Lớp 1: lệnh tính toán phổ biến
 const localAiCommand = (raw: string): boolean => {
+  if (exampleTable(raw)) return true
   if (simpleLocalCommand(raw)) return true
   const cmd = stripAcc(raw)
   const col = findCol(cmd); if (!col) return false
@@ -233,9 +322,35 @@ const localAiCommand = (raw: string): boolean => {
     [/\b(nho nhat|thap nhat|min)\b/, 'MIN', 'Nhỏ nhất'],
     [/\b(dem|so luong dong|count)\b/, 'COUNT', 'Số dòng'],
   ]
+  const mentioned = numericCols().filter(x => x.header && stripAcc(x.header).split(/\s+/).some(w => w.length >= 3 && cmd.includes(w)))
+    .sort((a, b) => cmd.indexOf(stripAcc(a.header).split(/\s+/)[0]) - cmd.indexOf(stripAcc(b.header).split(/\s+/)[0]))
+  // Xếp loại theo điểm: "xếp loại theo điểm trung bình"
+  if (/xep loai/.test(cmd)) {
+    const score = mentioned.find(x => /diem/.test(stripAcc(x.header))) || col
+    const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
+    const L2 = colName(score.c)
+    const writes = [{ cell: `${colName(newC)}1`, value: 'Xếp loại' }]
+    for (let r = score.first; r <= score.last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: `=IF(${L2}${r}>=8,"Giỏi",IF(${L2}${r}>=6.5,"Khá",IF(${L2}${r}>=5,"Trung bình","Yếu")))` })
+    applyAiWrites(writes, `AI đã xếp loại theo cột ${score.header || L2} vào cột ${colName(newC)}.`)
+    return true
+  }
+  // Trung bình theo hàng, vd "điểm trung bình các môn toán văn anh"
+  if (/trung binh/.test(cmd) && (mentioned.length >= 2 || /cac mon|theo hang|tung hoc sinh/.test(cmd))) {
+    const list = mentioned.length >= 2 ? mentioned : numericCols().filter(x => x.c > 1)
+    if (list.length >= 2) {
+      const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
+      const first = Math.max(...list.map(x => x.first)), last = Math.min(...list.map(x => x.last))
+      const writes = [{ cell: `${colName(newC)}1`, value: 'Điểm trung bình' }]
+      for (let r = first; r <= last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: `=AVERAGE(${list.map(x => `${colName(x.c)}${r}`).join(':')})`.replace(/:([A-Z]\d+:)/g, ':$1') })
+      // AVERAGE chỉ nhận 1 vùng: nếu các cột liền nhau dùng vùng, không thì cộng chia
+      for (let i = 1; i < writes.length; i++) { const r = first + i - 1; const contiguous = list.every((x, j) => j === 0 || x.c === list[j - 1].c + 1); writes[i].value = contiguous ? `=AVERAGE(${colName(list[0].c)}${r}:${colName(list[list.length - 1].c)}${r})` : `=(${list.map(x => `${colName(x.c)}${r}`).join('+')})/${list.length}` }
+      applyAiWrites(writes, `AI đã tính trung bình theo hàng vào cột ${colName(newC)}.`)
+      return true
+    }
+  }
   // Nhân/trừ/chia/cộng hai cột theo từng hàng, vd "thành tiền = số lượng nhân đơn giá"
   const opM = /(nhan|tru|chia|cong)/.exec(cmd)
-  const headers = numericCols().filter(x => x.header && stripAcc(x.header).split(/\s+/).some(w => w.length >= 3 && cmd.includes(w)))
+  const headers = mentioned
   if (opM && headers.length >= 2 && !/\btong\b/.test(cmd)) {
     const [a, b] = headers; const op = { nhan: '*', tru: '-', chia: '/', cong: '+' }[opM[1]] as string
     const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
@@ -248,10 +363,10 @@ const localAiCommand = (raw: string): boolean => {
   }
   // Phần trăm của một cột, vd "tính thuế 10% cột lương"
   const pctM = /(\d+(?:[.,]\d+)?)\s*%/.exec(raw)
-  if (pctM && /\b(tinh|thue|phan tram|%)\b/.test(cmd) && !agg.some(([re]) => re.test(cmd))) {
+  if (pctM && /(tinh|thue|giam|phan tram|%)/.test(cmd) && !agg.some(([re]) => re.test(cmd))) {
     const newC = Math.min(20, Math.max(...numericCols().map(x => x.c)) + 1); if (newC > cols.value) cols.value = newC
-    const writes = [{ cell: `${colName(newC)}1`, value: `${pctM[1]}% ${col.header || L}` }]
-    for (let r = col.first; r <= col.last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: `=${L}${r}*${pctM[1].replace(',', '.')}%` })
+    const writes = [{ cell: `${colName(newC)}1`, value: /giam/.test(cmd) ? `Sau giảm ${pctM[1]}%` : /sau thue/.test(cmd) ? `Sau thuế ${pctM[1]}%` : `${pctM[1]}% ${col.header || L}` }]
+    for (let r = col.first; r <= col.last; r++) writes.push({ cell: `${colName(newC)}${r}`, value: /giam/.test(cmd) ? `=${L}${r}*(1-${pctM[1].replace(',', '.')}%)` : /sau thue/.test(cmd) ? `=${L}${r}*(1+${pctM[1].replace(',', '.')}%)` : `=${L}${r}*${pctM[1].replace(',', '.')}%` })
     applyAiWrites(writes, `AI đã ghi công thức ${pctM[1]}% cột ${col.header || L} vào cột ${colName(newC)}.`)
     return true
   }
@@ -273,7 +388,7 @@ const aiRun = async () => {
   try {
     const reply = await askAiText(
       'Bạn là AI bảng tính. Bảng hiện tại (ô=giá trị, công thức bắt đầu bằng =):\n' + data.join('\n') +
-      `\nLệnh của người dùng: "${raw}"\nHãy thực hiện lệnh bằng cách ghi giá trị/công thức vào ô. Ưu tiên ghi công thức Excel (=SUM, =AVERAGE, =MAX, =MIN, =COUNT, =A1*B1...) để bảng tự tính, đặt kết quả ở hàng trống ngay dưới dữ liệu hoặc cột trống bên phải, kèm ô nhãn tiếng Việt.\nChỉ trả về JSON đúng dạng {"message":"giải thích ngắn tiếng Việt","writes":[{"cell":"B6","value":"=SUM(B2:B5)"}]} không markdown, không chữ nào khác.`)
+      `\nVí dụ huấn luyện (học cách ghi công thức, không chép nguyên ô nếu bảng khác):\n- Bảng lương: Lương thực nhận = Lương cơ bản + Phụ cấp − Thuế, vd E2 =B2+C2-D2; Tổng lương =SUM(E2:E4).\n- Bán hàng: Thành tiền = Số lượng × Đơn giá, vd D2 =B2*C2; Giảm giá 10% =D2*10%; Phải trả =D2-E2; Tổng doanh thu =SUM(F2:F4).\n- Thuế: Thuế 10% =B2*10%; Giá sau thuế =B2*(1+10%). Giảm giá: Sau giảm =B2*(1-10%).\n- Tồn kho: Tồn kho = Nhập − Xuất, vd D2 =B2-C2.\n- Điểm: Điểm trung bình =AVERAGE(B2:D2); Xếp loại =IF(E2>=8,"Giỏi",IF(E2>=6.5,"Khá",IF(E2>=5,"Trung bình","Yếu"))).\nLệnh của người dùng: "${raw}"\nHãy thực hiện lệnh bằng cách ghi giá trị/công thức vào ô. Ưu tiên ghi công thức Excel (=SUM, =AVERAGE, =MAX, =MIN, =COUNT, =A1*B1...) để bảng tự tính, đặt kết quả ở hàng trống ngay dưới dữ liệu hoặc cột trống bên phải, kèm ô nhãn tiếng Việt.\nChỉ trả về JSON đúng dạng {"message":"giải thích ngắn tiếng Việt","writes":[{"cell":"B6","value":"=SUM(B2:B5)"}]} không markdown, không chữ nào khác.`)
     const jsonM = /\{[\s\S]*\}/.exec(reply)
     const parsed = jsonM ? JSON.parse(jsonM[0]) : null
     const writes = Array.isArray(parsed?.writes) ? parsed.writes.filter((w: any) => /^[A-T]\d+$/i.test(w?.cell || '') && typeof w?.value === 'string') : []
@@ -303,7 +418,7 @@ const exportCsv = () => {
 .btn.primary{background:#16a34a;color:#fff;border-color:#16a34a}
 .sheet-tabs{display:flex;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
 .sheet-tabs .tab{padding:8px 14px;background:#fff;border-top:2px solid #16a34a;font-weight:600}
-.sheet-tabs .plus{padding:8px;color:#64748b}
+.sheet-tabs{align-items:center}.sheet-tabs .tab{cursor:pointer;display:flex;align-items:center;gap:8px;border-top:2px solid transparent;color:#64748b}.sheet-tabs .tab.active{border-top-color:#16a34a;color:#111827}.tab-x{border:0;background:transparent;color:#64748b;cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px}.tab-x:hover{background:#fee2e2;color:#dc2626}.sheet-tabs .plus{border:0;background:transparent;padding:8px;color:#64748b;cursor:pointer;font-size:16px}.sheet-tabs .plus:hover{color:#16a34a}
 .formula-bar{display:flex;gap:10px;align-items:center;background:#fff;border-bottom:1px solid #e2e8f0;padding:6px 14px}
 .formula-bar span{font-style:italic;color:#64748b}
 .formula-bar input{flex:1;height:30px;border:1px solid #cbd5e1;border-radius:6px;padding:0 10px}
