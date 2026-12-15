@@ -56,7 +56,7 @@
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
-        <div class="page-wrap"><canvas ref="canvasRef"></canvas>
+        <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
 </div>
         <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
