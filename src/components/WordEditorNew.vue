@@ -79,18 +79,18 @@
           <button title="Làm lại" @mousedown.prevent @click="exec('redo')">↷</button>
         </div>
         <div class="ribbon-row">
-          <label class="inline">Giãn trước<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceBefore" @change="applyParaSpacing" />pt</label>
-          <label class="inline">Giãn sau<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceAfter" @change="applyParaSpacing" />pt</label>
-          <label class="inline">Thụt dòng đầu
+          <label class="inline" title="Giãn đoạn trước">Trước<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceBefore" @change="applyParaSpacing" />pt</label>
+          <label class="inline" title="Giãn đoạn sau">Sau<input class="mini-num" type="number" min="0" max="72" v-model.number="spaceAfter" @change="applyParaSpacing" />pt</label>
+          <label class="inline">Thụt đầu
             <select v-model.number="firstLineIndent" @change="applyParaSpacing"><option :value="0">Không</option><option :value="0.5">0,5 cm</option><option :value="1">1 cm</option><option :value="1.27">1,27 cm</option><option :value="-1">Treo 1 cm</option></select>
           </label>
-          <label class="inline">Kiểu danh sách
+          <label class="inline">Danh sách
             <select v-model="listStyle" @change="applyListStyle">
               <option value="disc">• Chấm tròn</option><option value="circle">○ Vòng tròn</option><option value="square">■ Vuông</option>
               <option value="decimal">1. Số</option><option value="lower-alpha">a. Chữ thường</option><option value="upper-alpha">A. Chữ hoa</option><option value="lower-roman">i. La Mã</option>
             </select>
           </label>
-          <span class="hint">Tab/Shift+Tab: cấp danh sách</span>
+          <span class="hint" title="Tab/Shift+Tab: tăng/giảm cấp danh sách">Tab: cấp</span>
         </div>
         <div class="ribbon-label">Đoạn văn</div>
       </div>
@@ -99,14 +99,12 @@
           <input class="find" v-model="findText" placeholder="Tìm…" aria-label="Tìm" />
           <input class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" />
         </div>
-        <div class="ribbon-row">
+        <div class="ribbon-row find-row">
           <button @click="findNext">Tìm tiếp</button>
           <button @click="replaceAll">Thay tất cả</button>
           <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
-        </div>
-        <div class="ribbon-row">
-          <label class="inline"><input type="checkbox" v-model="findCase" /> Phân biệt hoa/thường</label>
-          <label class="inline"><input type="checkbox" v-model="findWhole" /> Từ nguyên vẹn</label>
+          <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
+          <label class="inline" title="Từ nguyên vẹn"><input type="checkbox" v-model="findWhole" /> Từ nguyên</label>
         </div>
         <div class="ribbon-label">Tìm &amp; thay</div>
       </div>
@@ -268,7 +266,7 @@
             <option value="translate-en">Dịch sang tiếng Anh</option><option value="translate-vi">Dịch sang tiếng Việt</option>
             <option value="grammar">Sửa chính tả/ngữ pháp</option><option value="tone">Đổi giọng trang trọng</option>
           </select>
-          <button class="btn primary" :disabled="aiToolBusy" @click="runAiTool">{{ aiToolBusy ? 'AI đang làm…' : '✦ AI xử lý đoạn chọn/toàn bài' }}</button>
+          <button class="btn primary" title="AI xử lý đoạn chọn hoặc toàn bài" :disabled="aiToolBusy" @click="runAiTool">{{ aiToolBusy ? 'AI đang làm…' : '✦ AI xử lý' }}</button>
         </div>
         <div class="ribbon-label">AI trên văn bản</div>
       </div>
@@ -2677,26 +2675,28 @@ onMounted(() => {
 .btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.65;cursor:not-allowed}
 .btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
-.ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:4px 12px 0}
-.ribbon-tabs span{padding:7px 18px;border-radius:9px 9px 0 0;cursor:pointer;font-size:14px;color:#475569}
+.ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
+.ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
-.ribbon{display:flex;gap:0;background:#fff;padding:8px 12px 4px;flex-wrap:wrap;border-bottom:1px solid #e2e8f0}
-.ribbon-group{padding:0 16px;border-right:1px solid #e2e8f0}
+/* Ribbon gọn kiểu Word: tối đa 2 hàng nút nhỏ + nhãn nhóm nhỏ ở dưới */
+.ribbon{display:flex;gap:0;background:#fff;padding:5px 8px 2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e2e8f0;scrollbar-width:thin}
+.ribbon-group{padding:0 10px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;flex:none}
+.ribbon-group:first-child{padding-left:2px}
 .ribbon-group:last-child{border-right:none}
-.ribbon-row{display:flex;gap:5px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
-.ribbon-row button,.big-btn{padding:6px 10px;border:1px solid transparent;background:none;border-radius:7px;cursor:pointer;font-size:14px}
+.ribbon-row{display:flex;gap:3px;align-items:center;margin-bottom:4px;flex-wrap:nowrap;white-space:nowrap}
+.ribbon-row button,.big-btn{padding:4px 7px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.25;white-space:nowrap}
 .ribbon-row button:hover,.big-btn:hover{background:#eef2ff;border-color:#c7d2fe}
-.ribbon-row select{padding:6px;border:1px solid #d7dde8;border-radius:7px}
-.ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;font-size:13px}
-.ribbon-row.big b{font-size:20px}
-.ribbon-label{text-align:center;font-size:11px;color:#94a3b8;padding:2px 0 4px;letter-spacing:.03em}
+.ribbon-row select{padding:3px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
+.ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 8px;font-size:12px}
+.ribbon-row.big b{font-size:17px;line-height:1.15}
+.ribbon-label{text-align:center;font-size:10px;color:#94a3b8;padding:1px 0 2px;letter-spacing:.03em;margin-top:auto;white-space:nowrap}
 .b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
-.color-btn{position:relative;padding:6px 10px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
+.color-btn{position:relative;padding:4px 8px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
 .color-btn.hl{border-bottom-color:#facc15}
 .color-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.inline{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:#475569}
-.find{padding:7px 9px;border:1px solid #d7dde8;border-radius:7px;width:110px}
-.find.wide{width:190px}
+.inline{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;color:#475569;white-space:nowrap}
+.find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
+.find.wide{width:150px}
 .notice{margin:0;padding:8px 14px;background:#fef9c3;color:#713f12;font-size:14px}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
@@ -2747,8 +2747,8 @@ onMounted(() => {
 .word-status{min-height:32px;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:22px;align-items:center;padding:4px 14px;font-size:13px;color:#475569;flex-wrap:wrap}
 .print-head,.print-foot{display:none}
 .print-wm{display:none}
-.hint{font-size:12.5px;color:#64748b}
-.mini-num{width:58px;padding:6px;border:1px solid #d7dde8;border-radius:7px}
+.hint{font-size:12px;color:#64748b}
+.mini-num{width:44px;padding:4px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px}
 .ribbon-row button.on{background:#dbeafe;border-color:#93c5fd;color:#0037b0;font-weight:700}
 .mini-btn{padding:4px 9px;border:1px solid #d7dde8;background:#fff;border-radius:7px;cursor:pointer;font-size:12.5px;margin-right:5px}
 .comment-card{border:1px solid #e2e8f0;border-left:4px solid #facc15;border-radius:9px;padding:9px 11px;margin-bottom:8px;cursor:pointer;font-size:13.5px}
@@ -2782,14 +2782,15 @@ onMounted(() => {
 .sheet :deep(ul),.sheet :deep(ol){margin:0 0 6pt;padding-left:28px}
 .sheet :deep(li){margin:0 0 3pt}
 
-.align-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+.align-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
 .ribbon{position:relative}
-.table-picker{position:absolute;top:64px;left:12px;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px #0f172a33;padding:10px}
+.ribbon .hint{white-space:normal;max-width:470px;line-height:1.3}
+.table-picker{position:absolute;top:56px;left:12px;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px #0f172a33;padding:10px}
 .picker-title{font-size:13px;font-weight:700;color:#0037b0;margin-bottom:7px;text-align:center}
 .picker-row{display:flex;gap:3px;margin-bottom:3px}
 .picker-cell{width:20px;height:20px;border:1px solid #cbd5e1;border-radius:3px;background:#fff;cursor:pointer;padding:0}
 .picker-cell.on{background:#bfdbfe;border-color:#2563eb}
-.ai-preview{flex-basis:100%;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;margin:4px 0 8px}
+.ai-preview{flex:none;width:min(720px,92vw);background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;margin:4px 0 8px}
 .ai-preview p{white-space:pre-wrap;line-height:1.55;margin:8px 0;max-height:180px;overflow:auto}
 .ctx-menu{position:fixed;z-index:10000;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 16px 40px #0f172a33;padding:6px;min-width:210px}
 .ctx-menu button{display:block;width:100%;text-align:left;padding:8px 11px;border:none;background:none;border-radius:7px;cursor:pointer;font-size:14px}
