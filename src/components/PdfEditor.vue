@@ -9,7 +9,10 @@
       <label class="btn word">{{ wordBusy ? 'Đang chuyển Word…' : '📄 Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
       <button class="btn primary" :disabled="!bytes" @click="download">Tải PDF</button>
     </header>
-    <div class="pdf-tabs"><span class="tab active">{{ fileName || 'PDF chưa đặt tên' }} ×</span><span class="plus" title="Tạo PDF trắng mới" @click="blankPdf">+</span></div>
+    <div class="pdf-tabs">
+      <span v-for="t in tabs" :key="t.id" class="tab" :class="{active:t.id===activeTabId}" :title="t.name" @click="activateTab(t.id)"><span class="tab-name">{{ t.name }}</span><button class="tab-close" title="Đóng tab" @click.stop="closeTab(t.id)">×</button></span>
+      <span class="plus" title="Mở tab mới" @click="newTab()">+</span>
+    </div>
     <div class="pdf-ribbon">
       <button @click="rotateAll">⟳ Xoay tất cả trang</button>
       <button @click="addPageNumbers">1 Đánh số trang</button>
@@ -66,6 +69,45 @@ let dragPage = 0
 const thumbs: Record<number, HTMLCanvasElement> = {}
 const setThumb = (el: any, n: number) => { if (el) thumbs[n] = el }
 
+// Danh sách tab thật: mỗi tab giữ bytes/tên/trang riêng, × đóng đúng tab đó.
+type PdfTab = { id: number; name: string; data: Uint8Array | null; page: number }
+const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, page: 1 }]); const activeTabId = ref(1); let tabSeq = 1
+const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
+const clearView = () => {
+  bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1
+  textItems.value = []; editMode.value = false; highlightMode.value = false; aiResult.value = ''
+  status.value = 'Chưa mở file PDF.'
+  if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
+  Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
+}
+const newTab = () => {
+  snapshotTab()
+  const t: PdfTab = { id: ++tabSeq, name: 'PDF chưa đặt tên', data: null, page: 1 }
+  tabs.value.push(t); activeTabId.value = t.id; history = []; clearView()
+}
+const activateTab = async (id: number) => {
+  if (id === activeTabId.value) return
+  snapshotTab()
+  const t = tabs.value.find(x => x.id === id); if (!t) return
+  activeTabId.value = id; history = []
+  if (!t.data) { clearView(); return }
+  bytes = t.data; fileName.value = t.name; current.value = t.page || 1
+  await refresh()
+}
+const closeTab = async (id: number) => {
+  const idx = tabs.value.findIndex(x => x.id === id); if (idx < 0) return
+  const wasActive = id === activeTabId.value
+  tabs.value.splice(idx, 1)
+  if (!wasActive) return
+  history = []
+  const next = tabs.value[idx] || tabs.value[idx - 1]
+  if (!next) { activeTabId.value = 0; clearView(); return }
+  activeTabId.value = 0 // để activateTab không bỏ qua
+  await activateTab(next.id)
+}
+// Mở/tạo file mới: tab đang có file thì mở sang tab mới, tab trống thì dùng luôn.
+const ensureTabForNewFile = () => { if (!tabs.value.length || bytes) newTab() }
+
 const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
   if (document.querySelector(`script[src="${src}"]`)) return resolve()
   const s = document.createElement('script'); s.src = src; s.onload = () => resolve(); s.onerror = reject; document.head.appendChild(s)
@@ -80,6 +122,8 @@ const libs = async () => {
   return w
 }
 const refresh = async () => {
+  if (!tabs.value.length) { const t: PdfTab = { id: ++tabSeq, name: fileName.value || 'PDF chưa đặt tên', data: bytes, page: current.value }; tabs.value.push(t); activeTabId.value = t.id }
+  snapshotTab()
   const w = await libs()
   pdfDoc = await w.pdfjsLib.getDocument({ data: bytes!.slice() }).promise
   pageCount.value = pdfDoc.numPages
@@ -110,8 +154,8 @@ const renderThumbs = async () => {
 const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); renderPage() }
 const openPdf = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return
-  try { fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
-  catch { bytes = null; pageCount.value = 0; status.value = 'Không mở được file này. PDF có mật khẩu hoặc file hỏng chưa hỗ trợ ạ.'; message.info(status.value) }
+  try { ensureTabForNewFile(); fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
+  catch { bytes = null; fileName.value = ''; snapshotTab(); pageCount.value = 0; status.value = 'Không mở được file này. PDF có mật khẩu hoặc file hỏng chưa hỗ trợ ạ.'; message.info(status.value) }
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void) => {
@@ -170,7 +214,7 @@ const imagesToPdf = async (e: Event) => {
     const page = doc.addPage([595, 842]); const scale = Math.min(535 / img.width, 782 / img.height)
     page.drawImage(img, { x: (595 - img.width * scale) / 2, y: (842 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale })
   }
-  fileName.value = 'anh-thanh-pdf.pdf'; current.value = 1; await saveBytes(doc); message.success('Đã tạo PDF từ ảnh')
+  ensureTabForNewFile(); fileName.value = 'anh-thanh-pdf.pdf'; current.value = 1; await saveBytes(doc); message.success('Đã tạo PDF từ ảnh')
 }
 const downloadBytes = (data: Uint8Array, name: string) => {
   const url = URL.createObjectURL(new Blob([data as any])); const a = document.createElement('a')
@@ -260,7 +304,7 @@ const compressPdf = async () => {
   if (out.length < before) { bytes = out; await refresh(); status.value = `Đã nén PDF: ${(before/1024).toFixed(0)} KB → ${(out.length/1024).toFixed(0)} KB`; message.success(status.value) }
   else { history.pop(); status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
 }
-const blankPdf = async () => { const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
+const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); if(prev){ bytes=prev; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
@@ -507,6 +551,7 @@ const wordToPdf = async (e: Event) => {
       else if (node.localName === 'tbl') await drawTable(node)
     }
     doc.setTitle(file.name.replace(/\.docx$/i, '')); doc.setAuthor('Office Tiếng Việt')
+    ensureTabForNewFile()
     bytes = await doc.save()
     fileName.value = file.name.replace(/\.docx$/i, '') + '.pdf'; current.value = 1
     await refresh()
@@ -543,7 +588,11 @@ const askAi = async () => {
 .btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
 .btn.primary{background:#dc2626;color:#fff;border-color:#dc2626}.btn.word{background:#2563eb;color:#fff;border-color:#2563eb}.ribbon-btn.word{color:#1d4ed8;font-weight:700}.pdf-tabs .plus{cursor:pointer}.btn:disabled{opacity:.5}
 .pdf-tabs{display:flex;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
-.pdf-tabs .tab{padding:8px 14px;background:#fff;border-top:2px solid #dc2626;font-weight:600}
+.pdf-tabs .tab{display:inline-flex;align-items:center;gap:6px;max-width:240px;padding:6px 8px 6px 14px;background:#eef2f7;border-top:2px solid transparent;cursor:pointer;color:#475569}
+.pdf-tabs .tab.active{background:#fff;border-top-color:#dc2626;font-weight:600;color:#0f172a}
+.pdf-tabs .tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf-tabs .tab-close{border:0;background:transparent;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:4px;color:#64748b}
+.pdf-tabs .tab-close:hover{background:#fee2e2;color:#dc2626}
 .pdf-tabs .plus{padding:8px;color:#64748b}
 .pdf-ribbon{display:flex;gap:6px;background:#f8fafc;border-bottom:1px solid #d7dee8;padding:9px 14px;flex-wrap:wrap}
 .pdf-ribbon button,.ribbon-btn{border:1px solid transparent;background:transparent;height:34px;padding:0 12px;border-radius:7px;cursor:pointer;font-size:13px;color:#334155;display:inline-flex;align-items:center}
