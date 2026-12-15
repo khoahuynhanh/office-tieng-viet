@@ -163,10 +163,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <a href="ai-ppt-studio.html" target="_top" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">AI PPT Studio</a>
             </nav>
 
-            <!-- COMPONENT: button-primary -->
-            <a href="#bo-cong-cu" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center rounded-full bg-hero-accent text-hero-bg px-6 py-2.5 font-label transition-colors duration-state-change ease-state-change hover:bg-on-hero focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hero-accent">
-              <span data-design-text-token="label-lg" class="text-label-lg">Mở ứng dụng</span>
-            </a>
+            <div style="display:flex;align-items:center;gap:12px">
+              <!-- Cài đặt AI dùng chung toàn Office: gắn key Gemini/Muse 1 lần ở đây -->
+              <button id="office-ai-gear" type="button" title="Cài đặt AI — gắn key Gemini/Muse dùng chung toàn Office" aria-label="Cài đặt AI — gắn key Gemini/Muse dùng chung toàn Office"
+                style="position:relative;width:42px;height:42px;border-radius:999px;border:1px solid rgba(184,199,240,.45);background:rgba(255,255,255,.06);color:#dbeafe;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s,transform .35s"
+                onmouseover="this.style.background='rgba(56,189,248,.22)';this.style.color='#fff';this.style.transform='rotate(40deg)'"
+                onmouseout="this.style.background='rgba(255,255,255,.06)';this.style.color='#dbeafe';this.style.transform='none'">
+                <span class="material-symbols-outlined" aria-hidden="true" style="font-size:23px;line-height:1">settings</span>
+                <span id="office-ai-gear-dot" aria-hidden="true" style="display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:999px;background:#22c55e;border:2px solid #091540"></span>
+              </button>
+              <!-- COMPONENT: button-primary -->
+              <a href="#bo-cong-cu" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center rounded-full bg-hero-accent text-hero-bg px-6 py-2.5 font-label transition-colors duration-state-change ease-state-change hover:bg-on-hero focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hero-accent">
+                <span data-design-text-token="label-lg" class="text-label-lg">Mở ứng dụng</span>
+              </a>
+            </div>
           </div>
         </header>
 
@@ -446,6 +456,103 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   </div>
 
 
+<!-- Hộp Cài đặt AI dùng chung toàn Office (cùng localStorage 'office-ai-settings' với src/utils/ai.ts) -->
+<div id="office-ai-box" role="dialog" aria-modal="true" aria-label="Cài đặt AI dùng chung toàn Office" style="display:none;position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:system-ui,sans-serif;color:#0f172a;max-height:92vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0;font-size:18px">Cài đặt AI — dùng chung toàn Office</h3>
+      <button id="office-ai-x" type="button" aria-label="Đóng" style="border:0;background:none;font-size:22px;cursor:pointer;color:#64748b;line-height:1">×</button>
+    </div>
+    <p style="font-size:13px;color:#475569;margin:8px 0 14px">Gắn key 1 lần ở đây, Slide · Word · Bảng tính · PDF · Công cụ dùng chung. Key chỉ lưu trên máy này.</p>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Nhà cung cấp
+      <select id="office-ai-provider" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
+        <option value="free">AI miễn phí Pollinations (không cần key)</option>
+        <option value="gemini">Gemini (key riêng)</option>
+        <option value="muse">Muse (key riêng)</option>
+      </select></label>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Mô hình
+      <input id="office-ai-model" list="office-ai-models" placeholder="Tên mô hình" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box">
+      <datalist id="office-ai-models"></datalist></label>
+    <label id="office-ai-keywrap" style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">API key
+      <input id="office-ai-key" type="password" placeholder="Chỉ lưu trên máy này" autocomplete="off" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box"></label>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Tông giọng
+      <select id="office-ai-tone" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
+        <option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option>
+      </select></label>
+    <p id="office-ai-msg" style="font-size:13px;margin:0 0 12px;display:none"></p>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button id="office-ai-test" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Kiểm tra key</button>
+      <button id="office-ai-save" type="button" style="border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Lưu cài đặt</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var DEFAULTS={free:'AI miễn phí (Pollinations)',gemini:'gemini-2.0-flash',muse:'claude-3-5-haiku-latest'};
+  var box=document.getElementById('office-ai-box'),gear=document.getElementById('office-ai-gear'),dot=document.getElementById('office-ai-gear-dot');
+  var provider=document.getElementById('office-ai-provider'),model=document.getElementById('office-ai-model'),
+      key=document.getElementById('office-ai-key'),tone=document.getElementById('office-ai-tone'),
+      msg=document.getElementById('office-ai-msg'),models=document.getElementById('office-ai-models'),
+      keywrap=document.getElementById('office-ai-keywrap'),testBtn=document.getElementById('office-ai-test');
+  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider)return s;}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp'};}
+  function refreshDot(){var s=load();dot.style.display=(s.provider!=='free'&&s.key&&s.key.trim())?'block':'none';}
+  function refresh(){
+    var p=provider.value;model.disabled=(p==='free');keywrap.style.display=(p==='free')?'none':'block';
+    var list=p==='gemini'?['gemini-2.0-flash','gemini-2.0-flash-lite','gemini-1.5-flash','gemini-1.5-pro']
+      :p==='muse'?['claude-3-5-haiku-latest','claude-3-5-sonnet-latest']:[];
+    models.innerHTML=list.map(function(m){return '<option value="'+m+'"></option>';}).join('');
+  }
+  function open(){var s=load();provider.value=s.provider;model.value=s.model||DEFAULTS[s.provider];key.value=s.key||'';tone.value=s.tone||'chuyên nghiệp';
+    if(!model.value||(model.value===DEFAULTS.free&&provider.value!=='free'))model.value=DEFAULTS[provider.value];
+    msg.style.display='none';refresh();box.style.display='flex';}
+  function close(){box.style.display='none';}
+  function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value};}
+  gear.addEventListener('click',open);
+  document.getElementById('office-ai-x').addEventListener('click',close);
+  box.addEventListener('click',function(e){if(e.target===box)close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+  provider.addEventListener('change',function(){model.value=DEFAULTS[provider.value];msg.style.display='none';refresh();});
+  document.getElementById('office-ai-save').addEventListener('click',function(){
+    try{localStorage.setItem('office-ai-settings',JSON.stringify(current()));}catch(e){}
+    refreshDot();close();
+  });
+  function errText(name,status,detail){
+    if(status===400&&/api key|api_key|invalid/i.test(detail))return '✗ Key '+name+' không đúng hoặc đã bị thu hồi. Chủ kiểm tra lại key rồi bấm Kiểm tra key.';
+    if(status===401||status===403)return '✗ Key '+name+' bị từ chối (sai key hoặc chưa bật quyền). Chủ kiểm tra lại key.';
+    if(status===404)return '✗ Mô hình không tồn tại với key này. Chủ đổi mô hình khác rồi kiểm tra lại.';
+    if(status===429)return '✗ '+name+' báo hết hạn mức (quota) hoặc gọi quá nhanh. Chủ chờ ít phút hoặc kiểm tra gói của key.';
+    if(status>=500)return '✗ Máy chủ '+name+' đang lỗi (HTTP '+status+'), thử lại sau ít phút.';
+    return '✗ '+name+' báo lỗi HTTP '+status+(detail?': '+detail.slice(0,160):'');
+  }
+  testBtn.addEventListener('click',function(){
+    var s=current(),name=s.provider==='gemini'?'Gemini':s.provider==='muse'?'Muse':'AI miễn phí';
+    testBtn.disabled=true;testBtn.textContent='Đang kiểm tra…';
+    msg.style.display='block';msg.style.color='#475569';msg.textContent='Đang kiểm tra…';
+    var done=function(ok,text){msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';};
+    var prompt='Trả lời đúng một từ: OK',req;
+    if(s.provider==='gemini'){
+      if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Chủ dán key rồi bấm Kiểm tra key.');return;}
+      req=fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(s.model.trim())+':generateContent',{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':s.key.trim()},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+    }else if(s.provider==='muse'){
+      if(!s.key.trim()){done(false,'Chưa nhập key Muse. Chủ dán key rồi bấm Kiểm tra key.');return;}
+      req=fetch('https://api.anthropic.com/v1/messages',{
+        method:'POST',headers:{'Content-Type':'application/json','x-api-key':s.key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:s.model.trim(),max_tokens:64,messages:[{role:'user',content:prompt}]})});
+    }else{
+      req=fetch('https://text.pollinations.ai/openai',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:'openai',messages:[{role:'user',content:prompt}]})});
+    }
+    req.then(function(res){return res.json().catch(function(){return{};}).then(function(data){
+      if(!res.ok)throw new Error(errText(name,res.status,String((data&&data.error&&data.error.message)||'')));
+      done(true,'✓ Key dùng được — '+name+(s.provider==='free'?'':' · mô hình '+s.model)+' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.');
+    });}).catch(function(e){done(false,(e&&e.message)||'✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.');});
+  });
+  refreshDot();
+})();
+</script>
 <script>
 document.addEventListener('click',function(e){
   var a=e.target.closest('a[href]'); if(!a) return;
