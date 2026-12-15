@@ -1,7 +1,7 @@
 <template>
   <div class="tools-app">
     <header class="tools-bar">
-      <button class="icon-btn" title="Trang chủ" @click="$emit('home')">⌂</button>
+      <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <div class="tools-title">Hộp công cụ</div>
     </header>
     <main class="tools-main">
@@ -128,4 +128,9 @@ h1{font-size:42px;margin:0;color:#0f172a}.sub{color:#64748b;font-size:16px}
 .result{margin-top:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;white-space:pre-wrap;line-height:1.65;font-size:14px;color:#1e3a8a}
 .colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .colors span{height:52px;border-radius:10px;color:#fff;font-size:11px;display:flex;align-items:flex-end;padding:6px;cursor:pointer}
+
+/* Icon Trang chủ đồng nhất toàn Office: nút xanh nổi bật, cùng icon nhà/cỡ/màu/vị trí đầu thanh trên */
+.home-btn.icon-btn{width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:1px solid #1559b8;border-radius:9px;background:#1559b8;color:#fff;cursor:pointer;box-shadow:0 1px 4px #1559b855}
+.home-btn.icon-btn:hover{background:#0f47a0;border-color:#0f47a0;color:#fff}
+.home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 </style>

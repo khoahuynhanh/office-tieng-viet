@@ -1,7 +1,7 @@
 <template>
   <div class="sheet-app">
     <header class="sheet-bar">
-      <button class="icon-btn" title="Trang chủ" @click="$emit('home')">⌂</button>
+      <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <div class="sheet-title">Bảng tính chưa đặt tên</div>
       <div class="spacer"></div>
       <button class="btn" @click="addRow">+ Hàng</button>
@@ -121,4 +121,9 @@ td input{width:100%;border:0;outline:0;font:inherit}
 .sheet-panel p{font-size:13px;color:#64748b;line-height:1.55}
 .ai-btn{width:100%;border:0;background:linear-gradient(90deg,#16a34a,#06b6d4);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
 .ai-result{margin-top:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#14532d}
+
+/* Icon Trang chủ đồng nhất toàn Office: nút xanh nổi bật, cùng icon nhà/cỡ/màu/vị trí đầu thanh trên */
+.home-btn.icon-btn{width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:1px solid #1559b8;border-radius:9px;background:#1559b8;color:#fff;cursor:pointer;box-shadow:0 1px 4px #1559b855}
+.home-btn.icon-btn:hover{background:#0f47a0;border-color:#0f47a0;color:#fff}
+.home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div class="app">
     <header class="topbar">
-      <button class="icon-btn" @click="$emit('home')" title="Về trang chủ"><span class="ms">home</span></button>
+      <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
@@ -2780,7 +2780,7 @@ button{font:inherit}
 /* --- Thanh trên gọn, navy Office Tiếng Việt --- */
 .topbar{height:46px;flex:none;background:#091540;color:#fff;display:flex;gap:8px;align-items:center;padding:0 10px;box-shadow:0 1px 8px #09154055;min-width:0}
 .home-btn{display:inline-flex;align-items:center;gap:5px;background:transparent;border:1px solid #253d8f;color:#dbeafe;border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
-.home-btn:hover{background:#11225e;color:#fff}
+.home-btn.icon-btn:hover{background:#11225e;color:#fff}
 .brand{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:700;font-size:14px}
 .brand-mark{width:26px;height:26px;border-radius:7px;background:#0037b0;display:grid;place-items:center;font-size:15px;box-shadow:inset 0 0 0 1px #38bdf866}
 .brand-text small{color:#38bdf8;font-weight:600}
@@ -3360,4 +3360,9 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .master-el{pointer-events:none}
 .ctx-sub-head{font-size:11px;font-weight:700;color:#888;padding:6px 12px 2px}
 @media print{.master-banner{display:none!important}}
+
+/* Icon Trang chủ đồng nhất toàn Office: nút xanh nổi bật, cùng icon nhà/cỡ/màu/vị trí đầu thanh trên */
+.home-btn.icon-btn{width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:1px solid #1559b8;border-radius:9px;background:#1559b8;color:#fff;cursor:pointer;box-shadow:0 1px 4px #1559b855}
+.home-btn:hover{background:#0f47a0;border-color:#0f47a0;color:#fff}
+.home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 </style>
