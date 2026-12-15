@@ -25,6 +25,7 @@
         <button class="rbtn" title="Xoay tất cả trang" :disabled="!pageCount" @click="rotateAll"><span class="ms">rotate_right</span>Xoay trang</button>
         <button class="rbtn" title="Đánh số trang: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:numOpen}" @click="toggleNum"><span class="ms">format_list_numbered</span>Đánh số</button>
         <button class="rbtn" title="Đóng dấu mờ: mở khung chỉnh sửa bên phải" :disabled="!pageCount" :class="{active:stampOpen}" @click="toggleStamp"><span class="ms">branding_watermark</span>Đóng dấu</button>
+        <button class="rbtn" title="Dấu giáp lai: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:seal.open}" @click="toggleSeal"><span class="ms">approval</span>Dấu giáp lai</button>
         <button class="rbtn" :title="selectedPages.length > 1 ? `Tách ${selectedPages.length} trang đã chọn thành 1 file PDF` : 'Tách trang đang xem thành 1 file PDF — Shift+click thumbnail để chọn nhiều trang'" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>{{ selectedPages.length > 1 ? `Tách ${selectedPages.length} trang` : 'Tách trang' }}</button>
         <button class="rbtn" title="Cắt lề trang" :disabled="!pageCount" @click="cropPage"><span class="ms">crop</span>Cắt lề</button>
         <button class="rbtn" title="Nén PDF" :disabled="!pageCount" @click="compressPdf"><span class="ms">compress</span>Nén PDF</button>
@@ -36,7 +37,7 @@
         <button class="rbtn" title="Tạo link: mở hộp điều khiển bên phải, bấm chọn dòng hoặc kéo quét nhóm dòng" :disabled="!pageCount" :class="{active:linkOpen}" @click="toggleLink"><span class="ms">link</span>Tạo link</button>
         <button class="rbtn" title="Tô sáng: bấm 1 dòng hoặc kéo chuột quét chọn nhiều dòng; bấm lại dòng đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
         <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights"><span class="ms">format_color_reset</span>Xóa tô</button>
-        <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
+        <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm và thay chữ" :disabled="!pageCount" @click="findReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
         <button class="rbtn" title="Hoàn tác" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
@@ -68,6 +69,14 @@
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
+<div v-for="o in placedObjs" v-show="sign.open || seal.open || editMode" :key="o.id" class="placed-obj" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — kéo để di chuyển, chuột phải chọn lớp'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
+<div v-if="sign.open && sign.url && !applyBusy" class="obj-preview" :style="objPreviewStyle(sign)" title="Kéo chữ ký để di chuyển, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,sign)" @contextmenu.prevent="openPreviewMenu($event,sign)"><img :src="sign.url" alt="Chữ ký" draggable="false" /></div>
+<div v-if="seal.open && seal.url && !applyBusy && sealSlice" class="obj-preview seal-slice" :style="sealPreviewStyle" title="Phần dấu giáp lai trên trang này — kéo lên/xuống, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,seal,true)" @contextmenu.prevent="openPreviewMenu($event,seal)"><img :src="seal.url" alt="Dấu giáp lai" draggable="false" :style="sealImgStyle" /></div>
+<div v-if="objMenu" class="obj-menu" :style="{left:objMenu.x+'px',top:objMenu.y+'px'}">
+  <button @click="setObjLayer('above')">Lớp trên (nằm trên đối tượng khác)</button>
+  <button @click="setObjLayer('below')">Lớp dưới (nằm dưới đối tượng khác)</button>
+  <button v-if="objMenu.obj" class="danger" @click="deletePlacedObj">Xóa đối tượng này</button>
+</div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
         <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
@@ -211,6 +220,71 @@
           <button class="stamp-cancel" @click="clearHighlights('group')">Xóa tô nhóm vừa quét chọn</button>
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
+
+        <template v-if="sign.open">
+          <div class="stamp-head"><h4>KÝ TÊN</h4><button class="stamp-close" title="Đóng hộp ký tên" @click="sign.open=false">×</button></div>
+          <label class="stamp-label">Hình chữ ký (PNG/JPG)</label>
+          <label class="stamp-file">{{ sign.name || 'Up hình chữ ký từ máy' }}<input type="file" accept="image/png,image/jpeg" hidden @change="pickObjImage($event,'sign')" /></label>
+          <img v-if="sign.url" :src="sign.url" class="stamp-thumb obj-thumb" alt="Xem trước chữ ký" />
+          <label class="stamp-label">Hoặc vẽ tay ký tại đây</label>
+          <canvas ref="signPad" class="sign-pad" width="600" height="220" @pointerdown="padDown" @pointermove="padMove" @pointerup="padUp" @pointerleave="padUp"></canvas>
+          <button class="stamp-cancel" @click="clearPad">Xóa nét vẽ tay</button>
+          <label class="stamp-radio"><input v-model="sign.removeBg" type="checkbox" @change="processObj('sign')" /> Tách nền (bỏ nền trắng/sáng)</label>
+          <label class="stamp-label">Ngưỡng tách nền: {{ sign.threshold }}</label>
+          <input v-model.number="sign.threshold" type="range" min="120" max="252" class="stamp-range" @input="processObj('sign')" />
+          <label class="stamp-label">Độ rõ nét (ký mờ tăng lên): {{ sign.strength }}%</label>
+          <input v-model.number="sign.strength" type="range" min="0" max="100" class="stamp-range" @input="processObj('sign')" />
+          <label class="stamp-radio"><input v-model="sign.colorize" type="checkbox" @change="processObj('sign')" /> Đổi màu chữ ký</label>
+          <input v-if="sign.colorize" v-model="sign.color" type="color" class="stamp-color" @input="processObj('sign')" />
+          <label class="stamp-label">Kích thước: {{ sign.scale }}% (100% = nguyên bản 300dpi)</label>
+          <input v-model.number="sign.scale" type="range" min="20" max="300" class="stamp-range" />
+          <p v-if="sign.pxW" class="stamp-hint">Kích thước thật: {{ objSizeCm(sign) }} · {{ sign.pxW }}×{{ sign.pxH }}px ở 300dpi, không tự phóng/thu.</p>
+          <label class="stamp-label">Lớp</label>
+          <div class="stamp-seg">
+            <button :class="{active:sign.layer==='above'}" @click="sign.layer='above'">Nằm trên</button>
+            <button :class="{active:sign.layer==='below'}" @click="sign.layer='below'">Nằm dưới</button>
+          </div>
+          <p class="stamp-hint">Kéo chữ ký trên trang để đặt vị trí. Áp dụng xong chọn lại kéo được, chuột phải chọn lớp.</p>
+          <button class="panel-btn" :disabled="applyBusy || !sign.url" @click="applySign">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng ký tên trang này' }}</button>
+          <button class="stamp-cancel" @click="sign.open=false">Hủy (bỏ xem trước)</button>
+        </template>
+        <template v-if="seal.open">
+          <div class="stamp-head"><h4>DẤU GIÁP LAI</h4><button class="stamp-close" title="Đóng hộp dấu giáp lai" @click="seal.open=false">×</button></div>
+          <label class="stamp-label">Hình con dấu (PNG/JPG)</label>
+          <label class="stamp-file">{{ seal.name || 'Nhập hình con dấu từ máy' }}<input type="file" accept="image/png,image/jpeg" hidden @change="pickObjImage($event,'seal')" /></label>
+          <img v-if="seal.url" :src="seal.url" class="stamp-thumb obj-thumb" alt="Xem trước con dấu" />
+          <label class="stamp-radio"><input v-model="seal.removeBg" type="checkbox" @change="processObj('seal')" /> Tách nền con dấu</label>
+          <label class="stamp-label">Ngưỡng tách nền: {{ seal.threshold }}</label>
+          <input v-model.number="seal.threshold" type="range" min="120" max="252" class="stamp-range" @input="processObj('seal')" />
+          <label class="stamp-label">Độ rõ nét: {{ seal.strength }}%</label>
+          <input v-model.number="seal.strength" type="range" min="0" max="100" class="stamp-range" @input="processObj('seal')" />
+          <label class="stamp-radio"><input v-model="seal.colorize" type="checkbox" @change="processObj('seal')" /> Đổi màu con dấu</label>
+          <input v-if="seal.colorize" v-model="seal.color" type="color" class="stamp-color" @input="processObj('seal')" />
+          <label class="stamp-label">Kích thước: {{ seal.scale }}% (100% = nguyên bản 300dpi)</label>
+          <input v-model.number="seal.scale" type="range" min="20" max="300" class="stamp-range" />
+          <p v-if="seal.pxW" class="stamp-hint">Kích thước thật: {{ objSizeCm(seal) }} · {{ seal.pxW }}×{{ seal.pxH }}px ở 300dpi, không tự phóng/thu.</p>
+          <label class="stamp-label">Độ mờ: {{ seal.opacity }}%</label>
+          <input v-model.number="seal.opacity" type="range" min="10" max="100" class="stamp-range" />
+          <label class="stamp-label">Vị trí mép</label>
+          <div class="stamp-seg">
+            <button :class="{active:seal.side==='left'}" @click="seal.side='left'">Mép trái</button>
+            <button :class="{active:seal.side==='right'}" @click="seal.side='right'">Mép phải</button>
+          </div>
+          <label class="stamp-label">Trang bắt đầu – kết thúc (tổng {{ pageCount }} trang)</label>
+          <div class="seal-range">
+            <input v-model.number="seal.from" type="number" min="1" :max="pageCount" class="stamp-input" />
+            <span>–</span>
+            <input v-model.number="seal.to" type="number" min="1" :max="pageCount" class="stamp-input" />
+          </div>
+          <p class="stamp-hint">Dấu chia đều {{ sealCount }} phần cho {{ sealCount }} trang, mỗi trang một phần ở mép {{ seal.side==='right'?'phải':'trái' }}, ghép lại thành dấu trọn. Kéo phần dấu lên/xuống để chỉnh vị trí dọc.</p>
+          <label class="stamp-label">Lớp</label>
+          <div class="stamp-seg">
+            <button :class="{active:seal.layer==='above'}" @click="seal.layer='above'">Nằm trên</button>
+            <button :class="{active:seal.layer==='below'}" @click="seal.layer='below'">Nằm dưới</button>
+          </div>
+          <button class="panel-btn" :disabled="applyBusy || !seal.url" @click="applySeal">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng dấu giáp lai' }}</button>
+          <button class="stamp-cancel" @click="seal.open=false">Hủy (bỏ xem trước)</button>
+        </template>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
@@ -276,8 +350,8 @@ const numPreviewStyle = computed(() => ({
   transform: 'translate(-50%,-50%)',
   fontSize: (numSize.value * 1.4) + 'px', color: numColor.value, fontFamily: NUM_FONTS[numFont.value].css,
 }))
-const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; linkOpen.value = false; highlightMode.value = false; ensureNumPreviewFonts() } }
-const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) { numOpen.value = false; linkOpen.value = false; highlightMode.value = false; ensureNumPreviewFonts() } }
+const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; linkOpen.value = false; highlightMode.value = false; closeObjPanels(); ensureNumPreviewFonts() } }
+const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) { numOpen.value = false; linkOpen.value = false; highlightMode.value = false; closeObjPanels(); ensureNumPreviewFonts() } }
 const setNumAlign = (a: 'left'|'center'|'right') => { numAlign.value = a; numCustom.value = false }
 const setNumVertical = (v: 'top'|'bottom') => { numVertical.value = v; numCustom.value = false }
 const stampPreviewStyle = computed(() => ({
@@ -321,6 +395,107 @@ const HL_COLORS = [
 ]
 const hlColor = ref('#ffeb59'); const hlOpacity = ref(55); let hlBusy = false
 let suppressTextClickUntil = 0
+
+// --- Ký tên + Dấu giáp lai: hộp điều khiển panel phải ---
+// Kích thước mặc định giữ nguyên bản: hình 300dpi -> inch = px/300 -> pt = px/300*72,
+// không tự phóng/thu; chỉ đổi khi người dùng kéo thanh kích thước (scale %).
+const pagePtW = ref(595); const pagePtH = ref(842)
+const mkObj = (kind:string) => ({ open:false, url:'', name:'', pxW:0, pxH:0, scale:100, threshold:215, strength:50,
+  color: kind==='sign' ? '#1e3a8a' : '#dc2626', colorize:false, removeBg:true, opacity:100,
+  x:0.72, y:0.82, layer:'above' as 'above'|'below', side:'right' as 'left'|'right', from:1, to:1 })
+const sign = ref(mkObj('sign')); const seal = ref(mkObj('seal'))
+const objSrc: Record<string, { bmp:any, w:number, h:number } | null> = { sign:null, seal:null }
+const objPng: Record<string, Uint8Array | null> = { sign:null, seal:null }
+const objOf = (kind:string) => kind==='sign' ? sign.value : seal.value
+const objWidthPt = (o:any) => o.pxW / 300 * 72 * o.scale / 100
+const objHeightPt = (o:any) => o.pxH / 300 * 72 * o.scale / 100
+const objSizeCm = (o:any) => (objWidthPt(o)/72*2.54).toFixed(1) + ' × ' + (objHeightPt(o)/72*2.54).toFixed(1) + ' cm'
+const sealCount = computed(() => Math.max(1, Math.min(pageCount.value||1, seal.value.to) - Math.max(1, seal.value.from) + 1))
+const sealSlice = computed(() => { const i = current.value - Math.max(1, seal.value.from); return i >= 0 && i < sealCount.value ? i : null })
+const objPreviewStyle = (o:any) => ({ left:(o.x*100)+'%', top:(o.y*100)+'%', width:(objWidthPt(o)/pagePtW.value*100)+'%',
+  opacity:o.opacity/100, transform:'translate(-50%,-50%)', zIndex:o.layer==='below'?3:7 })
+const sealPreviewStyle = computed(() => { const o:any = seal.value; const slicePt = objWidthPt(o)/sealCount.value
+  return { left:(o.side==='right' ? 100 - slicePt/pagePtW.value*50 : slicePt/pagePtW.value*50)+'%', top:(o.y*100)+'%',
+    width:(slicePt/pagePtW.value*100)+'%', opacity:o.opacity/100, transform:'translate(-50%,-50%)', zIndex:o.layer==='below'?3:7 } })
+const sealImgStyle = computed(() => ({ width:(sealCount.value*100)+'%', maxWidth:'none',
+  marginLeft: seal.value.side==='right' ? (-(sealSlice.value||0)*100)+'%' : (-(sealCount.value-1-(sealSlice.value||0))*100)+'%' }))
+const closeObjPanels = () => { sign.value.open = false; seal.value.open = false; objMenu.value = null }
+const toggleSign = () => { sign.value.open = !sign.value.open; if (sign.value.open) { seal.value.open=false; stampOpen.value=false; numOpen.value=false; linkOpen.value=false; highlightMode.value=false } }
+const toggleSeal = () => { seal.value.open = !seal.value.open; if (seal.value.open) { sign.value.open=false; stampOpen.value=false; numOpen.value=false; linkOpen.value=false; highlightMode.value=false; seal.value.from = 1; seal.value.to = pageCount.value; seal.value.y = 0.5 } }
+// Tách nền + rõ nét + đổi màu: nền sáng -> trong suốt theo ngưỡng, nét mờ được tăng đậm.
+let processSeq: Record<string,number> = { sign:0, seal:0 }
+const processObj = async (kind:string) => {
+  const src = objSrc[kind]; const o:any = objOf(kind); if (!src) return
+  const seq = ++processSeq[kind]
+  const cap = 1800, k = Math.min(1, cap / Math.max(src.w, src.h))
+  const cw = Math.max(1, Math.round(src.w*k)), ch = Math.max(1, Math.round(src.h*k))
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch
+  const ctx = c.getContext('2d')!; ctx.drawImage(src.bmp, 0, 0, cw, ch)
+  const img = ctx.getImageData(0,0,cw,ch); const d = img.data
+  const [cr,cg,cb] = hexRgb(o.color).map((v:number)=>Math.round(v*255))
+  const boost = 0.55 + o.strength/55 // 50% -> x1.46 đậm nét, ký mờ rõ hơn
+  let minX=cw, minY=ch, maxX=-1, maxY=-1
+  for (let i=0;i<d.length;i+=4) {
+    const lum = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]
+    let a = d[i+3]
+    if (o.removeBg) a = Math.round(a * Math.min(1, Math.max(0, (o.threshold - lum) / 45)))
+    a = Math.min(255, Math.round(a * boost))
+    if (o.colorize) { d[i]=cr; d[i+1]=cg; d[i+2]=cb }
+    else if (o.strength > 50) { const f = 1 - (o.strength-50)/130; d[i]*=f; d[i+1]*=f; d[i+2]*=f }
+    d[i+3] = a
+    if (a > 12) { const px=(i/4)%cw, py=Math.floor(i/4/cw); if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py }
+  }
+  ctx.putImageData(img,0,0)
+  // Cắt khoảng trong suốt thừa quanh nét (tỉ lệ px gốc giữ nguyên nên kích thước thật không đổi).
+  let out = c
+  if (maxX >= 0 && (minX>0 || minY>0 || maxX<cw-1 || maxY<ch-1)) {
+    out = document.createElement('canvas'); out.width = maxX-minX+1; out.height = maxY-minY+1
+    out.getContext('2d')!.drawImage(c, minX, minY, out.width, out.height, 0, 0, out.width, out.height)
+  }
+  const blob = await new Promise<Blob|null>(r=>out.toBlob(r,'image/png'))
+  if (!blob || seq !== processSeq[kind]) return
+  objPng[kind] = new Uint8Array(await blob.arrayBuffer())
+  if (o.url) URL.revokeObjectURL(o.url)
+  o.url = URL.createObjectURL(blob)
+  o.pxW = Math.round(out.width/k); o.pxH = Math.round(out.height/k) // px gốc tương ứng ở 300dpi
+}
+const pickObjImage = async (e:Event, kind:string) => {
+  const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value=''; if (!f) return
+  const bmp = await createImageBitmap(f)
+  objSrc[kind] = { bmp, w:bmp.width, h:bmp.height }
+  const o:any = objOf(kind); o.name = f.name; o.scale = 100 // giữ nguyên kích thước bản đầu
+  await processObj(kind)
+  message.info((kind==='sign'?'Chữ ký':'Con dấu') + ' ' + o.pxW + '×' + o.pxH + 'px, kích thước thật ' + objSizeCm(o) + ' (300dpi) — kéo trên trang để đặt vị trí')
+}
+// Vẽ tay ký: nét vẽ trên khung, dùng làm hình chữ ký (nền trong suốt).
+const signPad = ref<HTMLCanvasElement>(); let padDrawing = false; let padLast: any = null
+const padPos = (e:PointerEvent) => { const c = signPad.value!; const r = c.getBoundingClientRect()
+  return { x:(e.clientX-r.left)*c.width/r.width, y:(e.clientY-r.top)*c.height/r.height } }
+const padDown = (e:PointerEvent) => { padDrawing = true; padLast = padPos(e); (e.target as HTMLElement).setPointerCapture?.(e.pointerId) }
+const padMove = (e:PointerEvent) => { if (!padDrawing || !signPad.value) return
+  const ctx = signPad.value.getContext('2d')!; const p = padPos(e)
+  ctx.strokeStyle = sign.value.colorize ? sign.value.color : '#1e3a8a'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(padLast.x, padLast.y); ctx.lineTo(p.x, p.y); ctx.stroke(); padLast = p }
+const padUp = async () => { if (!padDrawing) return; padDrawing = false
+  if (!signPad.value) return
+  const bmp = await createImageBitmap(signPad.value)
+  objSrc.sign = { bmp, w:bmp.width, h:bmp.height }; sign.value.name = 'Chữ ký vẽ tay'; sign.value.scale = 100
+  await processObj('sign') }
+const clearPad = () => { const c = signPad.value; if (c) c.getContext('2d')!.clearRect(0,0,c.width,c.height) }
+const startObjDrag = (e:MouseEvent, o:any, verticalOnly=false) => {
+  const wrap = (e.currentTarget as HTMLElement).parentElement; if (!wrap) return
+  const move = (ev:MouseEvent) => { const r = wrap.getBoundingClientRect()
+    if (!verticalOnly) o.x = Math.min(0.98, Math.max(0.02, (ev.clientX-r.left)/r.width))
+    o.y = Math.min(0.98, Math.max(0.02, (ev.clientY-r.top)/r.height)) }
+  const up = () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up) }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
+// Đối tượng đã đặt (chữ ký/dấu): nhận diện qua annotation ẩn OTV-OBJ, chọn lại kéo + chuột phải chọn lớp.
+const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null)
+const placedStyle = (o:any) => ({ left:(o.rect[0]/pagePtW.value*100)+'%', top:((pagePtH.value-o.rect[3])/pagePtH.value*100)+'%',
+  width:((o.rect[2]-o.rect[0])/pagePtW.value*100)+'%', height:((o.rect[3]-o.rect[1])/pagePtH.value*100)+'%', zIndex:o.layer==='below'?3:7 })
+const openObjMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:o, preview:null } }
+const openPreviewMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:null, preview:o } }
 const inlineItem = ref<any>(null); const inlineText = ref(''); const inlineInput = ref<HTMLInputElement>()
 const inlineStyle = computed(() => { const t = inlineItem.value; if (!t) return {}; const c = t.color || [0,0,0]
   return { left:(t.x-2)+'px', top:(t.y-2)+'px', width:Math.max(t.w+16,120)+'px', height:(t.h+4)+'px',
@@ -360,7 +535,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; linkSelectedIds.value = []; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; closeObjPanels(); linkSelectedIds.value = []; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -479,7 +654,7 @@ const writeFontOf = (fontName: string) => WRITE_FONTS[fontKind(fontName)].name
 const renderPage = async () => {
   if (!pdfDoc || !canvasRef.value) return
   const page = await pdfDoc.getPage(current.value)
-  const viewport = page.getViewport({ scale: 1.4 })
+  const viewport = page.getViewport({ scale: 1.4 }); pagePtW.value = viewport.width/1.4; pagePtH.value = viewport.height/1.4
   const canvas = canvasRef.value; canvas.width = viewport.width; canvas.height = viewport.height
   await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
   const content = await page.getTextContent()
@@ -542,6 +717,8 @@ const renderPage = async () => {
       return { rect:a.rect, color:hex, opacity:m ? +m[1] : 55 }
     })
     linkAnnots = annots.filter((a:any)=>a.subtype==='Link' && a.rect && (a.url || a.unsafeUrl))
+    placedObjs.value = annots.filter((a:any)=>a.rect && String(a.contentsObj?.str || a.contents?.str || '').startsWith('OTV-OBJ '))
+      .map((a:any)=>{ try { return { ...JSON.parse(String(a.contentsObj?.str || a.contents?.str).slice(8)), rect:a.rect } } catch { return null } }).filter(Boolean)
   } catch {}
   if (linkPage !== current.value) { linkPage = current.value; linkSelectedIds.value = [] }
   textItems.value = lines.map((line:any,idx:number)=>{
@@ -715,12 +892,158 @@ const applyStamp = async () => {
   } catch { message.info('Chưa áp dụng được ạ — không tải được font đóng dấu, chủ kiểm tra mạng rồi thử lại nhé.') }
   finally { applyBusy.value = false }
 }
-const signPdf = () => edit(async (doc, w) => {
-  const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
-  const font = (await embeddedFonts(doc)).italic
-  const page = doc.getPages()[current.value - 1]; const { width } = page.getSize()
-  page.drawText(name, { x: width - 220, y: 70, size: 22, font, color: w.PDFLib.rgb(0.1, 0.2, 0.8) })
-})
+// Vẽ chữ ký/con dấu vào trang bằng content stream riêng có dấu %OTV-OBJ1:
+// lớp trên = stream cuối (vẽ sau nội dung), lớp dưới = stream đầu (vẽ trước nội dung).
+// Annotation ẩn OTV-OBJ ghi id/loại/lớp/rect để chọn lại kéo, đổi lớp, xóa sau khi đặt.
+const objStreamInfo = (doc:any, w:any, ref:any) => {
+  try { const stream:any = doc.context.lookup(ref); if (!stream?.getContents) return null
+    let raw: Uint8Array; try { raw = w.PDFLib.decodePDFRawStream(stream).decode() } catch { raw = stream.getContents() }
+    const head = new TextDecoder().decode(raw.slice(0,160))
+    const m = head.match(/%OTV-OBJ1\s+(\S+)\s+(\S+)/); return m ? { id:m[1], res:m[2] } : null } catch { return null }
+}
+const removeObjStreams = (doc:any, w:any, page:any, id:string) => {
+  const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
+  const contents:any = doc.context.lookup(contentsRef); if (!contents?.asArray) return null
+  const keep:any[] = []; let res = ''
+  for (const ref of contents.asArray()) { const info = objStreamInfo(doc,w,ref)
+    if (info && info.id === id) res = info.res; else keep.push(ref) }
+  if (res) page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(keep))
+  return res || null
+}
+const removeObjAnnots = (doc:any, w:any, page:any, id:string) => {
+  const annots = page.node.Annots(); if (!annots) return
+  const keep:any[] = []
+  for (let i=0;i<annots.size();i++) { const ref = annots.get(i); const dict:any = doc.context.lookup(ref)
+    const c = dict?.get?.(w.PDFLib.PDFName.of('Contents'))?.decodeText?.() || ''
+    let drop = false
+    if (String(c).startsWith('OTV-OBJ ')) { try { drop = JSON.parse(String(c).slice(8)).id === id } catch {} }
+    if (!drop) keep.push(ref) }
+  if (keep.length) page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(keep))
+  else page.node.delete(w.PDFLib.PDFName.of('Annots'))
+}
+const drawObjOnPage = async (doc:any, w:any, page:any, o:{id:string,kind:string,layer:string,group?:string},
+    imgRect:number[], clipRect:number[]|null, opacity:number, pngBytes:Uint8Array|null, existingRes='') => {
+  let resName = existingRes
+  if (!resName) { const img = await doc.embedPng(pngBytes!); resName = page.node.newXObject('OTVObj', img.ref).toString().slice(1) }
+  const f = (n:number) => Math.round(n*100)/100
+  const [ix,iy,iw,ih] = imgRect
+  let ops = `%OTV-OBJ1 ${o.id} ${resName}\nq\n`
+  if (opacity < 1) { const gsRef = doc.context.register(doc.context.obj({ Type:'ExtGState', ca:opacity, CA:opacity }))
+    ops += `/${page.node.newExtGState('OTVObjGs', gsRef).toString().slice(1)} gs\n` }
+  if (clipRect) ops += `${f(clipRect[0])} ${f(clipRect[1])} ${f(clipRect[2]-clipRect[0])} ${f(clipRect[3]-clipRect[1])} re W n\n`
+  ops += `${f(iw)} 0 0 ${f(ih)} ${f(ix)} ${f(iy)} cm /${resName} Do\nQ\n`
+  const streamRef = doc.context.register(doc.context.stream(ops))
+  const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
+  const contents:any = doc.context.lookup(contentsRef)
+  const arr = contents?.asArray ? contents.asArray() : contentsRef ? [contentsRef] : []
+  page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(o.layer==='below' ? [streamRef, ...arr] : [...arr, streamRef]))
+  const rect = clipRect || [ix, iy, ix+iw, iy+ih]
+  const meta = { id:o.id, kind:o.kind, layer:o.layer, group:o.group||'', imgRect, opacity, rect, count:(o as any).count||0, side:(o as any).side||'' }
+  const annot = doc.context.obj({ Type:'Annot', Subtype:'Stamp', Rect:rect, F:2, P:page.ref,
+    Contents: w.PDFLib.PDFString.of('OTV-OBJ ' + JSON.stringify(meta)) })
+  const annotRef = doc.context.register(annot)
+  const existing = page.node.Annots()
+  if (existing) existing.push(annotRef); else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([annotRef]))
+}
+const applySign = async () => {
+  if (applyBusy.value) return
+  if (!objPng.sign) { message.info('Chủ up hình chữ ký hoặc vẽ tay ký trước ạ'); return }
+  const o:any = sign.value; const wPt = objWidthPt(o), hPt = objHeightPt(o)
+  applyBusy.value = true
+  try { await edit(async (doc,w)=>{ const page = doc.getPages()[current.value-1]; const { width, height } = page.getSize()
+      const cx = o.x*width, cy = (1-o.y)*height
+      await drawObjOnPage(doc,w,page,{ id:'sign'+Date.now(), kind:'sign', layer:o.layer },
+        [cx-wPt/2, cy-hPt/2, wPt, hPt], null, o.opacity/100, objPng.sign) },
+    'Đã ký tên trang ' + current.value + ' — chọn lại kéo được, chuột phải chọn lớp, Hoàn tác để khôi phục')
+    sign.value.open = false
+  } catch { message.info('Chưa ký được ạ — chủ thử lại nhé.') } finally { applyBusy.value = false }
+}
+const applySeal = async () => {
+  if (applyBusy.value) return
+  if (!objPng.seal) { message.info('Chủ nhập hình con dấu trước ạ'); return }
+  const o:any = seal.value
+  const from = Math.max(1, Math.min(pageCount.value, o.from||1)), to = Math.max(from, Math.min(pageCount.value, o.to||from))
+  const n = to-from+1, wPt = objWidthPt(o), hPt = objHeightPt(o), slice = wPt/n, group = 'seal'+Date.now()
+  applyBusy.value = true
+  try { await edit(async (doc,w)=>{ const pages = doc.getPages()
+      for (let i=0;i<n;i++) { const page = pages[from-1+i]; const { width, height } = page.getSize()
+        const cy = (1-o.y)*height
+        // Phần i/N ở mép: ảnh trọn đặt sao cho đúng phần thứ i nằm trong trang, phần còn lại cắt ngoài mép.
+        const clipX = o.side==='right' ? width-slice : 0
+        const imgX = o.side==='right' ? clipX - i*slice : clipX - (n-1-i)*slice
+        await drawObjOnPage(doc,w,page,{ id:group+'-'+i, kind:'seal', layer:o.layer, group, count:n, side:o.side } as any,
+          [imgX, cy-hPt/2, wPt, hPt], [clipX, cy-hPt/2, clipX+slice, cy+hPt/2], o.opacity/100, objPng.seal) } },
+    `Đã đóng dấu giáp lai ${n} trang (${from}–${to}), mỗi trang một phần dấu — Hoàn tác để khôi phục`)
+    seal.value.open = false
+  } catch { message.info('Chưa đóng dấu giáp lai được ạ — chủ thử lại nhé.') } finally { applyBusy.value = false }
+}
+// Kéo đối tượng đã đặt: gỡ stream cũ, vẽ lại cùng hình ở vị trí mới (dấu giáp lai kéo dọc cả nhóm).
+const startPlacedDrag = (e:MouseEvent, o:any) => {
+  const wrap = (e.currentTarget as HTMLElement).parentElement; if (!wrap) return
+  const r0 = wrap.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY; let dx = 0, dy = 0, moved = false
+  const move = (ev:MouseEvent) => { dx = (ev.clientX-sx)/r0.width*pagePtW.value; dy = -(ev.clientY-sy)/r0.height*pagePtH.value
+    if (Math.hypot(ev.clientX-sx, ev.clientY-sy) > 4) moved = true }
+  const up = async () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    if (!moved) return
+    const group = o.group || ''
+    await edit(async (doc,w)=>{ const pages = doc.getPages()
+      // Tìm mọi trang chứa đối tượng/nhóm này qua annotation OTV-OBJ.
+      for (const page of pages) { const annots = page.node.Annots(); if (!annots) continue
+        const metas:any[] = []
+        for (let i=0;i<annots.size();i++) { const dict:any = doc.context.lookup(annots.get(i))
+          const c = dict?.get?.(w.PDFLib.PDFName.of('Contents'))?.decodeText?.() || ''
+          if (String(c).startsWith('OTV-OBJ ')) { try { const m = JSON.parse(String(c).slice(8))
+            if (group ? m.group===group : m.id===o.id) metas.push(m) } catch {} } }
+        for (const m of metas) { const res = removeObjStreams(doc,w,page,m.id); removeObjAnnots(doc,w,page,m.id)
+          const [ix,iy,iw,ih] = m.imgRect
+          const nx = m.kind==='seal' ? ix : ix+dx, ny = iy+dy
+          const { width } = page.getSize(); const slice = iw / Math.max(1, sealCountForGroup(m))
+          const clip = m.kind==='seal' ? [Math.max(0, Math.min(width-slice, nx + (sliceOffset(m,iw)))), ny, 0, ny+ih] : null
+          if (clip) clip[2] = clip[0]+slice
+          await drawObjOnPage(doc,w,page,{ id:m.id, kind:m.kind, layer:m.layer, group:m.group, count:m.count, side:m.side } as any,
+            [nx, ny, iw, ih], clip, m.opacity ?? 1, null, res || '') } } },
+      'Đã di chuyển ' + (o.kind==='sign' ? 'chữ ký' : 'dấu giáp lai'))
+  }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
+// Phần dấu giáp lai thứ i suy từ id nhóm-i; mép suy từ vị trí ảnh so với trang.
+const sealIndexOf = (m:any) => { const k = String(m.id).match(/-(\d+)$/); return k ? +k[1] : 0 }
+const sealCountForGroup = (m:any) => m.count || Math.max(1, Math.round(m.imgRect[2] / Math.max(1, (m.rect ? m.rect[2]-m.rect[0] : m.imgRect[2]))))
+const sliceOffset = (m:any, iw:number) => (m.side==='left' ? (sealCountForGroup(m)-1-sealIndexOf(m)) : sealIndexOf(m)) * (iw / Math.max(1, sealCountForGroup(m)))
+const setObjLayer = async (layer:string) => {
+  const menu = objMenu.value; objMenu.value = null; if (!menu) return
+  if (menu.preview) { menu.preview.layer = layer; return }
+  const o = menu.obj; if (!o || o.layer === layer) return
+  const group = o.group || ''
+  await edit(async (doc,w)=>{ const pages = doc.getPages()
+    for (const page of pages) { const annots = page.node.Annots(); if (!annots) continue
+      const metas:any[] = []
+      for (let i=0;i<annots.size();i++) { const dict:any = doc.context.lookup(annots.get(i))
+        const c = dict?.get?.(w.PDFLib.PDFName.of('Contents'))?.decodeText?.() || ''
+        if (String(c).startsWith('OTV-OBJ ')) { try { const m = JSON.parse(String(c).slice(8))
+          if (group ? m.group===group : m.id===o.id) metas.push(m) } catch {} } }
+      for (const m of metas) { const res = removeObjStreams(doc,w,page,m.id); removeObjAnnots(doc,w,page,m.id)
+        const [ix,iy,iw,ih] = m.imgRect; const { width } = page.getSize()
+        const slice = iw / Math.max(1, sealCountForGroup(m))
+        const clip = m.kind==='seal' ? [Math.max(0, Math.min(width-slice, ix + sliceOffset(m,iw))), iy, 0, iy+ih] : null
+        if (clip) clip[2] = clip[0]+slice
+        await drawObjOnPage(doc,w,page,{ id:m.id, kind:m.kind, layer, group:m.group, count:m.count, side:m.side } as any,
+          [ix,iy,iw,ih], clip, m.opacity ?? 1, null, res || '') } } },
+    'Đã chuyển ' + (o.kind==='sign'?'chữ ký':'dấu giáp lai') + (layer==='above' ? ' lên lớp trên' : ' xuống lớp dưới'))
+}
+const deletePlacedObj = async () => {
+  const o = objMenu.value?.obj; objMenu.value = null; if (!o) return
+  const group = o.group || ''
+  await edit(async (doc,w)=>{ const pages = doc.getPages()
+    for (const page of pages) { const annots = page.node.Annots(); if (!annots) continue
+      const ids:string[] = []
+      for (let i=0;i<annots.size();i++) { const dict:any = doc.context.lookup(annots.get(i))
+        const c = dict?.get?.(w.PDFLib.PDFName.of('Contents'))?.decodeText?.() || ''
+        if (String(c).startsWith('OTV-OBJ ')) { try { const m = JSON.parse(String(c).slice(8))
+          if (group ? m.group===group : m.id===o.id) ids.push(m.id) } catch {} } }
+      ids.forEach(id=>{ removeObjStreams(doc,w,page,id); removeObjAnnots(doc,w,page,id) }) } },
+    'Đã xóa ' + (o.kind==='sign'?'chữ ký':'dấu giáp lai') + ' — bấm Hoàn tác để khôi phục')
+}
 const mergePdf = async (e: Event) => {
   const files = [...((e.target as HTMLInputElement).files || [])]; if (!files.length) return
   const w = await libs(); const out = await w.PDFLib.PDFDocument.create()
@@ -778,7 +1101,7 @@ const editText = () => edit(async (doc, w) => {
 // --- Tạo link: chọn dòng/nhóm dòng, hộp điều khiển panel phải giống Đóng dấu ---
 const toggleLink = () => {
   linkOpen.value = !linkOpen.value
-  if (linkOpen.value) { stampOpen.value = false; numOpen.value = false; editMode.value = false; highlightMode.value = false; addTextMode.value = false; inlineItem.value = null; ensureNumPreviewFonts(); linkPage = current.value
+  if (linkOpen.value) { stampOpen.value = false; numOpen.value = false; closeObjPanels(); editMode.value = false; highlightMode.value = false; addTextMode.value = false; inlineItem.value = null; ensureNumPreviewFonts(); linkPage = current.value
     message.info('Bấm chọn dòng text hoặc kéo quét nhóm dòng để gắn link') }
 }
 const selectLinkLines = (lines:any[]) => {
@@ -870,7 +1193,7 @@ const deleteLink = async () => {
 // Kéo chuột quét chọn nhóm dòng để gắn link một lượt (giống quét tô sáng).
 const startLinkSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
-  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
   const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
   const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
     return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
@@ -952,7 +1275,7 @@ const pageMouseDown = (e: MouseEvent) => {
   if (highlightMode.value && canvasRef.value) { startHighlightSweep(e); return }
   if (!addTextMode.value || !canvasRef.value) return
   const target = e.target as HTMLElement
-  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
   e.preventDefault(); e.stopPropagation()
   const wrap = e.currentTarget as HTMLElement
   const canvas = canvasRef.value
@@ -1031,7 +1354,7 @@ const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); cons
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { addTextMode.value = false; linkOpen.value = false; stampOpen.value = false; numOpen.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
+const highlightText = () => { addTextMode.value = false; linkOpen.value = false; stampOpen.value = false; numOpen.value = false; closeObjPanels(); highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
 // Tô sáng thật bằng annotation Highlight trong PDF: vệt vàng trong suốt, màu chữ gốc giữ nguyên,
 // xóa được bằng cách gỡ annotation (không cần Ctrl+Z), Hoàn tác vẫn qua history như thường.
 const hlRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
@@ -1173,7 +1496,7 @@ const clearHighlights = async (mode?: string) => {
 // Kéo chuột quét chọn nhóm nhiều dòng/đoạn để tô (hoặc xóa tô) một lượt.
 const startHighlightSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
-  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
   const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
   const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
     return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
@@ -1566,5 +1889,15 @@ const askAi = async () => {
 .num-icons button{width:38px;height:38px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .num-icons button:hover{border-color:#dc2626;color:#dc2626}
 .num-icons button.active{background:#dc2626;border-color:#dc2626;color:#fff}
+.obj-preview{position:absolute;cursor:move;user-select:none;outline:1px dashed rgba(100,116,139,.6);outline-offset:3px}
+.obj-preview img{width:100%;display:block;pointer-events:none}
+.obj-preview.seal-slice{overflow:hidden}
+.obj-thumb{background:repeating-conic-gradient(#f1f5f9 0% 25%,#fff 0% 50%) 0 0/14px 14px}
+.sign-pad{width:100%;height:110px;border:1px dashed #cbd5e1;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;box-sizing:border-box}
+.seal-range{display:flex;align-items:center;gap:8px}.seal-range input{text-align:center}
+.placed-obj{position:absolute;cursor:move;outline:1px dashed rgba(220,38,38,.55);outline-offset:2px}
+.obj-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;display:flex;flex-direction:column;min-width:230px}
+.obj-menu button{border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:7px;font:inherit;font-size:13px;color:#334155;cursor:pointer}
+.obj-menu button:hover{background:#fee2e2;color:#991b1b}.obj-menu button.danger{color:#dc2626}
 .ai-result{margin-top:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#7c2d12}
 </style>
