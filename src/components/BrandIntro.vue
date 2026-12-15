@@ -13,7 +13,9 @@ import { onBeforeUnmount, onMounted } from 'vue'
 
 type AppKey = 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'
 const emit = defineEmits<{ (e: 'choose', app: AppKey): void }>()
-const homeSrc = `${import.meta.env.BASE_URL}home-stitch.html?v=20261214-fast`
+// Phiên bản theo thời điểm mở trang: iframe luôn tải home-stitch.html mới nhất,
+// không bị cache giữ bản cũ (nút/chữ cũ) và không bắt người dùng Ctrl+F5.
+const homeSrc = `${import.meta.env.BASE_URL}home-stitch.html?v=${Date.now()}`
 
 const onMessage = (event: MessageEvent) => {
   const data = event.data as { type?: string; app?: AppKey } | null
