@@ -149,7 +149,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       main{flex:1;min-height:0;display:flex;flex-direction:column}
       main>div:first-child{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
       main>div:first-child>header{flex:none;padding-top:clamp(6px,1.2vh,14px);padding-bottom:clamp(2px,.6vh,8px)}
-      main>div:first-child>section{flex:1;min-height:0;padding-top:clamp(2px,.8vh,10px);padding-bottom:clamp(6px,1.2vh,14px)}
+      /* Hero giảm 50px so với bản tăng 100px: +16px đệm trên/dưới hero, +34px chiều cao 4 thẻ */
+      main>div:first-child>section{flex:1;min-height:0;padding-top:clamp(10px,calc(.8vh + 8px),18px);padding-bottom:clamp(14px,calc(1.2vh + 8px),22px)}
       main>div:first-child>section>div{height:100%;align-items:center!important}
       /* Cột trái thu vào đúng chiều cao khung phải (JS đo khung rồi gán height):
          badge hạ xuống ngang mép trên khung, hàng nút nâng lên ngang mép dưới khung */
@@ -168,7 +169,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         background-size:48px 48px}
       #bo-cong-cu>div{padding-top:0;padding-bottom:clamp(6px,1.2vh,14px);gap:0}
       #bo-cong-cu>div>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}
-      #bo-cong-cu a{height:clamp(116px,calc(24vh - 64px),164px);background:#11225E;border-color:#253D8F;color:#fff;border-radius:16px}
+      #bo-cong-cu a{height:clamp(150px,calc(24vh - 30px),198px);background:#11225E;border-color:#253D8F;color:#fff;border-radius:16px}
       #bo-cong-cu a:hover{border-color:#38BDF8}
       #bo-cong-cu a>div:first-child{flex:1;min-height:0;border-bottom:0;background:linear-gradient(180deg,#eef6ff,#c9dcf2)}
       #bo-cong-cu a img,#bo-cong-cu a svg{height:100%!important;width:100%;display:block}
@@ -184,7 +185,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     @media (min-width:1024px) and (max-height:740px){
       main h1{font-size:clamp(30px,5.6vh,42px)!important}
       main>div:first-child>section>div>div:first-child{gap:8px;justify-content:space-between}
-      #bo-cong-cu a{height:clamp(104px,calc(23vh - 56px),136px)}
+      #bo-cong-cu a{height:clamp(138px,calc(23vh - 22px),170px)}
     }
     @media (max-width:1023px){#bo-cong-cu>div{padding-top:24px;padding-bottom:32px}}
 </style>
@@ -201,10 +202,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <span class="inline-flex items-center justify-center " style="width:36px;height:36px;border-radius:12px;background:#1D4ED8;color:#fff;font-family:Alata,sans-serif;font-size:20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">P</span>
               <span data-design-text-token="title-md" class="font-title text-title-md text-on-hero">Office Tiếng Việt</span>
             </a>
-
-            <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-gutter-xl">
-              <a href="./?app=tools#ToolsEditor" data-design-text-token="label-lg" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">Tiện ích</a>
-            </nav>
 
             <div style="display:flex;align-items:center;gap:12px">
               <!-- Cài đặt AI dùng chung toàn Office: gắn key Gemini/Muse 1 lần ở đây -->
@@ -242,9 +239,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <a href="ai-ppt-studio.html" target="_top" class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-hero-accent text-hero-bg px-6 py-3 font-label transition-colors duration-state-change ease-state-change hover:bg-on-hero focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hero-accent">
                   <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span><span data-design-text-token="label-lg" class="text-label-lg">Tạo PPT bằng AI</span>
                 </a>
-                <a href="./?app=slideapp#SlideStudio" class="inline-flex items-center justify-center gap-gutter-xs rounded-full border border-hero-border bg-hero-surface text-on-hero px-6 py-3 font-label transition-colors duration-state-change ease-state-change hover:border-hero-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hero-accent">
-                  <span class="material-symbols-outlined text-title-md text-hero-accent" aria-hidden="true">slideshow</span>
-                  <span data-design-text-token="label-lg" class="text-label-lg">Mở Slide Studio</span>
+                <a href="./?app=tools#ToolsEditor" class="inline-flex items-center justify-center gap-gutter-xs rounded-full border border-hero-border bg-hero-surface text-on-hero px-6 py-3 font-label transition-colors duration-state-change ease-state-change hover:border-hero-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hero-accent">
+                  <span class="material-symbols-outlined text-title-md text-hero-accent" aria-hidden="true">handyman</span>
+                  <span data-design-text-token="label-lg" class="text-label-lg">Tiện ích</span>
                 </a>
               </div>
 
