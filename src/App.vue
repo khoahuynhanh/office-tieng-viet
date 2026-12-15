@@ -1,13 +1,13 @@
 <template>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
   <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
-  <SlideEditorNew v-else-if="appMode === 'slideapp'" @home="appMode = 'slide'" />
+  <SlideEditorNew v-else-if="appMode === 'slideapp'" @home="appMode = 'home'" />
   <WordLanding v-else-if="appMode === 'word'" @home="appMode = 'home'" @open="appMode = 'wordapp'" />
-  <WordEditorNew v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
+  <WordEditorNew v-else-if="appMode === 'wordapp'" @home="appMode = 'home'" />
   <SheetLanding v-else-if="appMode === 'sheet'" @home="appMode = 'home'" @open="appMode = 'sheetapp'" />
-  <SheetEditor v-else-if="appMode === 'sheetapp'" @home="appMode = 'sheet'" />
+  <SheetEditor v-else-if="appMode === 'sheetapp'" @home="appMode = 'home'" />
   <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
-  <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'pdf'" />
+  <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'home'" />
   <ToolsEditor v-else-if="appMode === 'tools'" @home="appMode = 'home'" />
 </template>
 
