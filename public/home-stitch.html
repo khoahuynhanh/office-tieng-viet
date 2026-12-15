@@ -524,6 +524,30 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     if(status>=500)return '✗ Máy chủ '+name+' đang lỗi (HTTP '+status+'), thử lại sau ít phút.';
     return '✗ '+name+' báo lỗi HTTP '+status+(detail?': '+detail.slice(0,160):'');
   }
+  // Kiểm tra Gemini nhẹ nhất: ít token ra, thinking tối thiểu, timeout 15 giây,
+  // 503 tự thử lại 1 lần; 3.8 vẫn 503 thì tự thử 3.7 và báo rõ mô hình dùng được.
+  function testGemini(modelName,key,attempt){
+    var thinking=/^gemini-3/.test(modelName)?{thinkingConfig:{thinkingLevel:'low'}}
+      :/^gemini-2\.5/.test(modelName)?{thinkingConfig:{thinkingBudget:0}}:{};
+    var cfg={temperature:0,maxOutputTokens:16};
+    for(var k in thinking)cfg[k]=thinking[k];
+    var ctrl=('AbortController' in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},15000):null;
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(modelName)+':generateContent',{
+      method:'POST',signal:ctrl?ctrl.signal:undefined,
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{parts:[{text:'OK'}]}],generationConfig:cfg})})
+    .then(function(res){return res.json().catch(function(){return{};}).then(function(data){
+      if(timer)clearTimeout(timer);
+      var detail=String((data&&data.error&&data.error.message)||'');
+      if(res.ok)return{ok:true,status:res.status,detail:detail};
+      if(res.status===503&&!attempt)
+        return new Promise(function(r){setTimeout(r,800);}).then(function(){return testGemini(modelName,key,1);});
+      return{ok:false,status:res.status,detail:detail};
+    });})
+    .catch(function(e){if(timer)clearTimeout(timer);
+      if(e&&e.name==='AbortError')return{ok:false,status:0,detail:'timeout'};throw e;});
+  }
   testBtn.addEventListener('click',function(){
     var s=current(),name=s.provider==='gemini'?'Gemini':s.provider==='muse'?'Muse':'AI miễn phí';
     testBtn.disabled=true;testBtn.textContent='Đang kiểm tra…';
@@ -532,9 +556,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     var prompt='Trả lời đúng một từ: OK',req;
     if(s.provider==='gemini'){
       if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Chủ dán key rồi bấm Kiểm tra key.');return;}
-      req=fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(s.model.trim())+':generateContent',{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':s.key.trim()},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      var wanted=s.model.trim()||DEFAULTS.gemini;
+      testGemini(wanted,s.key.trim(),0).then(function(r){
+        if(r.ok){done(true,'✓ Key dùng được — Gemini · mô hình '+wanted+' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.');return;}
+        if(r.status===503&&wanted==='gemini-3.8-flash'){
+          return testGemini('gemini-3.7-flash',s.key.trim(),0).then(function(r2){
+            if(r2.ok){model.value='gemini-3.7-flash';
+              done(true,'✓ Key dùng được — gemini-3.8-flash đang lỗi 503 nên đã tự chuyển sang mô hình gemini-3.7-flash (đã trả lời). Chủ bấm Lưu cài đặt để dùng cho toàn Office.');}
+            else done(false,'✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Chủ thử lại sau ít phút.');
+          });
+        }
+        if(r.detail==='timeout'){done(false,'✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Chủ thử lại.');return;}
+        done(false,errText(name,r.status,r.detail));
+      }).catch(function(){done(false,'✗ Không gọi được Gemini (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.');});
+      return;
     }else if(s.provider==='muse'){
       if(!s.key.trim()){done(false,'Chưa nhập key Muse. Chủ dán key rồi bấm Kiểm tra key.');return;}
       req=fetch('https://api.anthropic.com/v1/messages',{

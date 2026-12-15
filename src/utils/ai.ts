@@ -100,8 +100,57 @@ export async function askAiText(prompt: string, opts: { system?: string; timeout
   } finally { clearTimeout(timer) }
 }
 
+// Kiểm tra key bằng gọi nhẹ nhất: ít token ra, thinking tối thiểu, timeout 15 giây,
+// 503 tự thử lại 1 lần; gemini-3.8-flash vẫn 503 thì tự thử gemini-3.7-flash.
+async function testGeminiModel(model: string, key: string): Promise<{ ok: boolean; status: number; detail: string }> {
+  const thinking = /^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: 'low' } }
+    : /^gemini-2\.5/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'OK' }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 16, ...thinking },
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      const detail = String(data?.error?.message || '')
+      if (res.ok) return { ok: true, status: res.status, detail }
+      if (res.status === 503 && attempt === 0) { await new Promise(r => setTimeout(r, 800)); continue }
+      return { ok: false, status: res.status, detail }
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return { ok: false, status: 0, detail: 'timeout' }
+      throw e
+    } finally { clearTimeout(timer) }
+  }
+  return { ok: false, status: 503, detail: '' }
+}
+
 export async function testAiKey(): Promise<string> {
-  await askAiText('Trả lời đúng một từ: OK')
+  if (aiSettings.provider === 'gemini') {
+    const key = aiSettings.key.trim()
+    if (!key) throw new Error('Chưa nhập key Gemini. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
+    const wanted = (aiSettings.model || AI_DEFAULT_MODELS.gemini).trim()
+    let r = await testGeminiModel(wanted, key)
+    if (!r.ok && r.status === 503 && wanted === 'gemini-3.8-flash') {
+      r = await testGeminiModel('gemini-3.7-flash', key)
+      if (r.ok) {
+        aiSettings.model = 'gemini-3.7-flash'
+        return '✓ Key dùng được — gemini-3.8-flash đang lỗi 503 nên đã tự chuyển sang mô hình gemini-3.7-flash (đã trả lời). Chủ bấm Lưu cài đặt để dùng cho toàn Office.'
+      }
+      throw new Error('✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Chủ thử lại sau ít phút.')
+    }
+    if (!r.ok) {
+      if (r.detail === 'timeout') throw new Error('✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Chủ thử lại.')
+      throw new Error(aiErrorMessage('gemini', r.status, r.detail))
+    }
+    return '✓ Key dùng được — Gemini · mô hình ' + wanted + ' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.'
+  }
+  await askAiText('Trả lời đúng một từ: OK', { timeoutMs: 15000 })
   return '✓ Key dùng được — ' + aiLabel() + ' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.'
 }
 
@@ -171,7 +220,7 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
     applyToSettings()
     btn.disabled = true; btn.textContent = 'Đang kiểm tra…'
     msg.style.display = 'block'; msg.style.color = '#475569'; msg.textContent = 'Đang kiểm tra…'
-    try { msg.textContent = await testAiKey(); msg.style.color = '#15803d' }
+    try { msg.textContent = await testAiKey(); model.value = aiSettings.model; msg.style.color = '#15803d' }
     catch (e: any) { msg.textContent = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.'; msg.style.color = '#dc2626' }
     finally { btn.disabled = false; btn.textContent = 'Kiểm tra key' }
   }
