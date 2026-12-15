@@ -27,7 +27,7 @@
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Dữ liệu</span></div>
         <h4>BẢNG TÍNH</h4><p>Gõ số, dùng công thức =SUM, =AVERAGE, =A1+B1. Tải CSV mở bằng Excel.</p>
         <h4>AI LÀM THEO LỆNH</h4>
-        <p>Ra lệnh tiếng Việt, AI đọc bảng, tự ghi công thức vào ô và cho kết quả luôn. Ví dụ: “Tính tổng bảng lương”, “Tính thành tiền = số lượng nhân đơn giá”.</p>
+        <p>Ra lệnh tiếng Việt, AI đọc bảng, tự ghi công thức vào ô và cho kết quả luôn. Ví dụ: “cột C: mặt hàng”, “Tính tổng bảng lương”, “Tính thành tiền = số lượng nhân đơn giá”.</p>
         <textarea class="ai-cmd" v-model="aiCmd" rows="3" placeholder="Ví dụ: Tính tổng cột Lương" @keydown.enter.exact.prevent="aiRun"></textarea>
         <div class="ai-chips">
           <button @click="aiCmd='Tính tổng bảng lương';aiRun()">Tổng bảng lương</button>
@@ -94,7 +94,7 @@ const aiAnalyze = async () => {
   const data: string[] = []
   for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) row.push(display(r, c)); if (row.some(Boolean)) data.push(row.join(' | ')) }
   try { aiResult.value = await askAiText('Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n')) }
-  catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
+  catch { aiResult.value = 'AI đang bận, chủ thử lại sau ít phút ạ.' }
   aiBusy.value = false
 }
 // ===== AI Excel làm theo lệnh tiếng Việt =====
@@ -136,6 +136,7 @@ const applyAiWrites = (writes: { cell: string; value: string }[], message: strin
   for (const w of writes) {
     const m = /^([A-T])(\d+)$/.exec(w.cell.toUpperCase()); if (!m) continue
     const r = +m[2]; if (r > rows.value) rows.value = r
+    const c = m[1].charCodeAt(0) - 64; if (c > cols.value) cols.value = c
     cells[w.cell.toUpperCase()] = w.value; done.push(w.cell.toUpperCase())
   }
   aiWrote.value = done
@@ -149,8 +150,77 @@ const aiUndo = () => {
   Object.assign(cells, aiUndoSnap.value); aiUndoSnap.value = null; aiWrote.value = []
   aiResult.value = 'Đã hoàn tác lần AI vừa ghi.'
 }
+
+// Lệnh đơn giản xử lý ngay tại máy, không gọi AI: ghi ô, tiêu đề cột/hàng, tạo cột/hàng.
+const cleanAiValue = (v: string) => v.trim().replace(/^["'“”]+|["'“”]+$/g, '').replace(/[.\s]+$/, '').trim()
+const isCalcPhrase = (v: string) => /^(tinh|tong|trung binh|lon nhat|nho nhat|dem)\b/.test(stripAcc(v)) || /\b(nhan|chia)\b/.test(stripAcc(v))
+const writeSimple = (cell: string, value: string) => {
+  const v = cleanAiValue(value); if (!v) return false
+  applyAiWrites([{ cell, value: v }], `Đã ghi “${v}” vào ô ${cell}.`)
+  return true
+}
+const firstEmptyHeaderCol = () => {
+  for (let c = 1; c <= cols.value; c++) if (!(cells[key(1, c)] || '').trim()) return c
+  return Math.min(20, cols.value + 1)
+}
+const firstEmptyRow = () => {
+  for (let r = 1; r <= rows.value; r++) {
+    let empty = true
+    for (let c = 1; c <= cols.value; c++) if ((cells[key(r, c)] || '').trim()) { empty = false; break }
+    if (empty) return r
+  }
+  return rows.value + 1
+}
+const simpleLocalCommand = (rawInput: string): boolean => {
+  const raw = rawInput.trim().replace(/\s+/g, ' ')
+  let m: RegExpExecArray | null
+  // Tạo nhiều tiêu đề cột: "tạo các cột: mặt hàng, số lượng, đơn giá"
+  m = /^(?:tạo|tao|thêm|them)\s+(?:các\s+|cac\s+)?cột\s*[:：]\s*(.+)$/i.exec(raw)
+  if (m && m[1].includes(',')) {
+    const titles = m[1].split(',').map(cleanAiValue).filter(Boolean)
+    if (titles.length) {
+      const start = firstEmptyHeaderCol()
+      const writes = titles.slice(0, 21 - start).map((value, i) => ({ cell: `${colName(start + i)}1`, value }))
+      applyAiWrites(writes, `Đã tạo ${writes.length} cột: ${titles.join(', ')}.`)
+      return true
+    }
+  }
+  // Ghi vào ô cụ thể: "ô C3: mặt hàng", "ghi mặt hàng vào ô C3", "C3: mặt hàng", "C3 =SUM(A1:A5)"
+  m = /^(?:ghi|nhập|nhap|điền|dien|đặt|dat|viết|viet)\s+(.+?)\s+vào\s+(?:ô\s*)?([A-T])\s*(\d+)$/i.exec(raw)
+  if (m) return writeSimple(`${m[2].toUpperCase()}${m[3]}`, m[1])
+  m = /^(?:ô\s*)?([A-T])\s*(\d+)\s*([:：]|là|la|=)\s*(.+)$/i.exec(raw)
+  if (m && !isCalcPhrase(m[4])) {
+    const v = m[4].trim()
+    const formulaLike = /^(SUM|AVERAGE|MAX|MIN|COUNT)\(/i.test(v) || /^[A-T]\d+(\s*[+\-*/]\s*.+)?$/i.test(v)
+    return writeSimple(`${m[1].toUpperCase()}${m[2]}`, m[3] === '=' && formulaLike && !v.startsWith('=') ? '=' + v : v)
+  }
+  // Tiêu đề cột theo chữ cái: "cột C : mặt hàng", "tiêu đề cột C là mặt hàng", "cột C mặt hàng"
+  m = /^(?:(?:tạo|tao|thêm|them)\s+)?(?:tiêu đề\s+|tieu de\s+)?cột\s+([A-T])(?:\s*(?:[:：]|là|la|=)\s*|\s+)(.+)$/i.exec(raw)
+  if (m && !isCalcPhrase(m[2])) return writeSimple(`${m[1].toUpperCase()}1`, m[2])
+  // Ghi vào cột theo chữ cái: tiêu đề trống thì ghi tiêu đề, không thì ghi ô trống đầu tiên của cột
+  m = /^(?:ghi|nhập|nhap|điền|dien|đặt|dat|viết|viet)\s+(.+?)\s+vào\s+cột\s+([A-T])$/i.exec(raw)
+  if (m && !isCalcPhrase(m[1])) {
+    const c = m[2].toUpperCase().charCodeAt(0) - 64
+    let r = 1
+    if ((cells[key(1, c)] || '').trim()) { r = 2; while (r <= rows.value && (cells[key(r, c)] || '').trim()) r++ }
+    return writeSimple(`${m[2].toUpperCase()}${r}`, m[1])
+  }
+  // Tạo/thêm cột theo tên: "tạo cột mặt hàng", "thêm cột mới: mặt hàng"
+  m = /^(?:tạo|tao|thêm|them)\s+cột(?:\s+mới|\s+moi)?\s*(?:[:：]|là|la)?\s*(.+)$/i.exec(raw)
+  if (m && !isCalcPhrase(m[1]) && !m[1].includes('=')) return writeSimple(`${colName(firstEmptyHeaderCol())}1`, m[1])
+  // Tiêu đề/ghi hàng: "hàng 2: mặt hàng", "tiêu đề dòng 2 là mặt hàng", "ghi mặt hàng vào hàng 2"
+  m = /^(?:ghi|nhập|nhap|điền|dien|đặt|dat|viết|viet)\s+(.+?)\s+vào\s+(?:hàng|hang|dòng|dong)\s+(\d+)$/i.exec(raw)
+  if (m) return writeSimple(`A${m[2]}`, m[1])
+  m = /^(?:tiêu đề\s+|tieu de\s+)?(?:hàng|hang|dòng|dong)\s+(\d+)(?:\s*(?:[:：]|là|la|=)\s*|\s+)(.+)$/i.exec(raw)
+  if (m && !isCalcPhrase(m[2])) return writeSimple(`A${m[1]}`, m[2])
+  // Tạo hàng mới: "thêm hàng mặt hàng", "tạo dòng mới: mặt hàng"
+  m = /^(?:tạo|tao|thêm|them)\s+(?:hàng|hang|dòng|dong)(?:\s+mới|\s+moi)?\s*(?:[:：]|là|la)?\s*(.+)$/i.exec(raw)
+  if (m && !isCalcPhrase(m[1])) return writeSimple(`A${firstEmptyRow()}`, m[1])
+  return false
+}
 // Lớp 1: lệnh tính toán phổ biến
 const localAiCommand = (raw: string): boolean => {
+  if (simpleLocalCommand(raw)) return true
   const cmd = stripAcc(raw)
   const col = findCol(cmd); if (!col) return false
   const L = colName(col.c), range = `${L}${col.first}:${L}${col.last}`
@@ -209,7 +279,7 @@ const aiRun = async () => {
     const writes = Array.isArray(parsed?.writes) ? parsed.writes.filter((w: any) => /^[A-T]\d+$/i.test(w?.cell || '') && typeof w?.value === 'string') : []
     if (!writes.length) { aiResult.value = reply || 'AI chưa làm được lệnh này, chủ thử nói rõ hơn ạ.' }
     else applyAiWrites(writes, parsed.message || 'AI đã ghi vào bảng:')
-  } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
+  } catch { aiResult.value = 'AI đang bận, chủ thử lại sau ít phút ạ.' }
   aiBusy.value = false
 }
 const exportCsv = () => {
