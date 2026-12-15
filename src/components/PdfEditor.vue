@@ -626,8 +626,6 @@ const askAi = async () => {
 .rbtn:hover:not(:disabled){background:#fee2e2;color:#991b1b}.rbtn:hover:not(:disabled) .ms{color:#dc2626}
 .rbtn.active{background:#dc2626;color:#fff}.rbtn.active .ms{color:#fff}
 .rbtn:disabled{opacity:.38;cursor:not-allowed}
-.rbtn.word{color:#1d4ed8;font-weight:700}.rbtn.word .ms{color:#2563eb}
-.rbtn.ai{color:#7c2d12;font-weight:600}.rbtn.ai .ms{color:#ea580c}
 .rlabel{text-align:center;font-size:10px;color:#94a3b8;margin-top:3px;letter-spacing:.02em}
 .empty-ic{font-size:54px;color:#dc2626}
 .pdf-main{flex:1;display:flex;min-height:0}
