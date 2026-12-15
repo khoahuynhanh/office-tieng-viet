@@ -38,7 +38,7 @@
         <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm và thay chữ" :disabled="!pageCount" @click="findReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
-        <button class="rbtn" title="Hoàn tác" :disabled="!pageCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
+        <button class="rbtn" title="Hoàn tác" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
       </div><div class="rlabel">Chỉnh sửa</div></div>
       <div class="rgroup"><div class="rbtns">
         <button class="rbtn" title="Tìm trong PDF" :disabled="!pageCount" @click="findText"><span class="ms">search</span>Tìm kiếm</button>
@@ -53,6 +53,7 @@
         <template v-for="n in pageCount" :key="n">
           <div class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
             <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
+            <button type="button" class="thumb-delete" draggable="false" title="Xóa trang này" aria-label="Xóa trang này" @click.stop="deletePageAt(n)" @mousedown.stop @dragstart.prevent.stop @contextmenu.stop.prevent><span class="ms">delete</span></button>
           </div>
           <button type="button" class="thumb-insert" draggable="false" title="Thêm trang tại đây" aria-label="Thêm trang tại đây" @click.stop="insertPageAfter(n)" @mousedown.stop @dragstart.prevent.stop @contextmenu.stop.prevent>+</button>
         </template>
@@ -84,7 +85,7 @@ import { ref, nextTick } from 'vue'
 import message from '@/utils/message'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
-const pageCount = ref(0); const current = ref(1)
+const pageCount = ref(0); const current = ref(1); const historyCount = ref(0); let deletedFileName = ''
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
 const editMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
@@ -108,13 +109,13 @@ const clearView = () => {
 const newTab = () => {
   snapshotTab()
   const t: PdfTab = { id: ++tabSeq, name: 'PDF chưa đặt tên', data: null, page: 1 }
-  tabs.value.push(t); activeTabId.value = t.id; history = []; clearView()
+  tabs.value.push(t); activeTabId.value = t.id; history = []; historyCount.value = 0; clearView()
 }
 const activateTab = async (id: number) => {
   if (id === activeTabId.value) return
   snapshotTab()
   const t = tabs.value.find(x => x.id === id); if (!t) return
-  activeTabId.value = id; history = []
+  activeTabId.value = id; history = []; historyCount.value = 0
   if (!t.data) { clearView(); return }
   bytes = t.data; fileName.value = t.name; current.value = t.page || 1
   await refresh()
@@ -124,7 +125,7 @@ const closeTab = async (id: number) => {
   const wasActive = id === activeTabId.value
   tabs.value.splice(idx, 1)
   if (!wasActive) return
-  history = []
+  history = []; historyCount.value = 0
   const next = tabs.value[idx] || tabs.value[idx - 1]
   if (!next) { activeTabId.value = 0; clearView(); return }
   activeTabId.value = 0 // để activateTab không bỏ qua
@@ -183,10 +184,10 @@ const openPdf = async (e: Event) => {
   catch { bytes = null; fileName.value = ''; snapshotTab(); pageCount.value = 0; status.value = 'Không mở được file này. PDF có mật khẩu hoặc file hỏng chưa hỗ trợ ạ.'; message.info(status.value) }
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
-const edit = async (fn: (doc: any, w: any) => Promise<void> | void) => {
+const edit = async (fn: (doc: any, w: any) => Promise<void> | void, successMsg = 'Đã xử lý PDF') => {
   if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
-  history.push(bytes.slice()); if(history.length>20) history.shift(); const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
-  await fn(doc, w); await saveBytes(doc); message.success('Đã xử lý PDF')
+  history.push(bytes.slice()); if(history.length>20) history.shift(); historyCount.value = history.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+  await fn(doc, w); await saveBytes(doc); message.success(successMsg)
 }
 const rotateAll = () => edit(doc => doc.getPages().forEach((p: any) => p.setRotation((window as any).PDFLib.degrees(((p.getRotation().angle || 0) + 90) % 360))))
 const addPageNumbers = () => edit(async (doc, w) => {
@@ -304,7 +305,21 @@ const startDrag = (e:MouseEvent,t:any) => {
 }
 const insertPageAfter = (n: number) => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[Math.min(n,pages.length)-1].getSize():{width:595,height:842}; doc.insertPage(n,[size.width,size.height]); current.value=n+1 })
 const addPage = () => insertPageAfter(current.value)
-const deletePage = () => { if(!bytes){message.info('Chủ mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
+const deletePageAt = (n: number) => {
+  if (!bytes || n < 1 || n > pageCount.value) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (pageCount.value <= 1) {
+    // Xóa trang cuối: về trạng thái trống nhưng giữ bản sao để Hoàn tác khôi phục.
+    history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
+    deletedFileName = fileName.value; clearView(); snapshotTab()
+    message.success('Đã xóa trang cuối — bấm Hoàn tác để khôi phục'); return
+  }
+  edit(async (doc) => {
+    doc.removePage(n - 1)
+    if (n < current.value) current.value -= 1
+    else if (n === current.value) current.value = Math.min(n, pageCount.value - 1)
+  }, 'Đã xóa trang ' + n + ' — bấm Hoàn tác để khôi phục')
+}
+const deletePage = () => deletePageAt(current.value)
 const thumbMenu = (n:number) => { current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
 const linkMenu = (t:any) => {
   const old = t.link || ''
@@ -323,17 +338,17 @@ let history: Uint8Array[] = []
 const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
 const compressPdf = async () => {
   if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
-  history.push(bytes.slice()); if (history.length > 20) history.shift()
+  history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
   const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
   doc.setTitle(''); doc.setAuthor(''); doc.setSubject(''); doc.setKeywords([]); doc.setProducer('Office Tiếng Việt'); doc.setCreator('Office Tiếng Việt')
   const out = await doc.save({ useObjectStreams: true })
   if (out.length < before) { bytes = out; await refresh(); status.value = `Đã nén PDF: ${(before/1024).toFixed(0)} KB → ${(out.length/1024).toFixed(0)} KB`; message.success(status.value) }
-  else { history.pop(); status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
+  else { history.pop(); historyCount.value = history.length; status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
 }
 const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
-const undoPdf = async () => { const prev=history.pop(); if(prev){ bytes=prev; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
+const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
 const highlightText = () => { highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
 const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
@@ -635,10 +650,14 @@ const askAi = async () => {
 .pdf-main{flex:1;display:flex;min-height:0}
 .pdf-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
 .pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:10px}
-.thumb{cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:2px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
+.thumb{position:relative;cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:2px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
 .thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
-.thumb-insert{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:3px auto;padding:0;border:1px dashed #cbd5e1;border-radius:50%;background:#fff;color:#94a3b8;font-size:16px;line-height:1;cursor:pointer;opacity:.45;transition:opacity .15s,background .15s,color .15s,border-color .15s}
-.thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#dc2626;border-color:#dc2626;color:#fff;outline:none}
+.thumb-delete{position:absolute;right:4px;bottom:4px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid #e2e8f0;border-radius:6px;background:rgba(255,255,255,.92);color:#94a3b8;cursor:pointer;opacity:.55;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.thumb-delete .ms{font-size:16px}
+.thumb:hover .thumb-delete,.thumb-delete:focus-visible{opacity:1}
+.thumb-delete:hover,.thumb-delete:focus-visible{background:#dc2626;border-color:#dc2626;color:#fff;outline:none}
+.thumb-insert{display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:5px auto;padding:0;border:2px solid #dc2626;border-radius:50%;background:#fff;color:#dc2626;font-size:20px;font-weight:800;line-height:1;cursor:pointer;opacity:1;box-shadow:0 2px 8px rgba(220,38,38,.25);transition:background .15s,color .15s,transform .15s}
+.thumb-insert:hover,.thumb-insert:focus-visible{background:#dc2626;color:#fff;transform:scale(1.08);outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
 .page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
