@@ -27,7 +27,6 @@
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Dữ liệu</span></div>
         <h4>BẢNG TÍNH</h4><p>Gõ số, dùng công thức =SUM, =AVERAGE, =A1+B1. Tải CSV mở bằng Excel.</p>
         <h4>AI PHÂN TÍCH BẢNG TÍNH</h4>
-        <button class="ai-btn" @click="openAiSettings(m=>aiResult=m)">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <button class="ai-btn" :disabled="aiBusy" @click="aiAnalyze">{{ aiBusy ? 'AI đang phân tích…' : '✦ AI phân tích số liệu' }}</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
       </aside>
@@ -37,7 +36,7 @@
 
 <script lang="ts" setup>
 import { reactive, ref, watch } from 'vue'
-import { askAiText, openAiSettings } from '@/utils/ai'
+import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const rows = ref(20); const cols = ref(8)
 const cells = reactive<Record<string, string>>({ A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' })

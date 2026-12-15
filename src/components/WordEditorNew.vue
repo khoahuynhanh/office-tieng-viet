@@ -337,7 +337,6 @@
 
       <aside class="word-panel">
         <h4>AI VIẾT VĂN BẢN</h4>
-        <button class="panel-btn" @click="openAiSettings(m=>flash(m))">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <textarea v-model="aiPrompt" rows="3" placeholder="Ví dụ: viết đơn xin nghỉ phép 2 ngày vì việc gia đình"></textarea>
         <button class="panel-btn" :disabled="aiBusy || !aiPrompt.trim()" @click="aiWrite">{{ aiBusy ? 'AI đang viết…' : '✦ AI viết và chèn vào văn bản' }}</button>
 
@@ -411,7 +410,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { aiSettings, askAiText, openAiSettings } from '@/utils/ai'
+import { aiSettings, askAiText } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
 

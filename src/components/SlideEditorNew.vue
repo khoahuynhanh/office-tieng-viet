@@ -7,7 +7,6 @@
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
       <span class="spacer"></span>
       <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span><span class="ms caret">expand_more</span></button>
-      <button class="icon-btn" @click="dialog='settings'" title="Cài đặt / AI"><span class="ms">settings</span></button>
       <button class="ai-text" @click="showAi = !showAi" title="AI tạo slide">AI</button>
       <button class="icon-btn" @click="designFix" title="AI sửa thiết kế một chạm"><span class="ms">auto_fix_high</span></button>
       <button class="icon-btn" :class="{on:openMenu==='export'}" aria-haspopup="menu" :aria-expanded="openMenu==='export'" @click.stop="toggleMenu('export')" title="Xuất file"><span class="ms">download</span></button>
@@ -198,7 +197,7 @@
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
-      <small>AI miễn phí, không cần key. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
+      <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
     </div>
 
     <main>
@@ -461,18 +460,6 @@
     <div v-if="dialog" class="dialog-backdrop" @click.self="dialog=''"><div class="dialog">
       <button class="dialog-x" @click="dialog=''">×</button>
       <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length">Chưa có file bài thuyết trình nào trên Drive.</p><button v-for="f in driveFiles" :key="f.id" class="wide" @click="driveLoad(f)">{{ f.name }} · {{ f.modifiedTime }}</button></template>
-      <template v-else-if="dialog==='settings'"><h3>Cài đặt AI</h3>
-        <label>Nhà cung cấp<select v-model="aiSettings.provider" @change="onAiProviderChange"><option value="free">AI miễn phí (không cần key)</option><option value="gemini">Gemini (key riêng)</option><option value="muse">Muse (key riêng)</option></select></label>
-        <label>Mô hình<input v-model="aiSettings.model" :list="aiSettings.provider==='gemini'?'gemini-models':aiSettings.provider==='muse'?'muse-models':undefined" :disabled="aiSettings.provider==='free'" placeholder="Tên mô hình" /></label>
-        <datalist id="gemini-models"><option value="gemini-3.8-flash"/><option value="gemini-3.7-flash"/><option value="gemini-2.0-flash"/></datalist>
-        <datalist id="muse-models"><option value="claude-3-5-haiku-latest"/><option value="claude-3-5-sonnet-latest"/></datalist>
-        <label v-if="aiSettings.provider!=='free'">API key<input type="password" v-model="aiSettings.key" placeholder="Chỉ lưu trên máy này" autocomplete="off" /></label>
-        <label>Tông giọng<select v-model="aiSettings.tone"><option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option></select></label>
-        <p v-if="aiTestMsg" class="ai-test-msg" :class="aiTestOk?'ok':'err'">{{ aiTestMsg }}</p>
-        <div class="ai-settings-btns">
-          <button class="btn" :disabled="aiTesting" @click="testAiKey">{{ aiTesting ? 'Đang kiểm tra…' : 'Kiểm tra key' }}</button>
-          <button class="btn primary" @click="saveAiSettings">Lưu cài đặt</button>
-        </div></template>
       <template v-else-if="dialog==='history'"><h3>Lịch sử phiên bản</h3>
         <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
         <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
@@ -645,7 +632,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { aiSettings, AI_DEFAULT_MODELS, askAiText, saveAiSettings as saveSharedAiSettings, testAiKey as testSharedAiKey } from '@/utils/ai'
+import { aiSettings, askAiText } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
 
@@ -832,7 +819,6 @@ const urlInput = ref('')
 const latexInput = ref('')
 const findText = ref(''); const replaceText = ref('')
 const aiLong = ref(''); const aiMode = ref('topic')
-const aiTesting = ref(false); const aiTestMsg = ref(''); const aiTestOk = ref(false)
 const tableHover = ref({r:3,c:3})
 const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
 const slideTag = ref('')
@@ -2105,15 +2091,6 @@ function startRotate(ev: PointerEvent, e: El) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
-// --- AI dùng chung toàn Office (src/utils/ai.ts): gắn key 1 lần, mọi phần dùng chung ---
-function onAiProviderChange() { aiSettings.model = AI_DEFAULT_MODELS[aiSettings.provider] || AI_DEFAULT_MODELS.free; aiTestMsg.value = '' }
-async function testAiKey() {
-  if (aiTesting.value) return
-  aiTesting.value = true; aiTestMsg.value = 'Đang kiểm tra…'; aiTestOk.value = false
-  try { aiTestMsg.value = await testSharedAiKey(); aiTestOk.value = true }
-  catch (e: any) { aiTestOk.value = false; aiTestMsg.value = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.' }
-  finally { aiTesting.value = false }
-}
 function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
   const out: Slide[] = [mkSlide(topic, '#091540', [
     mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
@@ -2152,7 +2129,7 @@ async function aiCreate() {
     flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
   } catch (e: any) {
     if (aiSettings.provider !== 'free') {
-      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ mở Cài đặt AI bấm Kiểm tra key.')
+      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ về trang chủ bấm icon bánh răng kiểm tra key.')
       aiBusy.value = false
       return
     }
@@ -2607,7 +2584,6 @@ const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
-function saveAiSettings(){saveSharedAiSettings();dialog.value='';flash('Đã lưu cài đặt AI dùng chung toàn Office trên máy này.')}
 function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
 function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
 function findReplace(){if(!findText.value)return;pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});dialog.value='';flash('Đã thay '+n+' chỗ.')}
@@ -3184,7 +3160,6 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .dialog h3{margin:0 0 14px}.dialog label{display:block;margin:10px 0;font-size:13px}
 .dialog input,.dialog select,.dialog textarea{width:100%;margin-top:5px;padding:8px;border:1px solid #d7dde8;border-radius:8px;box-sizing:border-box}
 .dialog-x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:22px;cursor:pointer}
-.ai-settings-btns{display:flex;gap:10px;margin-top:14px}.ai-settings-btns .btn{flex:1;justify-content:center;padding:10px}
 .ai-test-msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5}.ai-test-msg.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}.ai-test-msg.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
 .version-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
 .library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}

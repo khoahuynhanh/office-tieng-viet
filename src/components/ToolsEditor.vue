@@ -21,7 +21,6 @@
         </section>
         <section class="card wide">
           <h3>✦ AI dịch thuật và tóm tắt</h3>
-          <button class="btn" @click="openAiSettings(m=>aiResult=m)">⚙ Cài đặt AI (dùng chung toàn Office)</button>
           <textarea v-model="aiText" rows="4" placeholder="Dán nội dung cần dịch hoặc tóm tắt"></textarea>
           <div class="row">
             <button class="btn" :disabled="aiBusy" @click="aiRun('translate')">Dịch sang tiếng Anh</button>
@@ -65,7 +64,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { askAiText, openAiSettings } from '@/utils/ai'
+import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const qrText = ref('https://khoahuynhanh.github.io/pptist/')
 const compressInfo = ref('Chọn ảnh để nén nhẹ hơn.'); const compressUrl = ref('')

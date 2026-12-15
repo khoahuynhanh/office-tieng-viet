@@ -326,7 +326,6 @@
         </template>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI</h4>
-        <button class="panel-btn" @click="openAiSettings(m=>message.info(m))">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
         <button class="panel-btn" :disabled="aiBusy" @click="askAi">{{ aiBusy ? 'AI đang trả lời…' : 'Hỏi AI về PDF' }}</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
@@ -338,7 +337,7 @@
 <script lang="ts" setup>
 import { ref, nextTick, computed } from 'vue'
 import message from '@/utils/message'
-import { askAiText, openAiSettings } from '@/utils/ai'
+import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1); const selectedPages = ref<number[]>([]); let anchorPage = 1; const historyCount = ref(0); let deletedFileName = ''
