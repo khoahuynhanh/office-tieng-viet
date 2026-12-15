@@ -152,7 +152,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       main>div:first-child>section{flex:1;min-height:0;padding-top:clamp(4px,1.2vh,16px);padding-bottom:clamp(8px,1.6vh,20px)}
       main>div:first-child>section>div{height:100%;align-items:center!important}
       /* Cột trái thu vào đúng chiều cao khung phải (JS đo khung rồi gán height):
-         badge hạ xuống ngang mép trên khung, Mở nhanh nâng lên ngang mép dưới khung */
+         badge hạ xuống ngang mép trên khung, hàng nút nâng lên ngang mép dưới khung */
       main>div:first-child>section>div>div:first-child{justify-content:space-between;gap:clamp(10px,2.2vh,24px);min-height:0;align-self:center}
       /* Khung phải giữ nguyên: không kéo giãn, canh giữa như cũ */
       main>div:first-child>section>div>div:last-child{align-self:center;margin:0;min-height:0;height:auto}
@@ -203,10 +203,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </a>
 
             <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-gutter-xl">
-              <a href="#bo-cong-cu" data-design-text-token="label-lg" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">Bộ công cụ</a>
               <a href="./?app=tools#ToolsEditor" data-design-text-token="label-lg" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">Tiện ích</a>
-              <a href="#top" data-design-text-token="label-lg" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">AI miễn phí</a>
-              <a href="ai-ppt-studio.html" target="_top" class="font-label text-label-lg text-on-hero-muted hover:text-on-hero transition-colors duration-state-change ease-state-change">AI PPT Studio</a>
             </nav>
 
             <div style="display:flex;align-items:center;gap:12px">
@@ -251,15 +248,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </a>
               </div>
 
-              <!-- Quick Jump Tool Chips -->
-              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
-                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-hero-muted">Mở nhanh:</span>
-                <a href="./?app=slide#SlideStudio" class="rounded-full border border-hero-border bg-hero-surface px-3.5 py-1 font-label text-label-sm text-on-hero hover:border-hero-accent transition-colors duration-state-change ease-state-change">Slide</a>
-                <a href="./?app=word#WordEditor" class="rounded-full border border-hero-border bg-hero-surface px-3.5 py-1 font-label text-label-sm text-on-hero hover:border-hero-accent transition-colors duration-state-change ease-state-change">Word</a>
-                <a href="./?app=sheet#ExcelSheet" class="rounded-full border border-hero-border bg-hero-surface px-3.5 py-1 font-label text-label-sm text-on-hero hover:border-hero-accent transition-colors duration-state-change ease-state-change">Excel</a>
-                <a href="./?app=pdf#PdfTools" class="rounded-full border border-hero-border bg-hero-surface px-3.5 py-1 font-label text-label-sm text-on-hero hover:border-hero-accent transition-colors duration-state-change ease-state-change">PDF</a>
-                <a href="ai-ppt-studio.html" target="_top" class="rounded-full border border-hero-border bg-hero-surface px-3.5 py-1 font-label text-label-sm text-on-hero hover:border-hero-accent transition-colors duration-state-change ease-state-change">Tạo PPT AI</a>
-              </div>
             </div>
 
             <!-- Right Hero: Eye-Catching 3D Suite Visual Showcase -->
@@ -517,7 +505,7 @@ document.addEventListener('click',function(e){
 <script>
 /* Canh cột trái hero theo khung phải (khung giữ nguyên):
    đo chiều cao thật của khung phải rồi gán cho cột trái, hai cột cùng canh giữa
-   nên badge ngang mép trên khung, hàng Mở nhanh ngang mép dưới khung. */
+   nên badge ngang mép trên khung, hàng nút ngang mép dưới khung. */
 (function(){
   var grid=document.querySelector('main>div:first-child>section>div');
   if(!grid||grid.children.length<2) return;
