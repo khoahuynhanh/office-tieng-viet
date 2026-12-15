@@ -32,7 +32,7 @@
       </div><div class="rlabel">Trang</div></div>
       <div class="rgroup"><div class="rbtns">
         <button class="rbtn" title="Chỉnh sửa text trên trang" :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit"><span class="ms">edit_note</span>Sửa text</button>
-        <button class="rbtn" title="Thêm hộp text" :disabled="!pageCount" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
+        <button class="rbtn" title="Thêm text: bấm rồi click/kéo trên trang, gõ trực tiếp tại chỗ" :disabled="!pageCount" :class="{active:addTextMode}" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
         <button class="rbtn" title="Tạo link" :disabled="!pageCount" @click="addLink"><span class="ms">link</span>Tạo link</button>
         <button class="rbtn" title="Tô sáng dòng chữ" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
         <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
@@ -62,9 +62,9 @@
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
-        <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
+        <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :title="editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ${Math.round(t.pdfSize)}pt` : ''" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px',fontFamily:t.cssFont,fontWeight:t.bold?700:400,fontStyle:t.italic?'italic':'normal'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
-<input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
+<input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
@@ -253,7 +253,8 @@ const stampPreviewStyle = computed(() => ({
   fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value, fontFamily: NUM_FONTS[stampFont.value].css,
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
-const editMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
+const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
+let suppressTextClickUntil = 0
 const inlineItem = ref<any>(null); const inlineText = ref(''); const inlineInput = ref<HTMLInputElement>()
 const inlineStyle = computed(() => { const t = inlineItem.value; if (!t) return {}; const c = t.color || [0,0,0]
   return { left:(t.x-2)+'px', top:(t.y-2)+'px', width:Math.max(t.w+16,120)+'px', height:(t.h+4)+'px',
@@ -293,7 +294,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; editMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -352,6 +353,28 @@ const refresh = async () => {
   status.value = `${fileName.value} · ${pageCount.value} trang`
   await nextTick(); await renderPage(); await renderThumbs()
 }
+
+// Phân loại font gốc. QUAN TRỌNG: kiểm tra sans TRƯỚC serif, vì "sans-serif"
+// (fontFamily pdf.js trả về cho Arial/Helvetica) chứa chữ "serif" — regex cũ
+// /serif/ khớp cả sans-serif nên chữ sans bị ghi bằng Tinos (serif) là sai.
+const fontKind = (fontName: string): 'serif'|'sans'|'tahoma'|'roboto'|'mono' => {
+  const f = (fontName || '').toLowerCase().replace(/^[a-z]{6}\+/, '') // bỏ tiền tố subset ABCDEE+
+  if (/courier|mono|consolas|menlo/.test(f)) return 'mono'
+  if (/tahoma|verdana/.test(f)) return 'tahoma'
+  if (/roboto/.test(f) && !/slab/.test(f)) return 'roboto'
+  // Sans: họ generic sans-serif + các font không chân quen thuộc
+  if (/sans|arial|helvetica|calibri|segoe|inter|lato|montserrat|poppins|ubuntu|arimo|nimbus ?sans|liberation ?sans|dejavu ?sans|noto ?sans|open ?sans|source ?sans|sf ?pro|system|gothic/.test(f)) return 'sans'
+  // Serif: chỉ tới đây khi không phải sans
+  if (/serif|times|georgia|garamond|cambria|palatino|book|roman|liberation ?serif|dejavu ?serif|noto ?serif|source ?serif|playfair|merriweather|lora|tinos|slab/.test(f)) return 'serif'
+  return 'sans' // không rõ: mặc định sans (Arimo), không tự ý đổi sang serif
+}
+const cssFontOf = (fontName: string) => ({
+  serif: "'Times New Roman',Tinos,serif",
+  sans: "Arial,Arimo,sans-serif",
+  tahoma: "Tahoma,'DejaVu Sans',sans-serif",
+  roboto: "Roboto,sans-serif",
+  mono: "'Courier New','DejaVu Sans Mono',monospace",
+}[fontKind(fontName)])
 const renderPage = async () => {
   if (!pdfDoc || !canvasRef.value) return
   const page = await pdfDoc.getPage(current.value)
@@ -363,7 +386,11 @@ const renderPage = async () => {
   // PDF thường tách mỗi chữ thành 1 item, sửa từng chữ rất khó dùng.
   const raw = content.items.filter((i:any)=>i.str.trim()).map((i:any)=>{
     const tr = i.transform; const pdfSize = Math.hypot(tr[2],tr[3])
-    const fontName = (content.styles?.[i.fontName]?.fontFamily || i.fontName || '') as string
+    // Tên font thật (vd Arial-BoldMT) nằm ở font object sau khi render;
+    // styles.fontFamily chỉ là họ generic (sans-serif/serif/monospace).
+    let realName = ''
+    try { const co:any = (page as any).commonObjs; if (co?.has?.(i.fontName)) { const fo = co.get(i.fontName); realName = fo?.name || fo?.fallbackName || '' } } catch {}
+    const fontName = (realName || content.styles?.[i.fontName]?.fontFamily || i.fontName || '') as string
     return { text:i.str, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize, fontName }
   }).sort((a:any,b:any)=> (Math.abs(b.pdfY-a.pdfY) > Math.max(2, Math.max(a.pdfSize,b.pdfSize)*0.3) ? b.pdfY-a.pdfY : a.pdfX-b.pdfX))
   const lines: any[] = []
@@ -422,7 +449,7 @@ const renderPage = async () => {
     return { id:'t'+idx, text, shown:'', x, y, w:Math.max(pdfW*1.4,20), h:size*1.25, size,
       pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName,
       bold:/bold|black|heavy|semibold|demi/.test(f), italic:/italic|oblique/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
-      cssFont:/times|serif|georgia|garamond|cambria|palatino|book/.test(f) ? "'Times New Roman',Tinos,serif" : /courier|mono/.test(f) ? "'Courier New',monospace" : /tahoma/.test(f) ? "Tahoma,'DejaVu Sans',sans-serif" : /roboto/.test(f) ? "Roboto,sans-serif" : "Arial,Arimo,sans-serif",
+      cssFont:cssFontOf(main.fontName),
       color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false }
   })
 }
@@ -647,20 +674,22 @@ const dropPage = async (target: number) => {
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
   current.value = target; selectOnly(target); await saveBytes(out); message.success('Đã di chuyển trang')
 }
-const toggleEdit = () => { editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
+const toggleEdit = () => { addTextMode.value = false; editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
 // Font ghi lại gần nhất với font gốc của dòng (cùng họ serif/sans/mono, đậm/nghiêng),
 // giữ nguyên size gốc — font gốc trong PDF thường không nhúng lại được nên dùng bản nguồn mở cùng dáng.
 const lineFont = (t:any) => {
-  const f = (t.fontName||'').toLowerCase(); const b = !!t.bold, i = !!t.italic
+  const kind = fontKind(t.fontName||''); const b = !!t.bold, i = !!t.italic
   const pick = (name:string, reg:string, bold:string, ital:string, boldItal:string) =>
     ({ name: name + (b&&i?' Bold Italic':b?' Bold':i?' Italic':''), url: b&&i?boldItal:b?bold:i?ital:reg })
-  if (/times|serif|georgia|garamond|cambria|palatino|book/.test(f))
+  // serif/Times -> Tinos · sans/Arial/Helvetica -> Arimo · Tahoma -> DejaVu Sans
+  // Roboto -> Roboto · mono -> DejaVu Sans Mono (fontKind kiểm tra sans trước serif)
+  if (kind === 'serif')
     return pick('Tinos','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Italic.ttf','https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-BoldItalic.ttf')
-  if (/courier|mono/.test(f))
+  if (kind === 'mono')
     return pick('DejaVu Sans Mono','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono-BoldOblique.ttf')
-  if (/tahoma|verdana/.test(f))
+  if (kind === 'tahoma')
     return pick('DejaVu Sans','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Oblique.ttf','https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-BoldOblique.ttf')
-  if (/roboto/.test(f))
+  if (kind === 'roboto')
     return pick('Roboto',FONT_URLS.regular,FONT_URLS.bold,FONT_URLS.italic,FONT_URLS.boldItalic)
   return pick('Arimo','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Italic.ttf','https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-BoldItalic.ttf')
 }
@@ -672,13 +701,14 @@ const applyText = async (t:any, newText:string) => {
     const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
     const page = doc.getPages()[current.value-1]
     // Che chữ cũ vừa khít dòng, ghi chữ mới cùng vị trí/baseline, size và màu gốc.
-    page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
+    if (!t.added) page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
     const c = t.color || [0,0,0]; const col = w.PDFLib.rgb(c[0],c[1],c[2])
     page.drawText(newText, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:col })
     if (t.underline) page.drawLine({ start:{x:t.pdfX, y:t.pdfY-t.pdfSize*0.14}, end:{x:t.pdfX+font.widthOfTextAtSize(newText,t.pdfSize), y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
   }, note)
 }
 const clickText = async (t:any) => {
+  if (addTextMode.value || Date.now() < suppressTextClickUntil) return
   if (highlightMode.value && !t.dragged) {
     await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]; page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-2, width:t.pdfW+2, height:t.pdfSize*1.3, color:w.PDFLib.rgb(1,0.92,0.35), opacity:0.45 }) })
     message.success('Đã tô sáng dòng text'); return
@@ -690,22 +720,59 @@ const startInline = async (t:any) => {
   inlineItem.value = t; inlineText.value = t.text
   await nextTick(); inlineInput.value?.focus(); inlineInput.value?.select()
 }
-const cancelInline = () => { inlineItem.value = null }
+const cancelInline = () => { const t = inlineItem.value; inlineItem.value = null
+  if (t?.added && !t.text) textItems.value = textItems.value.filter((x:any)=>x!==t) }
 const commitInline = async () => {
   const t = inlineItem.value; if (!t) return
-  const v = inlineText.value; inlineItem.value = null
+  const v = inlineText.value.trim(); inlineItem.value = null
+  if (t.added && !v) { textItems.value = textItems.value.filter((x:any)=>x!==t); return }
   if (v === t.text) return
-  t.text = v; await applyText(t, v)
+  t.text = v; t.shown = v; t.pdfW = Math.max(t.pdfW, v.length * t.pdfSize * 0.55)
+  await applyText(t, v)
+  if (t.added) message.info('Đã thêm text — bật Sửa text rồi kéo dòng chữ để di chuyển')
 }
-const addTextBox = async () => {
+// Thêm text: bấm nút rồi click/kéo trên trang -> ô gõ hiện trực tiếp tại chỗ,
+// không hộp thoại trình duyệt. Enter/click ra ngoài lưu, Esc hủy.
+// Kéo lúc đặt để chỉnh vị trí; lưu xong bật Sửa text kéo dòng chữ để di chuyển.
+const addTextBox = () => {
   if(!bytes){ message.info('Chủ mở file PDF trước ạ'); return }
-  const v = prompt('Nhập text thêm vào PDF','Nội dung mới'); if(!v) return
-  editMode.value=true
-  const t={ id:'a'+Date.now(), text:v, shown:v, x:80, y:80, w:220, h:24, size:16, pdfX:57, pdfY:750, pdfW:160, pdfSize:14, added:true, bold:false, italic:false, underline:false, color:[0,0,0], cssFont:"Arial,Arimo,sans-serif", fontName:'Arial' }
-  textItems.value.push(t); await applyText(t,v); message.info('Đã lưu text, kéo để di chuyển')
+  addTextMode.value = !addTextMode.value
+  if (addTextMode.value) { highlightMode.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
+}
+const pageMouseDown = (e: MouseEvent) => {
+  if (!addTextMode.value || !canvasRef.value) return
+  const target = e.target as HTMLElement
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  e.preventDefault(); e.stopPropagation()
+  const wrap = e.currentTarget as HTMLElement
+  const canvas = canvasRef.value
+  const toCanvas = (ev: MouseEvent) => {
+    const r = wrap.getBoundingClientRect()
+    const sx = canvas.width / Math.max(1, r.width), sy = canvas.height / Math.max(1, r.height)
+    return { x: Math.min(Math.max(0, (ev.clientX - r.left) * sx), Math.max(0, canvas.width - 40)),
+             y: Math.min(Math.max(0, (ev.clientY - r.top) * sy), Math.max(0, canvas.height - 30)) }
+  }
+  const pdfSize = 14, size = pdfSize * 1.4
+  const pos = toCanvas(e)
+  const t:any = { id:'a'+Date.now(), text:'', shown:'', x:pos.x, y:pos.y, w:240, h:size*1.25, size,
+    pdfX:pos.x/1.4, pdfY:(canvas.height-pos.y-size)/1.4, pdfW:170, pdfSize,
+    added:true, bold:false, italic:false, underline:false, color:[0,0,0],
+    cssFont:"Arial,Arimo,sans-serif", fontName:'Arial' }
+  textItems.value.push(t)
+  const rt = textItems.value[textItems.value.length-1] // bản reactive để kéo là ô gõ đi theo
+  inlineItem.value = rt; inlineText.value = ''
+  const move = (ev: MouseEvent) => { const p = toCanvas(ev); rt.x = p.x; rt.y = p.y
+    rt.pdfX = p.x/1.4; rt.pdfY = (canvas.height-p.y-size)/1.4 }
+  const up = async () => {
+    document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up)
+    addTextMode.value = false; editMode.value = true
+    suppressTextClickUntil = Date.now() + 400 // click ngay sau mouseup không mở sửa dòng cũ bên dưới
+    await nextTick(); inlineInput.value?.focus()
+  }
+  document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
 }
 const startDrag = (e:MouseEvent,t:any) => {
-  if(!editMode.value || inlineItem.value === t) return
+  if(!editMode.value || addTextMode.value || inlineItem.value === t) return
   const sx=e.clientX-t.x, sy=e.clientY-t.y, ox=e.clientX, oy=e.clientY; t.dragged=false; t.origX=t.pdfX; t.origY=t.pdfY
   const move=(ev:MouseEvent)=>{ if (!t.dragged && Math.hypot(ev.clientX-ox, ev.clientY-oy) < 5) return; t.x=ev.clientX-sx; t.y=ev.clientY-sy; t.dragged=true }
   const up=async()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
@@ -762,7 +829,7 @@ const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); cons
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
+const highlightText = () => { addTextMode.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
 const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
@@ -1092,7 +1159,7 @@ const askAi = async () => {
 .thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#f1f5f9;border-color:#cbd5e1;color:#64748b;outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
-.page-wrap{position:relative;display:inline-block}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
+.page-wrap{position:relative;display:inline-block}.page-wrap.placing{cursor:crosshair}.page-wrap.placing canvas{cursor:crosshair}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
 .empty{text-align:center;color:#64748b;font-size:20px;line-height:1.7;margin-top:15vh}
 .empty small{font-size:13px}
 .pager{display:flex;gap:14px;align-items:center;margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 14px}
