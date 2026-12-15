@@ -33,7 +33,7 @@
       <div class="rgroup"><div class="rbtns">
         <button class="rbtn" title="Chỉnh sửa text trên trang" :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit"><span class="ms">edit_note</span>Sửa text</button>
         <button class="rbtn" title="Thêm text: bấm rồi click/kéo trên trang, gõ trực tiếp tại chỗ" :disabled="!pageCount" :class="{active:addTextMode}" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
-        <button class="rbtn" title="Tạo link" :disabled="!pageCount" @click="addLink"><span class="ms">link</span>Tạo link</button>
+        <button class="rbtn" title="Tạo link: mở hộp điều khiển bên phải, bấm chọn dòng hoặc kéo quét nhóm dòng" :disabled="!pageCount" :class="{active:linkOpen}" @click="toggleLink"><span class="ms">link</span>Tạo link</button>
         <button class="rbtn" title="Tô sáng: bấm 1 dòng hoặc kéo chuột quét chọn nhiều dòng; bấm lại dòng đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
         <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights"><span class="ms">format_color_reset</span>Xóa tô</button>
         <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
@@ -64,8 +64,8 @@
       </aside>
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted}" :title="editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : ''" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px',fontFamily:t.cssFont,fontWeight:t.bold?700:400,fontStyle:t.italic?'italic':'normal'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
-<div v-if="hlSelect" class="hl-select" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkSelectedIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
+<div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
@@ -179,6 +179,38 @@
           <button class="panel-btn" :disabled="applyBusy" @click="applyStamp">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng đóng dấu' }}</button>
           <button class="stamp-cancel" @click="stampOpen=false">Hủy (bỏ xem trước)</button>
         </template>
+        <template v-if="linkOpen">
+          <div class="stamp-head"><h4>TẠO LINK</h4><button class="stamp-close" title="Đóng hộp tạo link" @click="linkOpen=false">×</button></div>
+          <p class="stamp-hint">Bấm chọn 1 dòng text, hoặc kéo chuột quét chọn nhóm nhiều dòng để gắn link một lượt. Dòng đã có link bấm vào sẽ hiện link hiện tại để sửa/xóa.</p>
+          <p v-if="linkSelectedLines.length" class="link-selinfo">Đã chọn {{ linkSelectedLines.length }} dòng: “{{ linkSelectedLines.map((t:any)=>t.text).join(' / ').slice(0,90) }}”</p>
+          <p v-else class="link-selinfo">Chưa chọn dòng nào ạ.</p>
+          <label class="stamp-label">Địa chỉ link (URL)</label>
+          <input v-model="linkUrl" class="stamp-input" placeholder="vd: khoahuynhanh.github.io/office-tieng-viet" @keydown.enter.prevent="applyLink" />
+          <p v-if="linkUrl.trim() && linkNormalized" class="stamp-hint">Sẽ gắn: {{ linkNormalized }}</p>
+          <p v-else-if="linkUrl.trim()" class="link-error">Link chưa hợp lệ ạ — kiểm tra lại địa chỉ nhé.</p>
+          <label class="stamp-label">Màu chữ link</label>
+          <input v-model="linkColor" type="color" class="stamp-color" />
+          <label class="stamp-radio"><input v-model="linkUnderline" type="checkbox" /> Gạch chân</label>
+          <label class="stamp-radio"><input v-model="linkBold" type="checkbox" /> Chữ đậm</label>
+          <p class="stamp-hint">Xem trước trực tiếp trên dòng đã chọn, giữ nguyên font và cỡ chữ gốc.</p>
+          <button class="panel-btn" :disabled="applyBusy || !linkSelectedLines.length || !linkNormalized" @click="applyLink">{{ applyBusy ? 'Đang áp dụng…' : (linkSelectedLines.some((t:any)=>t.link) ? 'Áp dụng sửa link' : 'Áp dụng gắn link') }}</button>
+          <button v-if="linkSelectedLines.some((t:any)=>t.link)" class="stamp-cancel link-delete" :disabled="applyBusy" @click="deleteLink">Xóa link khỏi dòng đã chọn</button>
+          <button class="stamp-cancel" @click="linkOpen=false">Hủy (bỏ xem trước)</button>
+        </template>
+        <template v-if="highlightMode">
+          <div class="stamp-head"><h4>TÔ SÁNG</h4><button class="stamp-close" title="Đóng hộp tô sáng" @click="highlightText">×</button></div>
+          <p class="stamp-hint">Bấm 1 dòng để tô, hoặc kéo chuột quét chọn nhóm nhiều dòng để tô một lượt. Vệt tô nằm dưới chữ, chữ luôn rõ trên cùng, mỗi dòng chỉ 1 lớp.</p>
+          <label class="stamp-label">Màu tô</label>
+          <div class="hl-swatches">
+            <button v-for="c in HL_COLORS" :key="c.value" type="button" class="hl-swatch" :class="{active:hlColor===c.value}" :style="{background:c.value}" :title="c.name" @click="hlColor=c.value"></button>
+            <label class="hl-custom" title="Chọn màu tô tùy ý"><input type="color" v-model="hlColor" />Tùy ý</label>
+          </div>
+          <label class="stamp-label">Độ mờ vệt tô: {{ hlOpacity }}%</label>
+          <input v-model.number="hlOpacity" type="range" min="15" max="90" class="stamp-range" />
+          <p class="stamp-hint">Màu + độ mờ đang chọn áp cho lần tô tiếp theo. Bấm dòng đã tô cùng màu để xóa tô; chọn màu/độ mờ khác rồi bấm dòng đã tô để đổi tại chỗ, không chồng lớp.</p>
+          <button class="stamp-cancel" @click="clearHighlights('group')">Xóa tô nhóm vừa quét chọn</button>
+          <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
+        </template>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
@@ -244,8 +276,8 @@ const numPreviewStyle = computed(() => ({
   transform: 'translate(-50%,-50%)',
   fontSize: (numSize.value * 1.4) + 'px', color: numColor.value, fontFamily: NUM_FONTS[numFont.value].css,
 }))
-const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; ensureNumPreviewFonts() } }
-const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) { numOpen.value = false; ensureNumPreviewFonts() } }
+const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; linkOpen.value = false; highlightMode.value = false; ensureNumPreviewFonts() } }
+const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) { numOpen.value = false; linkOpen.value = false; highlightMode.value = false; ensureNumPreviewFonts() } }
 const setNumAlign = (a: 'left'|'center'|'right') => { numAlign.value = a; numCustom.value = false }
 const setNumVertical = (v: 'top'|'bottom') => { numVertical.value = v; numCustom.value = false }
 const stampPreviewStyle = computed(() => ({
@@ -256,7 +288,38 @@ const stampPreviewStyle = computed(() => ({
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
 const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
+// --- Tạo link: hộp điều khiển panel phải giống Đóng dấu ---
+const linkOpen = ref(false); const linkUrl = ref(''); const linkColor = ref('#2563eb')
+const linkUnderline = ref(true); const linkBold = ref(false); const linkSelectedIds = ref<string[]>([])
+let linkPage = 0
+const linkSelectedLines = computed(() => textItems.value.filter((t:any)=>linkSelectedIds.value.includes(t.id)))
+// Chuẩn hóa URL: thiếu giao thức thì tự thêm https://, kiểm tra hợp lệ thật.
+const normalizeUrl = (raw: string): string => {
+  let u = (raw || '').trim(); if (!u || /\s/.test(u)) return ''
+  if (/^(mailto|tel):/i.test(u)) { try { return new URL(u).href } catch { return '' } }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u.replace(/^\/\//, '')
+  try { const url = new URL(u)
+    if (!/^https?:$/.test(url.protocol)) return ''
+    if (url.hostname !== 'localhost' && !url.hostname.includes('.')) return ''
+    return url.href } catch { return '' }
+}
+const linkNormalized = computed(() => normalizeUrl(linkUrl.value))
+const hexOf = (c:any) => '#' + (c||[0,0,0]).map((v:number)=>Math.round(Math.min(1,Math.max(0,v))*255).toString(16).padStart(2,'0')).join('')
+// Kiểu hiển thị dòng text: khi đang chọn gắn link, dòng đã chọn xem trước đúng màu/đậm/gạch chân sẽ ghi, font/cỡ gốc giữ nguyên.
+const textBoxStyle = (t:any) => {
+  const sel = linkOpen.value && linkSelectedIds.value.includes(t.id)
+  return { left:t.x+'px', top:t.y+'px', width:(sel?t.w+10:t.w)+'px', height:t.h+'px', fontSize:t.size+'px', fontFamily:t.cssFont,
+    fontWeight:(sel ? linkBold.value : t.bold) ? 700 : 400, fontStyle:t.italic?'italic':'normal',
+    textDecoration: sel && linkUnderline.value ? 'underline' : 'none',
+    color: sel ? linkColor.value : undefined, background: sel ? '#fff' : undefined }
+}
 const hlSelect = ref<any>(null); let hlSelectedIds: string[] = []
+const HL_COLORS = [
+  { name:'Vàng', value:'#ffeb59' }, { name:'Xanh lá', value:'#8ce99a' },
+  { name:'Xanh dương', value:'#74c0fc' }, { name:'Hồng', value:'#faa2c1' },
+  { name:'Cam', value:'#ffc078' },
+]
+const hlColor = ref('#ffeb59'); const hlOpacity = ref(55); let hlBusy = false
 let suppressTextClickUntil = 0
 const inlineItem = ref<any>(null); const inlineText = ref(''); const inlineInput = ref<HTMLInputElement>()
 const inlineStyle = computed(() => { const t = inlineItem.value; if (!t) return {}; const c = t.color || [0,0,0]
@@ -297,7 +360,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; linkSelectedIds.value = []; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -471,8 +534,16 @@ const renderPage = async () => {
     return false
   }
   // Vệt tô sáng thật trong PDF là annotation Highlight: đọc để biết dòng nào đã tô (bấm lại là xóa).
-  let hlRects: number[][] = []
-  try { const annots = await page.getAnnotations(); hlRects = annots.filter((a:any)=>a.subtype==='Highlight' && a.rect).map((a:any)=>a.rect) } catch {}
+  let hlRects: any[] = []; let linkAnnots: any[] = []
+  try { const annots = await page.getAnnotations()
+    hlRects = annots.filter((a:any)=>a.subtype==='Highlight' && a.rect).map((a:any)=>{
+      const c = a.color; const hex = c ? '#'+[c[0],c[1],c[2]].map((v:any)=>Math.round(v||0).toString(16).padStart(2,'0')).join('') : '#ffeb59'
+      const m = String(a.contentsObj?.str || '').match(/OTV-HL\s+#[0-9a-fA-F]{6}\s+(\d+)/)
+      return { rect:a.rect, color:hex, opacity:m ? +m[1] : 55 }
+    })
+    linkAnnots = annots.filter((a:any)=>a.subtype==='Link' && a.rect && (a.url || a.unsafeUrl))
+  } catch {}
+  if (linkPage !== current.value) { linkPage = current.value; linkSelectedIds.value = [] }
   textItems.value = lines.map((line:any,idx:number)=>{
     let text = ''
     line.runs.forEach((r:any,i:number)=>{
@@ -492,7 +563,13 @@ const renderPage = async () => {
       bold:/bold|black|heavy|semibold|demi|extrabold/.test(f), italic:/italic|oblique|boldit|[^a-z]it$/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
       cssFont:cssFontOf(main.fontName), writeFont:writeFontOf(main.fontName),
       color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false,
-      highlighted: hlRects.some(r => Math.min(r[2], pdfX+pdfW) > Math.max(r[0], pdfX) && Math.min(r[3], main.pdfY+main.pdfSize) > Math.max(r[1], main.pdfY-main.pdfSize*0.4)) }
+      ...(() => { const h = hlRects.find((o:any) => Math.min(o.rect[2], pdfX+pdfW) > Math.max(o.rect[0], pdfX) && Math.min(o.rect[3], main.pdfY+main.pdfSize) > Math.max(o.rect[1], main.pdfY-main.pdfSize*0.4))
+        return { highlighted: !!h, hlColor: h?.color || '', hlOpacity: h?.opacity ?? 55 } })(),
+      ...(() => { const la = linkAnnots.find((a:any)=> Math.min(a.rect[2], pdfX+pdfW) > Math.max(a.rect[0], pdfX) && Math.min(a.rect[3], main.pdfY+main.pdfSize) > Math.max(a.rect[1], main.pdfY-main.pdfSize*0.4))
+        if (!la) return { link:'', linkMeta:null }
+        let meta:any = null
+        try { const c = la.contents?.str || la.title || ''; if (String(c).startsWith('OTV-LINK ')) meta = JSON.parse(String(c).slice(9)) } catch {}
+        return { link: la.url || la.unsafeUrl || '', linkMeta: meta } })() }
   })
 }
 const renderThumbs = async () => {
@@ -698,16 +775,119 @@ const editText = () => edit(async (doc, w) => {
   const page = doc.getPages()[current.value - 1]; const { height } = page.getSize()
   page.drawText(text, { x: 56, y: height - 80, size: 14, font, color: w.PDFLib.rgb(0, 0, 0) })
 })
-const addLink = () => edit(async (doc, w) => {
-  const url = prompt('Nhập địa chỉ link', 'https://khoahuynhanh.github.io/pptist/'); if (!url) return
-  const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
-  const page = doc.getPages()[current.value - 1]; const { height } = page.getSize()
-  page.drawText(url, { x: 56, y: height - 110, size: 12, font, color: w.PDFLib.rgb(0, 0.3, 0.9) })
-  const annot = doc.context.flateStream('', { Type: 'Annot', Subtype: 'Link', Rect: [56, height - 114, 56 + url.length * 7, height - 98], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: w.PDFLib.PDFString.of(url) } })
-  const ref = doc.context.register(annot)
-  const existing = page.node.Annots()
-  if (existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([ref]))
-})
+// --- Tạo link: chọn dòng/nhóm dòng, hộp điều khiển panel phải giống Đóng dấu ---
+const toggleLink = () => {
+  linkOpen.value = !linkOpen.value
+  if (linkOpen.value) { stampOpen.value = false; numOpen.value = false; editMode.value = false; highlightMode.value = false; addTextMode.value = false; inlineItem.value = null; ensureNumPreviewFonts(); linkPage = current.value
+    message.info('Bấm chọn dòng text hoặc kéo quét nhóm dòng để gắn link') }
+}
+const selectLinkLines = (lines:any[]) => {
+  linkSelectedIds.value = lines.map((t:any)=>t.id)
+  if (!lines.length) return
+  const links = [...new Set(lines.map((t:any)=>t.link).filter(Boolean))]
+  if (links.length === 1 && lines.every((t:any)=>t.link)) {
+    // Dòng đã có link: hiện link hiện tại + kiểu chữ hiện tại để sửa.
+    linkUrl.value = links[0]
+    linkColor.value = hexOf(lines[0].color); linkBold.value = !!lines[0].bold; linkUnderline.value = !!lines[0].underline
+  } else if (lines.length === 1) {
+    linkBold.value = !!lines[0].bold // mặc định giữ độ đậm gốc, chủ bật/tắt trong hộp
+  }
+}
+const linkRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
+const removeLinkAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
+  const annots = page.node.Annots(); if (!annots) return 0
+  const keep:any[] = []; let removed = 0
+  for (let i=0;i<annots.size();i++) {
+    const ref = annots.get(i); const dict:any = doc.context.lookup(ref)
+    const sub = dict?.get?.(w.PDFLib.PDFName.of('Subtype'))?.toString()
+    let drop = false
+    if (sub === '/Link') {
+      const r = dict.get(w.PDFLib.PDFName.of('Rect'))?.asArray?.().map((v:any)=>doc.context.lookup(v)?.asNumber?.() ?? v.asNumber())
+      if (r && rects.some(q => Math.min(r[2],q[2]) > Math.max(r[0],q[0]) && Math.min(r[3],q[3]) > Math.max(r[1],q[1]))) drop = true
+    }
+    if (drop) removed++; else keep.push(ref)
+  }
+  if (keep.length) page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(keep))
+  else page.node.delete(w.PDFLib.PDFName.of('Annots'))
+  return removed
+}
+// Vẽ lại dòng chữ đúng font/cỡ gốc với màu/đậm/gạch chân đã chọn (che chữ cũ vừa khít dòng).
+const redrawLine = async (doc:any, w:any, page:any, t:any, style:{color:number[],bold:boolean,underline:boolean}) => {
+  const lf = lineFont({ ...t, bold: style.bold })
+  const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
+  page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
+  const c = style.color; const col = w.PDFLib.rgb(c[0],c[1],c[2])
+  page.drawText(t.text, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:col })
+  if (style.underline) page.drawLine({ start:{x:t.pdfX, y:t.pdfY-t.pdfSize*0.14}, end:{x:t.pdfX+font.widthOfTextAtSize(t.text,t.pdfSize), y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
+}
+const applyLink = async () => {
+  if (applyBusy.value) return
+  const lines = linkSelectedLines.value
+  if (!lines.length) { message.info('Chủ bấm chọn dòng text để gắn link trước ạ'); return }
+  const url = linkNormalized.value
+  if (!url) { message.info('Link chưa hợp lệ ạ — chủ kiểm tra lại địa chỉ nhé.'); return }
+  const hex = linkColor.value.replace('#',''); const n = parseInt(hex,16)
+  const color = [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]
+  applyBusy.value = true
+  try { await edit(async (doc,w)=>{
+    const page = doc.getPages()[current.value-1]
+    removeLinkAnnots(doc,w,page,lines.map(linkRectOf)) // sửa link: gỡ annotation cũ, không chồng 2 link
+    const refs:any[] = []
+    for (const t of lines) {
+      // Nhớ kiểu chữ gốc trong Contents để xóa link là khôi phục đúng màu/đậm/gạch chân ban đầu.
+      const orig = t.linkMeta?.orig || { color:t.color||[0,0,0], bold:!!t.bold, underline:!!t.underline }
+      await redrawLine(doc,w,page,t,{ color, bold:linkBold.value, underline:linkUnderline.value })
+      const annot = doc.context.obj({ Type:'Annot', Subtype:'Link', Rect:linkRectOf(t), Border:[0,0,0],
+        A:{ Type:'Action', S:'URI', URI:w.PDFLib.PDFString.of(url) },
+        Contents: w.PDFLib.PDFString.of('OTV-LINK ' + JSON.stringify({ orig })) })
+      refs.push(doc.context.register(annot))
+    }
+    const existing = page.node.Annots()
+    if (existing) refs.forEach(r=>existing.push(r))
+    else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(refs))
+  }, `Đã gắn link cho ${lines.length} dòng — bấm vào dòng trong trình xem để mở, Hoàn tác để khôi phục`)
+  linkOpen.value = false; linkSelectedIds.value = []
+  } catch { message.info('Chưa gắn được link ạ — không tải được font, chủ kiểm tra mạng rồi thử lại nhé.') }
+  finally { applyBusy.value = false }
+}
+const deleteLink = async () => {
+  if (applyBusy.value) return
+  const lines = linkSelectedLines.value.filter((t:any)=>t.link)
+  if (!lines.length) { message.info('Dòng đã chọn chưa có link để xóa ạ'); return }
+  applyBusy.value = true
+  try { await edit(async (doc,w)=>{
+    const page = doc.getPages()[current.value-1]
+    removeLinkAnnots(doc,w,page,lines.map(linkRectOf))
+    for (const t of lines) {
+      const orig = t.linkMeta?.orig
+      if (orig) await redrawLine(doc,w,page,t,{ color:orig.color||[0,0,0], bold:!!orig.bold, underline:!!orig.underline })
+    }
+  }, `Đã xóa link khỏi ${lines.length} dòng — bấm Hoàn tác để khôi phục`)
+  linkOpen.value = false; linkSelectedIds.value = []; linkUrl.value = ''
+  } catch { message.info('Chưa xóa được link ạ — chủ thử lại nhé.') }
+  finally { applyBusy.value = false }
+}
+// Kéo chuột quét chọn nhóm dòng để gắn link một lượt (giống quét tô sáng).
+const startLinkSweep = (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview')) return
+  const wrap = e.currentTarget as HTMLElement; const canvas = canvasRef.value!
+  const toCanvas = (ev: MouseEvent) => { const r = wrap.getBoundingClientRect()
+    return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
+  const start = toCanvas(e); let moved = false
+  const move = (ev: MouseEvent) => { const p = toCanvas(ev)
+    if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
+    if (moved) hlSelect.value = { x:Math.min(start.x,p.x), y:Math.min(start.y,p.y), w:Math.abs(p.x-start.x), h:Math.abs(p.y-start.y) } }
+  const up = () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    const sel = hlSelect.value; hlSelect.value = null
+    if (!moved || !sel) return // bấm thường: clickText chọn 1 dòng
+    suppressTextClickUntil = Date.now() + 400
+    const lines = textItems.value.filter((t:any)=> t.x < sel.x+sel.w && t.x+t.w > sel.x && t.y < sel.y+sel.h && t.y+t.h > sel.y)
+    if (!lines.length) { message.info('Chưa quét trúng dòng nào ạ'); return }
+    selectLinkLines(lines)
+    message.info(`Đã chọn ${lines.length} dòng — nhập link rồi bấm Áp dụng gắn link`) }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
 const dropPage = async (target: number) => {
   if (!bytes || !dragPage || dragPage === target) return
   const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
@@ -716,7 +896,7 @@ const dropPage = async (target: number) => {
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
   current.value = target; selectOnly(target); await saveBytes(out); message.success('Đã di chuyển trang')
 }
-const toggleEdit = () => { ensureNumPreviewFonts(); addTextMode.value = false; editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
+const toggleEdit = () => { ensureNumPreviewFonts(); addTextMode.value = false; linkOpen.value = false; highlightMode.value = false; editMode.value = !editMode.value; if (!editMode.value) inlineItem.value = null; message.info(editMode.value ? 'Bấm vào dòng text để sửa trực tiếp tại chỗ, Enter lưu, Esc hủy, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
 // Font ghi lại gần nhất với font gốc của dòng (cùng họ serif/sans/mono, đậm/nghiêng),
 // giữ nguyên size gốc — font gốc trong PDF thường không nhúng lại được nên dùng bản nguồn mở cùng dáng.
 const lineFont = (t:any) => {
@@ -738,8 +918,10 @@ const applyText = async (t:any, newText:string) => {
 }
 const clickText = async (t:any) => {
   if (addTextMode.value || Date.now() < suppressTextClickUntil) return
+  if (linkOpen.value) { selectLinkLines([t]); return }
   if (highlightMode.value && !t.dragged) { await toggleHighlightLines([t]); return }
-  if(!editMode.value || t.dragged) return
+  if (!editMode.value) { if (t.link) window.open(t.link, '_blank', 'noopener'); return }
+  if (t.dragged) return
   startInline(t)
 }
 const startInline = async (t:any) => {
@@ -763,9 +945,10 @@ const commitInline = async () => {
 const addTextBox = () => {
   if(!bytes){ message.info('Chủ mở file PDF trước ạ'); return }
   addTextMode.value = !addTextMode.value
-  if (addTextMode.value) { highlightMode.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
+  if (addTextMode.value) { highlightMode.value = false; linkOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
 const pageMouseDown = (e: MouseEvent) => {
+  if (linkOpen.value && canvasRef.value) { startLinkSweep(e); return }
   if (highlightMode.value && canvasRef.value) { startHighlightSweep(e); return }
   if (!addTextMode.value || !canvasRef.value) return
   const target = e.target as HTMLElement
@@ -799,7 +982,7 @@ const pageMouseDown = (e: MouseEvent) => {
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
 }
 const startDrag = (e:MouseEvent,t:any) => {
-  if(!editMode.value || addTextMode.value || highlightMode.value || inlineItem.value === t) return
+  if(!editMode.value || addTextMode.value || highlightMode.value || linkOpen.value || inlineItem.value === t) return
   const sx=e.clientX-t.x, sy=e.clientY-t.y, ox=e.clientX, oy=e.clientY; t.dragged=false; t.origX=t.pdfX; t.origY=t.pdfY
   const move=(ev:MouseEvent)=>{ if (!t.dragged && Math.hypot(ev.clientX-ox, ev.clientY-oy) < 5) return; t.x=ev.clientX-sx; t.y=ev.clientY-sy; t.dragged=true }
   const up=async()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
@@ -828,18 +1011,10 @@ const deletePageAt = (n: number) => {
 }
 const deletePage = () => deletePageAt(current.value)
 const thumbMenu = (n:number) => { if (!selectedPages.value.includes(n)) selectOnly(n); current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
+// Chuột phải vào dòng: mở hộp Tạo link panel phải, chọn sẵn dòng đó (không hộp thoại trình duyệt).
 const linkMenu = (t:any) => {
-  const old = t.link || ''
-  const url = prompt(old ? 'Sửa link cho dòng text này' : 'Gắn link cho dòng text này — gõ hoặc dán link', old || 'https://')
-  if(url===null) return
-  t.link=url
-  edit(async(doc,w)=>{
-    const page=doc.getPages()[current.value-1]
-    const annot=doc.context.flateStream('',{Type:'Annot',Subtype:'Link',Rect:[t.pdfX,t.pdfY-2,t.pdfX+t.pdfW,t.pdfY+t.pdfSize],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:w.PDFLib.PDFString.of(url)}})
-    const ref=doc.context.register(annot)
-    const existing=page.node.Annots()
-    if(existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'),doc.context.obj([ref]))
-  })
+  if (!linkOpen.value) toggleLink()
+  selectLinkLines([t])
 }
 let history: Uint8Array[] = []
 const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
@@ -856,11 +1031,14 @@ const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); cons
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { addTextMode.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
+const highlightText = () => { addTextMode.value = false; linkOpen.value = false; stampOpen.value = false; numOpen.value = false; highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
 // Tô sáng thật bằng annotation Highlight trong PDF: vệt vàng trong suốt, màu chữ gốc giữ nguyên,
 // xóa được bằng cách gỡ annotation (không cần Ctrl+Z), Hoàn tác vẫn qua history như thường.
 const hlRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
-const removeHighlightAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
+const hlOverlap = (r:number[], q:number[]) => Math.min(r[2],q[2]) > Math.max(r[0],q[0]) && Math.min(r[3],q[3]) > Math.max(r[1],q[1])
+const hexRgb = (hex:string) => { const n = parseInt(hex.replace('#',''),16); return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255] }
+// Gỡ annotation Highlight chồng lấp các rect (kể cả bản cũ dạng stream pdf.js không đọc được).
+const removeHighlightAnnots = (doc:any, w:any, page:any, rects:number[][] | null) => {
   const annots = page.node.Annots(); if (!annots) return 0
   const keep:any[] = []; let removed = 0
   for (let i=0;i<annots.size();i++) {
@@ -868,8 +1046,11 @@ const removeHighlightAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
     const sub = dict?.get?.(w.PDFLib.PDFName.of('Subtype'))?.toString()
     let drop = false
     if (sub === '/Highlight') {
-      const r = dict.get(w.PDFLib.PDFName.of('Rect'))?.asArray?.().map((v:any)=>doc.context.lookup(v)?.asNumber?.() ?? v.asNumber())
-      if (r && rects.some(q => Math.min(r[2],q[2]) > Math.max(r[0],q[0]) && Math.min(r[3],q[3]) > Math.max(r[1],q[1]))) drop = true
+      if (!rects) drop = true
+      else {
+        const r = dict.get(w.PDFLib.PDFName.of('Rect'))?.asArray?.().map((v:any)=>doc.context.lookup(v)?.asNumber?.() ?? v.asNumber())
+        if (r && rects.some(q => hlOverlap(r,q))) drop = true
+      }
     }
     if (drop) removed++; else keep.push(ref)
   }
@@ -877,39 +1058,116 @@ const removeHighlightAnnots = (doc:any, w:any, page:any, rects:number[][]) => {
   else page.node.delete(w.PDFLib.PDFName.of('Annots'))
   return removed
 }
-const addHighlightAnnots = (doc:any, w:any, page:any, lines:any[]) => {
-  const refs:any[] = []
-  for (const t of lines) {
-    const [x1,y1,x2,y2] = hlRectOf(t)
-    const annot = doc.context.flateStream('', { Type:'Annot', Subtype:'Highlight', Rect:[x1,y1,x2,y2],
-      QuadPoints:[x1,y2,x2,y2,x1,y1,x2,y1], C:[1,0.92,0.35], CA:0.5, F:4,
-      Contents: w.PDFLib.PDFString.of('Office Tieng Viet highlight') })
-    refs.push(doc.context.register(annot))
-  }
-  const existing = page.node.Annots()
-  if (existing) refs.forEach(r=>existing.push(r))
-  else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(refs))
+// Vệt tô vẽ vào content stream ĐẦU TIÊN của trang (trước nội dung gốc) nên nằm DƯỚI chữ:
+// chữ gốc vẽ sau, luôn rõ trên cùng, kể cả khi tải PDF mở lại ở trình đọc khác.
+// Mỗi dòng 1 stream riêng có dấu %OTV-HL1 để gỡ/đổi màu đúng dòng, không chồng lớp.
+const hlStreamInfo = (doc:any, w:any, ref:any) => {
+  try {
+    const stream:any = doc.context.lookup(ref)
+    if (!stream?.getContents) return null
+    let raw: Uint8Array
+    try { raw = w.PDFLib.decodePDFRawStream(stream).decode() } catch { raw = stream.getContents() }
+    const head = new TextDecoder().decode(raw.slice(0,120))
+    const m = head.match(/%OTV-HL1\s+(#[0-9a-fA-F]{6})\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/)
+    if (!m) return null
+    return { color:m[1].toLowerCase(), rect:[+m[2],+m[3],+m[4],+m[5]] }
+  } catch { return null }
 }
-// Bấm 1 dòng / quét nhóm: chưa tô thì tô, đã tô hết thì xóa tô của đúng các dòng đó.
-const toggleHighlightLines = async (lines:any[]) => {
-  if (!lines.length) return
-  const toAdd = lines.filter(t=>!t.highlighted)
-  if (toAdd.length) {
-    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
-      removeHighlightAnnots(doc,w,page,toAdd.map(hlRectOf)) // tránh chồng 2 vệt cùng dòng
-      addHighlightAnnots(doc,w,page,toAdd) }, `Đã tô sáng ${toAdd.length} dòng, màu chữ giữ nguyên`)
-  } else {
-    await edit(async (doc,w)=>{ removeHighlightAnnots(doc,w,doc.getPages()[current.value-1],lines.map(hlRectOf)) },
-      `Đã xóa tô sáng ${lines.length} dòng`)
+const removeHighlightUnderlays = (doc:any, w:any, page:any, rects:number[][] | null) => {
+  const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
+  const contents:any = doc.context.lookup(contentsRef)
+  if (!contents?.asArray) return 0
+  const keep:any[] = []; let removed = 0
+  for (const ref of contents.asArray()) {
+    const info = hlStreamInfo(doc,w,ref)
+    if (info && (!rects || rects.some(q => hlOverlap(info.rect,q)))) removed++
+    else keep.push(ref)
   }
+  if (removed) page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(keep))
+  return removed
+}
+const addHighlightUnderlays = (doc:any, w:any, page:any, lines:any[], colorHex:string) => {
+  // Độ mờ qua ExtGState để màu đậm tùy ý vẫn nhẹ dưới chữ.
+  const alpha = Math.min(0.9, Math.max(0.15, hlOpacity.value/100))
+  const gsRef = doc.context.register(doc.context.obj({ Type:'ExtGState', ca:alpha, CA:alpha }))
+  const gsName = page.node.newExtGState('OTVHl', gsRef)
+  const [r,g,b] = hexRgb(colorHex)
+  const f = (n:number) => Math.round(n*100)/100
+  const refs = lines.map((t:any)=>{
+    const [x1,y1,x2,y2] = hlRectOf(t)
+    const ops = `%OTV-HL1 ${colorHex} ${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)}\nq /${gsName.toString().slice(1)} gs ${f(r)} ${f(g)} ${f(b)} rg ${f(x1)} ${f(y1)} ${f(x2-x1)} ${f(y2-y1)} re f Q\n`
+    return doc.context.register(doc.context.stream(ops))
+  })
+  const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
+  const contents:any = doc.context.lookup(contentsRef)
+  if (contents?.asArray) { // chèn lên đầu: vẽ trước toàn bộ nội dung gốc
+    const arr = doc.context.obj([...refs, ...contents.asArray()])
+    page.node.set(w.PDFLib.PDFName.of('Contents'), arr)
+  } else if (contentsRef) {
+    page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj([...refs, contentsRef]))
+  } else {
+    page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(refs))
+  }
+  // Annotation Highlight dạng dict (pdf.js đọc lại được) làm dấu nhận diện dòng đã tô + màu;
+  // F:2 (hidden) + CA:0 nên không vẽ thêm lớp nào trên chữ, vệt thật nằm dưới chữ ở trên.
+  const annotRefs = lines.map((t:any)=>{
+    const [x1,y1,x2,y2] = hlRectOf(t)
+    const annot = doc.context.obj({ Type:'Annot', Subtype:'Highlight', Rect:[x1,y1,x2,y2],
+      QuadPoints:[x1,y2,x2,y2,x1,y1,x2,y1], C:[r,g,b], CA:0, F:2, P:page.ref,
+      Contents: w.PDFLib.PDFString.of(`OTV-HL ${colorHex} ${hlOpacity.value}`) })
+    return doc.context.register(annot)
+  })
+  const existing = page.node.Annots()
+  if (existing) annotRefs.forEach((r:any)=>existing.push(r))
+  else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(annotRefs))
+}
+// Bấm 1 dòng / quét nhóm: chưa tô thì tô màu đang chọn; đã tô hết cùng màu đang chọn thì
+// xóa tô; đã tô màu khác thì đổi màu tại chỗ. Mọi trường hợp gỡ vệt cũ trước khi vẽ,
+// mỗi dòng tối đa 1 vệt duy nhất, tuyệt đối không chồng lớp.
+const toggleHighlightLines = async (lines:any[]) => {
+  if (!lines.length || hlBusy) return
+  const color = hlColor.value.toLowerCase()
+  const allSame = lines.every(t=>t.highlighted && (t.hlColor||'').toLowerCase()===color && (t.hlOpacity??55)===hlOpacity.value)
+  hlBusy = true
+  try {
+    if (allSame) {
+      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+        removeHighlightAnnots(doc,w,page,lines.map(hlRectOf))
+        removeHighlightUnderlays(doc,w,page,lines.map(hlRectOf)) },
+        `Đã xóa tô sáng ${lines.length} dòng`)
+    } else {
+      const recolor = lines.some(t=>t.highlighted)
+      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+        removeHighlightAnnots(doc,w,page,lines.map(hlRectOf)) // gỡ vệt cũ: không chồng lớp
+        removeHighlightUnderlays(doc,w,page,lines.map(hlRectOf))
+        addHighlightUnderlays(doc,w,page,lines,color) },
+        recolor ? `Đã đổi màu tô ${lines.length} dòng, vẫn 1 lớp dưới chữ` : `Đã tô sáng ${lines.length} dòng, vệt nằm dưới chữ, màu chữ giữ nguyên`)
+    }
+  } finally { hlBusy = false }
 }
 // Nút Xóa tô: xóa nhóm vừa quét chọn, chưa chọn nhóm thì xóa mọi vệt tô trên trang này.
-const clearHighlights = async () => {
-  const lines = hlSelectedIds.length ? textItems.value.filter((t:any)=>hlSelectedIds.includes(t.id) && t.highlighted)
-    : textItems.value.filter((t:any)=>t.highlighted)
-  if (!lines.length) { message.info('Trang này chưa có vệt tô sáng nào để xóa ạ'); return }
-  await edit(async (doc,w)=>{ removeHighlightAnnots(doc,w,doc.getPages()[current.value-1],lines.map(hlRectOf)) },
-    `Đã xóa tô sáng ${lines.length} dòng`)
+const clearHighlights = async (mode?: string) => {
+  if (hlBusy) return
+  const grouped = mode==='page' ? [] : (hlSelectedIds.length ? textItems.value.filter((t:any)=>hlSelectedIds.includes(t.id) && t.highlighted) : [])
+  hlBusy = true
+  try {
+    if (grouped.length) {
+      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+        removeHighlightAnnots(doc,w,page,grouped.map(hlRectOf))
+        removeHighlightUnderlays(doc,w,page,grouped.map(hlRectOf)) },
+        `Đã xóa tô sáng ${grouped.length} dòng`)
+    } else if (mode==='group') {
+      message.info('Chưa quét chọn nhóm dòng đã tô nào ạ — kéo chuột quét nhóm rồi bấm Xóa tô nhóm nhé.')
+      hlBusy = false; return
+    } else {
+      // Xóa mọi vệt trên trang kể cả vệt cũ không khớp dòng nào.
+      let removed = 0
+      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+        removed = removeHighlightAnnots(doc,w,page,null) + removeHighlightUnderlays(doc,w,page,null) },
+        'Đã xóa mọi vệt tô sáng trên trang này')
+      if (!removed) message.info('Trang này chưa có vệt tô sáng nào để xóa ạ')
+    }
+  } finally { hlBusy = false }
   hlSelectedIds = []
 }
 // Kéo chuột quét chọn nhóm nhiều dòng/đoạn để tô (hoặc xóa tô) một lượt.
@@ -1262,7 +1520,16 @@ const askAi = async () => {
 .thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#f1f5f9;border-color:#cbd5e1;color:#64748b;outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
-.page-wrap{position:relative;display:inline-block}.page-wrap.placing{cursor:crosshair}.page-wrap.placing canvas{cursor:crosshair}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.text-box.hl{background:rgba(255,235,90,.42)}.hl-select{position:absolute;z-index:5;border:1.5px solid #eab308;background:rgba(255,235,90,.28);pointer-events:none}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
+.page-wrap{position:relative;display:inline-block}.page-wrap.placing{cursor:crosshair}.page-wrap.placing canvas{cursor:crosshair}.inline-edit{position:absolute;z-index:6;background:#fff;border:0;outline:2px solid #dc2626;border-radius:2px;padding:0 2px;line-height:1.15;box-sizing:border-box}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.text-box.hl{background:transparent;outline:1px dashed rgba(202,138,4,.0)}.hl-select{position:absolute;z-index:5;border:1.5px solid #eab308;background:rgba(255,235,90,.28);pointer-events:none}
+.hl-swatches{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 4px}.hl-bar{display:flex;align-items:center;gap:8px;padding:6px 14px;background:#fffbeb;border-bottom:1px solid #fde68a;flex-wrap:wrap}.hl-bar-label{font-size:13px;font-weight:600;color:#92400e}.hl-swatch{width:26px;height:26px;border-radius:50%;border:2px solid #d6d3d1;cursor:pointer;padding:0}.hl-swatch.active{border-color:#dc2626;box-shadow:0 0 0 2px #fecaca}.hl-custom{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#44403c;cursor:pointer}.hl-custom input[type=color]{width:34px;height:26px;border:1px solid #d6d3d1;border-radius:6px;padding:1px;background:#fff;cursor:pointer}.hl-bar-hint{font-size:12.5px;color:#78716c}
+.link-select{position:absolute;z-index:5;border:1.5px solid #2563eb;background:rgba(37,99,235,.16);pointer-events:none}
+.text-box.linkmode{outline:1px dashed rgba(37,99,235,.55);cursor:pointer}
+.text-box.linksel{outline:1.5px solid #2563eb;z-index:4}
+.text-box.haslink{cursor:pointer}
+.link-selinfo{font-size:12.5px;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;line-height:1.5;word-break:break-word}
+.link-error{font-size:12px;color:#dc2626;margin:6px 0 0}
+.link-delete{color:#dc2626;border-color:#fecaca}
+.link-delete:hover{background:#fee2e2}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
 .empty{text-align:center;color:#64748b;font-size:20px;line-height:1.7;margin-top:15vh}
 .empty small{font-size:13px}
 .pager{display:flex;gap:14px;align-items:center;margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 14px}
