@@ -163,14 +163,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         background-size:48px 48px}
       #bo-cong-cu>div{padding-top:0;padding-bottom:clamp(10px,2vh,24px);gap:0}
       #bo-cong-cu>div>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}
-      #bo-cong-cu a{height:clamp(148px,24vh,228px);background:#11225E;border-color:#253D8F;color:#fff}
+      #bo-cong-cu a{height:clamp(148px,24vh,228px);background:#11225E;border-color:#253D8F;color:#fff;border-radius:16px}
       #bo-cong-cu a:hover{border-color:#38BDF8}
       #bo-cong-cu a>div:first-child{flex:1;min-height:0;border-bottom:0}
-      #bo-cong-cu a img{height:100%!important;width:100%;object-fit:cover}
-      #bo-cong-cu a>div:last-child{flex:none;padding:10px 16px 12px;gap:2px}
-      #bo-cong-cu h3{color:#fff;font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      #bo-cong-cu a p{color:#B8C7F0;font-size:12.5px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      #bo-cong-cu a>div:last-child>div:last-child{display:none}
+      #bo-cong-cu a img,#bo-cong-cu a svg{height:100%!important;width:100%;display:block}
+      #bo-cong-cu a>div:last-child{flex:none;padding:12px 16px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+      #bo-cong-cu h3{color:#fff;font-size:17px;line-height:22px;margin:0}
+      #bo-cong-cu a p{color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0}
     }
     @media (min-width:1024px) and (max-height:740px){
       main h1{font-size:clamp(30px,5.6vh,42px)!important}
@@ -288,92 +287,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <div class="w-full max-w-6xl mx-auto px-gutter-lg md:px-page-margin py-section flex flex-col gap-gutter-xl">
           <!-- 4 banner link: Slide / Word / Excel / PDF -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
-            <!-- Card 1: Slide Studio -->
             <a href="./?app=slide#SlideStudio" class="group rounded-xl border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-              <div class="w-full overflow-hidden bg-wash-mint border-b border-light-outline-variant">
-                <img loading="lazy" decoding="async" src="img/slide-card.webp" alt="Minh họa công cụ Tạo Slide" class="w-full h-56 object-cover block">
-              </div>
-              <div class="p-gutter-lg flex flex-col justify-between flex-1 gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <div class="flex items-center justify-between gap-gutter-sm">
-                    <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Tạo Slide</h3>
-                    <span data-design-text-token="label-sm" class="rounded-full bg-light-secondary-container px-3 py-1 font-label text-label-sm text-light-primary">Slide · AI</span>
-                  </div>
-                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
-                    Thiết kế bài thuyết trình 16:9 chuyên nghiệp, tạo dàn ý và đồng bộ 5 tông màu tự động bằng AI.
-                  </p>
-                </div>
-                <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant text-light-primary">
-                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Mở Slide Studio</span>
-                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
-                </div>
-              </div>
+              <div class="w-full overflow-hidden"><svg viewBox='0 0 640 360' role='img' aria-label='Minh họa Tạo Slide'><defs><linearGradient id='cb1' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#eef6ff'/><stop offset='1' stop-color='#c9dcf2'/></linearGradient><linearGradient id='co1' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#dbeafe'/></linearGradient></defs><rect width='640' height='360' fill='url(#cb1)'/><ellipse cx='320' cy='300' rx='190' ry='30' fill='#93b8dd' opacity='.45'/><rect x='190' y='62' width='260' height='205' rx='18' fill='url(#co1)' stroke='#bcd3ee'/><rect x='218' y='90' width='204' height='150' rx='10' fill='#eef6ff'/><rect x='248' y='178' width='34' height='48' fill='#93c5fd'/><rect x='296' y='150' width='34' height='76' fill='#3b82f6'/><rect x='344' y='122' width='34' height='104' fill='#1d4ed8'/><path d='M410 78l7 18 18 7-18 7-7 18-7-18-18-7 18-7z' fill='#38bdf8'/><ellipse cx='320' cy='292' rx='150' ry='18' fill='#dbeafe'/></svg></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 14px;background:#11225E"><div><h3 style="color:#fff;font-size:17px;line-height:22px;margin:0">Tạo Slide</h3><p style="color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0">PPTist 16:9 &amp; AI</p></div><span class="material-symbols-outlined" aria-hidden="true" style="color:#38BDF8;font-size:22px">arrow_forward</span></div>
             </a>
-
-            <!-- Card 2: Word Editor -->
             <a href="./?app=word#WordEditor" class="group rounded-xl border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-              <div class="w-full overflow-hidden bg-wash-butter border-b border-light-outline-variant">
-                <img loading="lazy" decoding="async" src="img/word-card.svg" alt="Minh họa công cụ Soạn Văn Bản Word" class="w-full h-56 object-cover block">
-              </div>
-              <div class="p-gutter-lg flex flex-col justify-between flex-1 gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <div class="flex items-center justify-between gap-gutter-sm">
-                    <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Soạn Văn Bản (Word)</h3>
-                    <span data-design-text-token="label-sm" class="rounded-full bg-light-secondary-container px-3 py-1 font-label text-label-sm text-light-primary">Word</span>
-                  </div>
-                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
-                    Soạn thảo tài liệu chuẩn A4 mượt mà, định dạng nhanh và nhờ AI viết lại câu văn mạch lạc hơn.
-                  </p>
-                </div>
-                <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant text-light-primary">
-                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Mở Trình Soạn Thảo</span>
-                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
-                </div>
-              </div>
+              <div class="w-full overflow-hidden"><svg viewBox='0 0 640 360' role='img' aria-label='Minh họa Soạn Văn Bản'><defs><linearGradient id='cb2' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#eef6ff'/><stop offset='1' stop-color='#c9dcf2'/></linearGradient><linearGradient id='co2' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#dbeafe'/></linearGradient></defs><rect width='640' height='360' fill='url(#cb2)'/><ellipse cx='320' cy='300' rx='190' ry='30' fill='#93b8dd' opacity='.45'/><g transform='rotate(-4 320 200)'><rect x='205' y='150' width='235' height='130' rx='8' fill='#cbd5e1'/><rect x='198' y='132' width='235' height='130' rx='8' fill='#e2e8f0'/><rect x='192' y='112' width='235' height='130' rx='8' fill='url(#co2)' stroke='#cbd5e1'/><rect x='222' y='142' width='150' height='10' rx='5' fill='#94a3b8'/><rect x='222' y='166' width='175' height='8' rx='4' fill='#cbd5e1'/><rect x='222' y='186' width='160' height='8' rx='4' fill='#cbd5e1'/></g><g transform='rotate(38 405 130)'><rect x='392' y='48' width='26' height='120' rx='12' fill='#1d4ed8'/><path d='M392 168h26l-13 34z' fill='#fbbf24'/><rect x='392' y='48' width='26' height='22' rx='11' fill='#38bdf8'/></g></svg></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 14px;background:#11225E"><div><h3 style="color:#fff;font-size:17px;line-height:22px;margin:0">Soạn Văn Bản</h3><p style="color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0">Word chuẩn A4</p></div><span class="material-symbols-outlined" aria-hidden="true" style="color:#38BDF8;font-size:22px">arrow_forward</span></div>
             </a>
-
-            <!-- Card 3: Excel Sheet -->
             <a href="./?app=sheet#ExcelSheet" class="group rounded-xl border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-              <div class="w-full overflow-hidden bg-wash-blush border-b border-light-outline-variant">
-                <img loading="lazy" decoding="async" src="img/excel-card.svg" alt="Minh họa công cụ Bảng Tính Excel" class="w-full h-56 object-cover block">
-              </div>
-              <div class="p-gutter-lg flex flex-col justify-between flex-1 gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <div class="flex items-center justify-between gap-gutter-sm">
-                    <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Bảng Tính (Excel)</h3>
-                    <span data-design-text-token="label-sm" class="rounded-full bg-light-secondary-container px-3 py-1 font-label text-label-sm text-light-primary">Excel · Dữ liệu</span>
-                  </div>
-                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
-                    Xử lý số liệu, dùng hàm tính toán quen thuộc và trực quan hóa biểu đồ ngay trên trình duyệt.
-                  </p>
-                </div>
-                <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant text-light-primary">
-                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Mở Bảng Tính</span>
-                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
-                </div>
-              </div>
+              <div class="w-full overflow-hidden"><svg viewBox='0 0 640 360' role='img' aria-label='Minh họa Bảng Tính'><defs><linearGradient id='cb3' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#eef6ff'/><stop offset='1' stop-color='#c9dcf2'/></linearGradient><linearGradient id='co3' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#dbeafe'/></linearGradient></defs><rect width='640' height='360' fill='url(#cb3)'/><ellipse cx='320' cy='300' rx='190' ry='30' fill='#93b8dd' opacity='.45'/><g transform='rotate(-7 320 210)'><rect x='165' y='150' width='315' height='130' rx='20' fill='url(#co3)' stroke='#bcd3ee'/><rect x='190' y='172' width='265' height='86' rx='10' fill='#eff6ff'/><rect x='225' y='218' width='30' height='32' fill='#93c5fd'/><rect x='270' y='198' width='30' height='52' fill='#38bdf8'/><rect x='315' y='182' width='30' height='68' fill='#2563eb'/><rect x='360' y='205' width='30' height='45' fill='#22c55e'/></g><circle cx='452' cy='128' r='17' fill='#38bdf8' opacity='.8'/></svg></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 14px;background:#11225E"><div><h3 style="color:#fff;font-size:17px;line-height:22px;margin:0">Bảng Tính</h3><p style="color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0">Excel &amp; Biểu đồ</p></div><span class="material-symbols-outlined" aria-hidden="true" style="color:#38BDF8;font-size:22px">arrow_forward</span></div>
             </a>
-
-            <!-- Card 4: PDF Tools -->
             <a href="./?app=pdf#PdfTools" class="group rounded-xl border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-              <div class="w-full overflow-hidden bg-wash-lilac border-b border-light-outline-variant">
-                <img loading="lazy" decoding="async" src="img/pdf-card.svg" alt="Minh họa công cụ Xử Lý PDF" class="w-full h-56 object-cover block">
-              </div>
-              <div class="p-gutter-lg flex flex-col justify-between flex-1 gap-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
-                  <div class="flex items-center justify-between gap-gutter-sm">
-                    <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">Xử Lý PDF</h3>
-                    <span data-design-text-token="label-sm" class="rounded-full bg-light-secondary-container px-3 py-1 font-label text-label-sm text-light-primary">PDF · Chuyển đổi</span>
-                  </div>
-                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
-                    Gộp trang, tách tệp, nén dung lượng, ký số và chuyển đổi qua lại Word, Excel, Ảnh nhanh chóng.
-                  </p>
-                </div>
-                <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant text-light-primary">
-                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Mở Công Cụ PDF</span>
-                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
-                </div>
-              </div>
+              <div class="w-full overflow-hidden"><svg viewBox='0 0 640 360' role='img' aria-label='Minh họa Xử Lý PDF'><defs><linearGradient id='cb4' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#eef6ff'/><stop offset='1' stop-color='#c9dcf2'/></linearGradient><linearGradient id='co4' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ffffff'/><stop offset='1' stop-color='#dbeafe'/></linearGradient></defs><rect width='640' height='360' fill='url(#cb4)'/><ellipse cx='320' cy='300' rx='190' ry='30' fill='#93b8dd' opacity='.45'/><ellipse cx='320' cy='292' rx='165' ry='24' fill='#dbeafe'/><g><rect x='225' y='150' width='190' height='125' rx='8' fill='#cbd5e1'/><rect x='218' y='134' width='190' height='125' rx='8' fill='#e2e8f0'/><rect x='212' y='118' width='190' height='125' rx='8' fill='url(#co4)' stroke='#cbd5e1'/><rect x='240' y='148' width='130' height='9' rx='4' fill='#cbd5e1'/><rect x='240' y='168' width='130' height='9' rx='4' fill='#e2e8f0'/><rect x='240' y='188' width='95' height='9' rx='4' fill='#e2e8f0'/></g><path d='M392 62l42 15v38c0 32-19 52-42 64-23-12-42-32-42-64V77z' fill='#2563eb'/><path d='M374 118l13 13 26-28' fill='none' stroke='#fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/><g transform='rotate(55 455 255)'><rect x='444' y='195' width='22' height='95' rx='11' fill='#1d4ed8'/><path d='M444 290h22l-11 28z' fill='#fbbf24'/></g></svg></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 14px;background:#11225E"><div><h3 style="color:#fff;font-size:17px;line-height:22px;margin:0">Xử Lý PDF</h3><p style="color:#B8C7F0;font-size:12.5px;line-height:17px;margin:0">Gộp, tách &amp; ký số</p></div><span class="material-symbols-outlined" aria-hidden="true" style="color:#38BDF8;font-size:22px">arrow_forward</span></div>
             </a>
           </div>
 
