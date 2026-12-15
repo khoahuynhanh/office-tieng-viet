@@ -13,7 +13,7 @@
       <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
-      <button class="btn" @click="printPdf">🖨 In / PDF</button>
+      <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
     </header>
 
     <div class="ribbon-tabs">
@@ -402,6 +402,26 @@
         </div>
       </div>
     </div>
+    <div v-if="pdfCheckOpen" class="dialog-backdrop pdf-check-backdrop" @click.self="cancelPrintPdf">
+      <div class="dialog-card pdf-check-card" role="alertdialog" aria-modal="true" aria-labelledby="pdf-check-title">
+        <h3 id="pdf-check-title">Kiểm tra trước khi xuất PDF</h3>
+        <p class="panel-note">
+          Phát hiện {{ pdfIssues.filter(i => i.level === 'error').length }} lỗi và
+          {{ pdfIssues.filter(i => i.level === 'warning').length }} cảnh báo. Văn bản chưa được xuất;
+          chủ có thể hủy để sửa lại hoặc vẫn xuất PDF.
+        </p>
+        <ul class="pdf-issue-list">
+          <li v-for="(issue, i) in pdfIssues" :key="i" :class="issue.level">
+            <b>{{ issue.level === 'error' ? 'Lỗi' : 'Cảnh báo' }}: {{ issue.title }}</b>
+            <span>{{ issue.detail }}</span>
+          </li>
+        </ul>
+        <div class="dialog-actions">
+          <button class="btn" @click="cancelPrintPdf">Hủy, sửa lại</button>
+          <button class="btn primary" @click="continuePrintPdf">Vẫn xuất PDF</button>
+        </div>
+      </div>
+    </div>
     <div class="print-head">{{ headerText }}</div>
     <div class="print-foot">{{ footerText }}</div>
     <div v-if="watermarkOn && watermarkText" class="print-wm" :style="{ opacity: watermarkOpacity / 100 }">{{ watermarkText }}</div>
@@ -444,6 +464,10 @@ const aiBusy = ref(false)
 const spellBusy = ref(false)
 const spellResult = ref('')
 const docxBusy = ref(false)
+interface PdfIssue { level: 'error' | 'warning'; title: string; detail: string }
+const pdfChecking = ref(false)
+const pdfCheckOpen = ref(false)
+const pdfIssues = ref<PdfIssue[]>([])
 // --- Chức năng Word bổ sung ---
 const columns = ref(1)
 const watermarkOn = ref(false)
@@ -1957,9 +1981,207 @@ async function importDocx(file: File) {
   } finally { docxBusy.value = false }
 }
 
-function printPdf() {
+// --- Chẩn đoán trước khi xuất PDF: không lặng lẽ giao file lỗi dấu/font/ảnh ---
+function pdfSnippet(text: string, max = 90): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
+}
+function firstFontFamily(fontFamily: string): string {
+  return (fontFamily.split(',')[0] || '').trim().replace(/^['"]|['"]$/g, '')
+}
+function glyphLooksMissing(char: string, family: string, weight: string, style: string): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = 96; canvas.height = 96
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    const draw = (value: string) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.font = `${style} ${weight} 48px "${family.replace(/"/g, '')}"`
+      ctx.textBaseline = 'middle'
+      const width = ctx.measureText(value).width
+      ctx.fillText(value, 8, 50)
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let ink = 0, hash = 0
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i]) { ink++; hash = (hash * 31 + i + data[i]) >>> 0 }
+      }
+      return { width, ink, hash }
+    }
+    const glyph = draw(char)
+    if (!glyph.ink) return true
+    const tofu = draw('\uFFFF')
+    return Math.abs(glyph.width - tofu.width) < 0.01 && glyph.ink === tofu.ink && glyph.hash === tofu.hash
+  } catch { return false }
+}
+async function diagnosePdfExport(): Promise<PdfIssue[]> {
+  const el = editor()
+  if (!el) return [{ level: 'error', title: 'Không đọc được văn bản', detail: 'Vùng soạn thảo chưa sẵn sàng để kiểm tra xuất PDF.' }]
+  const issues: PdfIssue[] = []
+  const seen = new Set<string>()
+  const add = (level: PdfIssue['level'], title: string, detail: string) => {
+    const key = level + '|' + title + '|' + detail
+    if (!seen.has(key)) { seen.add(key); issues.push({ level, title, detail }) }
+  }
+
+  // Chờ font và ảnh ổn định trước khi đo trang; có giới hạn thời gian để không treo hộp in.
+  try { await Promise.race([document.fonts.ready, new Promise(r => window.setTimeout(r, 1500))]) } catch { /* kiểm tra tiếp bằng trạng thái hiện tại */ }
+  const images = Array.from(el.querySelectorAll('img')) as HTMLImageElement[]
+  await Promise.all(images.map(async (img, index) => {
+    const label = img.alt?.trim() || `Ảnh ${index + 1}`
+    const src = img.getAttribute('src') || ''
+    if (!src) { add('error', 'Ảnh thiếu nguồn', `${label} không có địa chỉ/dữ liệu ảnh nên PDF sẽ bị trống ảnh.`); return }
+    try {
+      if (img.decode) await Promise.race([img.decode(), new Promise((_, reject) => window.setTimeout(() => reject(new Error('timeout')), 2500))])
+    } catch {
+      add('error', 'Ảnh chưa tải/giải mã được', `${label} có thể bị trống khi xuất PDF. Hãy chờ ảnh hiện rõ hoặc chèn lại ảnh.`)
+    }
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) {
+      add('error', 'Ảnh lỗi', `${label} chưa có kích thước thật (${img.naturalWidth}×${img.naturalHeight}px), khả năng cao sẽ mất trong PDF.`)
+    } else if (img.clientWidth > 240 && img.naturalWidth < img.clientWidth) {
+      add('warning', 'Ảnh độ phân giải thấp', `${label} gốc ${img.naturalWidth}px nhưng đang hiển thị ${Math.round(img.clientWidth)}px; in PDF có thể bị mờ.`)
+    }
+  }))
+
+  paginate()
+  await nextTick()
+
+  const textNodes: { text: string; parent: HTMLElement }[] = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text
+    const parent = node.parentElement
+    if (!parent || parent.closest('.auto-gap,.box-handle,.box-resize')) continue
+    if (node.data.trim()) textNodes.push({ text: node.data, parent })
+  }
+  const extraText = [headerText.value, footerText.value, watermarkOn.value ? watermarkText.value : ''].filter(Boolean).join('\n')
+  const allText = textNodes.map(n => n.text).join('\n') + (extraText ? '\n' + extraText : '')
+  if (!allText.trim() && !images.length && !el.querySelector('table')) {
+    add('warning', 'Văn bản trống', 'Chưa có chữ, ảnh hoặc bảng để xuất PDF.')
+  }
+  const replacementCount = (allText.match(/\uFFFD/g) || []).length
+  if (replacementCount) add('error', 'Có ký tự lỗi �', `${replacementCount} ký tự thay thế � cho thấy dấu/chữ đã mất khi mở hoặc sao chép văn bản.`)
+  const privateUse = Array.from(new Set(allText.match(/[\uE000-\uF8FF]/g) || []))
+  if (privateUse.length) add('warning', 'Có ký tự font riêng', `Ký tự ${privateUse.slice(0, 12).join(' ')} thuộc vùng font riêng; máy khác/PDF có thể hiện ô vuông hoặc mất dấu.`)
+  const orphanMarks = Array.from(allText.matchAll(/(^|[\s\p{P}])(\p{M}+)/gu)).slice(0, 5)
+  if (orphanMarks.length) add('error', 'Dấu tiếng Việt bị tách rời', `Dấu đứng một mình gần: ${orphanMarks.map(m => pdfSnippet(allText.slice(Math.max(0, (m.index || 0) - 24), (m.index || 0) + 28), 56)).join(' | ')}`)
+  const decomposed = allText.match(/[\p{L}]\p{M}+/gu) || []
+  if (decomposed.length && allText.normalize('NFC') !== allText) {
+    add('warning', 'Dấu đang ở dạng tổ hợp', `${decomposed.length} cụm chữ dùng dấu tổ hợp thay vì ký tự dựng sẵn; một số font/PDF có thể đặt dấu lệch.`)
+  }
+
+  // Font thực tế theo từng đoạn chữ + kiểm tra glyph của ký tự không phải ASCII.
+  const styleCache = new Map<HTMLElement, CSSStyleDeclaration>()
+  const fonts = new Map<string, string>()
+  const glyphChecks = new Map<string, { char: string; family: string; weight: string; style: string; sample: string }>()
+  let tinyTextCount = 0
+  for (const { text, parent } of textNodes) {
+    let style = styleCache.get(parent)
+    if (!style) { style = window.getComputedStyle(parent); styleCache.set(parent, style) }
+    const family = firstFontFamily(style.fontFamily)
+    if (family && !fonts.has(family)) fonts.set(family, pdfSnippet(text, 48))
+    if (parseFloat(style.fontSize) < 8 && !parent.closest('sup,sub,.fn-ref')) tinyTextCount++
+    for (const char of Array.from(new Set(Array.from(text)))) {
+      if (char.charCodeAt(0) < 128 || /\s|\p{M}/u.test(char) || !family) continue
+      const key = [family, style.fontWeight, style.fontStyle, char].join('|')
+      if (!glyphChecks.has(key)) glyphChecks.set(key, { char, family, weight: style.fontWeight, style: style.fontStyle, sample: pdfSnippet(text, 56) })
+      if (glyphChecks.size >= 360) break
+    }
+  }
+  const genericFonts = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace'])
+  for (const [family, sample] of fonts) {
+    if (genericFonts.has(family.toLowerCase())) continue
+    let available = true
+    try { available = document.fonts.check(`16px "${family.replace(/"/g, '')}"`) } catch { available = false }
+    if (!available) add('warning', 'Font có thể không có trên máy', `Font “${family}” dùng ở “${sample}” chưa sẵn sàng; PDF có thể tự thay font và lệch dòng/trang.`)
+  }
+  const missingByFont = new Map<string, { chars: Set<string>; sample: string }>()
+  for (const check of glyphChecks.values()) {
+    if (!glyphLooksMissing(check.char, check.family, check.weight, check.style)) continue
+    const item = missingByFont.get(check.family) || { chars: new Set<string>(), sample: check.sample }
+    item.chars.add(check.char); missingByFont.set(check.family, item)
+  }
+  for (const [family, item] of missingByFont) {
+    add('error', 'Font thiếu glyph/dấu', `Font “${family}” có nguy cơ thiếu glyph ${Array.from(item.chars).slice(0, 24).join(' ')} trong “${item.sample}”; PDF có thể hiện ô vuông hoặc mất dấu.`)
+  }
+  if (tinyTextCount) add('warning', 'Có chữ quá nhỏ', `${tinyTextCount} đoạn chữ nhỏ hơn khoảng 6pt; khi in/PDF có thể khó đọc hoặc bị cắt nét.`)
+
+  // Tràn ngang/dọc theo đúng khổ giấy, lề và phân trang hiện tại.
+  const contentLeft = margins.value.left * MM
+  const contentRight = pageW.value * MM - margins.value.right * MM
+  const contentW = contentRight - contentLeft
+  const contentH = pageHpx.value - (margins.value.top + margins.value.bottom) * MM
+  const editorRect = el.getBoundingClientRect()
+  const scale = zoom.value || 1
+  const relRect = (node: HTMLElement) => {
+    const r = node.getBoundingClientRect()
+    return {
+      left: (r.left - editorRect.left) / scale,
+      right: (r.right - editorRect.left) / scale,
+      top: (r.top - editorRect.top) / scale,
+      bottom: (r.bottom - editorRect.top) / scale,
+      width: r.width / scale,
+      height: r.height / scale,
+    }
+  }
+  const overflowSeen = new Set<HTMLElement>()
+  const checkOverflow = (node: HTMLElement, label: string) => {
+    if (overflowSeen.has(node) || node.classList.contains('auto-gap') || node.classList.contains('page-break')) return
+    const r = relRect(node)
+    if (!r.width && !r.height) return
+    const page = Math.max(1, Math.floor(Math.max(0, r.top) / (pageHpx.value + PAGE_GAP)) + 1)
+    const pageContentBottom = (page - 1) * (pageHpx.value + PAGE_GAP) + pageHpx.value - margins.value.bottom * MM
+    const sample = pdfSnippet(node.innerText || (node as HTMLImageElement).alt || label, 64)
+    if (r.left < contentLeft - 3 || r.right > contentRight + 3 || node.scrollWidth > node.clientWidth + 3) {
+      overflowSeen.add(node)
+      add('error', 'Nội dung tràn lề trang', `${label} ở trang ${page} “${sample}” rộng vượt vùng in ${Math.round(contentW)}px; PDF có thể bị cắt mép.`)
+    }
+    if (r.height > contentH + 3) {
+      overflowSeen.add(node)
+      add('error', 'Khối cao hơn một trang', `${label} ở trang ${page} “${sample}” cao ${Math.round(r.height)}px, vượt vùng in ${Math.round(contentH)}px; PDF có thể cắt hoặc nhảy trang xấu.`)
+    } else if (r.bottom > pageContentBottom + 3) {
+      overflowSeen.add(node)
+      add('warning', 'Nội dung chạm/vượt chân trang', `${label} ở trang ${page} “${sample}” vượt vùng in phía dưới; hãy kiểm tra ngắt trang trước khi xuất.`)
+    }
+  }
+  Array.from(el.children).forEach(child => checkOverflow(child as HTMLElement, 'Khối nội dung'))
+  el.querySelectorAll('table,img,.float-box,pre').forEach(node => {
+    const tag = (node as HTMLElement).tagName.toLowerCase()
+    checkOverflow(node as HTMLElement, tag === 'table' ? 'Bảng' : tag === 'img' ? 'Ảnh' : tag === 'pre' ? 'Khối chữ cố định' : 'Hộp nổi')
+  })
+
+  const sorted = issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1))
+  if (sorted.length > 30) {
+    const rest = sorted.length - 29
+    return [...sorted.slice(0, 29), { level: 'warning', title: 'Còn vấn đề khác', detail: `Còn ${rest} lỗi/cảnh báo nữa chưa liệt kê hết trong hộp kiểm tra.` }]
+  }
+  return sorted
+}
+async function printPdf() {
+  if (pdfChecking.value) return
   save()
-  flash('Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
+  pdfChecking.value = true
+  try {
+    const issues = await diagnosePdfExport()
+    if (issues.length) {
+      pdfIssues.value = issues
+      pdfCheckOpen.value = true
+      return
+    }
+    flash('Kiểm tra xuất PDF đạt: không thấy lỗi dấu/glyph, font, tràn trang hoặc ảnh lỗi. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
+    window.setTimeout(() => window.print(), 150)
+  } catch {
+    pdfIssues.value = [{ level: 'warning', title: 'Chưa kiểm tra hết được', detail: 'Bước chẩn đoán gặp lỗi ngoài dự kiến; chủ có thể hủy để kiểm tra lại hoặc vẫn xuất PDF.' }]
+    pdfCheckOpen.value = true
+  } finally { pdfChecking.value = false }
+}
+function cancelPrintPdf() {
+  pdfCheckOpen.value = false
+  flash('Đã hủy xuất PDF để sửa các vấn đề được báo.')
+}
+function continuePrintPdf() {
+  pdfCheckOpen.value = false
+  flash('Vẫn xuất PDF theo lựa chọn của chủ. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
   window.setTimeout(() => window.print(), 150)
 }
 
@@ -2813,6 +3035,13 @@ onMounted(() => {
 .dialog-field input,.dialog-field textarea,.dialog-field select{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
 .dialog-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .dialog-html{line-height:1.6}
+.pdf-check-card{width:min(720px,100%)}
+.pdf-issue-list{list-style:none;margin:14px 0 0;padding:0;max-height:52vh;overflow:auto;display:grid;gap:9px}
+.pdf-issue-list li{border:1px solid #e2e8f0;border-left:5px solid #f59e0b;border-radius:10px;padding:10px 12px;background:#fffbeb;line-height:1.5}
+.pdf-issue-list li.error{border-left-color:#dc2626;background:#fef2f2}
+.pdf-issue-list b{display:block;color:#7f1d1d;font-size:14px}
+.pdf-issue-list li.warning b{color:#92400e}
+.pdf-issue-list span{display:block;margin-top:2px;color:#334155;font-size:13.5px;overflow-wrap:anywhere}
 .diff-box del{color:#dc2626;background:#fee2e2}
 .diff-box ins{color:#16a34a;background:#dcfce7;text-decoration:underline}
 .sig-canvas{width:100%;height:180px;border:1.5px dashed #94a3b8;border-radius:10px;touch-action:none;background:#fff}
