@@ -113,7 +113,7 @@
       <p class="para-hint">Tab / Shift+Tab: tăng / giảm cấp danh sách</p>
     </div>
 
-    <div class="ribbon" v-else-if="ribbonTab === 'insert'">
+    <div class="ribbon" v-if="ribbonTab === 'insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
         <button @click="tablePicker=!tablePicker"><b>▦</b><span>Bảng</span></button>
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
@@ -174,7 +174,7 @@
         </div>
       </div>
 
-    <div class="ribbon" v-else-if="ribbonTab === 'layout'">
+    <div class="ribbon" v-if="ribbonTab === 'layout'">
       <div class="ribbon-group"><div class="ribbon-row">
         <label class="inline">Khổ giấy
           <select v-model="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="Letter">Letter</option></select>
@@ -206,7 +206,7 @@
       </div>
     </div>
 
-    <div class="ribbon" v-else-if="ribbonTab === 'refs'">
+    <div class="ribbon" v-if="ribbonTab === 'refs'">
       <div class="ribbon-group"><div class="ribbon-row big">
         <button @click="insertToc"><b>☰</b><span>Mục lục</span></button>
         <button @click="updateToc"><b>↻</b><span>Cập nhật mục lục</span></button>
@@ -214,7 +214,7 @@
         <button @click="insertBookmark"><b>🔖</b><span>Dấu trang</span></button>
       </div><div class="ribbon-label">Mục lục · Chú thích · Dấu trang</div></div>
       <div class="ribbon-group">
-        <div class="ribbon-row"><span class="hint">Mục lục từ Tiêu đề 1–3 · Chú thích ở cuối tờ chứa dấu</span></div>
+        <div class="ribbon-row"><span class="hint hint-box">Mục lục từ Tiêu đề 1–3<br/>Chú thích ở cuối tờ chứa dấu</span></div>
         <div class="ribbon-row">
           <button v-for="b in bookmarks" :key="b" @click="goBookmark(b)">🔖 {{ b }}</button>
           <span class="hint" v-if="!bookmarks.length">Chưa có dấu trang</span>
@@ -223,7 +223,7 @@
       </div>
     </div>
 
-    <div class="ribbon" v-else-if="ribbonTab === 'table'">
+    <div class="ribbon" v-if="ribbonTab === 'table'">
       <div class="ribbon-group"><div class="ribbon-row">
         <button @mousedown.prevent @click="tableOp('rowAbove')">+ Hàng trên</button>
         <button @mousedown.prevent @click="tableOp('rowBelow')">+ Hàng dưới</button>
@@ -243,7 +243,7 @@
       </div><div class="ribbon-label">Bảng (đặt con trỏ vào ô cần sửa)</div></div>
     </div>
 
-    <div class="ribbon" v-else-if="ribbonTab === 'view'">
+    <div class="ribbon" v-if="ribbonTab === 'view'">
       <div class="ribbon-group"><div class="ribbon-row">
         <label class="inline"><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
         <label class="inline">Thu phóng
@@ -261,7 +261,7 @@
       </div>
     </div>
 
-    <div class="ribbon" v-else>
+    <div class="ribbon" v-if="ribbonTab === 'super'">
       <div class="ribbon-group">
         <div class="ribbon-row">
           <select v-model="aiAction" aria-label="Việc AI làm">
@@ -2694,22 +2694,23 @@ onMounted(() => {
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
 /* Ribbon gọn kiểu Word: tối đa 2 hàng nút nhỏ + nhãn nhóm nhỏ ở dưới */
-.ribbon{display:flex;gap:0;background:#fff;padding:5px 8px 2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e2e8f0;scrollbar-width:thin;height:88px;box-sizing:border-box;flex:none}
-.ribbon-group{padding:0 8px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;flex:none}
+.ribbon{display:flex;gap:0;background:#fff;padding:5px 8px 2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e2e8f0;scrollbar-width:thin;height:104px;box-sizing:border-box;flex:none;align-items:stretch}
+.ribbon-group{padding:0 10px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;flex:none;min-height:0;box-sizing:border-box}
 .ribbon-group:first-child{padding-left:2px}
 .ribbon-group:last-child{border-right:none}
-.ribbon-row{display:flex;gap:3px;align-items:center;margin-bottom:4px;flex-wrap:nowrap;white-space:nowrap}
+.ribbon-row{display:flex;gap:7px;align-items:center;margin-bottom:5px;flex-wrap:nowrap;white-space:nowrap;flex:none}
 .ribbon-row button,.big-btn{padding:4px 7px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.25;white-space:nowrap}
 .ribbon-row button:hover,.big-btn:hover{background:#eef2ff;border-color:#c7d2fe}
 .ribbon-row select{padding:3px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px;font-size:12px}
 .ribbon-row.big b{font-size:17px;line-height:1.15}
-.ribbon-label{text-align:center;font-size:10px;color:#94a3b8;padding:1px 0 2px;letter-spacing:.03em;margin-top:auto;white-space:nowrap}
+.ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#94a3b8;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
 .b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
 .color-btn{position:relative;padding:4px 8px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
 .color-btn.hl{border-bottom-color:#facc15}
 .color-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.inline{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;color:#475569;white-space:nowrap}
+.inline{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:#475569;white-space:nowrap}
+.inline + .inline{margin-left:6px}
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
 .notice{margin:0;padding:8px 14px;background:#fef9c3;color:#713f12;font-size:14px}
@@ -2799,13 +2800,14 @@ onMounted(() => {
 
 .align-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
 .ribbon{position:relative}
-.ribbon .hint{white-space:normal;max-width:470px;line-height:1.3}
-.table-picker{position:absolute;top:166px;left:12px;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px #0f172a33;padding:10px}
+.ribbon .hint{white-space:normal;max-width:380px;line-height:1.35;overflow-wrap:break-word}
+.ribbon .hint-box{display:block;max-width:300px}
+.table-picker{position:absolute;top:192px;left:12px;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 14px 36px #0f172a33;padding:10px}
 .picker-title{font-size:13px;font-weight:700;color:#0037b0;margin-bottom:7px;text-align:center}
 .picker-row{display:flex;gap:3px;margin-bottom:3px}
 .picker-cell{width:20px;height:20px;border:1px solid #cbd5e1;border-radius:3px;background:#fff;cursor:pointer;padding:0}
 .picker-cell.on{background:#bfdbfe;border-color:#2563eb}
-.ai-preview{position:absolute;top:172px;right:16px;z-index:70;width:min(620px,92vw);background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;box-shadow:0 14px 36px #0f172a33}
+.ai-preview{position:absolute;top:198px;right:16px;z-index:70;width:min(620px,92vw);background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px 14px;box-shadow:0 14px 36px #0f172a33}
 .ai-preview p{white-space:pre-wrap;line-height:1.55;margin:8px 0;max-height:180px;overflow:auto}
 .para-pop{position:fixed;z-index:80;width:280px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:12px 14px}
 .para-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px;color:#0037b0}
