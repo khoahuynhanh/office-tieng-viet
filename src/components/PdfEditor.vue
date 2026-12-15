@@ -24,7 +24,7 @@
         <button class="rbtn" title="Xóa trang hiện tại" :disabled="!pageCount" @click="deletePage"><span class="ms">delete</span>Xóa trang</button>
         <button class="rbtn" title="Xoay tất cả trang" :disabled="!pageCount" @click="rotateAll"><span class="ms">rotate_right</span>Xoay trang</button>
         <button class="rbtn" title="Đánh số trang" :disabled="!pageCount" @click="addPageNumbers"><span class="ms">format_list_numbered</span>Đánh số</button>
-        <button class="rbtn" title="Đóng dấu mờ" :disabled="!pageCount" @click="addWatermark"><span class="ms">branding_watermark</span>Đóng dấu</button>
+        <button class="rbtn" title="Đóng dấu mờ: mở khung chỉnh sửa bên phải" :disabled="!pageCount" :class="{active:stampOpen}" @click="stampOpen=!stampOpen"><span class="ms">branding_watermark</span>Đóng dấu</button>
         <button class="rbtn" title="Tách từng trang" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>Tách trang</button>
         <button class="rbtn" title="Cắt lề trang" :disabled="!pageCount" @click="cropPage"><span class="ms">crop</span>Cắt lề</button>
         <button class="rbtn" title="Nén PDF" :disabled="!pageCount" @click="compressPdf"><span class="ms">compress</span>Nén PDF</button>
@@ -62,6 +62,7 @@
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
+<div v-if="stampOpen" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
         <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
@@ -70,6 +71,37 @@
       </section>
       <aside class="pdf-panel">
         <div class="panel-tabs"><span class="active">Công cụ</span></div>
+        <template v-if="stampOpen">
+          <div class="stamp-head"><h4>ĐÓNG DẤU</h4><button class="stamp-close" title="Đóng khung đóng dấu" @click="stampOpen=false">×</button></div>
+          <div class="stamp-seg">
+            <button :class="{active:stampType==='text'}" @click="stampType='text'">Chữ</button>
+            <button :class="{active:stampType==='image'}" @click="stampType='image'">Hình</button>
+          </div>
+          <template v-if="stampType==='text'">
+            <label class="stamp-label">Nội dung dấu</label>
+            <input v-model="stampText" class="stamp-input" placeholder="Nhập chữ đóng dấu" />
+            <label class="stamp-label">Cỡ chữ: {{ stampSize }} pt</label>
+            <input v-model.number="stampSize" type="range" min="10" max="120" class="stamp-range" />
+            <label class="stamp-label">Màu chữ</label>
+            <input v-model="stampColor" type="color" class="stamp-color" />
+          </template>
+          <template v-else>
+            <label class="stamp-label">Hình đóng dấu</label>
+            <label class="stamp-file">{{ stampImageName || 'Chọn ảnh từ máy' }}<input type="file" accept="image/*" hidden @change="pickStampImage" /></label>
+            <img v-if="stampImageUrl" :src="stampImageUrl" class="stamp-thumb" alt="Xem trước hình dấu" />
+            <label class="stamp-label">Kích cỡ hình: {{ stampImageW }}% chiều rộng trang</label>
+            <input v-model.number="stampImageW" type="range" min="5" max="100" class="stamp-range" />
+          </template>
+          <label class="stamp-label">Độ mờ: {{ stampOpacity }}%</label>
+          <input v-model.number="stampOpacity" type="range" min="5" max="100" class="stamp-range" />
+          <label class="stamp-label">Góc nghiêng: {{ stampAngle }}°</label>
+          <input v-model.number="stampAngle" type="range" min="-90" max="90" class="stamp-range" />
+          <p class="stamp-hint">Kéo dấu trên trang để di chuyển tới vị trí tùy ý.</p>
+          <label class="stamp-radio"><input v-model="stampScope" type="radio" value="current" /> Trang hiện tại</label>
+          <label class="stamp-radio"><input v-model="stampScope" type="radio" value="all" /> Tất cả trang</label>
+          <button class="panel-btn" @click="applyStamp">Áp dụng đóng dấu</button>
+          <button class="stamp-cancel" @click="stampOpen=false">Hủy (bỏ xem trước)</button>
+        </template>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
@@ -81,13 +113,26 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, computed } from 'vue'
 import message from '@/utils/message'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1); const historyCount = ref(0); let deletedFileName = ''
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
+const stampOpen = ref(false); const stampType = ref<'text'|'image'>('text')
+const stampText = ref('OFFICE TIẾNG VIỆT'); const stampSize = ref(42); const stampColor = ref('#dc2626')
+const stampImageUrl = ref(''); const stampImageName = ref(''); const stampImageW = ref(40)
+const stampOpacity = ref(35); const stampAngle = ref(-30); const stampScope = ref<'current'|'all'>('all')
+const stampX = ref(0.5); const stampY = ref(0.5)
+let stampImageBytes: Uint8Array | null = null; let stampImageMime = ''
+const stampPreviewStyle = computed(() => ({
+  left: (stampX.value * 100) + '%', top: (stampY.value * 100) + '%',
+  opacity: stampOpacity.value / 100,
+  transform: `translate(-50%,-50%) rotate(${stampAngle.value}deg)`,
+  fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value,
+  width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
+}))
 const editMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
 let bytes: Uint8Array | null = null
 let pdfDoc: any = null
@@ -101,7 +146,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1
-  textItems.value = []; editMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; stampOpen.value = false; editMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -194,10 +239,56 @@ const addPageNumbers = () => edit(async (doc, w) => {
   const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
   doc.getPages().forEach((p: any, i: number) => { const { width } = p.getSize(); p.drawText(`${i + 1}`, { x: width / 2, y: 24, size: 11, font }) })
 })
-const addWatermark = () => edit(async (doc, w) => {
-  const font = await doc.embedFont(w.PDFLib.StandardFonts.HelveticaBold)
-  doc.getPages().forEach((p: any) => { const { width, height } = p.getSize(); p.drawText('OFFICE TIENG VIET', { x: width / 4, y: height / 2, size: 42, font, color: w.PDFLib.rgb(0.85, 0.85, 0.85), rotate: w.PDFLib.degrees(30), opacity: 0.5 }) })
-})
+const pickStampImage = async (e: Event) => {
+  const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
+  if (!f) return
+  if (stampImageUrl.value) URL.revokeObjectURL(stampImageUrl.value)
+  stampImageBytes = new Uint8Array(await f.arrayBuffer()); stampImageMime = f.type
+  stampImageUrl.value = URL.createObjectURL(f); stampImageName.value = f.name
+}
+const startStampDrag = (e: MouseEvent) => {
+  const wrap = (e.currentTarget as HTMLElement).parentElement; if (!wrap) return
+  const move = (ev: MouseEvent) => {
+    const r = wrap.getBoundingClientRect()
+    stampX.value = Math.min(0.98, Math.max(0.02, (ev.clientX - r.left) / r.width))
+    stampY.value = Math.min(0.98, Math.max(0.02, (ev.clientY - r.top) / r.height))
+  }
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up) }
+  document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
+}
+const applyStamp = async () => {
+  if (stampType.value === 'text' && !stampText.value.trim()) { message.info('Chủ nhập chữ đóng dấu trước ạ'); return }
+  if (stampType.value === 'image' && !stampImageBytes) { message.info('Chủ chọn hình đóng dấu trước ạ'); return }
+  const angle = -stampAngle.value // CSS quay theo chiều kim đồng hồ, PDF ngược lại
+  const rad = angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
+  const centered = (cx: number, cy: number, dx: number, dy: number) => ({ x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos })
+  await edit(async (doc, w) => {
+    const pages = stampScope.value === 'all' ? doc.getPages() : [doc.getPages()[current.value - 1]]
+    const opacity = stampOpacity.value / 100
+    if (stampType.value === 'text') {
+      const font = (await embeddedFonts(doc)).bold
+      const hex = stampColor.value.replace('#', '')
+      const n = parseInt(hex, 16)
+      const color = w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
+      const tw = font.widthOfTextAtSize(stampText.value, stampSize.value)
+      pages.forEach((p: any) => {
+        const { width, height } = p.getSize()
+        const pos = centered(stampX.value * width, (1 - stampY.value) * height, -tw / 2, -stampSize.value / 3)
+        p.drawText(stampText.value, { x: pos.x, y: pos.y, size: stampSize.value, font, color, rotate: w.PDFLib.degrees(angle), opacity })
+      })
+    } else {
+      const img = stampImageMime.includes('png') ? await doc.embedPng(stampImageBytes!)
+        : (stampImageMime.includes('jpeg') || stampImageMime.includes('jpg')) ? await doc.embedJpg(stampImageBytes!)
+        : await doc.embedPng(await imageToPngBytes(new Blob([stampImageBytes as any], { type: stampImageMime })))
+      pages.forEach((p: any) => {
+        const { width, height } = p.getSize()
+        const iw = width * stampImageW.value / 100, ih = iw * img.height / img.width
+        const pos = centered(stampX.value * width, (1 - stampY.value) * height, -iw / 2, -ih / 2)
+        p.drawImage(img, { x: pos.x, y: pos.y, width: iw, height: ih, rotate: w.PDFLib.degrees(angle), opacity })
+      })
+    }
+  }, stampScope.value === 'all' ? 'Đã đóng dấu tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đóng dấu trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
+}
 const signPdf = () => edit(async (doc, w) => {
   const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
   const font = (await embeddedFonts(doc)).italic
@@ -672,5 +763,24 @@ const askAi = async () => {
 .pdf-panel p{font-size:13px;color:#64748b;line-height:1.55}
 .pdf-panel textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;font-size:13px;box-sizing:border-box;resize:vertical}
 .panel-btn{width:100%;margin-top:8px;border:0;background:linear-gradient(90deg,#dc2626,#f97316);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
+.stamp-preview{position:absolute;z-index:5;cursor:move;user-select:none;font-weight:700;white-space:nowrap;line-height:1.1;outline:1px dashed rgba(100,116,139,.6);outline-offset:4px}
+.stamp-preview img{width:100%;display:block;pointer-events:none}
+.stamp-head{display:flex;align-items:center;justify-content:space-between}
+.stamp-head h4{margin:4px 0 8px;color:#dc2626}
+.stamp-close{border:0;background:transparent;font-size:20px;cursor:pointer;color:#64748b;padding:2px 8px;border-radius:6px}
+.stamp-close:hover{background:#fee2e2;color:#dc2626}
+.stamp-seg{display:flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;margin-bottom:6px}
+.stamp-seg button{flex:1;border:0;background:#fff;padding:8px;font:inherit;font-size:13px;font-weight:600;color:#475569;cursor:pointer}
+.stamp-seg button.active{background:#dc2626;color:#fff}
+.stamp-label{display:block;font-size:12px;font-weight:600;color:#475569;margin:12px 0 5px}
+.stamp-input{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;font-size:13px;box-sizing:border-box}
+.stamp-range{width:100%;accent-color:#dc2626}
+.stamp-color{width:100%;height:36px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;padding:2px}
+.stamp-file{display:block;border:1px dashed #cbd5e1;border-radius:8px;padding:10px;font-size:13px;color:#475569;text-align:center;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stamp-file:hover{border-color:#dc2626;color:#dc2626}
+.stamp-thumb{max-width:100%;max-height:120px;display:block;margin:8px auto;border:1px solid #e2e8f0;border-radius:8px}
+.stamp-hint{font-size:12px;color:#94a3b8;margin:10px 0 4px}
+.stamp-radio{display:flex;gap:7px;align-items:center;font-size:13px;color:#334155;margin:7px 0;cursor:pointer}
+.stamp-cancel{width:100%;margin-top:8px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-weight:600;padding:10px;border-radius:8px;cursor:pointer}
 .ai-result{margin-top:9px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#7c2d12}
 </style>
