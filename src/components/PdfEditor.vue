@@ -325,7 +325,8 @@
           <button class="stamp-cancel" @click="seal.open=false">Hủy (bỏ xem trước)</button>
         </template>
         <h4>PDF</h4><p>{{ status }}</p>
-        <h4>AI MIỄN PHÍ</h4>
+        <h4>AI</h4>
+        <button class="panel-btn" @click="openAiSettings(m=>message.info(m))">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
         <button class="panel-btn" :disabled="aiBusy" @click="askAi">{{ aiBusy ? 'AI đang trả lời…' : 'Hỏi AI về PDF' }}</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
@@ -337,6 +338,7 @@
 <script lang="ts" setup>
 import { ref, nextTick, computed } from 'vue'
 import message from '@/utils/message'
+import { askAiText, openAiSettings } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1); const selectedPages = ref<number[]>([]); let anchorPage = 1; const historyCount = ref(0); let deletedFileName = ''
@@ -2423,12 +2425,11 @@ const askAi = async () => {
   try {
     let text = ''
     for (let n = 1; n <= pdfDoc.numPages; n++) { const page = await pdfDoc.getPage(n); const c = await page.getTextContent(); text += c.items.map((i: any) => i.str).join(' ') + '\n' }
-    const res = await fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages: [
-        { role: 'system', content: 'Trả lời tiếng Việt ngắn gọn dựa trên nội dung PDF, không markdown.' },
-        { role: 'user', content: `Nội dung PDF:\n${text.slice(0, 8000)}\n\nCâu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}` }] }) })
-    const data = await res.json(); aiResult.value = data?.choices?.[0]?.message?.content || 'AI chưa trả lời được ạ.'
-  } catch { aiResult.value = 'AI miễn phí đang bận, chủ thử lại sau ạ.' }
+    aiResult.value = await askAiText(`Nội dung PDF:
+${text.slice(0, 8000)}
+
+Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Trả lời tiếng Việt ngắn gọn dựa trên nội dung PDF, không markdown.' })
+  } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được, chủ thử lại sau ạ.' }
   aiBusy.value = false
 }
 </script>

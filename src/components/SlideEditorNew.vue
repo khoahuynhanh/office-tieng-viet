@@ -645,6 +645,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { aiSettings, AI_DEFAULT_MODELS, askAiText, saveAiSettings as saveSharedAiSettings, testAiKey as testSharedAiKey } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
 
@@ -831,8 +832,6 @@ const urlInput = ref('')
 const latexInput = ref('')
 const findText = ref(''); const replaceText = ref('')
 const aiLong = ref(''); const aiMode = ref('topic')
-const AI_DEFAULT_MODELS: Record<string,string> = { free:'AI miễn phí (Pollinations)', gemini:'gemini-2.0-flash', muse:'claude-3-5-haiku-latest' }
-const aiSettings = ref((() => { try { const saved = JSON.parse(localStorage.getItem('office-ai-settings') || 'null'); if (saved?.provider) { if (!saved.model || saved.model === AI_DEFAULT_MODELS.free && saved.provider !== 'free') saved.model = AI_DEFAULT_MODELS[saved.provider] || AI_DEFAULT_MODELS.free; return { provider:'free', model:AI_DEFAULT_MODELS.free, key:'', tone:'chuyên nghiệp', ...saved } } } catch {} return { provider:'free', model:AI_DEFAULT_MODELS.free, key:'', tone:'chuyên nghiệp' } })())
 const aiTesting = ref(false); const aiTestMsg = ref(''); const aiTestOk = ref(false)
 const tableHover = ref({r:3,c:3})
 const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
@@ -2106,80 +2105,14 @@ function startRotate(ev: PointerEvent, e: El) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
-// --- AI: miễn phí (Pollinations) / Gemini / Muse bằng key riêng (chỉ lưu localStorage) ---
-function onAiProviderChange() {
-  aiSettings.value.model = AI_DEFAULT_MODELS[aiSettings.value.provider] || AI_DEFAULT_MODELS.free
-  aiTestMsg.value = ''
-}
-function aiErrorMessage(provider: string, status: number, detail: string): string {
-  const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
-  if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Chủ kiểm tra lại key rồi bấm Kiểm tra key.'
-  if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Chủ kiểm tra lại key.'
-  if (status === 404) return '✗ Mô hình "' + aiSettings.value.model + '" không tồn tại với key này. Chủ đổi mô hình khác rồi kiểm tra lại.'
-  if (status === 429) return '✗ ' + name + ' báo hết hạn mức (quota) hoặc gọi quá nhanh. Chủ chờ ít phút hoặc kiểm tra gói của key.'
-  if (status >= 500) return '✗ Máy chủ ' + name + ' đang lỗi (HTTP ' + status + '), thử lại sau ít phút.'
-  return '✗ ' + name + ' báo lỗi HTTP ' + status + (detail ? ': ' + detail.slice(0, 160) : '')
-}
-async function askAiText(prompt: string): Promise<string> {
-  const { provider, model, key } = aiSettings.value
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 90000)
-  try {
-    if (provider === 'gemini') {
-      if (!key.trim()) throw new Error('Chưa nhập key Gemini. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
-      const m = (model || AI_DEFAULT_MODELS.gemini).trim()
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7 } }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(aiErrorMessage('gemini', res.status, String(data?.error?.message || '')))
-      const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
-      if (!text) throw new Error('✗ Gemini trả về trống (có thể bị chặn nội dung). Chủ thử lại hoặc đổi mô hình.')
-      return text
-    }
-    if (provider === 'muse') {
-      if (!key.trim()) throw new Error('Chưa nhập key Muse. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
-      const m = (model || AI_DEFAULT_MODELS.muse).trim()
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: m, max_tokens: 4096, messages: [{ role: 'user', content: prompt }] }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(aiErrorMessage('muse', res.status, String(data?.error?.message || '')))
-      const text = (data?.content || []).map((x: any) => x?.text || '').join('').trim()
-      if (!text) throw new Error('✗ Muse trả về trống. Chủ thử lại hoặc đổi mô hình.')
-      return text
-    }
-    const res = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(aiErrorMessage('free', res.status, String(data?.error?.message || '')))
-    const text = String(data?.choices?.[0]?.message?.content || '').trim()
-    if (!text) throw new Error('✗ AI miễn phí trả về trống, chủ thử lại sau ít phút.')
-    return text
-  } catch (e: any) {
-    if (e?.name === 'AbortError') throw new Error('✗ Gọi AI quá lâu (hết thời gian chờ), chủ kiểm tra mạng rồi thử lại.')
-    if (e instanceof TypeError) throw new Error('✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.')
-    throw e
-  } finally { clearTimeout(timer) }
-}
+// --- AI dùng chung toàn Office (src/utils/ai.ts): gắn key 1 lần, mọi phần dùng chung ---
+function onAiProviderChange() { aiSettings.model = AI_DEFAULT_MODELS[aiSettings.provider] || AI_DEFAULT_MODELS.free; aiTestMsg.value = '' }
 async function testAiKey() {
   if (aiTesting.value) return
   aiTesting.value = true; aiTestMsg.value = 'Đang kiểm tra…'; aiTestOk.value = false
-  try {
-    await askAiText('Trả lời đúng một từ: OK')
-    const label = aiSettings.value.provider === 'free' ? 'AI miễn phí (Pollinations)' : (aiSettings.value.provider === 'gemini' ? 'Gemini' : 'Muse') + ' · mô hình ' + aiSettings.value.model
-    aiTestOk.value = true
-    aiTestMsg.value = '✓ Key dùng được — ' + label + ' đã trả lời. Chủ bấm Lưu cài đặt để dùng.'
-  } catch (e: any) {
-    aiTestOk.value = false
-    aiTestMsg.value = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.'
-  } finally { aiTesting.value = false }
+  try { aiTestMsg.value = await testSharedAiKey(); aiTestOk.value = true }
+  catch (e: any) { aiTestOk.value = false; aiTestMsg.value = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.' }
+  finally { aiTesting.value = false }
 }
 function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
   const out: Slide[] = [mkSlide(topic, '#091540', [
@@ -2218,7 +2151,7 @@ async function aiCreate() {
     cur.value = 0; selId.value = ''
     flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
   } catch (e: any) {
-    if (aiSettings.value.provider !== 'free') {
+    if (aiSettings.provider !== 'free') {
       flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ mở Cài đặt AI bấm Kiểm tra key.')
       aiBusy.value = false
       return
@@ -2674,7 +2607,7 @@ const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
-function saveAiSettings(){localStorage.setItem('office-ai-settings',JSON.stringify(aiSettings.value));dialog.value='';flash('Đã lưu cài đặt AI trên máy này.')}
+function saveAiSettings(){saveSharedAiSettings();dialog.value='';flash('Đã lưu cài đặt AI dùng chung toàn Office trên máy này.')}
 function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
 function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
 function findReplace(){if(!findText.value)return;pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});dialog.value='';flash('Đã thay '+n+' chỗ.')}

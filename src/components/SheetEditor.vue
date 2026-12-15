@@ -27,6 +27,7 @@
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Dữ liệu</span></div>
         <h4>BẢNG TÍNH</h4><p>Gõ số, dùng công thức =SUM, =AVERAGE, =A1+B1. Tải CSV mở bằng Excel.</p>
         <h4>AI PHÂN TÍCH BẢNG TÍNH</h4>
+        <button class="ai-btn" @click="openAiSettings(m=>aiResult=m)">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <button class="ai-btn" :disabled="aiBusy" @click="aiAnalyze">{{ aiBusy ? 'AI đang phân tích…' : '✦ AI phân tích số liệu' }}</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
       </aside>
@@ -36,6 +37,7 @@
 
 <script lang="ts" setup>
 import { reactive, ref, watch } from 'vue'
+import { askAiText, openAiSettings } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const rows = ref(20); const cols = ref(8)
 const cells = reactive<Record<string, string>>({ A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' })
@@ -78,11 +80,8 @@ const aiAnalyze = async () => {
   aiBusy.value = true
   const data: string[] = []
   for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) row.push(display(r, c)); if (row.some(Boolean)) data.push(row.join(' | ')) }
-  try {
-    const res = await fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: 'Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n') }] }) })
-    const d = await res.json(); aiResult.value = d?.choices?.[0]?.message?.content || 'AI chưa trả lời được ạ.'
-  } catch { aiResult.value = 'AI miễn phí đang bận, thử lại sau ạ.' }
+  try { aiResult.value = await askAiText('Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n')) }
+  catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
   aiBusy.value = false
 }
 const exportCsv = () => {

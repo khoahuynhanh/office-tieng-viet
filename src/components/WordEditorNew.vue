@@ -336,7 +336,8 @@
       </div>
 
       <aside class="word-panel">
-        <h4>AI VIẾT VĂN BẢN MIỄN PHÍ</h4>
+        <h4>AI VIẾT VĂN BẢN</h4>
+        <button class="panel-btn" @click="openAiSettings(m=>flash(m))">⚙ Cài đặt AI (dùng chung toàn Office)</button>
         <textarea v-model="aiPrompt" rows="3" placeholder="Ví dụ: viết đơn xin nghỉ phép 2 ngày vì việc gia đình"></textarea>
         <button class="panel-btn" :disabled="aiBusy || !aiPrompt.trim()" @click="aiWrite">{{ aiBusy ? 'AI đang viết…' : '✦ AI viết và chèn vào văn bản' }}</button>
 
@@ -410,6 +411,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { aiSettings, askAiText, openAiSettings } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
 
@@ -1476,19 +1478,8 @@ function replaceAll() {
   else flash('Không tìm thấy "' + findText.value + '" để thay.')
 }
 
-// --- AI viết + chính tả (Pollinations miễn phí, không cần key) ---
-async function askAi(prompt: string, timeoutMs = 90000): Promise<string> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  const res = await fetch('https://text.pollinations.ai/openai', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
-    signal: controller.signal,
-  }).finally(() => clearTimeout(timer))
-  if (!res.ok) throw new Error('HTTP ' + res.status)
-  const data = await res.json()
-  return String(data?.choices?.[0]?.message?.content || '').trim()
-}
+// --- AI viết + chính tả: AI dùng chung toàn Office (src/utils/ai.ts) ---
+async function askAi(prompt: string, timeoutMs = 90000): Promise<string> { return askAiText(prompt, { timeoutMs }) }
 function textToHtml(text: string): string {
   const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/^#{1,6}\s*/gm, '')
   return clean.split(/\n{2,}/).map(block => {
@@ -1504,8 +1495,8 @@ async function aiWrite() {
     if (!text) throw new Error('AI trả về trống')
     insertHtml(textToHtml(text))
     flash('AI đã viết và chèn vào văn bản.')
-  } catch {
-    flash('AI miễn phí đang bận, chưa viết được. Hãy thử lại sau ít phút, hoặc chèn mẫu hành chính ở cột phải rồi sửa.')
+  } catch (e) {
+    flash((e as any)?.message || 'AI chưa viết được. Hãy thử lại sau ít phút, hoặc chèn mẫu hành chính ở cột phải rồi sửa.')
   } finally { aiBusy.value = false }
 }
 const commonTypos: [RegExp, string][] = [
@@ -1525,7 +1516,7 @@ async function spellCheck() {
   } catch (err) {
     const timedOut = err instanceof Error && err.name === 'AbortError'
     const found = commonTypos.filter(([re]) => re.test(text)).map(([re, fix]) => `Có thể sai: "${text.match(re)?.[0]}" → "${fix}"`)
-    spellResult.value = (timedOut ? 'Kiểm tra chính tả quá thời gian chờ (35 giây). ' : 'AI đang bận. ') + 'Kết quả kiểm tra nhanh bằng từ điển tại máy:\n' + (found.length ? found.join('\n') : 'Chưa thấy lỗi phổ biến. Kết quả này chưa đầy đủ, hãy thử lại khi AI hết bận.')
+    spellResult.value = (aiSettings.provider !== 'free' ? ((err as any)?.message || 'AI báo lỗi.') + ' ' : timedOut ? 'Kiểm tra chính tả quá thời gian chờ (35 giây). ' : 'AI đang bận. ') + 'Kết quả kiểm tra nhanh bằng từ điển tại máy:\n' + (found.length ? found.join('\n') : 'Chưa thấy lỗi phổ biến. Kết quả này chưa đầy đủ, hãy thử lại khi AI hết bận.')
   } finally { spellBusy.value = false }
 }
 
@@ -2262,9 +2253,7 @@ async function runAiTool() {
     if (!out) throw new Error('trống')
     aiPreview.value = out.replace(/\*\*(.*?)\*\*/g, '$1')
   } catch (err) {
-    flash(err instanceof Error && err.name === 'AbortError'
-      ? 'AI quá thời gian chờ (60 giây), hãy thử lại với đoạn ngắn hơn.'
-      : 'AI miễn phí đang bận, chưa xử lý được. Hãy thử lại sau ít phút.')
+    flash((err as any)?.message || 'AI chưa xử lý được. Hãy thử lại sau ít phút.')
   } finally { aiToolBusy.value = false }
 }
 function applyAiPreview(mode: 'replace' | 'below') {

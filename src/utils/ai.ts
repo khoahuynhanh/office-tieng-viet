@@ -1,0 +1,182 @@
+// AI dùng chung toàn Office Tiếng Việt — bản quyền Huỳnh Anh Khoa.
+// Gắn key 1 lần (Slide/Word/Bảng tính/PDF/Công cụ đều mở cùng hộp này),
+// lưu localStorage 'office-ai-settings' trên máy người dùng, dùng chung mọi phần.
+// Không key: AI miễn phí Pollinations. Có key Gemini/Muse: gọi thật bằng key,
+// lỗi báo rõ, không âm thầm quay về AI miễn phí.
+import { reactive } from 'vue'
+
+export type AiProvider = 'free' | 'gemini' | 'muse'
+export const AI_DEFAULT_MODELS: Record<string, string> = {
+  free: 'AI miễn phí (Pollinations)',
+  gemini: 'gemini-2.0-flash',
+  muse: 'claude-3-5-haiku-latest',
+}
+export interface AiSettings { provider: AiProvider; model: string; key: string; tone: string }
+
+function loadSettings(): AiSettings {
+  const base: AiSettings = { provider: 'free', model: AI_DEFAULT_MODELS.free, key: '', tone: 'chuyên nghiệp' }
+  try {
+    const saved = JSON.parse(localStorage.getItem('office-ai-settings') || 'null')
+    if (saved?.provider) {
+      const s = { ...base, ...saved } as AiSettings
+      if (!s.model || (s.model === AI_DEFAULT_MODELS.free && s.provider !== 'free')) s.model = AI_DEFAULT_MODELS[s.provider] || AI_DEFAULT_MODELS.free
+      return s
+    }
+  } catch { /* bỏ qua */ }
+  return base
+}
+// Một đối tượng dùng chung: mọi phần import cùng settings này.
+export const aiSettings = reactive<AiSettings>(loadSettings())
+export function saveAiSettings() {
+  try { localStorage.setItem('office-ai-settings', JSON.stringify({ ...aiSettings })) } catch { /* bỏ qua */ }
+}
+export function aiLabel(): string {
+  return aiSettings.provider === 'free'
+    ? 'AI miễn phí (Pollinations)'
+    : (aiSettings.provider === 'gemini' ? 'Gemini' : 'Muse') + ' · mô hình ' + aiSettings.model
+}
+
+function aiErrorMessage(provider: string, status: number, detail: string): string {
+  const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
+  if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Chủ mở Cài đặt AI kiểm tra lại key rồi bấm Kiểm tra key.'
+  if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Chủ mở Cài đặt AI kiểm tra lại key.'
+  if (status === 404) return '✗ Mô hình "' + aiSettings.model + '" không tồn tại với key này. Chủ mở Cài đặt AI đổi mô hình khác rồi kiểm tra lại.'
+  if (status === 429) return '✗ ' + name + ' báo hết hạn mức (quota) hoặc gọi quá nhanh. Chủ chờ ít phút hoặc kiểm tra gói của key.'
+  if (status >= 500) return '✗ Máy chủ ' + name + ' đang lỗi (HTTP ' + status + '), thử lại sau ít phút.'
+  return '✗ ' + name + ' báo lỗi HTTP ' + status + (detail ? ': ' + detail.slice(0, 160) : '')
+}
+
+export async function askAiText(prompt: string, opts: { system?: string; timeoutMs?: number } = {}): Promise<string> {
+  const { provider, model, key } = aiSettings
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || 90000)
+  const full = opts.system ? opts.system + '\n\n' + prompt : prompt
+  try {
+    if (provider === 'gemini') {
+      if (!key.trim()) throw new Error('Chưa nhập key Gemini. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
+      const m = (model || AI_DEFAULT_MODELS.gemini).trim()
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
+        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(aiErrorMessage('gemini', res.status, String(data?.error?.message || '')))
+      const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
+      if (!text) throw new Error('✗ Gemini trả về trống (có thể bị chặn nội dung). Chủ thử lại hoặc đổi mô hình.')
+      return text
+    }
+    if (provider === 'muse') {
+      if (!key.trim()) throw new Error('Chưa nhập key Muse. Chủ mở Cài đặt AI, dán key rồi bấm Kiểm tra key.')
+      const m = (model || AI_DEFAULT_MODELS.muse).trim()
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: m, max_tokens: 4096, ...(opts.system ? { system: opts.system } : {}), messages: [{ role: 'user', content: prompt }] }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(aiErrorMessage('muse', res.status, String(data?.error?.message || '')))
+      const text = (data?.content || []).map((x: any) => x?.text || '').join('').trim()
+      if (!text) throw new Error('✗ Muse trả về trống. Chủ thử lại hoặc đổi mô hình.')
+      return text
+    }
+    const messages = opts.system
+      ? [{ role: 'system', content: opts.system }, { role: 'user', content: prompt }]
+      : [{ role: 'user', content: prompt }]
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(aiErrorMessage('free', res.status, String(data?.error?.message || '')))
+    const text = String(data?.choices?.[0]?.message?.content || '').trim()
+    if (!text) throw new Error('✗ AI miễn phí trả về trống, chủ thử lại sau ít phút.')
+    return text
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw new Error('✗ Gọi AI quá lâu (hết thời gian chờ), chủ kiểm tra mạng rồi thử lại.')
+    if (e instanceof TypeError) throw new Error('✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.')
+    throw e
+  } finally { clearTimeout(timer) }
+}
+
+export async function testAiKey(): Promise<string> {
+  await askAiText('Trả lời đúng một từ: OK')
+  return '✓ Key dùng được — ' + aiLabel() + ' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.'
+}
+
+// Hộp Cài đặt AI dùng chung: phần nào bấm cũng mở đúng hộp này.
+export function openAiSettings(onSaved?: (msg: string) => void) {
+  document.getElementById('office-ai-settings-box')?.remove()
+  const wrap = document.createElement('div')
+  wrap.id = 'office-ai-settings-box'
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px'
+  wrap.innerHTML = `
+  <div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:system-ui,sans-serif;color:#0f172a">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:18px">Cài đặt AI — dùng chung toàn Office</h3><button data-x style="border:0;background:none;font-size:22px;cursor:pointer;color:#64748b">×</button></div>
+    <p style="font-size:13px;color:#475569;margin:8px 0 14px">Gắn key 1 lần ở đây, Slide · Word · Bảng tính · PDF · Công cụ dùng chung. Key chỉ lưu trên máy này.</p>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Nhà cung cấp
+      <select data-provider style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
+        <option value="free">AI miễn phí Pollinations (không cần key)</option>
+        <option value="gemini">Gemini (key riêng)</option>
+        <option value="muse">Muse (key riêng)</option>
+      </select></label>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Mô hình
+      <input data-model list="office-ai-models" placeholder="Tên mô hình" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box" />
+      <datalist id="office-ai-models"></datalist></label>
+    <label data-keywrap style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">API key
+      <input data-key type="password" placeholder="Chỉ lưu trên máy này" autocomplete="off" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box" /></label>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Tông giọng
+      <select data-tone style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
+        <option>chuyên nghiệp</option><option>thân thiện</option><option>bán hàng</option><option>giáo dục</option>
+      </select></label>
+    <p data-msg style="font-size:13px;margin:0 0 12px;display:none"></p>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button data-test style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Kiểm tra key</button>
+      <button data-save style="border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer">Lưu cài đặt</button>
+    </div>
+  </div>`
+  document.body.appendChild(wrap)
+  const $ = (s: string) => wrap.querySelector(s) as HTMLElement
+  const provider = $('[data-provider]') as HTMLSelectElement
+  const model = $('[data-model]') as HTMLInputElement
+  const key = $('[data-key]') as HTMLInputElement
+  const tone = $('[data-tone]') as HTMLSelectElement
+  const msg = $('[data-msg]') as HTMLParagraphElement
+  const models = $('datalist') as HTMLDataListElement
+  const syncFromSettings = () => {
+    provider.value = aiSettings.provider; model.value = aiSettings.model
+    key.value = aiSettings.key; tone.value = aiSettings.tone; refresh()
+  }
+  const refresh = () => {
+    const p = provider.value as AiProvider
+    model.disabled = p === 'free'
+    ;($('[data-keywrap]') as HTMLElement).style.display = p === 'free' ? 'none' : 'block'
+    models.innerHTML = (p === 'gemini'
+      ? ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']
+      : p === 'muse' ? ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest'] : [])
+      .map(m => `<option value="${m}"></option>`).join('')
+  }
+  const applyToSettings = () => {
+    aiSettings.provider = provider.value as AiProvider
+    aiSettings.model = model.value.trim() || AI_DEFAULT_MODELS[provider.value]
+    aiSettings.key = key.value; aiSettings.tone = tone.value
+  }
+  provider.onchange = () => { model.value = AI_DEFAULT_MODELS[provider.value]; msg.style.display = 'none'; refresh() }
+  const close = () => wrap.remove()
+  ;($('[data-x]') as HTMLButtonElement).onclick = close
+  wrap.addEventListener('click', e => { if (e.target === wrap) close() })
+  ;($('[data-test]') as HTMLButtonElement).onclick = async ev => {
+    const btn = ev.currentTarget as HTMLButtonElement
+    applyToSettings()
+    btn.disabled = true; btn.textContent = 'Đang kiểm tra…'
+    msg.style.display = 'block'; msg.style.color = '#475569'; msg.textContent = 'Đang kiểm tra…'
+    try { msg.textContent = await testAiKey(); msg.style.color = '#15803d' }
+    catch (e: any) { msg.textContent = e?.message || '✗ Kiểm tra thất bại, chủ thử lại.'; msg.style.color = '#dc2626' }
+    finally { btn.disabled = false; btn.textContent = 'Kiểm tra key' }
+  }
+  ;($('[data-save]') as HTMLButtonElement).onclick = () => {
+    applyToSettings(); saveAiSettings(); close()
+    onSaved?.('Đã lưu cài đặt AI dùng chung toàn Office (' + aiLabel() + ') trên máy này.')
+  }
+  syncFromSettings()
+}

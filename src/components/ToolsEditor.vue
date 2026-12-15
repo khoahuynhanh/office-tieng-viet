@@ -21,6 +21,7 @@
         </section>
         <section class="card wide">
           <h3>✦ AI dịch thuật và tóm tắt</h3>
+          <button class="btn" @click="openAiSettings(m=>aiResult=m)">⚙ Cài đặt AI (dùng chung toàn Office)</button>
           <textarea v-model="aiText" rows="4" placeholder="Dán nội dung cần dịch hoặc tóm tắt"></textarea>
           <div class="row">
             <button class="btn" :disabled="aiBusy" @click="aiRun('translate')">Dịch sang tiếng Anh</button>
@@ -64,6 +65,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
+import { askAiText, openAiSettings } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
 const qrText = ref('https://khoahuynhanh.github.io/pptist/')
 const compressInfo = ref('Chọn ảnh để nén nhẹ hơn.'); const compressUrl = ref('')
@@ -86,11 +88,9 @@ const aiRun = async (mode: string) => {
     summary: 'Tóm tắt nội dung sau bằng tiếng Việt, ngắn gọn, gạch đầu dòng, không markdown:',
     rewrite: 'Viết lại nội dung sau bằng tiếng Việt hay hơn, chuyên nghiệp hơn, không markdown:',
   }
-  try {
-    const res = await fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: `${prompts[mode]}\n${aiText.value.slice(0, 6000)}` }] }) })
-    const data = await res.json(); aiResult.value = data?.choices?.[0]?.message?.content || 'AI chưa trả lời được ạ.'
-  } catch { aiResult.value = 'AI miễn phí đang bận, thử lại sau ạ.' }
+  try { aiResult.value = await askAiText(`${prompts[mode]}
+${aiText.value.slice(0, 6000)}`) }
+  catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được ạ.' }
   aiBusy.value = false
 }
 const countText = ref('')
