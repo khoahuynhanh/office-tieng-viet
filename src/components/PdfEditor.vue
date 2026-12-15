@@ -25,7 +25,7 @@
         <button class="rbtn" title="Xoay tất cả trang" :disabled="!pageCount" @click="rotateAll"><span class="ms">rotate_right</span>Xoay trang</button>
         <button class="rbtn" title="Đánh số trang" :disabled="!pageCount" @click="addPageNumbers"><span class="ms">format_list_numbered</span>Đánh số</button>
         <button class="rbtn" title="Đóng dấu mờ: mở khung chỉnh sửa bên phải" :disabled="!pageCount" :class="{active:stampOpen}" @click="stampOpen=!stampOpen"><span class="ms">branding_watermark</span>Đóng dấu</button>
-        <button class="rbtn" title="Tách từng trang" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>Tách trang</button>
+        <button class="rbtn" :title="selectedPages.length > 1 ? `Tách ${selectedPages.length} trang đã chọn thành 1 file PDF` : 'Tách trang đang xem thành 1 file PDF — Shift+click thumbnail để chọn nhiều trang'" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>{{ selectedPages.length > 1 ? `Tách ${selectedPages.length} trang` : 'Tách trang' }}</button>
         <button class="rbtn" title="Cắt lề trang" :disabled="!pageCount" @click="cropPage"><span class="ms">crop</span>Cắt lề</button>
         <button class="rbtn" title="Nén PDF" :disabled="!pageCount" @click="compressPdf"><span class="ms">compress</span>Nén PDF</button>
         <button class="rbtn" title="PDF sang ảnh" :disabled="!pageCount" @click="pdfToImages"><span class="ms">photo_library</span>PDF → ảnh</button>
@@ -49,9 +49,11 @@
     </div>
     <div class="pdf-main">
       <aside class="pdf-pages">
-        <div class="pages-title">Trang</div>
+        <div class="pages-title">Trang<span v-if="pageCount && selectedPages.length" class="sel-count"> · Đã chọn {{ selectedPages.length }} trang</span></div>
+        <p v-if="pageCount > 1" class="sel-hint">Shift+click: chọn dải trang<br />Ctrl+click: chọn từng trang</p>
         <template v-for="n in pageCount" :key="n">
-          <div class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
+          <div class="thumb" draggable="true" :class="{ active: current === n, selected: selectedPages.includes(n) }" :aria-selected="selectedPages.includes(n)" @click="clickThumb($event, n)" @dragstart="onThumbDragStart($event, n)" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
+            <span v-if="selectedPages.length > 1 && selectedPages.includes(n)" class="thumb-check">✓</span>
             <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
             <button type="button" class="thumb-delete" draggable="false" title="Xóa trang này" aria-label="Xóa trang này" @click.stop="deletePageAt(n)" @mousedown.stop @dragstart.prevent.stop @contextmenu.stop.prevent><span class="ms">delete</span></button>
           </div>
@@ -117,7 +119,7 @@ import { ref, nextTick, computed } from 'vue'
 import message from '@/utils/message'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
-const pageCount = ref(0); const current = ref(1); const historyCount = ref(0); let deletedFileName = ''
+const pageCount = ref(0); const current = ref(1); const selectedPages = ref<number[]>([]); let anchorPage = 1; const historyCount = ref(0); let deletedFileName = ''
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
 const stampOpen = ref(false); const stampType = ref<'text'|'image'>('text')
@@ -139,13 +141,35 @@ let pdfDoc: any = null
 let dragPage = 0
 const thumbs: Record<number, HTMLCanvasElement> = {}
 const setThumb = (el: any, n: number) => { if (el) thumbs[n] = el }
+const selectOnly = (n: number) => { selectedPages.value = [n]; anchorPage = n }
+const clickThumb = (e: MouseEvent, n: number) => {
+  if (e.shiftKey) {
+    const from = Math.min(anchorPage, n), to = Math.max(anchorPage, n)
+    selectedPages.value = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+    current.value = n
+  } else if (e.ctrlKey || e.metaKey) {
+    selectedPages.value = selectedPages.value.includes(n)
+      ? selectedPages.value.filter(x => x !== n)
+      : [...selectedPages.value, n].sort((a, b) => a - b)
+    anchorPage = n
+    if (selectedPages.value.includes(n)) current.value = n
+  } else {
+    selectOnly(n); current.value = n
+  }
+  renderPage()
+}
+const onThumbDragStart = (e: DragEvent, n: number) => {
+  // Shift/Ctrl+click là chọn trang, không kéo thả sắp xếp.
+  if (e.shiftKey || e.ctrlKey || e.metaKey) { e.preventDefault(); return }
+  dragPage = n
+}
 
 // Danh sách tab thật: mỗi tab giữ bytes/tên/trang riêng, × đóng đúng tab đó.
 type PdfTab = { id: number; name: string; data: Uint8Array | null; page: number }
 const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, page: 1 }]); const activeTabId = ref(1); let tabSeq = 1
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
-  bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1
+  bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
   textItems.value = []; stampOpen.value = false; editMode.value = false; highlightMode.value = false; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
@@ -162,7 +186,7 @@ const activateTab = async (id: number) => {
   const t = tabs.value.find(x => x.id === id); if (!t) return
   activeTabId.value = id; history = []; historyCount.value = 0
   if (!t.data) { clearView(); return }
-  bytes = t.data; fileName.value = t.name; current.value = t.page || 1
+  bytes = t.data; fileName.value = t.name; current.value = t.page || 1; selectOnly(current.value)
   await refresh()
 }
 const closeTab = async (id: number) => {
@@ -199,6 +223,9 @@ const refresh = async () => {
   pdfDoc = await w.pdfjsLib.getDocument({ data: bytes!.slice() }).promise
   pageCount.value = pdfDoc.numPages
   if (current.value > pageCount.value) current.value = 1
+  selectedPages.value = selectedPages.value.filter(n => n >= 1 && n <= pageCount.value)
+  if (pageCount.value && !selectedPages.value.length) selectOnly(current.value)
+  anchorPage = Math.min(Math.max(1, anchorPage), Math.max(1, pageCount.value))
   status.value = `${fileName.value} · ${pageCount.value} trang`
   await nextTick(); await renderPage(); await renderThumbs()
 }
@@ -222,7 +249,7 @@ const renderThumbs = async () => {
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
   }
 }
-const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); renderPage() }
+const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); selectOnly(current.value); renderPage() }
 const openPdf = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return
   try { ensureTabForNewFile(); fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
@@ -304,12 +331,18 @@ const mergePdf = async (e: Event) => {
 }
 const splitPdf = async () => {
   if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
+  // Nhiều trang đã chọn (Shift/Ctrl+click) → 1 file PDF duy nhất chứa đúng các trang đó, giữ thứ tự.
+  // Chỉ chọn 1 trang / chưa chọn → tách trang đó / trang đang xem thành 1 file. Không tải nhiều file rời.
+  const chosen = [...new Set(selectedPages.value)].filter(n => n >= 1 && n <= pageCount.value).sort((a, b) => a - b)
+  const pages = chosen.length ? chosen : [current.value]
   const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
-  for (let i = 0; i < src.getPageCount(); i++) {
-    const out = await w.PDFLib.PDFDocument.create(); const [p] = await out.copyPages(src, [i]); out.addPage(p)
-    downloadBytes(await out.save(), `trang-${i + 1}.pdf`)
-  }
-  message.success('Đã tách từng trang PDF')
+  const out = await w.PDFLib.PDFDocument.create()
+  ;(await out.copyPages(src, pages.map(n => n - 1))).forEach((p: any) => out.addPage(p))
+  const base = (fileName.value || 'tai-lieu.pdf').replace(/\.pdf$/i, '')
+  const contiguous = pages.length > 1 && pages[pages.length - 1] - pages[0] === pages.length - 1
+  const suffix = pages.length === 1 ? `trang-${pages[0]}` : contiguous ? `trang-${pages[0]}-${pages[pages.length - 1]}` : `trang-${pages.join('_')}`
+  downloadBytes(await out.save(), `${base}-${suffix}.pdf`)
+  message.success(pages.length > 1 ? `Đã tách ${pages.length} trang đã chọn thành 1 file PDF` : `Đã tách trang ${pages[0]} thành 1 file PDF`)
 }
 const extractText = async (): Promise<string> => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return '' }
@@ -359,7 +392,7 @@ const dropPage = async (target: number) => {
   const order = src.getPageIndices(); const [moved] = order.splice(dragPage - 1, 1); order.splice(target - 1, 0, moved)
   const out = await w.PDFLib.PDFDocument.create()
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
-  current.value = target; await saveBytes(out); message.success('Đã di chuyển trang')
+  current.value = target; selectOnly(target); await saveBytes(out); message.success('Đã di chuyển trang')
 }
 const toggleEdit = () => { editMode.value = !editMode.value; message.info(editMode.value ? 'Bấm vào dòng text để sửa, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
 const applyText = async (t:any, newText:string) => {
@@ -394,7 +427,7 @@ const startDrag = (e:MouseEvent,t:any) => {
     if(t.dragged){ const pageH=canvasRef.value?.height||0; t.pdfX=t.x/1.4; t.pdfY=(pageH-t.y-t.h)/1.4; await applyText(t,t.text); setTimeout(()=>t.dragged=false,50) } }
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
-const insertPageAfter = (n: number) => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[Math.min(n,pages.length)-1].getSize():{width:595,height:842}; doc.insertPage(n,[size.width,size.height]); current.value=n+1 })
+const insertPageAfter = async (n: number) => { await edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[Math.min(n,pages.length)-1].getSize():{width:595,height:842}; doc.insertPage(n,[size.width,size.height]); current.value=n+1 }); selectOnly(n + 1) }
 const addPage = () => insertPageAfter(current.value)
 const deletePageAt = (n: number) => {
   if (!bytes || n < 1 || n > pageCount.value) { message.info('Chủ mở file PDF trước ạ'); return }
@@ -404,14 +437,18 @@ const deletePageAt = (n: number) => {
     deletedFileName = fileName.value; clearView(); snapshotTab()
     message.success('Đã xóa trang cuối — bấm Hoàn tác để khôi phục'); return
   }
+  const kept = selectedPages.value.filter(x => x !== n).map(x => x > n ? x - 1 : x)
   edit(async (doc) => {
     doc.removePage(n - 1)
     if (n < current.value) current.value -= 1
     else if (n === current.value) current.value = Math.min(n, pageCount.value - 1)
-  }, 'Đã xóa trang ' + n + ' — bấm Hoàn tác để khôi phục')
+  }, 'Đã xóa trang ' + n + ' — bấm Hoàn tác để khôi phục').then(() => {
+    selectedPages.value = kept.length ? kept : [current.value]
+    anchorPage = Math.min(Math.max(1, anchorPage > n ? anchorPage - 1 : anchorPage), Math.max(1, pageCount.value))
+  })
 }
 const deletePage = () => deletePageAt(current.value)
-const thumbMenu = (n:number) => { current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
+const thumbMenu = (n:number) => { if (!selectedPages.value.includes(n)) selectOnly(n); current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
 const linkMenu = (t:any) => {
   const old = t.link || ''
   const url = prompt(old ? 'Sửa link cho dòng text này' : 'Gắn link cho dòng text này — gõ hoặc dán link', old || 'https://')
@@ -437,7 +474,7 @@ const compressPdf = async () => {
   else { history.pop(); historyCount.value = history.length; status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
 }
 const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
-const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
+const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
 const highlightText = () => { highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; message.info(highlightMode.value ? 'Bấm vào dòng text để tô sáng vàng' : 'Đã tắt tô sáng') }
@@ -740,9 +777,13 @@ const askAi = async () => {
 .empty-ic{font-size:54px;color:#dc2626}
 .pdf-main{flex:1;display:flex;min-height:0}
 .pdf-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
-.pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:10px}
-.thumb{position:relative;cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:2px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
-.thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
+.pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:4px}
+.sel-count{color:#2563eb;letter-spacing:0}
+.sel-hint{font-size:11px;line-height:1.5;color:#94a3b8;margin:0 0 10px}
+.thumb{position:relative;cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:2px;text-align:center;cursor:pointer;font-size:12px;color:#64748b;user-select:none}
+.thumb.selected{background:#eff6ff;border-color:#3b82f6;color:#1d4ed8;font-weight:700}
+.thumb.active{border-color:#dc2626;box-shadow:0 0 0 1px #dc2626}.thumb canvas{max-width:100%}
+.thumb-check{position:absolute;left:4px;top:4px;z-index:1;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2563eb;color:#fff;font-size:12px;font-weight:700;line-height:1}
 .thumb-delete{position:absolute;right:4px;bottom:4px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid #e2e8f0;border-radius:6px;background:rgba(255,255,255,.92);color:#94a3b8;cursor:pointer;opacity:.55;transition:opacity .15s,background .15s,color .15s,border-color .15s}
 .thumb-delete .ms{font-size:16px}
 .thumb:hover .thumb-delete,.thumb-delete:focus-visible{opacity:1}
