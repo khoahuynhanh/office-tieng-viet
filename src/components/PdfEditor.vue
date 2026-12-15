@@ -1,29 +1,51 @@
 <template>
   <div class="pdf-app">
     <header class="pdf-bar">
-      <button class="icon-btn" title="Trang chủ" @click="$emit('home')">⌂</button>
+      <button class="icon-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <div class="pdf-title">{{ fileName || 'PDF chưa đặt tên' }}</div>
       <div class="spacer"></div>
-      <label class="btn">Mở PDF<input type="file" accept="application/pdf" hidden @change="openPdf" /></label>
-      <label class="btn">Gộp PDF<input type="file" accept="application/pdf" multiple hidden @change="mergePdf" /></label>
-      <label class="btn word">{{ wordBusy ? 'Đang chuyển Word…' : '📄 Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
-      <button class="btn primary" :disabled="!bytes" @click="download">Tải PDF</button>
+      <button class="btn primary" :disabled="!pageCount" @click="download"><span class="ms">download</span>Tải PDF</button>
     </header>
     <div class="pdf-tabs">
       <span v-for="t in tabs" :key="t.id" class="tab" :class="{active:t.id===activeTabId}" :title="t.name" @click="activateTab(t.id)"><span class="tab-name">{{ t.name }}</span><button class="tab-close" title="Đóng tab" @click.stop="closeTab(t.id)">×</button></span>
       <span class="plus" title="Mở tab mới" @click="newTab()">+</span>
     </div>
     <div class="pdf-ribbon">
-      <button @click="rotateAll">⟳ Xoay tất cả trang</button>
-      <button @click="addPageNumbers">1 Đánh số trang</button>
-      <button @click="addWatermark">◐ Đóng dấu mờ</button>
-      <button @click="splitPdf">✂ Tách từng trang</button>
-      <button @click="extractText">T Trích xuất chữ</button>
-      <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
-      <label class="ribbon-btn word">{{ wordBusy ? 'Đang chuyển Word…' : '📄 Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
-      <button @click="signPdf">✍ Ký tên</button>
-      <button :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button @click="addTextBox">+ Thêm text</button>
-      <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button><button @click="pdfToImages">🖼 PDF → ảnh</button><button @click="compressPdf">🗜 Nén PDF</button><button @click="blankPdf">📄 PDF trắng</button><button @click="findText">🔍 Tìm trong PDF</button><button @click="printPdf">🖨 In file</button><button @click="undoPdf">↩ Hoàn tác</button><button @click="highlightText">🖍 Tô sáng</button><button @click="findReplace">🔎 Tìm & thay</button><button @click="cropPage">✂ Cắt lề</button><button @click="aiSummary">✦ AI tóm tắt</button><button @click="redactText">🛡 Che nhạy cảm</button>
+      <div class="rgroup"><div class="rbtns">
+        <label class="rbtn" title="Mở file PDF"><span class="ms">folder_open</span>Mở PDF<input type="file" accept="application/pdf" hidden @change="openPdf" /></label>
+        <label class="rbtn" title="Gộp nhiều PDF"><span class="ms">call_merge</span>Gộp PDF<input type="file" accept="application/pdf" multiple hidden @change="mergePdf" /></label>
+        <label class="rbtn word" title="Chuyển Word sang PDF"><span class="ms">description</span>{{ wordBusy ? 'Đang chuyển…' : 'Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
+        <label class="rbtn" title="Ảnh sang PDF"><span class="ms">image</span>Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
+        <button class="rbtn" title="Tạo PDF trắng" @click="blankPdf"><span class="ms">note_add</span>PDF trắng</button>
+        <button class="rbtn" title="Tải PDF đã xử lý" :disabled="!pageCount" @click="download"><span class="ms">download</span>Tải PDF</button>
+      </div><div class="rlabel">Tập tin</div></div>
+      <div class="rgroup"><div class="rbtns">
+        <button class="rbtn" title="Thêm trang" :disabled="!pageCount" @click="addPage"><span class="ms">post_add</span>Thêm trang</button>
+        <button class="rbtn" title="Xóa trang hiện tại" :disabled="!pageCount" @click="deletePage"><span class="ms">delete</span>Xóa trang</button>
+        <button class="rbtn" title="Xoay tất cả trang" :disabled="!pageCount" @click="rotateAll"><span class="ms">rotate_right</span>Xoay trang</button>
+        <button class="rbtn" title="Đánh số trang" :disabled="!pageCount" @click="addPageNumbers"><span class="ms">format_list_numbered</span>Đánh số</button>
+        <button class="rbtn" title="Đóng dấu mờ" :disabled="!pageCount" @click="addWatermark"><span class="ms">branding_watermark</span>Đóng dấu</button>
+        <button class="rbtn" title="Tách từng trang" :disabled="!pageCount" @click="splitPdf"><span class="ms">content_cut</span>Tách trang</button>
+        <button class="rbtn" title="Cắt lề trang" :disabled="!pageCount" @click="cropPage"><span class="ms">crop</span>Cắt lề</button>
+        <button class="rbtn" title="Nén PDF" :disabled="!pageCount" @click="compressPdf"><span class="ms">compress</span>Nén PDF</button>
+        <button class="rbtn" title="PDF sang ảnh" :disabled="!pageCount" @click="pdfToImages"><span class="ms">photo_library</span>PDF → ảnh</button>
+      </div><div class="rlabel">Trang</div></div>
+      <div class="rgroup"><div class="rbtns">
+        <button class="rbtn" title="Chỉnh sửa text trên trang" :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit"><span class="ms">edit_note</span>Sửa text</button>
+        <button class="rbtn" title="Thêm hộp text" :disabled="!pageCount" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
+        <button class="rbtn" title="Tạo link" :disabled="!pageCount" @click="addLink"><span class="ms">link</span>Tạo link</button>
+        <button class="rbtn" title="Tô sáng dòng chữ" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
+        <button class="rbtn" title="Ký tên" :disabled="!pageCount" @click="signPdf"><span class="ms">draw</span>Ký tên</button>
+        <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
+        <button class="rbtn" title="Tìm và thay chữ" :disabled="!pageCount" @click="findReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
+        <button class="rbtn" title="Hoàn tác" :disabled="!pageCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
+      </div><div class="rlabel">Chỉnh sửa</div></div>
+      <div class="rgroup"><div class="rbtns">
+        <button class="rbtn" title="Tìm trong PDF" :disabled="!pageCount" @click="findText"><span class="ms">search</span>Tìm kiếm</button>
+        <button class="rbtn" title="Trích xuất chữ" :disabled="!pageCount" @click="extractText"><span class="ms">article</span>Trích chữ</button>
+        <button class="rbtn" title="In file" :disabled="!pageCount" @click="printPdf"><span class="ms">print</span>In file</button>
+        <button class="rbtn ai" title="AI tóm tắt PDF" :disabled="!pageCount" @click="aiSummary"><span class="ms">auto_awesome</span>AI tóm tắt</button>
+      </div><div class="rlabel">Đọc &amp; AI</div></div>
     </div>
     <div class="pdf-main">
       <aside class="pdf-pages">
@@ -37,7 +59,7 @@
         <div class="page-wrap"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
 </div>
-        <p v-if="!pageCount" class="empty">📕<br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
+        <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
           <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
         </div>
@@ -47,7 +69,7 @@
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
-        <button class="panel-btn" :disabled="aiBusy" @click="askAi">{{ aiBusy ? 'AI đang trả lời…' : '✦ Hỏi AI về PDF' }}</button>
+        <button class="panel-btn" :disabled="aiBusy" @click="askAi">{{ aiBusy ? 'AI đang trả lời…' : 'Hỏi AI về PDF' }}</button>
         <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
       </aside>
     </div>
@@ -586,7 +608,7 @@ const askAi = async () => {
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}
 .pdf-title{font-size:14px;font-weight:500;color:#334155}.spacer{flex:1}
 .btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
-.btn.primary{background:#dc2626;color:#fff;border-color:#dc2626}.btn.word{background:#2563eb;color:#fff;border-color:#2563eb}.ribbon-btn.word{color:#1d4ed8;font-weight:700}.pdf-tabs .plus{cursor:pointer}.btn:disabled{opacity:.5}
+.btn.primary{background:#dc2626;color:#fff;border-color:#dc2626;gap:6px}.btn .ms{font-size:18px}.pdf-tabs .plus{cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}
 .pdf-tabs{display:flex;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
 .pdf-tabs .tab{display:inline-flex;align-items:center;gap:6px;max-width:240px;padding:6px 8px 6px 14px;background:#eef2f7;border-top:2px solid transparent;cursor:pointer;color:#475569}
 .pdf-tabs .tab.active{background:#fff;border-top-color:#dc2626;font-weight:600;color:#0f172a}
@@ -594,9 +616,20 @@ const askAi = async () => {
 .pdf-tabs .tab-close{border:0;background:transparent;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:4px;color:#64748b}
 .pdf-tabs .tab-close:hover{background:#fee2e2;color:#dc2626}
 .pdf-tabs .plus{padding:8px;color:#64748b}
-.pdf-ribbon{display:flex;gap:6px;background:#f8fafc;border-bottom:1px solid #d7dee8;padding:9px 14px;flex-wrap:wrap}
-.pdf-ribbon button,.ribbon-btn{border:1px solid transparent;background:transparent;height:34px;padding:0 12px;border-radius:7px;cursor:pointer;font-size:13px;color:#334155;display:inline-flex;align-items:center}
-.pdf-ribbon button:hover,.ribbon-btn:hover{background:#fee2e2}
+.ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 0,'wght' 450,'GRAD' 0,'opsz' 24}
+.pdf-ribbon{display:flex;gap:0;background:linear-gradient(#fff,#f8fafc);border-bottom:1px solid #d7dee8;padding:6px 10px 4px;overflow-x:auto;scrollbar-width:thin}
+.rgroup{display:flex;flex-direction:column;padding:0 10px;border-right:1px solid #e2e8f0}
+.rgroup:first-child{padding-left:2px}.rgroup:last-child{border-right:0}
+.rbtns{display:grid;grid-template-rows:repeat(2,30px);grid-auto-flow:column;gap:2px 2px}
+.rbtn{border:1px solid transparent;background:transparent;height:30px;padding:0 8px;border-radius:7px;cursor:pointer;font-size:12.5px;color:#334155;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:inherit}
+.rbtn .ms{font-size:19px;color:#475569}
+.rbtn:hover:not(:disabled){background:#fee2e2;color:#991b1b}.rbtn:hover:not(:disabled) .ms{color:#dc2626}
+.rbtn.active{background:#dc2626;color:#fff}.rbtn.active .ms{color:#fff}
+.rbtn:disabled{opacity:.38;cursor:not-allowed}
+.rbtn.word{color:#1d4ed8;font-weight:700}.rbtn.word .ms{color:#2563eb}
+.rbtn.ai{color:#7c2d12;font-weight:600}.rbtn.ai .ms{color:#ea580c}
+.rlabel{text-align:center;font-size:10px;color:#94a3b8;margin-top:3px;letter-spacing:.02em}
+.empty-ic{font-size:54px;color:#dc2626}
 .pdf-main{flex:1;display:flex;min-height:0}
 .pdf-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
 .pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:10px}
@@ -604,7 +637,7 @@ const askAi = async () => {
 .thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
-.page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-ribbon button.active{background:#dc2626;color:#fff}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
+.page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
 .empty{text-align:center;color:#64748b;font-size:20px;line-height:1.7;margin-top:15vh}
 .empty small{font-size:13px}
 .pager{display:flex;gap:14px;align-items:center;margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 14px}
