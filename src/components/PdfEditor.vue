@@ -50,9 +50,12 @@
     <div class="pdf-main">
       <aside class="pdf-pages">
         <div class="pages-title">Trang</div>
-        <div v-for="n in pageCount" :key="n" class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
-          <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
-        </div>
+        <template v-for="n in pageCount" :key="n">
+          <div class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
+            <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
+          </div>
+          <button type="button" class="thumb-insert" draggable="false" title="Thêm trang tại đây" aria-label="Thêm trang tại đây" @click.stop="insertPageAfter(n)" @mousedown.stop @dragstart.prevent.stop @contextmenu.stop.prevent>+</button>
+        </template>
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
@@ -299,7 +302,8 @@ const startDrag = (e:MouseEvent,t:any) => {
     if(t.dragged){ const pageH=canvasRef.value?.height||0; t.pdfX=t.x/1.4; t.pdfY=(pageH-t.y-t.h)/1.4; await applyText(t,t.text); setTimeout(()=>t.dragged=false,50) } }
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
-const addPage = () => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[current.value-1].getSize():{width:595,height:842}; doc.insertPage(current.value,[size.width,size.height]); current.value+=1 })
+const insertPageAfter = (n: number) => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[Math.min(n,pages.length)-1].getSize():{width:595,height:842}; doc.insertPage(n,[size.width,size.height]); current.value=n+1 })
+const addPage = () => insertPageAfter(current.value)
 const deletePage = () => { if(!bytes){message.info('Chủ mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
 const thumbMenu = (n:number) => { current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
 const linkMenu = (t:any) => {
@@ -631,8 +635,10 @@ const askAi = async () => {
 .pdf-main{flex:1;display:flex;min-height:0}
 .pdf-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
 .pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:10px}
-.thumb{cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:10px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
+.thumb{cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:2px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
 .thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
+.thumb-insert{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:3px auto;padding:0;border:1px dashed #cbd5e1;border-radius:50%;background:#fff;color:#94a3b8;font-size:16px;line-height:1;cursor:pointer;opacity:.45;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.thumb-insert:hover,.thumb-insert:focus-visible{opacity:1;background:#dc2626;border-color:#dc2626;color:#fff;outline:none}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
 .page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
