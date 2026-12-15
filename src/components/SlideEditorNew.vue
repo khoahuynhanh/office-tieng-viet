@@ -6,7 +6,7 @@
       <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
       <span class="spacer"></span>
-      <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span><span class="ms caret">expand_more</span></button>
+      <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span></button>
       <button class="ai-text" @click="showAi = !showAi" title="AI tạo slide">AI</button>
       <button class="icon-btn" @click="designFix" title="AI sửa thiết kế một chạm"><span class="ms">auto_fix_high</span></button>
       <button class="icon-btn" :class="{on:openMenu==='export'}" aria-haspopup="menu" :aria-expanded="openMenu==='export'" @click.stop="toggleMenu('export')" title="Xuất file"><span class="ms">download</span></button>
@@ -3052,7 +3052,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 /* --- Layout PPTist cũ theo ảnh chủ gửi --- */
 .topbar{height:48px;background:#fff;border-bottom:1px solid #e5e5e5;padding:0 12px;gap:4px}
 .topbar .icon-btn{width:34px;height:34px;color:#555}
-.topbar .icon-btn .ms{font-size:20px}.caret{font-size:16px!important;margin-left:-4px}
+.topbar .icon-btn .ms{font-size:20px}
 .deck-title{flex:0 1 auto;width:220px;font-size:14px;color:#333}
 .saved{color:#999}
 .ai-text{background:none;border:none;color:#4182e0;font-weight:700;font-size:16px;cursor:pointer;padding:6px}
