@@ -35,7 +35,7 @@
         <button class="rbtn" title="Chỉnh sửa text trên trang" :disabled="!pageCount" :class="{active:editMode}" @click="toggleEdit"><span class="ms">edit_note</span>Sửa text</button>
         <button class="rbtn" title="Thêm text: bấm rồi click/kéo trên trang, gõ trực tiếp tại chỗ" :disabled="!pageCount" :class="{active:addTextMode}" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
         <button class="rbtn" title="Tạo link: mở hộp điều khiển bên phải, bấm chọn dòng hoặc kéo quét nhóm dòng" :disabled="!pageCount" :class="{active:linkOpen}" @click="toggleLink"><span class="ms">link</span>Tạo link</button>
-        <button class="rbtn" title="Tô sáng: bấm 1 dòng hoặc kéo chuột quét chọn nhiều dòng; bấm lại dòng đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
+        <button class="rbtn" title="Tô sáng: kéo chuột quét ngang chọn đoạn chữ muốn tô, quét nhiều dòng cũng được; bấm lại đoạn đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
         <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights"><span class="ms">format_color_reset</span>Xóa tô</button>
         <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
@@ -65,8 +65,9 @@
       </aside>
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkSelectedIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkSelectedIds.includes(t.id), haslink:!!t.link && !editMode && !linkOpen && !highlightMode}" :title="linkOpen ? (t.link ? `Đã có link: ${t.link} — bấm để sửa` : 'Bấm để chọn dòng gắn link') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.link || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
+<div v-for="(r,i) in hlPreview" :key="'hlp'+i" class="hl-select" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-for="o in placedObjs" v-show="sign.open || seal.open || editMode" :key="o.id" class="placed-obj" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — kéo để di chuyển, chuột phải chọn lớp'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
@@ -208,7 +209,7 @@
         </template>
         <template v-if="highlightMode">
           <div class="stamp-head"><h4>TÔ SÁNG</h4><button class="stamp-close" title="Đóng hộp tô sáng" @click="highlightText">×</button></div>
-          <p class="stamp-hint">Bấm 1 dòng để tô, hoặc kéo chuột quét chọn nhóm nhiều dòng để tô một lượt. Vệt tô nằm dưới chữ, chữ luôn rõ trên cùng, mỗi dòng chỉ 1 lớp.</p>
+          <p class="stamp-hint">Kéo chuột quét ngang trong dòng để chọn đúng đoạn chữ muốn tô (từ chữ này tới chữ kia); quét nhiều dòng thì dòng đầu từ điểm bắt đầu, dòng giữa trọn, dòng cuối tới điểm kết thúc. Bấm 1 dòng tô cả dòng, bấm lại đoạn đã tô để xóa. Vệt tô nằm dưới chữ, chỉ 1 lớp.</p>
           <label class="stamp-label">Màu tô</label>
           <div class="hl-swatches">
             <button v-for="c in HL_COLORS" :key="c.value" type="button" class="hl-swatch" :class="{active:hlColor===c.value}" :style="{background:c.value}" :title="c.name" @click="hlColor=c.value"></button>
@@ -216,7 +217,7 @@
           </div>
           <label class="stamp-label">Độ mờ vệt tô: {{ hlOpacity }}%</label>
           <input v-model.number="hlOpacity" type="range" min="15" max="90" class="stamp-range" />
-          <p class="stamp-hint">Màu + độ mờ đang chọn áp cho lần tô tiếp theo. Bấm dòng đã tô cùng màu để xóa tô; chọn màu/độ mờ khác rồi bấm dòng đã tô để đổi tại chỗ, không chồng lớp.</p>
+          <p class="stamp-hint">Màu + độ mờ đang chọn áp cho lần tô tiếp theo. Quét lại đoạn đã tô cùng màu để xóa tô; chọn màu/độ mờ khác rồi quét lại đoạn đã tô để đổi tại chỗ, không chồng lớp.</p>
           <button class="stamp-cancel" @click="clearHighlights('group')">Xóa tô nhóm vừa quét chọn</button>
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
@@ -387,7 +388,7 @@ const textBoxStyle = (t:any) => {
     textDecoration: sel && linkUnderline.value ? 'underline' : 'none',
     color: sel ? linkColor.value : undefined, background: sel ? '#fff' : undefined }
 }
-const hlSelect = ref<any>(null); let hlSelectedIds: string[] = []
+const hlSelect = ref<any>(null); const hlPreview = ref<any[]>([]); let hlSelectedIds: string[] = []; let hlSelectedRects: number[][] = []
 const HL_COLORS = [
   { name:'Vàng', value:'#ffeb59' }, { name:'Xanh lá', value:'#8ce99a' },
   { name:'Xanh dương', value:'#74c0fc' }, { name:'Hồng', value:'#faa2c1' },
@@ -736,12 +737,12 @@ const renderPage = async () => {
     const x = pdfX*1.4, y = viewport.height - main.pdfY*1.4 - size
     const f = (main.fontName||'').toLowerCase()
     return { id:'t'+idx, text, shown:'', x, y, w:Math.max(pdfW*1.4,20), h:size*1.25, size,
-      pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName,
+      pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName, runs:line.runs,
       bold:/bold|black|heavy|semibold|demi|extrabold/.test(f), italic:/italic|oblique|boldit|[^a-z]it$/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
       cssFont:cssFontOf(main.fontName), writeFont:writeFontOf(main.fontName),
       color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false,
-      ...(() => { const h = hlRects.find((o:any) => Math.min(o.rect[2], pdfX+pdfW) > Math.max(o.rect[0], pdfX) && Math.min(o.rect[3], main.pdfY+main.pdfSize) > Math.max(o.rect[1], main.pdfY-main.pdfSize*0.4))
-        return { highlighted: !!h, hlColor: h?.color || '', hlOpacity: h?.opacity ?? 55 } })(),
+      ...(() => { const segs = hlRects.filter((o:any) => Math.min(o.rect[2], pdfX+pdfW) > Math.max(o.rect[0], pdfX) && Math.min(o.rect[3], main.pdfY+main.pdfSize) > Math.max(o.rect[1], main.pdfY-main.pdfSize*0.4))
+        return { highlighted: segs.length>0, hlSegs: segs, hlColor: segs[0]?.color || '', hlOpacity: segs[0]?.opacity ?? 55 } })(),
       ...(() => { const la = linkAnnots.find((a:any)=> Math.min(a.rect[2], pdfX+pdfW) > Math.max(a.rect[0], pdfX) && Math.min(a.rect[3], main.pdfY+main.pdfSize) > Math.max(a.rect[1], main.pdfY-main.pdfSize*0.4))
         if (!la) return { link:'', linkMeta:null }
         let meta:any = null
@@ -1239,10 +1240,16 @@ const applyText = async (t:any, newText:string) => {
     if (t.underline) page.drawLine({ start:{x:t.pdfX, y:t.pdfY-t.pdfSize*0.14}, end:{x:t.pdfX+font.widthOfTextAtSize(newText,t.pdfSize), y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
   }, note)
 }
-const clickText = async (t:any) => {
+const clickText = async (t:any, e?: MouseEvent) => {
   if (addTextMode.value || Date.now() < suppressTextClickUntil) return
   if (linkOpen.value) { selectLinkLines([t]); return }
-  if (highlightMode.value && !t.dragged) { await toggleHighlightLines([t]); return }
+  if (highlightMode.value && !t.dragged) {
+    // Bấm đúng đoạn đã tô: xóa riêng đoạn đó; bấm chỗ chưa tô: tô cả dòng như cũ.
+    if (e && t.hlSegs?.length) { const r = (e.currentTarget as HTMLElement)?.getBoundingClientRect?.()
+      if (r && r.width) { const px = t.pdfX + (e.clientX-r.left)/r.width*t.pdfW
+        const seg = t.hlSegs.find((o:any)=> px >= o.rect[0]-1 && px <= o.rect[2]+1)
+        if (seg) { await clearHighlightRects([seg.rect]); return } } }
+    await toggleHighlightLines([t]); return }
   if (!editMode.value) { if (t.link) window.open(t.link, '_blank', 'noopener'); return }
   if (t.dragged) return
   startInline(t)
@@ -1354,7 +1361,7 @@ const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); cons
 const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length; if(prev){ bytes=prev; if(!fileName.value && deletedFileName) fileName.value = deletedFileName; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
-const highlightText = () => { addTextMode.value = false; linkOpen.value = false; stampOpen.value = false; numOpen.value = false; closeObjPanels(); highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Bấm 1 dòng để tô, kéo chuột quét chọn nhiều dòng để tô một lượt, bấm lại dòng đã tô để xóa tô' : 'Đã tắt tô sáng') }
+const highlightText = () => { addTextMode.value = false; linkOpen.value = false; stampOpen.value = false; numOpen.value = false; closeObjPanels(); highlightMode.value = !highlightMode.value; editMode.value = highlightMode.value; hlSelectedIds = []; message.info(highlightMode.value ? 'Kéo chuột quét ngang chọn đoạn chữ muốn tô, quét nhiều dòng cũng được; bấm lại đoạn đã tô để xóa tô' : 'Đã tắt tô sáng') }
 // Tô sáng thật bằng annotation Highlight trong PDF: vệt vàng trong suốt, màu chữ gốc giữ nguyên,
 // xóa được bằng cách gỡ annotation (không cần Ctrl+Z), Hoàn tác vẫn qua history như thường.
 const hlRectOf = (t:any) => [t.pdfX-1, t.pdfY-t.pdfSize*0.32, t.pdfX+t.pdfW+1, t.pdfY+t.pdfSize*0.98]
@@ -1391,39 +1398,71 @@ const hlStreamInfo = (doc:any, w:any, ref:any) => {
     let raw: Uint8Array
     try { raw = w.PDFLib.decodePDFRawStream(stream).decode() } catch { raw = stream.getContents() }
     const head = new TextDecoder().decode(raw.slice(0,120))
+    const m2 = head.match(/%OTV-HL2\s+(#[0-9a-fA-F]{6})\s+([\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/)
+    if (m2) return { color:m2[1].toLowerCase(), opacity:+m2[2], rect:[+m2[3],+m2[4],+m2[5],+m2[6]] }
     const m = head.match(/%OTV-HL1\s+(#[0-9a-fA-F]{6})\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/)
     if (!m) return null
-    return { color:m[1].toLowerCase(), rect:[+m[2],+m[3],+m[4],+m[5]] }
+    return { color:m[1].toLowerCase(), opacity:55, rect:[+m[2],+m[3],+m[4],+m[5]] }
   } catch { return null }
 }
-const removeHighlightUnderlays = (doc:any, w:any, page:any, rects:number[][] | null) => {
+const removeHighlightUnderlays = (doc:any, w:any, page:any, rects:number[][] | null, collect?: any[]) => {
   const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
   const contents:any = doc.context.lookup(contentsRef)
   if (!contents?.asArray) return 0
   const keep:any[] = []; let removed = 0
   for (const ref of contents.asArray()) {
     const info = hlStreamInfo(doc,w,ref)
-    if (info && (!rects || rects.some(q => hlOverlap(info.rect,q)))) removed++
+    if (info && (!rects || rects.some(q => hlOverlap(info.rect,q)))) { removed++; collect?.push(info) }
     else keep.push(ref)
   }
   if (removed) page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(keep))
   return removed
 }
-const addHighlightUnderlays = (doc:any, w:any, page:any, lines:any[], colorHex:string) => {
-  // Độ mờ qua ExtGState để màu đậm tùy ý vẫn nhẹ dưới chữ.
-  const alpha = Math.min(0.9, Math.max(0.15, hlOpacity.value/100))
-  const gsRef = doc.context.register(doc.context.obj({ Type:'ExtGState', ca:alpha, CA:alpha }))
-  const gsName = page.node.newExtGState('OTVHl', gsRef)
-  const [r,g,b] = hexRgb(colorHex)
+// Đoạn tô: rect riêng cho đoạn chữ đã chọn (không nhất thiết cả dòng).
+const hlSegRect = (t:any, x1:number, x2:number) => [x1-1, t.pdfY-t.pdfSize*0.32, x2+1, t.pdfY+t.pdfSize*0.98]
+// Gỡ vệt chồng lấp các rect đích, trả lại phần vệt cũ nằm NGOÀI vùng đích
+// (tô/xóa một đoạn giữa dòng không làm mất phần tô còn lại của dòng).
+const subtractHighlights = (doc:any, w:any, page:any, rects:number[][]) => {
+  removeHighlightAnnots(doc,w,page,rects)
+  const removed:any[] = []
+  removeHighlightUnderlays(doc,w,page,rects,removed)
+  const leftovers:any[] = []
+  for (const info of removed) {
+    let intervals: number[][] = [[info.rect[0], info.rect[2]]]
+    for (const q of rects) {
+      if (!(Math.min(info.rect[3],q[3]) > Math.max(info.rect[1],q[1]))) continue
+      const next:number[][] = []
+      for (const [a,b] of intervals) {
+        if (q[2] <= a || q[0] >= b) { next.push([a,b]); continue }
+        if (q[0] > a) next.push([a, Math.min(q[0],b)])
+        if (q[2] < b) next.push([Math.max(q[2],a), b])
+      }
+      intervals = next
+    }
+    for (const [a,b] of intervals) if (b-a > 1) leftovers.push({ rect:[a,info.rect[1],b,info.rect[3]], color:info.color, opacity:info.opacity ?? 55 })
+  }
+  return leftovers
+}
+const addHighlightSegs = (doc:any, w:any, page:any, segs:any[]) => {
+  if (!segs.length) return
   const f = (n:number) => Math.round(n*100)/100
-  const refs = lines.map((t:any)=>{
-    const [x1,y1,x2,y2] = hlRectOf(t)
-    const ops = `%OTV-HL1 ${colorHex} ${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)}\nq /${gsName.toString().slice(1)} gs ${f(r)} ${f(g)} ${f(b)} rg ${f(x1)} ${f(y1)} ${f(x2-x1)} ${f(y2-y1)} re f Q\n`
+  const gsCache = new Map<number,string>()
+  const gsFor = (opacity:number) => {
+    const alpha = Math.min(0.9, Math.max(0.15, (opacity ?? 55)/100))
+    if (!gsCache.has(alpha)) {
+      const gsRef = doc.context.register(doc.context.obj({ Type:'ExtGState', ca:alpha, CA:alpha }))
+      gsCache.set(alpha, page.node.newExtGState('OTVHl', gsRef).toString().slice(1))
+    }
+    return gsCache.get(alpha)!
+  }
+  const refs = segs.map((sg:any)=>{
+    const [x1,y1,x2,y2] = sg.rect; const [r,g,b] = hexRgb(sg.color)
+    const ops = `%OTV-HL2 ${sg.color} ${sg.opacity ?? 55} ${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)}\nq /${gsFor(sg.opacity)} gs ${f(r)} ${f(g)} ${f(b)} rg ${f(x1)} ${f(y1)} ${f(x2-x1)} ${f(y2-y1)} re f Q\n`
     return doc.context.register(doc.context.stream(ops))
   })
   const contentsRef = page.node.get(w.PDFLib.PDFName.of('Contents'))
   const contents:any = doc.context.lookup(contentsRef)
-  if (contents?.asArray) { // chèn lên đầu: vẽ trước toàn bộ nội dung gốc
+  if (contents?.asArray) {
     const arr = doc.context.obj([...refs, ...contents.asArray()])
     page.node.set(w.PDFLib.PDFName.of('Contents'), arr)
   } else if (contentsRef) {
@@ -1431,69 +1470,140 @@ const addHighlightUnderlays = (doc:any, w:any, page:any, lines:any[], colorHex:s
   } else {
     page.node.set(w.PDFLib.PDFName.of('Contents'), doc.context.obj(refs))
   }
-  // Annotation Highlight dạng dict (pdf.js đọc lại được) làm dấu nhận diện dòng đã tô + màu;
+  // Annotation Highlight dạng dict (pdf.js đọc lại được) làm dấu nhận diện đoạn đã tô + màu;
   // F:2 (hidden) + CA:0 nên không vẽ thêm lớp nào trên chữ, vệt thật nằm dưới chữ ở trên.
-  const annotRefs = lines.map((t:any)=>{
-    const [x1,y1,x2,y2] = hlRectOf(t)
+  const annotRefs = segs.map((sg:any)=>{
+    const [x1,y1,x2,y2] = sg.rect; const [r,g,b] = hexRgb(sg.color)
     const annot = doc.context.obj({ Type:'Annot', Subtype:'Highlight', Rect:[x1,y1,x2,y2],
       QuadPoints:[x1,y2,x2,y2,x1,y1,x2,y1], C:[r,g,b], CA:0, F:2, P:page.ref,
-      Contents: w.PDFLib.PDFString.of(`OTV-HL ${colorHex} ${hlOpacity.value}`) })
+      Contents: w.PDFLib.PDFString.of(`OTV-HL ${sg.color} ${sg.opacity ?? 55}`) })
     return doc.context.register(annot)
   })
   const existing = page.node.Annots()
   if (existing) annotRefs.forEach((r:any)=>existing.push(r))
   else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj(annotRefs))
 }
-// Bấm 1 dòng / quét nhóm: chưa tô thì tô màu đang chọn; đã tô hết cùng màu đang chọn thì
-// xóa tô; đã tô màu khác thì đổi màu tại chỗ. Mọi trường hợp gỡ vệt cũ trước khi vẽ,
-// mỗi dòng tối đa 1 vệt duy nhất, tuyệt đối không chồng lớp.
-const toggleHighlightLines = async (lines:any[]) => {
-  if (!lines.length || hlBusy) return
+const addHighlightUnderlays = (doc:any, w:any, page:any, lines:any[], colorHex:string) =>
+  addHighlightSegs(doc,w,page,lines.map((t:any)=>({ rect:hlRectOf(t), color:colorHex, opacity:hlOpacity.value })))
+// Vị trí từng chữ trong dòng: đo bề rộng chữ bằng canvas theo font gần nhất,
+// co giãn khớp bề rộng thật của từng đoạn (run) pdf.js trả về.
+let hlMeasureCtx: any = null
+const hlCharEdges = (t:any): number[] => {
+  const text = t.text || ''
+  if (!hlMeasureCtx) hlMeasureCtx = document.createElement('canvas').getContext('2d')
+  const measureRun = (runText:string, pdfW:number, pdfSize:number) => {
+    hlMeasureCtx.font = `${t.italic?'italic ':''}${t.bold?'700 ':''}${pdfSize}px ${t.cssFont || 'sans-serif'}`
+    const widths = [...runText].map(ch => Math.max(0.1, hlMeasureCtx.measureText(ch).width))
+    const total = widths.reduce((a:number,b:number)=>a+b,0) || 1
+    return widths.map((wd:number)=> wd/total*pdfW)
+  }
+  const edges:number[] = []
+  if (t.runs?.length) {
+    let ti = 0
+    t.runs.forEach((r:any, ri:number)=>{
+      if (ri>0) { const prev=t.runs[ri-1]; const gap=r.pdfX-(prev.pdfX+prev.pdfW)
+        if (gap > r.pdfSize*0.22 && ti>0 && !/\s$/.test(text.slice(0,ti)) && !/^\s/.test(r.text)) {
+          if (!edges.length) edges.push(prev.pdfX+prev.pdfW)
+          edges.push(r.pdfX); ti++ // dấu cách chèn giữa hai đoạn
+        } }
+      const widths = measureRun(r.text, r.pdfW, r.pdfSize || t.pdfSize)
+      let x = r.pdfX
+      if (!edges.length) edges.push(x)
+      else edges[edges.length-1] = x
+      widths.forEach((wd:number)=>{ x += wd; edges.push(x) })
+      ti += r.text.length
+    })
+  }
+  if (edges.length !== text.length+1) { // dòng thêm/sửa tay: chia đều theo bề rộng dòng
+    const w = t.pdfW/Math.max(1,text.length)
+    return Array.from({length:text.length+1},(_,i)=> t.pdfX + i*w)
+  }
+  return edges
+}
+const hlNearestChar = (edges:number[], pdfX:number) => {
+  let best=0, bd=Infinity
+  edges.forEach((x,i)=>{ const d=Math.abs(x-pdfX); if (d<bd){bd=d;best=i} })
+  return best
+}
+// Đoạn tô theo lựa chọn quét chuột: dòng đầu từ điểm bắt đầu, dòng giữa trọn,
+// dòng cuối tới điểm kết thúc; đầu/cuối bắt theo mép chữ gần nhất.
+const hlSegmentsFromSweep = (start:any, end:any) => {
+  const items = textItems.value
+  if (!items.length) return []
+  const lineAt = (pt:any) => {
+    let best=0, bd=Infinity
+    items.forEach((t:any,i:number)=>{ const cy=t.y+t.h/2; const d=Math.abs(cy-pt.y); if (d<bd){bd=d;best=i} })
+    return best
+  }
+  let a = { line:lineAt(start), x:start.x/1.4 }, b = { line:lineAt(end), x:end.x/1.4 }
+  if (a.line > b.line || (a.line===b.line && a.x > b.x)) [a,b] = [b,a]
+  const segs:any[] = []
+  for (let i=a.line;i<=b.line;i++) {
+    const t = items[i]; const edges = hlCharEdges(t)
+    let from = i===a.line ? hlNearestChar(edges,a.x) : 0
+    let to = i===b.line ? hlNearestChar(edges,b.x) : (t.text||'').length
+    if (a.line===b.line && from===to) { // quét ngắn trong 1 chữ: tô chữ đó
+      if (to < (t.text||'').length) to++; else if (from>0) from--
+    }
+    from=Math.max(0,Math.min(from,(t.text||'').length)); to=Math.max(0,Math.min(to,(t.text||'').length))
+    if (to>from) segs.push({ t, x1:edges[from], x2:edges[to], text:(t.text||'').slice(from,to) })
+  }
+  return segs
+}
+// Tô/xóa/đổi màu các đoạn đã chọn: đoạn đã tô hết cùng màu+độ mờ đang chọn thì xóa,
+// còn lại tô màu đang chọn; luôn gỡ vệt cũ chồng lấp trước (phần ngoài đoạn giữ nguyên),
+// mỗi đoạn tối đa 1 vệt duy nhất dưới chữ, tuyệt đối không chồng lớp.
+const toggleHighlightSegments = async (segs:any[]) => {
+  if (!segs.length || hlBusy) return
   const color = hlColor.value.toLowerCase()
-  const allSame = lines.every(t=>t.highlighted && (t.hlColor||'').toLowerCase()===color && (t.hlOpacity??55)===hlOpacity.value)
+  const rects = segs.map((sg:any)=> hlSegRect(sg.t, sg.x1, sg.x2))
+  const covered = (sg:any) => (sg.t.hlSegs||[]).some((o:any)=>
+    (o.color||'').toLowerCase()===color && (o.opacity??55)===hlOpacity.value &&
+    o.rect[0] <= sg.x1+1 && o.rect[2] >= sg.x2-1)
+  const allSame = segs.every(covered)
+  const recolor = segs.some((sg:any)=> (sg.t.hlSegs||[]).some((o:any)=> o.rect[2] > sg.x1 && o.rect[0] < sg.x2))
+  hlSelectedRects = rects
   hlBusy = true
   try {
-    if (allSame) {
-      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
-        removeHighlightAnnots(doc,w,page,lines.map(hlRectOf))
-        removeHighlightUnderlays(doc,w,page,lines.map(hlRectOf)) },
-        `Đã xóa tô sáng ${lines.length} dòng`)
-    } else {
-      const recolor = lines.some(t=>t.highlighted)
-      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
-        removeHighlightAnnots(doc,w,page,lines.map(hlRectOf)) // gỡ vệt cũ: không chồng lớp
-        removeHighlightUnderlays(doc,w,page,lines.map(hlRectOf))
-        addHighlightUnderlays(doc,w,page,lines,color) },
-        recolor ? `Đã đổi màu tô ${lines.length} dòng, vẫn 1 lớp dưới chữ` : `Đã tô sáng ${lines.length} dòng, vệt nằm dưới chữ, màu chữ giữ nguyên`)
-    }
+    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+      const leftovers = subtractHighlights(doc,w,page,rects)
+      const add = allSame ? leftovers
+        : [...leftovers, ...rects.map((rect:number[])=>({ rect, color, opacity:hlOpacity.value }))]
+      addHighlightSegs(doc,w,page,add) },
+      allSame ? `Đã xóa tô sáng đoạn đã chọn`
+        : recolor ? `Đã đổi màu tô đoạn đã chọn, vẫn 1 lớp dưới chữ`
+        : `Đã tô sáng đoạn đã chọn, vệt nằm dưới chữ, màu chữ giữ nguyên`)
+  } finally { hlBusy = false }
+}
+const toggleHighlightLines = async (lines:any[]) =>
+  toggleHighlightSegments(lines.map((t:any)=>({ t, x1:t.pdfX, x2:t.pdfX+t.pdfW, text:t.text })))
+// Xóa tô đúng các rect (đoạn đã tô), phần vệt ngoài rect giữ nguyên.
+const clearHighlightRects = async (rects:number[][]) => {
+  if (!rects.length || hlBusy) return
+  hlBusy = true
+  try {
+    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+      addHighlightSegs(doc,w,page,subtractHighlights(doc,w,page,rects)) },
+      'Đã xóa tô sáng đoạn đã chọn')
   } finally { hlBusy = false }
 }
 // Nút Xóa tô: xóa nhóm vừa quét chọn, chưa chọn nhóm thì xóa mọi vệt tô trên trang này.
 const clearHighlights = async (mode?: string) => {
   if (hlBusy) return
-  const grouped = mode==='page' ? [] : (hlSelectedIds.length ? textItems.value.filter((t:any)=>hlSelectedIds.includes(t.id) && t.highlighted) : [])
+  if (mode!=='page' && hlSelectedRects.length) { await clearHighlightRects(hlSelectedRects); hlSelectedRects=[]; hlSelectedIds=[]; return }
+  if (mode==='group') { message.info('Chưa quét chọn đoạn đã tô nào ạ — kéo chuột quét đoạn rồi bấm Xóa tô nhóm nhé.'); return }
   hlBusy = true
   try {
-    if (grouped.length) {
-      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
-        removeHighlightAnnots(doc,w,page,grouped.map(hlRectOf))
-        removeHighlightUnderlays(doc,w,page,grouped.map(hlRectOf)) },
-        `Đã xóa tô sáng ${grouped.length} dòng`)
-    } else if (mode==='group') {
-      message.info('Chưa quét chọn nhóm dòng đã tô nào ạ — kéo chuột quét nhóm rồi bấm Xóa tô nhóm nhé.')
-      hlBusy = false; return
-    } else {
-      // Xóa mọi vệt trên trang kể cả vệt cũ không khớp dòng nào.
-      let removed = 0
-      await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
-        removed = removeHighlightAnnots(doc,w,page,null) + removeHighlightUnderlays(doc,w,page,null) },
-        'Đã xóa mọi vệt tô sáng trên trang này')
-      if (!removed) message.info('Trang này chưa có vệt tô sáng nào để xóa ạ')
-    }
+    let removed = 0
+    await edit(async (doc,w)=>{ const page=doc.getPages()[current.value-1]
+      removed = removeHighlightAnnots(doc,w,page,null) + removeHighlightUnderlays(doc,w,page,null) },
+      'Đã xóa mọi vệt tô sáng trên trang này')
+    if (!removed) message.info('Trang này chưa có vệt tô sáng nào để xóa ạ')
   } finally { hlBusy = false }
-  hlSelectedIds = []
+  hlSelectedIds = []; hlSelectedRects = []
 }
-// Kéo chuột quét chọn nhóm nhiều dòng/đoạn để tô (hoặc xóa tô) một lượt.
+// Kéo chuột quét ngang chọn đoạn chữ (nhiều dòng: đầu từ điểm bắt đầu, giữa trọn,
+// cuối tới điểm kết thúc) để tô/xóa/đổi màu một lượt; xem trước đúng đoạn sẽ tô.
 const startHighlightSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
   if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
@@ -1503,15 +1613,15 @@ const startHighlightSweep = (e: MouseEvent) => {
   const start = toCanvas(e); let moved = false
   const move = (ev: MouseEvent) => { const p = toCanvas(ev)
     if (Math.hypot(p.x-start.x, p.y-start.y) > 5) moved = true
-    if (moved) hlSelect.value = { x:Math.min(start.x,p.x), y:Math.min(start.y,p.y), w:Math.abs(p.x-start.x), h:Math.abs(p.y-start.y) } }
-  const up = async () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
-    const sel = hlSelect.value; hlSelect.value = null
-    if (!moved || !sel) return // bấm thường: clickText tự xử lý 1 dòng
+    if (moved) hlPreview.value = hlSegmentsFromSweep(start,p).map((sg:any)=>({ x:sg.x1*1.4, y:sg.t.y, w:Math.max(2,(sg.x2-sg.x1)*1.4), h:sg.t.h })) }
+  const up = async (ev: MouseEvent) => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    hlPreview.value = []
+    if (!moved) return // bấm thường: clickText tự xử lý
     suppressTextClickUntil = Date.now() + 400
-    const lines = textItems.value.filter((t:any)=> t.x < sel.x+sel.w && t.x+t.w > sel.x && t.y < sel.y+sel.h && t.y+t.h > sel.y)
-    if (!lines.length) { message.info('Chưa quét trúng dòng nào ạ'); return }
-    hlSelectedIds = lines.map((t:any)=>t.id)
-    await toggleHighlightLines(lines) }
+    const segs = hlSegmentsFromSweep(start, toCanvas(ev))
+    if (!segs.length) { message.info('Chưa quét trúng chữ nào ạ'); return }
+    hlSelectedIds = segs.map((sg:any)=>sg.t.id)
+    await toggleHighlightSegments(segs) }
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
 const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
