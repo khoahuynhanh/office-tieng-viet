@@ -176,8 +176,16 @@
             <label class="stamp-label">Hình đóng dấu</label>
             <label class="stamp-file">{{ stampImageName || 'Chọn ảnh từ máy' }}<input type="file" accept="image/*" hidden @change="pickStampImage" /></label>
             <img v-if="stampImageUrl" :src="stampImageUrl" class="stamp-thumb" alt="Xem trước hình dấu" />
-            <label class="stamp-label">Kích cỡ hình: {{ stampImageW }}% chiều rộng trang</label>
-            <input v-model.number="stampImageW" type="range" min="5" max="100" class="stamp-range" />
+            <div v-if="stampCheckView" class="seal-check" :class="{warn:!stampCheckView.ok}">
+              <b>Kiểm tra con dấu</b>
+              <p>{{ stampCheckView.okSize?'✓':'⚠' }} Đường kính: <b>{{ stampCheckView.diamMm.toFixed(1) }} mm</b> (chuẩn tròn 36 mm)</p>
+              <p>{{ stampCheckView.okColor?'✓':'⚠' }} Màu mực: <span class="seal-swatch" :style="{background:stampCheckView.colorHex}"></span><b>{{ stampCheckView.colorName }}</b> (chuẩn đỏ)</p>
+              <p>{{ stampCheckView.okDpi?'✓':'⚠' }} Độ phân giải: <b>{{ stampCheckView.imgW }}×{{ stampCheckView.imgH }}px</b>, nét dấu {{ stampCheckView.inkW }}×{{ stampCheckView.inkH }}px · {{ Math.round(stampCheckView.effDpi) }} DPI ở cỡ hiện tại (chuẩn 300 DPI = 425px cho 36mm)</p>
+              <p v-if="!stampCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi chủ bấm nút dưới.</p>
+              <button v-if="!stampCheckView.ok" class="stamp-cancel seal-fix" @click="fixStampStandard">Chỉnh về chuẩn 36mm đỏ</button>
+            </div>
+            <label class="stamp-label">Kích cỡ hình: {{ Math.round(stampImageW*10)/10 }}% chiều rộng trang</label>
+            <input v-model.number="stampImageW" type="range" min="1" max="200" step="0.1" class="stamp-range" />
           </template>
           <label class="stamp-label">Độ mờ: {{ stampOpacity }}%</label>
           <input v-model.number="stampOpacity" type="range" min="5" max="100" class="stamp-range" />
@@ -261,9 +269,17 @@
           <input v-model.number="seal.strength" type="range" min="0" max="100" class="stamp-range" @input="processObj('seal')" />
           <label class="stamp-radio"><input v-model="seal.colorize" type="checkbox" @change="processObj('seal')" /> Đổi màu con dấu</label>
           <input v-if="seal.colorize" v-model="seal.color" type="color" class="stamp-color" @input="processObj('seal')" />
-          <label class="stamp-label">Kích thước: {{ seal.scale }}% (100% = nguyên bản 300dpi)</label>
-          <input v-model.number="seal.scale" type="range" min="20" max="300" class="stamp-range" />
+          <label class="stamp-label">Kích thước: {{ Math.round(seal.scale*10)/10 }}% (100% = nguyên bản 300dpi)</label>
+          <input v-model.number="seal.scale" type="range" min="5" max="600" step="0.1" class="stamp-range" />
           <p v-if="seal.pxW" class="stamp-hint">Kích thước thật: {{ objSizeCm(seal) }} · {{ seal.pxW }}×{{ seal.pxH }}px ở 300dpi, không tự phóng/thu.</p>
+          <div v-if="sealCheckView" class="seal-check" :class="{warn:!sealCheckView.ok}">
+            <b>Kiểm tra con dấu</b>
+            <p>{{ sealCheckView.okSize?'✓':'⚠' }} Đường kính: <b>{{ sealCheckView.diamMm.toFixed(1) }} mm</b> (chuẩn tròn 36 mm)</p>
+            <p>{{ sealCheckView.okColor?'✓':'⚠' }} Màu mực: <span class="seal-swatch" :style="{background:sealCheckView.colorHex}"></span><b>{{ sealCheckView.colorName }}</b> (chuẩn đỏ)</p>
+            <p>{{ sealCheckView.okDpi?'✓':'⚠' }} Độ phân giải: <b>{{ sealCheckView.imgW }}×{{ sealCheckView.imgH }}px</b>, nét dấu {{ sealCheckView.inkW }}×{{ sealCheckView.inkH }}px · {{ Math.round(sealCheckView.effDpi) }} DPI ở cỡ hiện tại (chuẩn 300 DPI = 425px cho 36mm)</p>
+            <p v-if="!sealCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi chủ bấm nút dưới.</p>
+            <button v-if="!sealCheckView.ok" class="stamp-cancel seal-fix" @click="fixSealStandard">Chỉnh về chuẩn 36mm đỏ</button>
+          </div>
           <label class="stamp-label">Độ mờ: {{ seal.opacity }}%</label>
           <input v-model.number="seal.opacity" type="range" min="10" max="100" class="stamp-range" />
           <label class="stamp-label">Vị trí mép</label>
@@ -310,6 +326,7 @@ const stampImageUrl = ref(''); const stampImageName = ref(''); const stampImageW
 const stampOpacity = ref(35); const stampAngle = ref(-30); const stampScope = ref<'current'|'all'>('all')
 const stampX = ref(0.5); const stampY = ref(0.5)
 let stampImageBytes: Uint8Array | null = null; let stampImageMime = ''
+const stampCheck = ref<any>(null) // kết quả kiểm tra con dấu hình: đường kính/màu mực/px
 // --- Đánh số trang: hộp điều khiển panel phải giống Đóng dấu ---
 const numOpen = ref(false); const applyBusy = ref(false) // khóa Áp dụng: bấm đúp không ghi chồng 2 lần
 const numAlign = ref<'left'|'center'|'right'>('center'); const numVertical = ref<'top'|'bottom'>('bottom')
@@ -403,7 +420,8 @@ let suppressTextClickUntil = 0
 const pagePtW = ref(595); const pagePtH = ref(842)
 const mkObj = (kind:string) => ({ open:false, url:'', name:'', pxW:0, pxH:0, scale:100, threshold:215, strength:50,
   color: kind==='sign' ? '#1e3a8a' : '#dc2626', colorize:false, removeBg:true, opacity:100,
-  x:0.72, y:0.82, layer:'above' as 'above'|'below', side:'right' as 'left'|'right', from:1, to:1 })
+  x:0.72, y:0.82, layer:'above' as 'above'|'below', side:'right' as 'left'|'right', from:1, to:1,
+  check:null as any })
 const sign = ref(mkObj('sign')); const seal = ref(mkObj('seal'))
 const objSrc: Record<string, { bmp:any, w:number, h:number } | null> = { sign:null, seal:null }
 const objPng: Record<string, Uint8Array | null> = { sign:null, seal:null }
@@ -411,6 +429,62 @@ const objOf = (kind:string) => kind==='sign' ? sign.value : seal.value
 const objWidthPt = (o:any) => o.pxW / 300 * 72 * o.scale / 100
 const objHeightPt = (o:any) => o.pxH / 300 * 72 * o.scale / 100
 const objSizeCm = (o:any) => (objWidthPt(o)/72*2.54).toFixed(1) + ' × ' + (objHeightPt(o)/72*2.54).toFixed(1) + ' cm'
+// Kiểm tra con dấu chuẩn: tròn đường kính 36mm, mực đỏ, 300 DPI (36mm ở 300dpi = 425px).
+// Phân tích nét dấu thật (bỏ nền trắng/trong suốt quanh dấu) để đo đường kính + nhận diện màu mực.
+const SEAL_STD_MM = 36, SEAL_STD_PX = Math.round(SEAL_STD_MM/25.4*300) // 425px
+const inkColorName = (r:number,g:number,b:number) => {
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), sat=mx? (mx-mn)/mx : 0
+  if (sat < 0.18) return mx < 90 ? 'đen' : 'xám'
+  let h = 0; const d = mx-mn
+  if (mx===r) h = ((g-b)/d)%6; else if (mx===g) h = (b-r)/d+2; else h = (r-g)/d+4
+  h *= 60; if (h<0) h+=360
+  if (h<15||h>=345) return 'đỏ'; if (h<45) return 'cam'; if (h<70) return 'vàng'
+  if (h<160) return 'xanh lá'; if (h<255) return 'xanh dương'; return 'tím'
+}
+const analyzeSealImage = (bmp:any) => {
+  const cap=900, k=Math.min(1,cap/Math.max(bmp.width,bmp.height))
+  const cw=Math.max(1,Math.round(bmp.width*k)), ch=Math.max(1,Math.round(bmp.height*k))
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch
+  const ctx=c.getContext('2d')!; ctx.drawImage(bmp,0,0,cw,ch)
+  const d=ctx.getImageData(0,0,cw,ch).data
+  let minX=cw,minY=ch,maxX=-1,maxY=-1, sr=0,sg=0,sb=0,sn=0
+  const cats:Record<string,number>={}
+  for (let i=0;i<d.length;i+=4) {
+    const r=d[i],g=d[i+1],b=d[i+2],a=d[i+3]
+    const lum=0.299*r+0.587*g+0.114*b, sat=Math.max(r,g,b)?(Math.max(r,g,b)-Math.min(r,g,b))/Math.max(r,g,b):0
+    if (a<20 || (lum>238 && sat<0.12)) continue // nền trắng/trong suốt, không phải nét dấu
+    const px=(i/4)%cw, py=Math.floor(i/4/cw)
+    if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py
+    const name=inkColorName(r,g,b); cats[name]=(cats[name]||0)+1
+    if (sat>0.18) { sr+=r; sg+=g; sb+=b; sn++ }
+  }
+  const inkW = maxX>=0 ? Math.round((maxX-minX+1)/k) : bmp.width
+  const inkH = maxY>=0 ? Math.round((maxY-minY+1)/k) : bmp.height
+  const colorName = Object.entries(cats).sort((x,y)=>y[1]-x[1])[0]?.[0] || 'không rõ'
+  const hex = (v:number)=>Math.round(v).toString(16).padStart(2,'0')
+  const colorHex = sn ? '#'+hex(sr/sn)+hex(sg/sn)+hex(sb/sn) : '#334155'
+  return { imgW:bmp.width, imgH:bmp.height, inkW, inkH, colorName, colorHex, isRed:colorName==='đỏ' }
+}
+const sealCheckOf = (chk:any, diamMm:number, isRed:boolean, colorName:string, colorHex:string) => {
+  if (!chk || !diamMm) return null
+  const effDpi = Math.max(chk.inkW,chk.inkH)/(diamMm/25.4)
+  const okSize = Math.abs(diamMm-SEAL_STD_MM) <= 1, okColor = isRed, okDpi = effDpi >= 270
+  return { ...chk, diamMm, effDpi, colorName, colorHex, okSize, okColor, okDpi, ok: okSize&&okColor&&okDpi }
+}
+// Đóng dấu hình: đường kính hiện tại theo % chiều rộng trang đang chọn.
+const stampCheckView = computed(() => { const chk=stampCheck.value; if (!chk) return null
+  const totalPt = pagePtW.value*stampImageW.value/100
+  const diamMm = Math.max(totalPt*chk.inkW/chk.imgW, totalPt*chk.inkW/chk.imgW*chk.inkH/chk.inkW)/72*25.4
+  return sealCheckOf(chk, diamMm, chk.isRed, chk.colorName, chk.colorHex) })
+// Dấu giáp lai: đường kính hiện tại theo scale % (100% = nguyên bản 300dpi).
+const sealCheckView = computed(() => { const o:any=seal.value, chk=o.check; if (!chk) return null
+  const diamMm = Math.max(chk.inkW,chk.inkH)/300*25.4*o.scale/100
+  const effName = o.colorize ? inkColorName(...(hexRgb(o.color).map((v:number)=>Math.round(v*255)) as [number,number,number])) : chk.colorName
+  return sealCheckOf(chk, diamMm, effName==='đỏ', effName, o.colorize ? o.color : chk.colorHex) })
+const fixSealStandard = async () => { const o:any=seal.value, chk=o.check; if (!chk) return
+  o.scale = Math.round(SEAL_STD_MM/(Math.max(chk.inkW,chk.inkH)/300*25.4)*1000)/10 // đúng 36mm
+  o.colorize = true; o.color = '#dc2626'; await processObj('seal')
+  message.info('Đã chỉnh con dấu về chuẩn: đường kính 36mm, mực đỏ (nét dấu ' + Math.max(chk.inkW,chk.inkH) + 'px, chuẩn 300 DPI = ' + SEAL_STD_PX + 'px)') }
 const sealCount = computed(() => Math.max(1, Math.min(pageCount.value||1, seal.value.to) - Math.max(1, seal.value.from) + 1))
 const sealSlice = computed(() => { const i = current.value - Math.max(1, seal.value.from); return i >= 0 && i < sealCount.value ? i : null })
 const objPreviewStyle = (o:any) => ({ left:(o.x*100)+'%', top:(o.y*100)+'%', width:(objWidthPt(o)/pagePtW.value*100)+'%',
@@ -465,6 +539,7 @@ const pickObjImage = async (e:Event, kind:string) => {
   const bmp = await createImageBitmap(f)
   objSrc[kind] = { bmp, w:bmp.width, h:bmp.height }
   const o:any = objOf(kind); o.name = f.name; o.scale = 100 // giữ nguyên kích thước bản đầu
+  if (kind==='seal') o.check = analyzeSealImage(bmp) // kiểm tra đường kính/màu mực/px, chưa tự chỉnh
   await processObj(kind)
   message.info((kind==='sign'?'Chữ ký':'Con dấu') + ' ' + o.pxW + '×' + o.pxH + 'px, kích thước thật ' + objSizeCm(o) + ' (300dpi) — kéo trên trang để đặt vị trí')
 }
@@ -844,6 +919,31 @@ const pickStampImage = async (e: Event) => {
   if (stampImageUrl.value) URL.revokeObjectURL(stampImageUrl.value)
   stampImageBytes = new Uint8Array(await f.arrayBuffer()); stampImageMime = f.type
   stampImageUrl.value = URL.createObjectURL(f); stampImageName.value = f.name
+  try { const bmp = await createImageBitmap(f); stampCheck.value = analyzeSealImage(bmp)
+    // Mặc định giữ nguyên kích thước gốc ở 300dpi, không tự phóng/thu về chuẩn.
+    stampImageW.value = Math.round((bmp.width/300*72)/pagePtW.value*1000)/10
+    const v:any = stampCheckView.value
+    if (v) message.info('Con dấu: đường kính ' + v.diamMm.toFixed(1) + 'mm, mực ' + v.colorName + ', ' + v.imgW + '×' + v.imgH + 'px' + (v.ok ? ' — đúng chuẩn 36mm đỏ 300 DPI' : ' — lệch chuẩn 36mm đỏ 300 DPI, xem hộp Đóng dấu để chỉnh'))
+  } catch { stampCheck.value = null }
+}
+// Chỉnh hình đóng dấu về chuẩn: đúng 36mm + nhuộm mực đỏ (tách nền trắng), chỉ khi chủ bấm nút.
+const fixStampStandard = async () => { const chk:any = stampCheck.value; if (!chk || !stampImageBytes) return
+  stampImageW.value = Math.round((SEAL_STD_MM/25.4*72)/(chk.inkW/chk.imgW)/pagePtW.value*1000)/10
+  try { const bmp = await createImageBitmap(new Blob([stampImageBytes as any], { type: stampImageMime }))
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height
+    const ctx = c.getContext('2d')!; ctx.drawImage(bmp,0,0)
+    const img = ctx.getImageData(0,0,c.width,c.height), d = img.data
+    for (let i=0;i<d.length;i+=4) { const lum = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]
+      const a = Math.round(d[i+3]*Math.min(1,Math.max(0,(235-lum)/60)))
+      d[i]=220; d[i+1]=38; d[i+2]=38; d[i+3]=a }
+    ctx.putImageData(img,0,0)
+    const blob = await new Promise<Blob|null>(r=>c.toBlob(r,'image/png'))
+    if (blob) { stampImageBytes = new Uint8Array(await blob.arrayBuffer()); stampImageMime = 'image/png'
+      if (stampImageUrl.value) URL.revokeObjectURL(stampImageUrl.value)
+      stampImageUrl.value = URL.createObjectURL(blob)
+      stampCheck.value = { ...chk, colorName:'đỏ', colorHex:'#dc2626', isRed:true } }
+  } catch { /* giữ hình gốc, vẫn đã đặt đúng 36mm */ }
+  message.info('Đã chỉnh con dấu về chuẩn: đường kính 36mm, mực đỏ (chuẩn 300 DPI = ' + SEAL_STD_PX + 'px)')
 }
 const startStampDrag = (e: MouseEvent) => {
   const wrap = (e.currentTarget as HTMLElement).parentElement; if (!wrap) return
@@ -2005,6 +2105,12 @@ const askAi = async () => {
 .obj-thumb{background:repeating-conic-gradient(#f1f5f9 0% 25%,#fff 0% 50%) 0 0/14px 14px}
 .sign-pad{width:100%;height:110px;border:1px dashed #cbd5e1;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;box-sizing:border-box}
 .seal-range{display:flex;align-items:center;gap:8px}.seal-range input{text-align:center}
+.seal-check{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px;padding:10px;margin:10px 0;font-size:12.5px;color:#334155}
+.seal-check.warn{border-color:#fecaca;background:#fef2f2}
+.seal-check p{margin:5px 0;line-height:1.45}
+.seal-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #cbd5e1;vertical-align:-1px;margin-right:5px}
+.seal-warn-text{color:#b91c1c;font-weight:600}
+.seal-fix{border-color:#dc2626!important;color:#dc2626!important;font-weight:700}
 .placed-obj{position:absolute;cursor:move;outline:1px dashed rgba(220,38,38,.55);outline-offset:2px}
 .obj-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;display:flex;flex-direction:column;min-width:230px}
 .obj-menu button{border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:7px;font:inherit;font-size:13px;color:#334155;cursor:pointer}
