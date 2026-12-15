@@ -284,7 +284,7 @@
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
-              <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: e.id === selId || allSel, locked: e.locked }"
+              <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: selIds.includes(e.id) || allSel, locked: e.locked }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
@@ -311,7 +311,7 @@
           <span>{{ masterMode ? 'Slide Master · ' + masterTargetName : 'Slide ' + (cur + 1) + ' / ' + slides.length }}</span>
           <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
-          <span class="status-sel">{{ selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
+          <span class="status-sel">{{ selIds.length > 1 ? 'Đang chọn ' + selIds.length + ' phần tử (Shift+click chọn thêm)' : selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
           <span class="spacer"></span>
           <span class="status-hint">Kéo node để đổi cỡ · ↻ xoay · chuột phải mở menu · bấm đúp sửa chữ</span>
           <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
@@ -792,6 +792,8 @@ function persistMasterLibrary() {
 slides.value.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
 const cur = ref(0)
 const selId = ref('')
+const selIds = ref<string[]>([]) // Shift+click: chọn nhiều đối tượng
+watch(selId, id => { if (!id) selIds.value = []; else if (!selIds.value.includes(id)) selIds.value = [id] })
 const dragLayerId = ref('')
 const dropLayerId = ref('')
 const dropLayerBefore = ref(true)
@@ -1748,18 +1750,19 @@ function onChartTitleKeydown(ev: KeyboardEvent, e: El) {
   }
 }
 function deleteElement() {
-  if (!selected.value) return
-  if (selected.value.locked) { flash('Phần tử đang khóa, không xóa được. Mở khóa trước đã.'); return }
+  const targets = slide.value.els.filter(e => selIds.value.includes(e.id) && !e.locked)
+  if (!targets.length) { if (selected.value?.locked) flash('Phần tử đang khóa, không xóa được. Mở khóa trước đã.'); return }
   pushHistory()
-  slide.value.els = slide.value.els.filter(e => e.id !== selId.value)
+  const ids = new Set(targets.map(e => e.id))
+  slide.value.els = slide.value.els.filter(e => !ids.has(e.id))
   selId.value = ''
 }
 function duplicateElement() {
-  if (!selected.value) return
+  const targets = slide.value.els.filter(e => selIds.value.includes(e.id))
+  if (!targets.length) return
   pushHistory()
-  const copy: El = JSON.parse(JSON.stringify(selected.value))
-  copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
-  slide.value.els.push(copy); selId.value = copy.id
+  const copies = targets.map(t => { const c: El = JSON.parse(JSON.stringify(t)); c.id = uid(); c.x += 28; c.y += 28; c.locked = false; return c })
+  slide.value.els.push(...copies); selIds.value = copies.map(c => c.id); selId.value = copies[copies.length - 1].id
 }
 
 function layerPointerDown(id: string, ev: PointerEvent) {
@@ -1986,7 +1989,7 @@ function onCanvasPointerDown(ev: PointerEvent) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 // --- Chuột phải phần tử: mục như bản cũ ---
-function selectAllElements() { allSel.value = slide.value.els.length > 0; if (!selId.value) selId.value = slide.value.els[0]?.id || ''; flash('Đã chọn tất cả ' + slide.value.els.length + ' phần tử trên slide.') }
+function selectAllElements() { allSel.value = false; selIds.value = slide.value.els.map(e => e.id); selId.value = slide.value.els[0]?.id || ''; flash('Đã chọn tất cả ' + slide.value.els.length + ' phần tử trên slide.') }
 function smoothElement() { const e = selected.value; if (!e) return; pushHistory(); e.smooth = !e.smooth; flash(e.smooth ? 'Đã làm mượt góc phần tử.' : 'Đã bỏ làm mượt.') }
 function openLinkDialog() { urlInput.value = selected.value?.link || ''; dialog.value = 'link' }
 function submitLink() {
@@ -2031,16 +2034,32 @@ async function saveElementImage() {
   flash('Đã lưu hình về PC (PNG).')
 }
 function startDrag(ev: PointerEvent, e: El) {
-  selId.value = e.id; allSel.value = false
   thumbFocus.value = false
   ctx.value = null
+  allSel.value = false
+  if (ev.shiftKey && ev.button === 0 && editingId.value !== e.id) {
+    // Shift+click: thêm/bỏ đối tượng khỏi nhóm chọn, không kéo
+    if (selIds.value.includes(e.id)) {
+      selIds.value = selIds.value.filter(id => id !== e.id)
+      selId.value = selIds.value[selIds.value.length - 1] || ''
+    } else {
+      selIds.value = [...selIds.value, e.id]
+      selId.value = e.id
+    }
+    return
+  }
+  if (!selIds.value.includes(e.id)) selIds.value = [e.id]
+  selId.value = e.id
   if (e.locked || ev.button === 2 || editingId.value === e.id) return
-  const ox = e.x, oy = e.y
+  const group = slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)
+  const origins = group.map(x => ({ el: x, ox: x.x, oy: x.y }))
   let moved = false
   pointerTrack(ev, (dx, dy) => {
     if (!moved && Math.abs(dx) + Math.abs(dy) > 3) { pushHistory(); moved = true }
-    e.x = Math.round(Math.max(-e.w + 40, Math.min(W - 40, ox + dx)))
-    e.y = Math.round(Math.max(0, Math.min(H - 24, oy + dy)))
+    for (const o of origins) {
+      o.el.x = Math.round(Math.max(-o.el.w + 40, Math.min(W - 40, o.ox + dx)))
+      o.el.y = Math.round(Math.max(0, Math.min(H - 24, o.oy + dy)))
+    }
   })
 }
 function startResize(ev: PointerEvent, e: El, hd: Handle = 'se') {
@@ -2762,10 +2781,12 @@ function onKey(e: KeyboardEvent) {
   else if (e.key.startsWith('Arrow') && selected.value && !selected.value.locked) {
     e.preventDefault()
     const step = e.shiftKey ? 10 : 1
-    if (e.key === 'ArrowDown') selected.value.y += step
-    else if (e.key === 'ArrowUp') selected.value.y -= step
-    else if (e.key === 'ArrowLeft') selected.value.x -= step
-    else if (e.key === 'ArrowRight') selected.value.x += step
+    for (const el of slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)) {
+      if (e.key === 'ArrowDown') el.y += step
+      else if (e.key === 'ArrowUp') el.y -= step
+      else if (e.key === 'ArrowLeft') el.x -= step
+      else if (e.key === 'ArrowRight') el.x += step
+    }
   }
 }
 onMounted(() => addEventListener('keydown', onKey))
@@ -2844,7 +2865,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .panel-toggle{display:none;padding:4px 10px;font-size:12.5px}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#94a3b8;font-size:18px;padding:20px;text-align:center;margin:0}
 .el{position:absolute;cursor:move;touch-action:none}
-.el.selected{outline:2px solid #38bdf8;outline-offset:2px}
+.el.selected{outline:2px dashed #38bdf8;outline-offset:2px}
 .text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.28;overflow:hidden}
 .text-el.editing{outline:2px solid #2563eb;outline-offset:3px;cursor:text;overflow:auto;user-select:text;background:rgba(37,99,235,.06)}
 .table-el td.editing{cursor:text;user-select:text}
@@ -2978,7 +2999,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .btn:hover:not(:disabled){border-color:#4182e0;color:#4182e0}
 .btn.on{background:#eaf2fd;border-color:#4182e0;color:#4182e0}
 .hint{background:#fff;border-color:#e3e3e3;border-radius:4px}
-.el.selected{outline:1.5px solid #4182e0}
+.el.selected{outline:1.5px dashed #4182e0}
 .resize{border-color:#4182e0;width:14px;height:14px;right:-7px;bottom:-7px}
 @media print{
   .app{position:static;background:#fff;overflow:visible}
