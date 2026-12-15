@@ -146,6 +146,14 @@
           <template v-if="stampType==='text'">
             <label class="stamp-label">Nội dung dấu</label>
             <input v-model="stampText" class="stamp-input" placeholder="Nhập chữ đóng dấu" />
+            <label class="stamp-label">Font chữ dấu</label>
+            <select v-model="stampFont" class="stamp-input" :style="{fontFamily:NUM_FONTS[stampFont].css}">
+              <option value="times">Times New Roman</option>
+              <option value="arial">Arial</option>
+              <option value="tahoma">Tahoma</option>
+              <option value="roboto">Roboto</option>
+            </select>
+            <p v-if="NUM_FONTS[stampFont].note" class="stamp-hint">{{ NUM_FONTS[stampFont].note }}</p>
             <label class="stamp-label">Cỡ chữ: {{ stampSize }} pt</label>
             <input v-model.number="stampSize" type="range" min="10" max="120" class="stamp-range" />
             <label class="stamp-label">Màu chữ</label>
@@ -198,19 +206,20 @@ const numAlign = ref<'left'|'center'|'right'>('center'); const numVertical = ref
 const numCustom = ref(false); const numX = ref(0.5); const numY = ref(0.96)
 const numSize = ref(12); const numColor = ref('#334155'); const numOpacity = ref(100)
 const numFormat = ref<'plain'|'padded'|'trang'|'fraction'>('plain'); const numStart = ref(1)
-// Font số trang: xem trước dùng font thật trên máy (thiếu thì bản nguồn mở tương đương),
+// Font Đánh số + Đóng dấu: xem trước dùng font thật trên máy (thiếu thì bản nguồn mở tương đương),
 // áp dụng nhúng bản nguồn mở cùng dáng chữ, đủ dấu tiếng Việt.
 const NUM_FONTS = {
-  times: { css: "'Times New Roman',Tinos,serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf', note: 'Khi ghi vào PDF dùng Tinos (nguồn mở, cùng dáng Times New Roman).' },
-  arial: { css: "Arial,Arimo,sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/arimo/Arimo%5Bwght%5D.ttf', note: 'Khi ghi vào PDF dùng Arimo (nguồn mở, cùng dáng Arial).' },
-  tahoma: { css: "Tahoma,'DejaVu Sans',sans-serif", url: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', note: 'Tahoma không có bản nguồn mở: khi ghi vào PDF dùng DejaVu Sans gần nhất.' },
-  roboto: { css: "Roboto,sans-serif", url: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf', note: '' },
+  times: { css: "'Times New Roman',Tinos,serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf', note: 'Khi ghi vào PDF dùng Tinos (nguồn mở, cùng dáng Times New Roman).' },
+  arial: { css: "Arial,Arimo,sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/arimo/Arimo%5Bwght%5D.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf', note: 'Khi ghi vào PDF dùng Arimo (nguồn mở, cùng dáng Arial).' },
+  tahoma: { css: "Tahoma,'DejaVu Sans',sans-serif", url: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', boldUrl: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf', note: 'Tahoma không có bản nguồn mở: khi ghi vào PDF dùng DejaVu Sans gần nhất.' },
+  roboto: { css: "Roboto,sans-serif", url: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Bold.ttf', note: '' },
 } as const
 const numFont = ref<keyof typeof NUM_FONTS>('roboto')
+const stampFont = ref<keyof typeof NUM_FONTS>('roboto') // mặc định Roboto Bold như dấu cũ
 const ensureNumPreviewFonts = () => {
   if (document.querySelector('link[data-num-fonts]')) return
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.numFonts = '1'
-  l.href = 'https://fonts.googleapis.com/css2?family=Arimo&family=Roboto&family=Tinos&display=swap'
+  l.href = 'https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Roboto:wght@400;700&family=Tinos:wght@400;700&display=swap'
   document.head.appendChild(l)
 }
 const numScope = ref<'current'|'all'>('all'); const numSkipFirst = ref(false)
@@ -233,14 +242,14 @@ const numPreviewStyle = computed(() => ({
   fontSize: (numSize.value * 1.4) + 'px', color: numColor.value, fontFamily: NUM_FONTS[numFont.value].css,
 }))
 const toggleNum = () => { numOpen.value = !numOpen.value; if (numOpen.value) { stampOpen.value = false; ensureNumPreviewFonts() } }
-const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) numOpen.value = false }
+const toggleStamp = () => { stampOpen.value = !stampOpen.value; if (stampOpen.value) { numOpen.value = false; ensureNumPreviewFonts() } }
 const setNumAlign = (a: 'left'|'center'|'right') => { numAlign.value = a; numCustom.value = false }
 const setNumVertical = (v: 'top'|'bottom') => { numVertical.value = v; numCustom.value = false }
 const stampPreviewStyle = computed(() => ({
   left: (stampX.value * 100) + '%', top: (stampY.value * 100) + '%',
   opacity: stampOpacity.value / 100,
   transform: `translate(-50%,-50%) rotate(${stampAngle.value}deg)`,
-  fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value,
+  fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value, fontFamily: NUM_FONTS[stampFont.value].css,
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
 const editMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
@@ -466,7 +475,7 @@ const applyStamp = async () => {
     const pages = stampScope.value === 'all' ? doc.getPages() : [doc.getPages()[current.value - 1]]
     const opacity = stampOpacity.value / 100
     if (stampType.value === 'text') {
-      const font = (await embeddedFonts(doc)).bold
+      const font = await embeddedStampFont(doc) // font đã chọn (bản đậm), nhúng subset giữ dấu tiếng Việt
       const hex = stampColor.value.replace('#', '')
       const n = parseInt(hex, 16)
       const color = w.PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255)
@@ -489,7 +498,8 @@ const applyStamp = async () => {
     }
   }, stampScope.value === 'all' ? 'Đã đóng dấu tất cả trang — bấm Hoàn tác để khôi phục' : 'Đã đóng dấu trang ' + current.value + ' — bấm Hoàn tác để khôi phục')
   stampOpen.value = false // tắt xem trước sau áp dụng, tránh chồng dấu đôi
-  } finally { applyBusy.value = false }
+  } catch { message.info('Chưa áp dụng được ạ — không tải được font đóng dấu, chủ kiểm tra mạng rồi thử lại nhé.') }
+  finally { applyBusy.value = false }
 }
 const signPdf = () => edit(async (doc, w) => {
   const name = prompt('Nhập tên ký', 'Huỳnh Anh Khoa'); if (!name) return
@@ -681,20 +691,21 @@ const embeddedFonts = async (doc: any) => {
   }
   return out
 }
-// Nhúng đúng font số trang đã chọn (bản nguồn mở tương đương, xem NUM_FONTS).
-const embeddedNumFont = async (doc: any) => {
+// Nhúng đúng font đã chọn (bản nguồn mở tương đương, xem NUM_FONTS): Đánh số dùng bản thường, Đóng dấu bản đậm.
+const embeddedChosenFont = async (doc: any, key: string, url: string) => {
   const w = window as any
   await loadScript('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js')
   if (!w.fontkit) throw new Error('không tải được bộ nhúng font')
   doc.registerFontkit(w.fontkit)
-  const key = 'num-' + numFont.value
   if (!fontCache[key]) {
-    const res = await fetch(NUM_FONTS[numFont.value].url)
-    if (!res.ok) throw new Error('không tải được font số trang từ CDN')
+    const res = await fetch(url)
+    if (!res.ok) throw new Error('không tải được font từ CDN')
     fontCache[key] = await res.arrayBuffer()
   }
   return doc.embedFont(fontCache[key], { subset: true })
 }
+const embeddedNumFont = (doc: any) => embeddedChosenFont(doc, 'num-' + numFont.value, NUM_FONTS[numFont.value].url)
+const embeddedStampFont = (doc: any) => embeddedChosenFont(doc, 'stamp-' + stampFont.value, NUM_FONTS[stampFont.value].boldUrl)
 const imageToPngBytes = async (blob: Blob): Promise<Uint8Array> => {
   const bmp = await createImageBitmap(blob)
   const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height
