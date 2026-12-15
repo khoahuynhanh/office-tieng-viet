@@ -488,17 +488,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </div>
 <script>
 (function(){
-  var DEFAULTS={free:'AI miễn phí (Pollinations)',gemini:'gemini-2.0-flash',muse:'claude-3-5-haiku-latest'};
+  var DEFAULTS={free:'AI miễn phí (Pollinations)',gemini:'gemini-3.8-flash',muse:'claude-3-5-haiku-latest'};
   var box=document.getElementById('office-ai-box'),gear=document.getElementById('office-ai-gear'),dot=document.getElementById('office-ai-gear-dot');
   var provider=document.getElementById('office-ai-provider'),model=document.getElementById('office-ai-model'),
       key=document.getElementById('office-ai-key'),tone=document.getElementById('office-ai-tone'),
       msg=document.getElementById('office-ai-msg'),models=document.getElementById('office-ai-models'),
       keywrap=document.getElementById('office-ai-keywrap'),testBtn=document.getElementById('office-ai-test');
-  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider)return s;}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp'};}
+  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp'};}
   function refreshDot(){var s=load();dot.style.display=(s.provider!=='free'&&s.key&&s.key.trim())?'block':'none';}
   function refresh(){
     var p=provider.value;model.disabled=(p==='free');keywrap.style.display=(p==='free')?'none':'block';
-    var list=p==='gemini'?['gemini-2.0-flash','gemini-2.0-flash-lite','gemini-1.5-flash','gemini-1.5-pro']
+    var list=p==='gemini'?['gemini-3.8-flash','gemini-3.7-flash','gemini-2.0-flash']
       :p==='muse'?['claude-3-5-haiku-latest','claude-3-5-sonnet-latest']:[];
     models.innerHTML=list.map(function(m){return '<option value="'+m+'"></option>';}).join('');
   }
