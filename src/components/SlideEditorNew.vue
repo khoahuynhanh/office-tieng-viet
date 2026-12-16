@@ -3054,20 +3054,20 @@ async function translateDeck(to:string){
       flash('AI đang bận, chuyển dịch dự phòng…')
       const lines:string[]=[]
       for(const line of texts){
-        let out=''
+        let out='';let srcName='dịch dự phòng'
         try{
           const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
           const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
-          if(tt&&!/MYMEMORY WARNING/i.test(tt))out=tt
+          if(tt&&!/MYMEMORY WARNING/i.test(tt)){out=tt;srcName='MyMemory'}
         }catch{/* thử nguồn kế */}
         if(!out){
           const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
           if(!r.ok)throw new Error('gtx '+r.status)
-          const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')
+          const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('');srcName='Google Dịch'
         }
         lines.push(out||line)
       }
-      apply(lines);flash('Đã dịch toàn bài (dịch dự phòng).')
+      apply(lines);flash('Đã dịch toàn bài bằng '+srcName+' (Gemini và AI miễn phí đang bận).')
     }catch{flash(e?.message||'Dịch thất bại, thử lại sau.')}
   }
 }
