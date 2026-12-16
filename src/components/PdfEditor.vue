@@ -487,7 +487,7 @@ const numFormat = ref<'plain'|'padded'|'trang'|'fraction'>('plain'); const numSt
 // áp dụng nhúng bản nguồn mở cùng dáng chữ, đủ dấu tiếng Việt.
 const NUM_FONTS = {
   times: { css: "'Times New Roman',Tinos,serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Regular.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-Bold.ttf', note: 'Khi ghi vào PDF dùng Tinos (nguồn mở, cùng dáng Times New Roman).' },
-  arial: { css: "Arial,Arimo,sans-serif", url: 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/arimo/Arimo%5Bwght%5D.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf', note: 'Khi ghi vào PDF dùng Arimo (nguồn mở, cùng dáng Arial).' },
+  arial: { css: "Arial,Arimo,sans-serif", url: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Bold.ttf', note: 'Khi ghi vào PDF dùng Arimo (nguồn mở, cùng dáng Arial).' },
   tahoma: { css: "Tahoma,'DejaVu Sans',sans-serif", url: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', boldUrl: 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf', note: 'Tahoma không có bản nguồn mở: khi ghi vào PDF dùng DejaVu Sans gần nhất.' },
   roboto: { css: "Roboto,sans-serif", url: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf', boldUrl: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Bold.ttf', note: '' },
 } as const
