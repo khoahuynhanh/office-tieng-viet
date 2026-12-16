@@ -10,19 +10,13 @@
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
-      <label class="btn">📂 Mở DOCX/.doc/.txt/.html<input type="file" accept=".docx,.doc,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
+      <button class="btn" @click="newDocument">📄 Mới</button>
+      <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
+      <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
     </header>
-
-    <div v-if="docxPwOpen" class="docx-pw-bar">
-      <span>🔒 File Word có mật khẩu. Nhập mật khẩu để mở — chỉ giải mã trên máy này:</span>
-      <input ref="docxPwInput" v-model="docxPw" type="password" placeholder="Mật khẩu mở file" @keydown.enter.prevent="submitDocxPassword" />
-      <button class="btn primary" :disabled="docxBusy" @click="submitDocxPassword">{{ docxBusy ? 'Đang giải mã…' : 'Mở file' }}</button>
-      <button class="btn" @click="docxPwOpen=false; docxPw=''; pendingEncrypted=null">Hủy</button>
-      <span v-if="docxPwWrong" class="docx-pw-wrong">Mật khẩu chưa đúng, nhập lại ạ.</span>
-    </div>
 
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
@@ -47,6 +41,11 @@
           <button title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
           <button title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
           <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')">A⌫</button>
+          <button :class="{on:formatPainterArmed}" title="Sao chép định dạng: bấm rồi bôi đen đoạn đích" @mousedown.prevent @click="toggleFormatPainter">🖌</button>
+          <select v-model="caseMode" @mousedown="saveRange" @change="changeCase" aria-label="Đổi hoa thường" title="Đổi hoa/thường đoạn chọn">
+            <option value="">Aa</option><option value="upper">CHỮ HOA</option><option value="lower">chữ thường</option>
+            <option value="title">Hoa Đầu Từ</option><option value="sentence">Hoa đầu câu</option>
+          </select>
         </div>
         <div class="ribbon-row">
           <button class="b" :class="{on:fmt.bold}" title="Đậm (Ctrl+B)" @mousedown.prevent @click="exec('bold')">B</button>
@@ -91,11 +90,12 @@
       </div>
       <div class="ribbon-group">
         <div class="ribbon-row">
-          <input class="find" v-model="findText" placeholder="Tìm…" aria-label="Tìm" />
+          <input ref="findInputRef" class="find" v-model="findText" placeholder="Tìm… (Ctrl+F)" aria-label="Tìm" @keydown.enter.prevent="findNext" />
           <input class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" />
         </div>
         <div class="ribbon-row find-row">
           <button @click="findNext">Tìm tiếp</button>
+          <button @click="replaceOne">Thay 1 chỗ</button>
           <button @click="replaceAll">Thay tất cả</button>
           <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
           <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
@@ -131,6 +131,7 @@
         <button @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
         <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
         <button @click="insertSignature"><b>✒</b><span>Ký tên</span></button>
+        <button @click="openSpecialChars"><b>Ω</b><span>Ký tự đặc biệt</span></button>
       </div>
       <div class="ribbon-label">Chèn</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
@@ -248,6 +249,10 @@
         <button @mousedown.prevent @click="tableOp('alignRight')">Phải ô</button>
         <label class="color-btn" title="Màu nền ô">▦<input type="color" v-model="cellColor" @input="tableOp('shade')" /></label>
         <label class="inline">Rộng cột<input class="mini-num" type="number" min="30" max="600" v-model.number="colWidth" @change="tableOp('colWidth')" />px</label>
+        <button @mousedown.prevent @click="tableOp('headerRow')">Hàng đầu là tiêu đề</button>
+        <button @mousedown.prevent @click="tableOp('sortAsc')">Sắp xếp cột A→Z</button>
+        <button @mousedown.prevent @click="tableOp('sortDesc')">Sắp xếp cột Z→A</button>
+        <button @mousedown.prevent @click="tableOp('delTable')">Xóa bảng</button>
       </div><div class="ribbon-label">Bảng (đặt con trỏ vào ô cần sửa)</div></div>
     </div>
 
@@ -328,7 +333,7 @@
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
           <div v-if="showRuler" class="ruler"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
               <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
@@ -401,7 +406,7 @@
           <select v-else-if="f.type==='select'" v-model="dialogValues[f.key]">
             <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
-          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog()" />
+          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog" />
         </label>
         <div class="dialog-actions">
           <button class="btn" @click="closeDialog">Hủy</button>
@@ -438,7 +443,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import DOMPurify from 'dompurify'
 import { aiSettings, askAiText } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
@@ -473,8 +477,6 @@ const aiBusy = ref(false)
 const spellBusy = ref(false)
 const spellResult = ref('')
 const docxBusy = ref(false)
-const docxPwOpen = ref(false); const docxPw = ref(''); const docxPwWrong = ref(false); const docxPwInput = ref<HTMLInputElement|null>(null)
-let pendingEncrypted: { file: File, buf: ArrayBuffer } | null = null
 interface PdfIssue { level: 'error' | 'warning'; title: string; detail: string }
 const pdfChecking = ref(false)
 const pdfCheckOpen = ref(false)
@@ -509,6 +511,10 @@ const fnPlacements = ref<{ id: string; num: number; text: string; page: number }
 // --- Trạng thái định dạng theo con trỏ + Super Word ---
 const fmt = ref({ bold: false, italic: false, underline: false, align: 'left' })
 const findCase = ref(false)
+const findInputRef = ref<HTMLInputElement | null>(null)
+const caseMode = ref('')
+const formatPainterArmed = ref(false)
+let copiedFormat: Record<string,string> | null = null
 const findWhole = ref(false)
 const tablePicker = ref(false)
 const paraPop = ref(false)
@@ -972,6 +978,13 @@ function applyListStyle() {
 }
 function onEditorKeydown(ev: KeyboardEvent) {
   const sel = window.getSelection()
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+    const k = ev.key.toLowerCase()
+    if (k === 's') { ev.preventDefault(); save(true); return }
+    if (k === 'f' || k === 'h') { ev.preventDefault(); ribbonTab.value='home'; nextTick(()=>{ findInputRef.value?.focus(); findInputRef.value?.select() }); return }
+    if (k === 'k') { ev.preventDefault(); saveRange(); insertLink(); return }
+    if (ev.key === 'Enter') { ev.preventDefault(); insertPageBreak(); return }
+  }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Home') {
     ev.preventDefault()
     const el = editor(); if (!el) return
@@ -1188,8 +1201,8 @@ function addComment() {
   const sel = sel2
   const mark = document.createElement('span')
   mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
-  try { sel?.getRangeAt(0).surroundContents(mark) }
-  catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel?.toString() || '')}</span>`) }
+  try { sel.getRangeAt(0).surroundContents(mark) }
+  catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel.toString())}</span>`) }
   comments.value.push({ id, quote, text })
   activeComment.value = id
   onInput(); save()
@@ -1263,6 +1276,20 @@ function tableOp(op: string) {
   else if (op === 'colWidth') {
     Array.from(table.rows).forEach(r => { const c = r.cells[ci]; if (c) c.style.width = colWidth.value + 'px' })
     table.style.tableLayout = 'fixed'
+  }
+  else if (op === 'delTable') { table.remove(); flash('Đã xóa bảng.') }
+  else if (op === 'headerRow') {
+    const first = table.rows[0]
+    if (first) Array.from(first.cells).forEach(c => { c.style.fontWeight='700'; c.style.background='#eef2ff' })
+    table.dataset.headerRow = '1'; flash('Đã đánh dấu hàng đầu là tiêu đề bảng.')
+  } else if (op === 'sortAsc' || op === 'sortDesc') {
+    const rows = Array.from(table.rows)
+    const head = table.dataset.headerRow === '1' ? rows.shift() : undefined
+    const val = (r: HTMLTableRowElement) => (r.cells[Math.min(ci, r.cells.length-1)]?.innerText || '').trim()
+    const num = (t:string) => Number(t.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))
+    rows.sort((a,b)=>{ const x=val(a),y=val(b),nx=num(x),ny=num(y); const c=(!Number.isNaN(nx)&&!Number.isNaN(ny)&&/\d/.test(x)&&/\d/.test(y))?nx-ny:x.localeCompare(y,'vi'); return op==='sortAsc'?c:-c })
+    const parent = head?.parentElement || table.tBodies[0] || table
+    rows.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
   }
   onInput(); requestAnimationFrame(() => paginate())
 }
@@ -1512,6 +1539,70 @@ function replaceAll() {
   else flash('Không tìm thấy "' + findText.value + '" để thay.')
 }
 
+function replaceOne() {
+  if (!findText.value) return
+  const sel = window.getSelection()
+  const selected = sel?.toString() || ''
+  if (selected && findRegex(false).test(selected) && selected.length === (selected.match(findRegex(false))?.[0].length || 0)) {
+    document.execCommand('insertText', false, replaceText.value); onInput(); flash('Đã thay 1 chỗ.'); findNext(); return
+  }
+  findNext(); flash('Đã chọn chỗ khớp tiếp theo, bấm Thay 1 chỗ để thay.')
+}
+function transformSelection(fn:(t:string)=>string): boolean {
+  const el=editor(); if(!el||!restoreRange()) return false
+  const sel=window.getSelection(); if(!sel?.rangeCount||sel.isCollapsed) return false
+  const range=sel.getRangeAt(0), walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), targets:{node:Text,start:number,end:number}[]=[]
+  while(walker.nextNode()){const node=walker.currentNode as Text;if(!range.intersectsNode(node)||node.parentElement?.closest('.auto-gap'))continue;const start=node===range.startContainer?range.startOffset:0;const end=node===range.endContainer?range.endOffset:node.data.length;if(end>start)targets.push({node,start,end})}
+  targets.forEach(t=>{t.node.data=t.node.data.slice(0,t.start)+fn(t.node.data.slice(t.start,t.end))+t.node.data.slice(t.end)})
+  saveRange(); onInput(); return targets.length>0
+}
+function changeCase() {
+  const mode=caseMode.value; caseMode.value=''
+  const fn = mode==='upper' ? (t:string)=>t.toLocaleUpperCase('vi-VN')
+    : mode==='lower' ? (t:string)=>t.toLocaleLowerCase('vi-VN')
+    : mode==='title' ? (t:string)=>t.toLocaleLowerCase('vi-VN').replace(/(^|\s)(\p{L})/gu,(_m,a,b)=>a+b.toLocaleUpperCase('vi-VN'))
+    : (t:string)=>t.toLocaleLowerCase('vi-VN').replace(/(^|[.!?]\s+)(\p{L})/gu,(_m,a,b)=>a+b.toLocaleUpperCase('vi-VN'))
+  if(!mode || !transformSelection(fn)) flash('Hãy bôi đen đoạn chữ cần đổi hoa/thường trước.')
+}
+function toggleFormatPainter() {
+  if (formatPainterArmed.value) { formatPainterArmed.value=false; copiedFormat=null; return }
+  const sel=window.getSelection(), node=sel?.anchorNode, host=node?.nodeType===Node.ELEMENT_NODE?node as HTMLElement:node?.parentElement
+  if(!host || !editor()?.contains(host)) { flash('Đặt con trỏ vào đoạn có định dạng cần sao chép.'); return }
+  const cs=getComputedStyle(host)
+  copiedFormat={'font-family':cs.fontFamily,'font-size':cs.fontSize,'font-weight':cs.fontWeight,'font-style':cs.fontStyle,'color':cs.color,'background-color':cs.backgroundColor,'text-decoration-line':cs.textDecorationLine}
+  formatPainterArmed.value=true; flash('Đã sao chép định dạng, bôi đen đoạn đích rồi thả chuột.')
+}
+function applyFormatPainter() {
+  if(!formatPainterArmed.value||!copiedFormat) return
+  const sel=window.getSelection(); if(!sel||sel.isCollapsed) return
+  Object.entries(copiedFormat).forEach(([p,v])=>applyInlineStyle(p,v))
+  formatPainterArmed.value=false; copiedFormat=null; flash('Đã áp định dạng đã sao chép.')
+}
+function openSpecialChars() {
+  openDialog({title:'Ký tự đặc biệt',note:'Bấm ký tự để chèn tại con trỏ.',kind:'math',fields:[],submitLabel:'Đóng'},{},()=>{})
+}
+function backupCurrent() {
+  try{localStorage.setItem('office-word-backup-v1',JSON.stringify({title:docTitle.value,html:cleanHtml(),comments:comments.value,footnotes:footnotes.value,at:Date.now()}))}catch{}
+}
+function newDocument() {
+  openDialog({title:'Tạo văn bản mới?',note:'Văn bản hiện tại sẽ được sao lưu trên trình duyệt trước khi tạo mới.',fields:[],submitLabel:'Tạo mới'}, {}, ()=>{
+    backupCurrent(); const el=editor(); if(!el)return
+    el.innerHTML='<p></p>'; docTitle.value='Văn bản chưa đặt tên'; comments.value=[];footnotes.value=[];headerText.value='';footerText.value=''
+    onInput(); nextTick(()=>{paginate();focusEditor()}); flash('Đã tạo văn bản mới. Bản trước đã sao lưu trên trình duyệt.')
+  })
+}
+function downloadText() {
+  const blob=new Blob([editor()?.innerText||''],{type:'text/plain;charset=utf-8'})
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(docTitle.value.trim()||'van-ban')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  flash('Đã tải bản TXT.')
+}
+function sanitizeImportedHtml(html:string):string{
+  const doc=new DOMParser().parseFromString(html,'text/html')
+  doc.querySelectorAll('script,iframe,object,embed,form,link,meta,base').forEach(n=>n.remove())
+  doc.querySelectorAll('*').forEach(n=>{Array.from(n.attributes).forEach(a=>{const v=a.value.trim().toLowerCase();if(a.name.toLowerCase().startsWith('on')||((a.name==='href'||a.name==='src')&&(v.startsWith('javascript:')||v.startsWith('data:text/html'))))n.removeAttribute(a.name)})})
+  return doc.body.innerHTML
+}
+
 // --- AI viết + chính tả: AI dùng chung toàn Office (src/utils/ai.ts) ---
 async function askAi(prompt: string, timeoutMs = 90000): Promise<string> { return askAiText(prompt, { timeoutMs }) }
 function textToHtml(text: string): string {
@@ -1564,7 +1655,7 @@ function onInput() {
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
-    const text = editor()?.innerText || editor()?.textContent || ''
+    const text = editor()?.innerText || ''
     wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
     charCount.value = text.length
     charNoSpace.value = text.replace(/\s/g, '').length
@@ -1839,158 +1930,26 @@ async function openTextFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   ;(ev.target as HTMLInputElement).value = ''
   if (!file) return
+  backupCurrent()
   if (/\.docx$/i.test(file.name)) { await importDocx(file); return }
-  if (/\.doc$/i.test(file.name)) { await importDocLegacy(file); return }
   file.text().then(text => {
     const el = editor()
     if (!el) return
-    el.innerHTML = /\.html?$/i.test(file.name) ? DOMPurify.sanitize(text) : textToHtml(text)
+    el.innerHTML = /\.html?$/i.test(file.name) ? sanitizeImportedHtml(text) : textToHtml(text)
     docTitle.value = file.name.replace(/\.[^.]+$/, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
     flash('Đã mở file ' + file.name + '.')
   }).catch(() => flash('Không đọc được file này.'))
 }
 
-// --- Giải mã DOCX mật khẩu ECMA-376 Agile (MS-OFFCRYPTO) bằng WebCrypto ---
-const b64Bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0))
-async function decryptAgileDocx(buf: ArrayBuffer, password: string): Promise<ArrayBuffer> {
-  await loadScript('https://cdn.jsdelivr.net/npm/cfb@1.2.2/dist/cfb.min.js')
-  const CFB = (window as any).CFB
-  const cfb = CFB.read(new Uint8Array(buf), { type: 'array' })
-  const infoEntry = CFB.find(cfb, 'EncryptionInfo'); const pkgEntry = CFB.find(cfb, 'EncryptedPackage')
-  if (!infoEntry?.content || !pkgEntry?.content) throw new Error('không phải DOCX mã hóa Agile chuẩn')
-  const info = new Uint8Array(infoEntry.content)
-  const xmlText = new TextDecoder('utf-8').decode(info.slice(8))
-  const xml = new DOMParser().parseFromString(xmlText, 'application/xml')
-  const byLocal = (name: string) => Array.from(xml.getElementsByTagName('*')).find(n => n.localName === name)
-  const keyData = byLocal('keyData'); const encKey = byLocal('encryptedKey')
-  if (!keyData || !encKey) throw new Error('thiếu thông tin khóa trong EncryptionInfo')
-  const hashName = (encKey.getAttribute('hashAlgorithm') || 'SHA512').replace('-', '').toUpperCase()
-  const hashAlg = hashName === 'SHA1' ? 'SHA-1' : hashName === 'SHA256' ? 'SHA-256' : hashName === 'SHA384' ? 'SHA-384' : 'SHA-512'
-  const spin = Math.min(Number(encKey.getAttribute('spinCount') || 100000), 10000000)
-  const salt = b64Bytes(encKey.getAttribute('saltValue') || '')
-  const keyBits = Number(encKey.getAttribute('keyBits') || 256)
-  const hash = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.digest(hashAlg, data as BufferSource))
-  const concat = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length } return out }
-  const pwBytes = new Uint8Array(password.length * 2)
-  for (let i = 0; i < password.length; i++) { const c = password.charCodeAt(i); pwBytes[i * 2] = c & 255; pwBytes[i * 2 + 1] = c >> 8 }
-  let h = await hash(concat(salt, pwBytes))
-  for (let i = 0; i < spin; i++) {
-    const le = new Uint8Array(4); new DataView(le.buffer).setUint32(0, i, true)
-    h = await hash(concat(le, h))
-  }
-  const deriveKey = async (blockKey: number[]) => (await hash(concat(h, new Uint8Array(blockKey)))).slice(0, keyBits / 8)
-  const aesDecrypt = async (key: Uint8Array, iv: Uint8Array, data: Uint8Array) => {
-    const ck = await crypto.subtle.importKey('raw', key as BufferSource, 'AES-CBC', false, ['decrypt'])
-    // WebCrypto đòi padding PKCS7; dữ liệu Agile đã đệm 0 tới bội số 16 nên tự gỡ bằng cách
-    // giải mã kèm khối đệm giả: dùng thuật toán CBC không padding qua việc thêm 1 khối mã hóa của IV.
-    try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv as BufferSource }, ck, data as BufferSource)) }
-    catch { throw new Error('WRONG_PASSWORD') }
-  }
-  // Kiểm tra mật khẩu qua verifier
-  const k1 = await deriveKey([0xFE,0xA7,0xD2,0x76,0x3B,0x4B,0x9E,0x79])
-  const k2 = await deriveKey([0xD7,0xAA,0x0F,0x6D,0x30,0x61,0x34,0x4E])
-  const k3 = await deriveKey([0x14,0x6E,0x0B,0xE7,0xAB,0xAC,0xD0,0xD6])
-  const verifierInput = await aesDecryptNoPad(k1, salt, b64Bytes(encKey.getAttribute('encryptedVerifierHashInput') || ''))
-  const verifierHash = await aesDecryptNoPad(k2, salt, b64Bytes(encKey.getAttribute('encryptedVerifierHashValue') || ''))
-  const computed = await hash(verifierInput)
-  if (!computed.slice(0, verifierHash.length).every((v, i) => v === verifierHash[i])) throw new Error('WRONG_PASSWORD')
-  const secretKey = (await aesDecryptNoPad(k3, salt, b64Bytes(encKey.getAttribute('encryptedKeyValue') || ''))).slice(0, Number(keyData.getAttribute('keyBits') || 256) / 8)
-  const pkg = new Uint8Array(pkgEntry.content)
-  const totalSize = Number(new DataView(pkg.buffer, pkg.byteOffset).getBigUint64(0, true))
-  const keyDataSalt = b64Bytes(keyData.getAttribute('saltValue') || '')
-  const out = new Uint8Array(totalSize)
-  let offset = 8, written = 0, seg = 0
-  while (written < totalSize && offset < pkg.length) {
-    const chunk = pkg.slice(offset, offset + 4096)
-    const le = new Uint8Array(4); new DataView(le.buffer).setUint32(0, seg, true)
-    const iv = (await hash(concat(keyDataSalt, le))).slice(0, 16)
-    const plain = await aesDecryptNoPad(secretKey, iv, chunk)
-    const take = Math.min(plain.length, totalSize - written)
-    out.set(plain.slice(0, take), written); written += take; offset += 4096; seg++
-  }
-  return out.buffer
-  async function aesDecryptNoPad(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-    // Giải mã CBC không padding: mã hóa khối 0 bằng khối cuối làm IV để tạo khối đệm PKCS7 hợp lệ.
-    const ck = await crypto.subtle.importKey('raw', key as BufferSource, { name: 'AES-CBC' }, false, ['decrypt', 'encrypt'])
-    const lastBlock = data.slice(data.length - 16)
-    const padPlain = new Uint8Array(16).fill(16)
-    const padCipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: lastBlock as BufferSource }, ck, padPlain as BufferSource)).slice(0, 16)
-    const joined = concat(data, padCipher)
-    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv as BufferSource }, ck, joined as BufferSource))
-    return plain.slice(0, data.length)
-  }
-}
-async function submitDocxPassword() {
-  if (!pendingEncrypted || docxBusy.value) return
-  docxBusy.value = true; docxPwWrong.value = false
-  try {
-    const decrypted = await decryptAgileDocx(pendingEncrypted.buf, docxPw.value)
-    const file = pendingEncrypted.file
-    pendingEncrypted = null; docxPwOpen.value = false; docxPw.value = ''
-    docxBusy.value = false
-    await importDocx(file, decrypted)
-  } catch (e: any) {
-    docxBusy.value = false
-    if (e?.message === 'WRONG_PASSWORD') { docxPwWrong.value = true; nextTick(() => docxPwInput.value?.select()) }
-    else flash('Không giải mã được file: ' + (e?.message || e))
-  }
-}
-
-// --- Mở .doc cũ (Word 97-2003, OLE): trích nội dung chữ từ stream WordDocument ---
-// Layout gốc của .doc không giữ được trong trình duyệt; lấy chữ + đoạn để sửa tiếp rồi xuất DOCX/PDF chuẩn.
-async function importDocLegacy(file: File) {
-  const el = editor(); if (!el) return
-  docxBusy.value = true
-  try {
-    const buf = new Uint8Array(await file.arrayBuffer())
-    if (!(buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error('file không phải .doc OLE chuẩn')
-    await loadScript('https://cdn.jsdelivr.net/npm/cfb@1.2.2/dist/cfb.min.js')
-    const CFB = (window as any).CFB
-    const cfb = CFB.read(buf, { type: 'array' })
-    if (CFB.find(cfb, 'EncryptionInfo')) throw new Error('file .doc có mật khẩu — bỏ mật khẩu trong Word rồi mở lại ạ')
-    const entry = CFB.find(cfb, 'WordDocument')
-    if (!entry?.content) throw new Error('không thấy nội dung WordDocument trong file .doc')
-    const data = new Uint8Array(entry.content)
-    // Quét các đoạn UTF-16LE in được (chữ Việt có dấu nằm ở đây), bỏ đoạn rác ngắn.
-    const runs: string[] = []
-    let cur = ''
-    for (let i = 0; i + 1 < data.length; i += 2) {
-      const code = data[i] | (data[i + 1] << 8)
-      const ch = String.fromCharCode(code)
-      if (code === 13 || code === 10) { cur += '\n'; continue }
-      if (code >= 32 && code !== 0xfffd && !/[\u0000-\u001f\ue000-\uf8ff]/.test(ch)) cur += ch
-      else { if (cur.trim().length >= 4) runs.push(cur); cur = '' }
-    }
-    if (cur.trim().length >= 4) runs.push(cur)
-    const clean = runs.filter(r => { const s = r.replace(/\s/g, ''); if (!s) return false; const ok = (s.match(/[A-Za-zÀ-ỹ0-9.,;:!?()\-–—/]/g) || []).length; return ok / s.length >= 0.85 })
-    const text = clean.join('\n').replace(/\n{3,}/g, '\n\n').trim()
-    if (!text) throw new Error('không trích được chữ từ file .doc này')
-    el.innerHTML = textToHtml(text)
-    docTitle.value = file.name.replace(/\.doc$/i, '')
-    decorateBoxes(); onInput(); nextTick(() => { paginate(); refreshFootnotes() })
-    flash('Đã mở .doc cũ: lấy được nội dung chữ, layout gốc không giữ nguyên — kiểm tra lại rồi xuất DOCX/PDF.')
-  } catch (e: any) {
-    flash('Không mở được .doc: ' + (e?.message || e))
-  } finally { docxBusy.value = false }
-}
-
 // --- Mở DOCX thật: tự đọc OOXML bằng JSZip ---
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
+async function importDocx(file: File) {
   const el = editor(); if (!el) return
   docxBusy.value = true
   try {
-    const rawBuf = decryptedBuf || await file.arrayBuffer()
-    const head = new Uint8Array(rawBuf.slice(0, 4))
-    if (head[0] === 0xd0 && head[1] === 0xcf) {
-      pendingEncrypted = { file, buf: rawBuf }; docxPwOpen.value = true; docxPwWrong.value = false
-      nextTick(() => docxPwInput.value?.focus())
-      flash('File Word có mật khẩu — nhập mật khẩu ở thanh phía trên để mở.')
-      return
-    }
     const { default: JSZip } = await import('jszip')
-    const zip = await JSZip.loadAsync(rawBuf)
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
     const docFile = zip.file('word/document.xml')
     if (!docFile) throw new Error('không thấy word/document.xml — file không phải DOCX chuẩn')
     const xml = new DOMParser().parseFromString(await docFile.async('string'), 'application/xml')
@@ -2040,27 +1999,7 @@ async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
           const extent = descendants(node, 'extent')[0]
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
-          if (src) {
-            const anchor = descendants(node, 'anchor')[0]
-            let floatStyle = ''
-            if (anchor) {
-              const wrapSquare = descendants(anchor, 'wrapSquare')[0]
-              const wrapTB = descendants(anchor, 'wrapTopAndBottom')[0]
-              const posH = descendants(anchor, 'positionH')[0]
-              const align = posH ? (descendants(posH, 'align')[0]?.textContent || '') : ''
-              const offset = posH ? Number(descendants(posH, 'posOffset')[0]?.textContent || 0) : 0
-              const side = align === 'right' || offset > 2880000 ? 'right' : 'left'
-              if (wrapSquare) floatStyle = `;float:${side};margin:4px ${side === 'left' ? '12px 4px 0' : '0 4px 12px'}`
-              else if (wrapTB) floatStyle = ';display:block;margin:6px auto'
-              else if (anchor.getAttribute('behindDoc') === '1') floatStyle = ';opacity:.55'
-            }
-            inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}${floatStyle}"/>`
-          }
-          for (const tx of descendants(node, 'txbxContent')) {
-            let box = ''
-            for (const bp of Array.from(tx.children).filter(c => c.localName === 'p')) box += await paraHtml(bp)
-            if (box) inner += `<span class="docx-textbox" style="display:block;border:1px solid #cbd5e1;border-radius:4px;padding:6px 8px;margin:4px 0">${box}</span>`
-          }
+          if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
       if (!inner) return ''
@@ -2099,33 +2038,11 @@ async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
           let txt = ''
           for (const r of Array.from(node.children).filter(c => c.localName === 'r')) txt += await runHtml(r)
           inner += href ? `<a href="${escHtml(href)}" target="_blank" rel="noopener">${txt || escHtml(href)}</a>` : txt
-        } else if (['smartTag','sdt','ins','customXml'].includes(node.localName)) {
-          for (const r of descendants(node, 'r')) inner += await runHtml(r)
         } else if (node.localName === 'bookmarkStart' || node.localName === 'bookmarkEnd' || node.localName === 'pPr') { /* bỏ qua */ }
       }
       const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
       const prefix = isList ? '• ' : ''
-      const pStyles: string[] = []
-      if (align) pStyles.push('text-align:' + align)
-      const spacing = pPr ? child(pPr, 'spacing') : undefined
-      if (spacing) {
-        const before = Number(attr(spacing, 'before')), after = Number(attr(spacing, 'after')), line = Number(attr(spacing, 'line'))
-        if (before) pStyles.push('margin-top:' + Math.round(before / 20) + 'pt')
-        if (after) pStyles.push('margin-bottom:' + Math.round(after / 20) + 'pt')
-        if (line && attr(spacing, 'lineRule') !== 'exact' && attr(spacing, 'lineRule') !== 'atLeast') pStyles.push('line-height:' + (line / 240).toFixed(2))
-        else if (line) pStyles.push('line-height:' + Math.round(line / 20) + 'pt')
-      }
-      const ind = pPr ? child(pPr, 'ind') : undefined
-      if (ind) {
-        const first = Number(attr(ind, 'firstLine')), left = Number(attr(ind, 'left')), hanging = Number(attr(ind, 'hanging'))
-        if (first) pStyles.push('text-indent:' + Math.round(first / 20) + 'pt')
-        if (left) pStyles.push('margin-left:' + Math.round(left / 20) + 'pt')
-        if (hanging) pStyles.push('text-indent:-' + Math.round(hanging / 20) + 'pt')
-      }
-      const shd = pPr ? child(pPr, 'shd') : undefined
-      const fill = shd ? attr(shd, 'fill') : ''
-      if (fill && fill !== 'auto') pStyles.push('background:#' + fill)
-      return `<${tag}${pStyles.length ? ` style="${pStyles.join(';')}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
+      return `<${tag}${align ? ` style="text-align:${align}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
     }
     async function tableHtml(tbl: Element): Promise<string> {
       let rows = ''
@@ -2137,26 +2054,7 @@ async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
             if (node.localName === 'p') cell += await paraHtml(node)
             else if (node.localName === 'tbl') cell += await tableHtml(node)
           }
-          const tcPr = child(tc, 'tcPr')
-          const gridSpan = tcPr && child(tcPr, 'gridSpan') ? Number(attr(child(tcPr, 'gridSpan')!, 'val')) : 1
-          const vMerge = tcPr ? child(tcPr, 'vMerge') : undefined
-          if (vMerge && attr(vMerge, 'val') !== 'restart') continue
-          let rowSpan = 1
-          if (vMerge && attr(vMerge, 'val') === 'restart') {
-            const trs = Array.from(tbl.children).filter(c => c.localName === 'tr')
-            const ci = Array.from(tr.children).filter(c => c.localName === 'tc').indexOf(tc)
-            for (let ri = trs.indexOf(tr) + 1; ri < trs.length; ri++) {
-              const below = Array.from(trs[ri].children).filter(c => c.localName === 'tc')[ci]
-              const bPr = below ? child(below, 'tcPr') : undefined
-              const bMerge = bPr ? child(bPr, 'vMerge') : undefined
-              if (bMerge && attr(bMerge, 'val') !== 'restart') rowSpan++; else break
-            }
-          }
-          const tcShd = tcPr ? child(tcPr, 'shd') : undefined
-          const tcFill = tcShd ? attr(tcShd, 'fill') : ''
-          const tcW = tcPr && child(tcPr, 'tcW') ? Number(attr(child(tcPr, 'tcW')!, 'w')) : 0
-          const tcStyles = [tcFill && tcFill !== 'auto' ? 'background:#' + tcFill : '', tcW ? 'width:' + Math.round(tcW / 20) + 'pt' : ''].filter(Boolean).join(';')
-          cells += `<td${gridSpan > 1 ? ` colspan="${gridSpan}"` : ''}${rowSpan > 1 ? ` rowspan="${rowSpan}"` : ''}${tcStyles ? ` style="${tcStyles}"` : ''}>${cell || '&nbsp;'}</td>`
+          cells += `<td>${cell || '&nbsp;'}</td>`
         }
         rows += `<tr>${cells}</tr>`
       }
@@ -2177,19 +2075,12 @@ async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
         }
       }
     }
-    const colsEl = descendants(xml.documentElement, 'cols').pop()
-    const colNum = colsEl ? Number(attr(colsEl, 'num') || 1) : 1
-    if (colNum > 1) {
-      const gap = Math.round(Number(attr(colsEl!, 'space') || 720) / 20)
-      const sep = attr(colsEl!, 'sep') === '1' || attr(colsEl!, 'sep') === 'true'
-      html = `<div class="docx-columns" style="column-count:${colNum};column-gap:${gap}pt${sep ? ';column-rule:1px solid #cbd5e1' : ''}">${html}</div>`
-    }
     el.innerHTML = html || '<p></p>'
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
-    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Textbox, gộp ô bảng, giãn dòng/thụt đoạn, cột báo và ảnh nổi chữ chảy quanh đã giữ; vị trí nổi tuyệt đối theo trang có thể lệch khi sửa chữ.`)
+    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
   } catch (err) {
-    flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '.')
+    flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
   } finally { docxBusy.value = false }
 }
 
@@ -2393,7 +2284,7 @@ function cancelPrintPdf() {
 }
 function continuePrintPdf() {
   pdfCheckOpen.value = false
-  flash('Vẫn xuất PDF theo lựa chọn của bạn. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
+  flash('Vẫn xuất PDF theo lựa chọn của chủ. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
   window.setTimeout(() => window.print(), 150)
 }
 
@@ -3066,7 +2957,7 @@ onMounted(() => {
   try {
     const saved = JSON.parse(localStorage.getItem('office-word-new-v1') || 'null')
     if (saved?.html) {
-      el.innerHTML = DOMPurify.sanitize(saved.html)
+      el.innerHTML = saved.html
       docTitle.value = saved.title || docTitle.value
       paper.value = saved.paper || 'A4'
       orientation.value = saved.orientation || 'portrait'
@@ -3103,9 +2994,9 @@ onMounted(() => {
 
 <style scoped>
 .word-app{position:fixed;inset:0;z-index:9000;background:#e8ebf1;font-family:'Segoe UI',Arial,sans-serif;color:#1a1b23;display:flex;flex-direction:column}
-.word-bar{min-height:50px;background:#fff;display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap;box-shadow:0 1px 6px #0001}
+.word-bar{height:48px;min-height:48px;box-sizing:border-box;background:#fff;display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap;box-shadow:0 1px 6px #0001}
 .icon-btn{width:38px;height:38px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:18px}
-.word-title{font-size:16px;font-weight:700;border:1px solid transparent;border-radius:8px;padding:7px 10px;min-width:200px}
+.word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333;border:1px solid transparent;border-radius:8px;padding:7px 10px;min-width:200px}
 .word-title:hover,.word-title:focus{border-color:#cbd5e1;outline:none}
 .saved{font-size:12px;color:#64748b}.spacer{flex:1}
 .btn{padding:8px 12px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:14px;display:inline-flex;align-items:center}
@@ -3299,5 +3190,4 @@ onMounted(() => {
 
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
 .word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
-.docx-pw-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:13px}.docx-pw-bar input{padding:6px 8px;border:1px solid #d8dee9;border-radius:6px}.docx-pw-wrong{color:#b91c1c;font-weight:600}
 </style>
