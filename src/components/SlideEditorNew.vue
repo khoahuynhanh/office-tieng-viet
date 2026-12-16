@@ -14,7 +14,7 @@
     </header>
     <div class="tabrow">
       <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng bài, tạo bài mới 1 slide trống" @click="newDeck">×</button></div>
-      <button class="tab-add" title="Bài mới" @click="addSlide()">+</button>
+      <button class="tab-add" title="Thêm slide" @click="addSlide()">+</button>
     </div>
     <div class="toolbar">
       <div class="tb-left">
@@ -3142,7 +3142,7 @@ function checkDeck() {
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
-function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
+function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn Lưu dưới dạng PDF.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { closeMasterEdit(); present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
@@ -3825,4 +3825,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border-radius:6px}
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 .deck-tab button{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1}
+
+.el-text{white-space:pre-wrap;word-break:break-word;overflow:hidden}
+.theme-colors{flex-wrap:wrap}
+.theme-colors>span{white-space:nowrap}
 </style>
