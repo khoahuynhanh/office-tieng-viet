@@ -3826,7 +3826,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 .deck-tab button{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1}
 
-.el-text{white-space:pre-wrap;word-break:break-word;overflow:hidden}
+.text-el{white-space:pre-wrap;word-break:break-word;overflow:hidden}
 .theme-colors{flex-wrap:wrap}
 .theme-colors>span{white-space:nowrap}
 </style>
