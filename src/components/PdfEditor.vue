@@ -73,7 +73,7 @@
 <div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg?.style">{{ sg?.text }}</div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
-<div v-for="o in placedObjs" v-show="sign.open || seal.open || editMode" :key="o.id" class="placed-obj" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — kéo để di chuyển, chuột phải chọn lớp'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
+<div v-for="o in placedObjs" :key="o.id" class="placed-obj" :class="{selected:selectedObjId===o.id}" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — bấm chọn rồi phím Delete để xóa, kéo để di chuyển, chuột phải chọn lớp/xóa'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
 <div v-if="sign.open && sign.url && !applyBusy" class="obj-preview" :style="objPreviewStyle(sign)" title="Kéo chữ ký để di chuyển, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,sign)" @contextmenu.prevent="openPreviewMenu($event,sign)"><img :src="sign.url" alt="Chữ ký" draggable="false" /></div>
 <div v-if="seal.open && seal.url && !applyBusy && sealSlice" class="obj-preview seal-slice" :style="sealPreviewStyle" title="Phần dấu giáp lai trên trang này — kéo lên/xuống, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,seal,true)" @contextmenu.prevent="openPreviewMenu($event,seal)"><img :src="seal.url" alt="Dấu giáp lai" draggable="false" :style="sealImgStyle" /></div>
 <div v-if="objMenu" class="obj-menu" :style="{left:objMenu.x+'px',top:objMenu.y+'px'}">
@@ -693,7 +693,7 @@ const startObjDrag = (e:MouseEvent, o:any, verticalOnly=false) => {
   document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
 }
 // Đối tượng đã đặt (chữ ký/dấu): nhận diện qua annotation ẩn OTV-OBJ, chọn lại kéo + chuột phải chọn lớp.
-const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null)
+const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null); const selectedObjId = ref('')
 const placedStyle = (o:any) => ({ left:(o.rect[0]/pagePtW.value*100)+'%', top:((pagePtH.value-o.rect[3])/pagePtH.value*100)+'%',
   width:((o.rect[2]-o.rect[0])/pagePtW.value*100)+'%', height:((o.rect[3]-o.rect[1])/pagePtH.value*100)+'%', zIndex:o.layer==='below'?3:7 })
 const openObjMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:o, preview:null } }
@@ -1297,7 +1297,7 @@ const applySign = async () => {
       const cx = o.x*width, cy = (1-o.y)*height
       await drawObjOnPage(doc,w,page,{ id:'sign'+Date.now(), kind:'sign', layer:o.layer },
         [cx-wPt/2, cy-hPt/2, wPt, hPt], null, o.opacity/100, objPng.sign) },
-    'Đã ký tên trang ' + current.value + ' — chọn lại kéo được, chuột phải chọn lớp, Hoàn tác để khôi phục')
+    'Đã ký tên trang ' + current.value + ' — bấm vào chữ ký rồi phím Delete để xóa, kéo để di chuyển')
     sign.value.open = false
   } catch { message.info('Chưa ký được ạ — bạn thử lại nhé.') } finally { applyBusy.value = false }
 }
@@ -1326,8 +1326,9 @@ const startPlacedDrag = (e:MouseEvent, o:any) => {
   const r0 = wrap.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY; let dx = 0, dy = 0, moved = false
   const move = (ev:MouseEvent) => { dx = (ev.clientX-sx)/r0.width*pagePtW.value; dy = -(ev.clientY-sy)/r0.height*pagePtH.value
     if (Math.hypot(ev.clientX-sx, ev.clientY-sy) > 4) moved = true }
+  selectedObjId.value = o.id
   const up = async () => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
-    if (!moved) return
+    if (!moved) { message.info('Đã chọn ' + (o.kind==='sign'?'chữ ký':'dấu giáp lai') + ' — bấm phím Delete để xóa, kéo để di chuyển'); return }
     const group = o.group || ''
     await edit(async (doc,w)=>{ const pages = doc.getPages()
       // Tìm mọi trang chứa đối tượng/nhóm này qua annotation OTV-OBJ.
@@ -1374,8 +1375,9 @@ const setObjLayer = async (layer:string) => {
           [ix,iy,iw,ih], clip, m.opacity ?? 1, null, res || '') } } },
     'Đã chuyển ' + (o.kind==='sign'?'chữ ký':'dấu giáp lai') + (layer==='above' ? ' lên lớp trên' : ' xuống lớp dưới'))
 }
-const deletePlacedObj = async () => {
-  const o = objMenu.value?.obj; objMenu.value = null; if (!o) return
+const deletePlacedObj = async (target?: any) => {
+  const o = target || objMenu.value?.obj; objMenu.value = null; if (!o) return
+  selectedObjId.value = ''
   const group = o.group || ''
   await edit(async (doc,w)=>{ const pages = doc.getPages()
     for (const page of pages) { const annots = page.node.Annots(); if (!annots) continue
@@ -2612,9 +2614,13 @@ Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Tr�
 // Phím tắt: Ctrl/Cmd+Z hoàn tác, Ctrl/Cmd+S tải PDF, Ctrl/Cmd+F tìm kiếm.
 // Đang gõ trong ô nhập thì để trình duyệt xử lý như thường.
 const onPdfKeydown = (e: KeyboardEvent) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return
   const el = e.target as HTMLElement | null
   if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedObjId.value) {
+    const o = placedObjs.value.find((x:any) => x.id === selectedObjId.value)
+    if (o) { e.preventDefault(); deletePlacedObj(o); return }
+  }
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoPdf() }
   else if (k === 's') { e.preventDefault(); if (pageCount.value) download() }
@@ -2733,7 +2739,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 .seal-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #cbd5e1;vertical-align:-1px;margin-right:5px}
 .seal-warn-text{color:#b91c1c;font-weight:600}
 .seal-fix{border-color:#dc2626!important;color:#dc2626!important;font-weight:700}
-.placed-obj{position:absolute;cursor:move;outline:1px dashed rgba(220,38,38,.55);outline-offset:2px}
+.placed-obj{position:absolute;cursor:move;outline:1px dashed rgba(220,38,38,.35);outline-offset:2px;z-index:6}.placed-obj:hover{outline-color:rgba(220,38,38,.8)}.placed-obj.selected{outline:2px solid #dc2626;background:rgba(220,38,38,.08)}
 .obj-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;display:flex;flex-direction:column;min-width:230px}
 .obj-menu button{border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:7px;font:inherit;font-size:13px;color:#334155;cursor:pointer}
 .obj-menu button:hover{background:#fee2e2;color:#991b1b}.obj-menu button.danger{color:#dc2626}

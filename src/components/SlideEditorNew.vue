@@ -3052,9 +3052,9 @@ async function translateDeck(to:string){
     // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
     try{
       flash('AI đang bận, chuyển dịch dự phòng…')
-      const lines:string[]=[]
+      const lines:string[]=[];let srcName='dịch dự phòng'
       for(const line of texts){
-        let out='';let srcName='dịch dự phòng'
+        let out=''
         try{
           const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
           const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
