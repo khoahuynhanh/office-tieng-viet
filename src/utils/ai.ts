@@ -108,17 +108,26 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
   try {
     if (provider === 'gemini') {
       if (!key.trim()) throw new AiCallError('Chưa nhập key Gemini. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
-      const m = (model || AI_DEFAULT_MODELS.gemini).trim()
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
-        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new AiCallError(aiErrorMessage('gemini', res.status, String(data?.error?.message || '')), res.status)
-      const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
-      if (!text) throw new AiCallError('✗ Gemini trả về trống (có thể bị chặn nội dung). Bạn thử lại hoặc đổi mô hình.')
-      return text
+      const m0 = (model || AI_DEFAULT_MODELS.gemini).trim()
+      // Mô hình chính lỗi máy chủ 503/hết quota thì thử mô hình Gemini còn lại trước khi dự phòng.
+      const models = [m0, ...['gemini-3.7-flash', 'gemini-3.8-flash'].filter(x => x !== m0)]
+      let lastErr: any = null
+      for (const m of models) {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
+          body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (res.ok) {
+          const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
+          if (!text) throw new AiCallError('✗ Gemini trả về trống (có thể bị chặn nội dung). Bạn thử lại hoặc đổi mô hình.')
+          return text
+        }
+        lastErr = new AiCallError(aiErrorMessage('gemini', res.status, String(data?.error?.message || '')), res.status)
+        if (res.status !== 503 && res.status !== 429 && res.status < 500) throw lastErr
+      }
+      throw lastErr
     }
     if (provider === 'muse') {
       if (!key.trim()) throw new AiCallError('Chưa nhập key Muse. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
