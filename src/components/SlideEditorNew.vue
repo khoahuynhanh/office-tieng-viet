@@ -3837,4 +3837,5 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .theme-colors{flex-wrap:wrap}
 .theme-colors>span{white-space:nowrap}
 .deck-tab{cursor:pointer;opacity:.65}.deck-tab.on{opacity:1}
+.tabrow{overflow-x:auto;overflow-y:hidden}.deck-tab{flex:none}.tab-add{flex:none}
 </style>
