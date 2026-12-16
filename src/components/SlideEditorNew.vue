@@ -3053,11 +3053,27 @@ async function translateDeck(to:string){
     try{
       flash('AI đang bận, chuyển dịch dự phòng…')
       const lines:string[]=[]
-      for(const line of texts){
-        const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
-        if(!r.ok)throw new Error('gtx '+r.status)
-        const d=await r.json()
-        lines.push((d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')||line)
+      // 1) Dịch ngay trong trình duyệt (Chrome Translator) nếu có.
+      const T=(window as any).Translator
+      if(T?.create){
+        const tr=await T.create({sourceLanguage:to==='ja'?'vi':'ja',targetLanguage:to})
+        for(const line of texts)lines.push(await tr.translate(line)||line)
+      }else{
+        // 2) MyMemory, 3) Google Dịch.
+        for(const line of texts){
+          let out=''
+          try{
+            const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
+            const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
+            if(tt&&!/MYMEMORY WARNING/i.test(tt))out=tt
+          }catch{/* thử nguồn kế */}
+          if(!out){
+            const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
+            if(!r.ok)throw new Error('gtx '+r.status)
+            const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')
+          }
+          lines.push(out||line)
+        }
       }
       apply(lines);flash('Đã dịch toàn bài (dịch dự phòng).')
     }catch{flash(e?.message||'Dịch thất bại, thử lại sau.')}
