@@ -393,7 +393,7 @@
           <select v-else-if="f.type==='select'" v-model="dialogValues[f.key]">
             <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
-          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog" />
+          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog()" />
         </label>
         <div class="dialog-actions">
           <button class="btn" @click="closeDialog">Hủy</button>
@@ -430,6 +430,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import DOMPurify from 'dompurify'
 import { aiSettings, askAiText } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
@@ -1177,8 +1178,8 @@ function addComment() {
   const sel = sel2
   const mark = document.createElement('span')
   mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
-  try { sel.getRangeAt(0).surroundContents(mark) }
-  catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel.toString())}</span>`) }
+  try { sel?.getRangeAt(0).surroundContents(mark) }
+  catch { document.execCommand('insertHTML', false, `<span class="comment-mark" data-cid="${id}">${escHtml(sel?.toString() || '')}</span>`) }
   comments.value.push({ id, quote, text })
   activeComment.value = id
   onInput(); save()
@@ -1553,7 +1554,7 @@ function onInput() {
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
-    const text = editor()?.innerText || ''
+    const text = editor()?.innerText || editor()?.textContent || ''
     wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
     charCount.value = text.length
     charNoSpace.value = text.replace(/\s/g, '').length
@@ -1832,7 +1833,7 @@ async function openTextFile(ev: Event) {
   file.text().then(text => {
     const el = editor()
     if (!el) return
-    el.innerHTML = /\.html?$/i.test(file.name) ? text : textToHtml(text)
+    el.innerHTML = /\.html?$/i.test(file.name) ? DOMPurify.sanitize(text) : textToHtml(text)
     docTitle.value = file.name.replace(/\.[^.]+$/, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
     flash('Đã mở file ' + file.name + '.')
@@ -2181,7 +2182,7 @@ function cancelPrintPdf() {
 }
 function continuePrintPdf() {
   pdfCheckOpen.value = false
-  flash('Vẫn xuất PDF theo lựa chọn của chủ. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
+  flash('Vẫn xuất PDF theo lựa chọn của bạn. Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
   window.setTimeout(() => window.print(), 150)
 }
 
@@ -2854,7 +2855,7 @@ onMounted(() => {
   try {
     const saved = JSON.parse(localStorage.getItem('office-word-new-v1') || 'null')
     if (saved?.html) {
-      el.innerHTML = saved.html
+      el.innerHTML = DOMPurify.sanitize(saved.html)
       docTitle.value = saved.title || docTitle.value
       paper.value = saved.paper || 'A4'
       orientation.value = saved.orientation || 'portrait'

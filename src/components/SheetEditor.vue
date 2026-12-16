@@ -86,6 +86,9 @@ const addSheet = () => {
   sheets.value.push(sh); loadSheet(sh); persistSheets()
 }
 const closeSheet = (id: number) => {
+  const target = sheets.value.find(x => x.id === id)
+  const hasData = !!target && Object.values(target.cells || {}).some(v => String(v).trim())
+  if (hasData && !confirm('Đóng bảng tính “' + target.name + '”? Dữ liệu trong bảng này sẽ bị xóa khỏi trình duyệt.')) return
   persistSheets()
   const idx = sheets.value.findIndex(x => x.id === id); if (idx < 0) return
   const wasActive = id === activeId.value
@@ -146,7 +149,7 @@ const aiAnalyze = async () => {
   const data: string[] = []
   for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) row.push(display(r, c)); if (row.some(Boolean)) data.push(row.join(' | ')) }
   try { aiResult.value = await askAiText('Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n')) }
-  catch { aiResult.value = 'AI đang bận, chủ thử lại sau ít phút ạ.' }
+  catch { aiResult.value = 'AI đang bận, bạn thử lại sau ít phút ạ.' }
   aiBusy.value = false
 }
 // ===== AI Excel làm theo lệnh tiếng Việt =====
@@ -381,6 +384,9 @@ const localAiCommand = (raw: string): boolean => {
 // Lớp 2: gọi AI chung, nhận JSON ô/công thức rồi ghi vào bảng
 const aiRun = async () => {
   const raw = aiCmd.value.trim(); if (!raw || aiBusy.value) return
+  const wantsSample = /tạo bảng .*mẫu|tao bang .*mau/i.test(raw)
+  const hasData = Object.values(cells).some(v => String(v).trim())
+  if (wantsSample && hasData && !confirm('Tạo bảng mẫu có thể ghi đè dữ liệu hiện tại. Bạn vẫn có nút Hoàn tác lần AI vừa ghi sau khi tạo. Tiếp tục?')) return
   if (localAiCommand(raw)) return
   aiBusy.value = true; aiResult.value = 'AI đang đọc bảng và tính…'
   const data: string[] = []
@@ -392,9 +398,9 @@ const aiRun = async () => {
     const jsonM = /\{[\s\S]*\}/.exec(reply)
     const parsed = jsonM ? JSON.parse(jsonM[0]) : null
     const writes = Array.isArray(parsed?.writes) ? parsed.writes.filter((w: any) => /^[A-T]\d+$/i.test(w?.cell || '') && typeof w?.value === 'string') : []
-    if (!writes.length) { aiResult.value = reply || 'AI chưa làm được lệnh này, chủ thử nói rõ hơn ạ.' }
+    if (!writes.length) { aiResult.value = reply || 'AI chưa làm được lệnh này, bạn thử nói rõ hơn ạ.' }
     else applyAiWrites(writes, parsed.message || 'AI đã ghi vào bảng:')
-  } catch { aiResult.value = 'AI đang bận, chủ thử lại sau ít phút ạ.' }
+  } catch { aiResult.value = 'AI đang bận, bạn thử lại sau ít phút ạ.' }
   aiBusy.value = false
 }
 const exportCsv = () => {

@@ -12,6 +12,7 @@
           <h3>▦ Tạo mã QR</h3>
           <input v-model="qrText" placeholder="Nhập link hoặc nội dung" />
           <img v-if="qrText" :src="`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrText)}`" alt="QR" />
+          <p>Lưu ý: mã QR được tạo qua dịch vụ api.qrserver.com, nội dung bạn nhập sẽ được gửi tới dịch vụ đó. Không nhập thông tin bí mật.</p>
         </section>
         <section class="card">
           <h3>🖼 Nén ảnh</h3>
@@ -36,8 +37,8 @@
         </section>
         <section class="card">
           <h3>🔐 Tạo mật khẩu mạnh</h3>
-          <input v-model="password" readonly />
-          <button class="btn" @click="genPassword">Tạo mật khẩu mới</button> <button class="btn" @click="copyPassword">Sao chép</button><p>{{ passwordInfo }}</p>
+          <input v-model="password" :type="showPassword ? 'text' : 'password'" readonly autocomplete="off" />
+          <button class="btn" @click="genPassword">Tạo mật khẩu mới</button> <button class="btn" @click="showPassword = !showPassword">{{ showPassword ? 'Ẩn' : 'Hiện' }}</button> <button class="btn" @click="copyPassword">Sao chép</button><p>{{ passwordInfo }}</p>
         </section>
         <section class="card">
           <h3>⇄ Đổi đơn vị</h3>
@@ -66,7 +67,7 @@
 import { computed, ref } from 'vue'
 import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
-const qrText = ref('https://khoahuynhanh.github.io/pptist/')
+const qrText = ref('https://khoahuynhanh.github.io/office-tieng-viet/')
 const compressInfo = ref('Chọn ảnh để nén nhẹ hơn.'); const compressUrl = ref('')
 const compress = (e: Event) => {
   const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
@@ -96,9 +97,12 @@ const countText = ref('')
 const words = computed(() => countText.value.trim() ? countText.value.trim().split(/\s+/).length : 0)
 const sentences = computed(() => countText.value.split(/[.!?]+/).filter(s => s.trim()).length)
 const password = ref('')
+const showPassword = ref(false)
 const genPassword = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*'
-  password.value = Array.from({ length: 16 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+  const rand = new Uint32Array(16)
+  crypto.getRandomValues(rand)
+  password.value = Array.from(rand, n => chars[n % chars.length]).join('')
 }
 genPassword()
 const passwordInfo = ref('')

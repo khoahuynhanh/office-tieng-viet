@@ -12,7 +12,7 @@
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, h, onMounted, ref } from 'vue'
+import { defineAsyncComponent, h, onMounted, ref, watch } from 'vue'
 import BrandIntro from '@/components/BrandIntro.vue'
 
 // Chỉ trang chủ nạp ngay; landing/editor tải khi người dùng bấm vào
@@ -43,6 +43,14 @@ const appMode = ref<AppMode>(
     : 'home',
 )
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
+// URL luôn phản ánh màn hình hiện tại: về trang chủ thì bỏ ?app=,
+// để refresh/chia sẻ/bookmark không mở nhầm module cũ.
+watch(appMode, mode => {
+  const url = new URL(location.href)
+  if (mode === 'home') url.searchParams.delete('app')
+  else url.searchParams.set('app', mode)
+  history.replaceState(null, '', url)
+})
 
 // Khi máy rảnh sau khi trang chủ hiện, nạp trước các trang con nhỏ
 // để bấm vào là mở ngay; editor nặng chỉ tải khi thật sự mở.

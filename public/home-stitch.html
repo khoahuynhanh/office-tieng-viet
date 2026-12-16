@@ -382,7 +382,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     keyDot.style.display=(s.provider!=='free'&&s.key.trim())?'inline-block':'none';
     saveBtn.textContent='✓ Đã lưu';}
   function showUnsaved(){savedEl.style.display='block';savedEl.style.background='#fef3c7';savedEl.style.color='#92400e';
-    savedEl.textContent='● Chưa lưu thay đổi — chủ bấm Lưu cài đặt để áp dụng cho toàn Office.';
+    savedEl.textContent='● Chưa lưu thay đổi — bạn bấm Lưu cài đặt để áp dụng cho toàn Office.';
     keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
   function updateSavedStatus(){if(hasSaved&&savedSnapshot&&JSON.stringify(current())===savedSnapshot)showSaved();else showUnsaved();}
   function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp',autoFallback:true};}
@@ -420,10 +420,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     el.addEventListener('change',updateSavedStatus);
   });
   function errText(name,status,detail){
-    if(status===400&&/api key|api_key|invalid/i.test(detail))return '✗ Key '+name+' không đúng hoặc đã bị thu hồi. Chủ kiểm tra lại key rồi bấm Kiểm tra key.';
-    if(status===401||status===403)return '✗ Key '+name+' bị từ chối (sai key hoặc chưa bật quyền). Chủ kiểm tra lại key.';
-    if(status===404)return '✗ Mô hình không tồn tại với key này. Chủ đổi mô hình khác rồi kiểm tra lại.';
-    if(status===429)return '✗ '+name+' báo hết hạn mức (quota) hoặc gọi quá nhanh. Chủ chờ ít phút hoặc kiểm tra gói của key.';
+    if(status===400&&/api key|api_key|invalid/i.test(detail))return '✗ Key '+name+' không đúng hoặc đã bị thu hồi. Bạn kiểm tra lại key rồi bấm Kiểm tra key.';
+    if(status===401||status===403)return '✗ Key '+name+' bị từ chối (sai key hoặc chưa bật quyền). Bạn kiểm tra lại key.';
+    if(status===404)return '✗ Mô hình không tồn tại với key này. Bạn đổi mô hình khác rồi kiểm tra lại.';
+    if(status===429)return '✗ '+name+' báo hết hạn mức (quota) hoặc gọi quá nhanh. Bạn chờ ít phút hoặc kiểm tra gói của key.';
     if(status>=500)return '✗ Máy chủ '+name+' đang lỗi (HTTP '+status+'), thử lại sau ít phút.';
     return '✗ '+name+' báo lỗi HTTP '+status+(detail?': '+detail.slice(0,160):'');
   }
@@ -459,23 +459,23 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       msg.textContent=text;msg.style.color=ok?'#15803d':'#dc2626';testBtn.disabled=false;testBtn.textContent='Kiểm tra key';updateSavedStatus();};
     var prompt='Trả lời đúng một từ: OK',req;
     if(s.provider==='gemini'){
-      if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Chủ dán key rồi bấm Kiểm tra key.');return;}
+      if(!s.key.trim()){done(false,'Chưa nhập key Gemini. Bạn dán key rồi bấm Kiểm tra key.');return;}
       var wanted=s.model.trim()||DEFAULTS.gemini;
       testGemini(wanted,s.key.trim(),0).then(function(r){
-        if(r.ok){done(true,'✓ Key dùng được — Gemini · mô hình '+wanted+' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.');return;}
+        if(r.ok){done(true,'✓ Key dùng được — Gemini · mô hình '+wanted+' đã trả lời. Bạn bấm Lưu cài đặt để dùng cho toàn Office.');return;}
         if(r.status===503&&wanted==='gemini-3.8-flash'){
           return testGemini('gemini-3.7-flash',s.key.trim(),0).then(function(r2){
             if(r2.ok){model.value='gemini-3.7-flash';
-              done(true,'✓ Key dùng được — gemini-3.8-flash đang lỗi 503 nên đã tự chuyển sang mô hình gemini-3.7-flash (đã trả lời). Chủ bấm Lưu cài đặt để dùng cho toàn Office.');}
-            else done(false,'✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Chủ thử lại sau ít phút.');
+              done(true,'✓ Key dùng được — gemini-3.8-flash đang lỗi 503 nên đã tự chuyển sang mô hình gemini-3.7-flash (đã trả lời). Bạn bấm Lưu cài đặt để dùng cho toàn Office.');}
+            else done(false,'✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Bạn thử lại sau ít phút.');
           });
         }
-        if(r.detail==='timeout'){done(false,'✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Chủ thử lại.');return;}
+        if(r.detail==='timeout'){done(false,'✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Bạn thử lại.');return;}
         done(false,errText(name,r.status,r.detail));
-      }).catch(function(){done(false,'✗ Không gọi được Gemini (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.');});
+      }).catch(function(){done(false,'✗ Không gọi được Gemini (mạng hoặc trình duyệt chặn). Bạn kiểm tra mạng rồi thử lại.');});
       return;
     }else if(s.provider==='muse'){
-      if(!s.key.trim()){done(false,'Chưa nhập key Muse. Chủ dán key rồi bấm Kiểm tra key.');return;}
+      if(!s.key.trim()){done(false,'Chưa nhập key Muse. Bạn dán key rồi bấm Kiểm tra key.');return;}
       req=fetch('https://api.anthropic.com/v1/messages',{
         method:'POST',headers:{'Content-Type':'application/json','x-api-key':s.key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
         body:JSON.stringify({model:s.model.trim(),max_tokens:64,messages:[{role:'user',content:prompt}]})});
@@ -485,9 +485,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         body:JSON.stringify({model:'openai',messages:[{role:'user',content:prompt}]})});
     }
     req.then(function(res){return res.json().catch(function(){return{};}).then(function(data){
-      if(!res.ok)throw new Error(errText(name,res.status,String((data&&data.error&&data.error.message)||'')));
-      done(true,'✓ Key dùng được — '+name+(s.provider==='free'?'':' · mô hình '+s.model)+' đã trả lời. Chủ bấm Lưu cài đặt để dùng cho toàn Office.');
-    });}).catch(function(e){done(false,(e&&e.message)||'✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Chủ kiểm tra mạng rồi thử lại.');});
+      if(!res.ok){
+        if(s.provider==='free')throw new Error('✗ AI miễn phí Pollinations đang bận hoặc không trả lời được. Đây không phải lỗi key (bạn đang dùng bản không cần key); thử lại sau ít phút hoặc gắn key Gemini/Muse để ổn định hơn.');
+        throw new Error(errText(name,res.status,String((data&&data.error&&data.error.message)||'')));
+      }
+      done(true,s.provider==='free'
+        ?'✓ AI miễn phí Pollinations đã trả lời. Bạn bấm Lưu cài đặt để dùng cho toàn Office.'
+        :'✓ Key dùng được — '+name+' · mô hình '+s.model+' đã trả lời. Bạn bấm Lưu cài đặt để dùng cho toàn Office.');
+    });}).catch(function(e){
+      if(s.provider==='free'&&!(e&&/không phải lỗi key/.test(e.message||'')))
+        done(false,'✗ AI miễn phí Pollinations đang bận hoặc không trả lời được. Đây không phải lỗi key (bạn đang dùng bản không cần key); thử lại sau ít phút hoặc gắn key Gemini/Muse để ổn định hơn.');
+      else done(false,(e&&e.message)||'✗ Không gọi được AI (mạng hoặc trình duyệt chặn). Bạn kiểm tra mạng rồi thử lại.');
+    });
   });
   refreshDot();
 })();

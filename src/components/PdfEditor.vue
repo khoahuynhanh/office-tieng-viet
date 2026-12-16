@@ -36,8 +36,8 @@
         <button class="rbtn" title="Thêm text: bấm rồi click/kéo trên trang, gõ trực tiếp tại chỗ" :disabled="!pageCount" :class="{active:addTextMode}" @click="addTextBox"><span class="ms">text_fields</span>Thêm text</button>
         <button class="rbtn" title="Tạo link: mở hộp điều khiển bên phải, bấm chọn dòng hoặc kéo quét nhóm dòng" :disabled="!pageCount" :class="{active:linkOpen}" @click="toggleLink"><span class="ms">link</span>Tạo link</button>
         <button class="rbtn" title="Tô sáng: kéo chuột quét ngang chọn đoạn chữ muốn tô, quét nhiều dòng cũng được; bấm lại đoạn đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
-        <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights"><span class="ms">format_color_reset</span>Xóa tô</button>
-        <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign"><span class="ms">draw</span>Ký tên</button>
+        <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights()"><span class="ms">format_color_reset</span>Xóa tô</button>
+        <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign()"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm & thay: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:frOpen}" @click="toggleFindReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
         <button class="rbtn" title="Hoàn tác" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
@@ -69,7 +69,7 @@
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <div v-if="frCurrentStyle" class="fr-current" :style="frCurrentStyle"></div>
-<div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg.style">{{ sg.text }}</div>
+<div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg?.style">{{ sg?.text }}</div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <div v-for="o in placedObjs" v-show="sign.open || seal.open || editMode" :key="o.id" class="placed-obj" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — kéo để di chuyển, chuột phải chọn lớp'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
@@ -183,7 +183,7 @@
               <p>{{ stampCheckView.okSize?'✓':'⚠' }} Đường kính: <b>{{ stampCheckView.diamMm.toFixed(1) }} mm</b> (chuẩn tròn 36 mm)</p>
               <p>{{ stampCheckView.okColor?'✓':'⚠' }} Màu mực: <span class="seal-swatch" :style="{background:stampCheckView.colorHex}"></span><b>{{ stampCheckView.colorName }}</b> (chuẩn đỏ)</p>
               <p>{{ stampCheckView.okDpi?'✓':'⚠' }} Độ phân giải: <b>{{ stampCheckView.imgW }}×{{ stampCheckView.imgH }}px</b>, nét dấu {{ stampCheckView.inkW }}×{{ stampCheckView.inkH }}px · {{ Math.round(stampCheckView.effDpi) }} DPI ở cỡ hiện tại (chuẩn 300 DPI = 425px cho 36mm)</p>
-              <p v-if="!stampCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi chủ bấm nút dưới.</p>
+              <p v-if="!stampCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi bạn bấm nút dưới.</p>
               <button v-if="!stampCheckView.ok" class="stamp-cancel seal-fix" @click="fixStampStandard">Chỉnh về chuẩn 36mm đỏ</button>
             </div>
             <label class="stamp-label">Kích cỡ hình: {{ Math.round(stampImageW*10)/10 }}% chiều rộng trang</label>
@@ -299,7 +299,7 @@
             <p>{{ sealCheckView.okSize?'✓':'⚠' }} Đường kính: <b>{{ sealCheckView.diamMm.toFixed(1) }} mm</b> (chuẩn tròn 36 mm)</p>
             <p>{{ sealCheckView.okColor?'✓':'⚠' }} Màu mực: <span class="seal-swatch" :style="{background:sealCheckView.colorHex}"></span><b>{{ sealCheckView.colorName }}</b> (chuẩn đỏ)</p>
             <p>{{ sealCheckView.okDpi?'✓':'⚠' }} Độ phân giải: <b>{{ sealCheckView.imgW }}×{{ sealCheckView.imgH }}px</b>, nét dấu {{ sealCheckView.inkW }}×{{ sealCheckView.inkH }}px · {{ Math.round(sealCheckView.effDpi) }} DPI ở cỡ hiện tại (chuẩn 300 DPI = 425px cho 36mm)</p>
-            <p v-if="!sealCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi chủ bấm nút dưới.</p>
+            <p v-if="!sealCheckView.ok" class="seal-warn-text">Con dấu đang lệch chuẩn. Mặc định vẫn giữ nguyên kích thước gốc, chỉ chỉnh khi bạn bấm nút dưới.</p>
             <button v-if="!sealCheckView.ok" class="stamp-cancel seal-fix" @click="fixSealStandard">Chỉnh về chuẩn 36mm đỏ</button>
           </div>
           <label class="stamp-label">Độ mờ: {{ seal.opacity }}%</label>
@@ -987,7 +987,7 @@ const openPdf = async (e: Event) => {
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void, successMsg = 'Đã xử lý PDF') => {
-  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
   history.push(bytes.slice()); if(history.length>20) history.shift(); historyCount.value = history.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
   await fn(doc, w); await saveBytes(doc); message.success(successMsg)
 }
@@ -1024,7 +1024,7 @@ const materialIconPng = async (name: string, color: string): Promise<Uint8Array>
 }
 const applyPageNumbers = async () => {
   if (applyBusy.value) return
-  if (numIconType.value === 'image' && !numImageBytes) { message.info('Chủ chọn hình cạnh số trang trước ạ'); return }
+  if (numIconType.value === 'image' && !numImageBytes) { message.info('Bạn chọn hình cạnh số trang trước ạ'); return }
   applyBusy.value = true
   try { await edit(async (doc, w) => {
     const font = await embeddedNumFont(doc) // font đã chọn, nhúng subset: giữ dấu tiếng Việt ("Trang 1")
@@ -1072,7 +1072,7 @@ const pickStampImage = async (e: Event) => {
     if (v) message.info('Con dấu: đường kính ' + v.diamMm.toFixed(1) + 'mm, mực ' + v.colorName + ', ' + v.imgW + '×' + v.imgH + 'px' + (v.ok ? ' — đúng chuẩn 36mm đỏ 300 DPI' : ' — lệch chuẩn 36mm đỏ 300 DPI, xem hộp Đóng dấu để chỉnh'))
   } catch { stampCheck.value = null }
 }
-// Chỉnh hình đóng dấu về chuẩn: đúng 36mm + nhuộm mực đỏ (tách nền trắng), chỉ khi chủ bấm nút.
+// Chỉnh hình đóng dấu về chuẩn: đúng 36mm + nhuộm mực đỏ (tách nền trắng), chỉ khi bạn bấm nút.
 const fixStampStandard = async () => { const chk:any = stampCheck.value; if (!chk || !stampImageBytes) return
   stampImageW.value = Math.round((SEAL_STD_MM/25.4*72)/(chk.inkW/chk.imgW)/pagePtW.value*1000)/10
   try { const bmp = await createImageBitmap(new Blob([stampImageBytes as any], { type: stampImageMime }))
@@ -1103,8 +1103,8 @@ const startStampDrag = (e: MouseEvent) => {
 }
 const applyStamp = async () => {
   if (applyBusy.value) return
-  if (stampType.value === 'text' && !stampText.value.trim()) { message.info('Chủ nhập chữ đóng dấu trước ạ'); return }
-  if (stampType.value === 'image' && !stampImageBytes) { message.info('Chủ chọn hình đóng dấu trước ạ'); return }
+  if (stampType.value === 'text' && !stampText.value.trim()) { message.info('Bạn nhập chữ đóng dấu trước ạ'); return }
+  if (stampType.value === 'image' && !stampImageBytes) { message.info('Bạn chọn hình đóng dấu trước ạ'); return }
   const angle = -stampAngle.value // CSS quay theo chiều kim đồng hồ, PDF ngược lại
   const rad = angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
   const centered = (cx: number, cy: number, dx: number, dy: number) => ({ x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos })
@@ -1194,7 +1194,7 @@ const drawObjOnPage = async (doc:any, w:any, page:any, o:{id:string,kind:string,
 }
 const applySign = async () => {
   if (applyBusy.value) return
-  if (!objPng.sign) { message.info('Chủ up hình chữ ký hoặc vẽ tay ký trước ạ'); return }
+  if (!objPng.sign) { message.info('Bạn tải hình chữ ký hoặc vẽ tay ký trước ạ'); return }
   const o:any = sign.value; const wPt = objWidthPt(o), hPt = objHeightPt(o)
   applyBusy.value = true
   try { await edit(async (doc,w)=>{ const page = doc.getPages()[current.value-1]; const { width, height } = page.getSize()
@@ -1203,11 +1203,11 @@ const applySign = async () => {
         [cx-wPt/2, cy-hPt/2, wPt, hPt], null, o.opacity/100, objPng.sign) },
     'Đã ký tên trang ' + current.value + ' — chọn lại kéo được, chuột phải chọn lớp, Hoàn tác để khôi phục')
     sign.value.open = false
-  } catch { message.info('Chưa ký được ạ — chủ thử lại nhé.') } finally { applyBusy.value = false }
+  } catch { message.info('Chưa ký được ạ — bạn thử lại nhé.') } finally { applyBusy.value = false }
 }
 const applySeal = async () => {
   if (applyBusy.value) return
-  if (!objPng.seal) { message.info('Chủ nhập hình con dấu trước ạ'); return }
+  if (!objPng.seal) { message.info('Bạn nhập hình con dấu trước ạ'); return }
   const o:any = seal.value
   const from = Math.max(1, Math.min(pageCount.value, o.from||1)), to = Math.max(from, Math.min(pageCount.value, o.to||from))
   const n = to-from+1, wPt = objWidthPt(o), hPt = objHeightPt(o), slice = wPt/n, group = 'seal'+Date.now()
@@ -1222,7 +1222,7 @@ const applySeal = async () => {
           [imgX, cy-hPt/2, wPt, hPt], [clipX, cy-hPt/2, clipX+slice, cy+hPt/2], o.opacity/100, objPng.seal) } },
     `Đã đóng dấu giáp lai ${n} trang (${from}–${to}), mỗi trang một phần dấu — Hoàn tác để khôi phục`)
     seal.value.open = false
-  } catch { message.info('Chưa đóng dấu giáp lai được ạ — chủ thử lại nhé.') } finally { applyBusy.value = false }
+  } catch { message.info('Chưa đóng dấu giáp lai được ạ — bạn thử lại nhé.') } finally { applyBusy.value = false }
 }
 // Kéo đối tượng đã đặt: gỡ stream cũ, vẽ lại cùng hình ở vị trí mới (dấu giáp lai kéo dọc cả nhóm).
 const startPlacedDrag = (e:MouseEvent, o:any) => {
@@ -1299,7 +1299,7 @@ const mergePdf = async (e: Event) => {
   fileName.value = fileName.value || 'pdf-da-gop.pdf'; await saveBytes(out); message.success('Đã gộp PDF')
 }
 const splitPdf = async () => {
-  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
   // Nhiều trang đã chọn (Shift/Ctrl+click) → 1 file PDF duy nhất chứa đúng các trang đó, giữ thứ tự.
   // Chỉ chọn 1 trang / chưa chọn → tách trang đó / trang đang xem thành 1 file. Không tải nhiều file rời.
   const chosen = [...new Set(selectedPages.value)].filter(n => n >= 1 && n <= pageCount.value).sort((a, b) => a - b)
@@ -1314,7 +1314,7 @@ const splitPdf = async () => {
   message.success(pages.length > 1 ? `Đã tách ${pages.length} trang đã chọn thành 1 file PDF` : `Đã tách trang ${pages[0]} thành 1 file PDF`)
 }
 const extractText = async (): Promise<string> => {
-  if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return '' }
+  if (!pdfDoc) { message.info('Bạn mở file PDF trước ạ'); return '' }
   let text = ''
   for (let n = 1; n <= pdfDoc.numPages; n++) {
     const page = await pdfDoc.getPage(n); const content = await page.getTextContent()
@@ -1407,7 +1407,7 @@ const segRectOf = (t:any, x1:number, x2:number) => [x1-1, t.pdfY-t.pdfSize*0.32,
 const applyLink = async () => {
   if (applyBusy.value) return
   const segs = linkSegs.value.map((sg:any)=>({ ...sg, t:textItems.value.find((x:any)=>x.id===sg.id) })).filter((sg:any)=>sg.t)
-  if (!segs.length) { message.info('Chủ quét chọn đoạn chữ để gắn link trước ạ'); return }
+  if (!segs.length) { message.info('Bạn quét chọn đoạn chữ để gắn link trước ạ'); return }
   const display = linkDisplayText.value.trim()
   if (!display) { message.info('Chữ hiển thị của link đang trống ạ — chủ nhập chữ vào ô trong hộp nhé.'); return }
   const url = linkNormalized.value
@@ -1456,7 +1456,7 @@ const deleteLink = async () => {
     }
   }, `Đã xóa link khỏi đoạn đã chọn — bấm Hoàn tác để khôi phục`)
   linkOpen.value = false; linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''; linkUrl.value = ''
-  } catch { message.info('Chưa xóa được link ạ — chủ thử lại nhé.') }
+  } catch { message.info('Chưa xóa được link ạ — bạn thử lại nhé.') }
   finally { applyBusy.value = false }
 }
 // Kéo chuột quét ngang chọn đoạn chữ trong dòng (như tô sáng) để gắn link đúng đoạn.
@@ -1560,7 +1560,7 @@ const commitInline = async () => {
 // không hộp thoại trình duyệt. Enter/click ra ngoài lưu, Esc hủy.
 // Kéo lúc đặt để chỉnh vị trí; lưu xong bật Sửa text kéo dòng chữ để di chuyển.
 const addTextBox = () => {
-  if(!bytes){ message.info('Chủ mở file PDF trước ạ'); return }
+  if(!bytes){ message.info('Bạn mở file PDF trước ạ'); return }
   addTextMode.value = !addTextMode.value
   if (addTextMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
@@ -1609,7 +1609,7 @@ const startDrag = (e:MouseEvent,t:any) => {
 const insertPageAfter = async (n: number) => { await edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[Math.min(n,pages.length)-1].getSize():{width:595,height:842}; doc.insertPage(n,[size.width,size.height]); current.value=n+1 }); selectOnly(n + 1) }
 const addPage = () => insertPageAfter(current.value)
 const deletePageAt = (n: number) => {
-  if (!bytes || n < 1 || n > pageCount.value) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (!bytes || n < 1 || n > pageCount.value) { message.info('Bạn mở file PDF trước ạ'); return }
   if (pageCount.value <= 1) {
     // Xóa trang cuối: về trạng thái trống nhưng giữ bản sao để Hoàn tác khôi phục.
     history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
@@ -1641,9 +1641,9 @@ const linkMenu = (t:any, e?: MouseEvent) => {
   } else selectLinkLines([t])
 }
 let history: Uint8Array[] = []
-const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
+const pdfToImages = async () => { if(!pdfDoc) return message.info('Bạn mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
 const compressPdf = async () => {
-  if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
   history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
   const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
   doc.setTitle(''); doc.setAuthor(''); doc.setSubject(''); doc.setKeywords([]); doc.setProducer('Office Tiếng Việt'); doc.setCreator('Office Tiếng Việt')
@@ -2066,7 +2066,7 @@ const frFindNext = async () => {
       await frGoToMatch(frIndex.value + 1) // bấm Tìm nữa: tới chỗ tiếp theo, hết thì quay vòng
     }
     frStatus.value = `Tìm thấy ${frMatches.value.length} chỗ ạ. Bấm Tìm nữa để tới chỗ tiếp theo.`
-  } catch { frStatus.value = 'Chưa tìm được ạ — chủ thử lại nhé.' }
+  } catch { frStatus.value = 'Chưa tìm được ạ — bạn thử lại nhé.' }
   finally { frBusy.value = false }
 }
 // Thay thật các chỗ đã chọn: vẽ lại cả dòng chứa chỗ thay, giữ font/cỡ/màu/đậm/nghiêng/gạch chân gốc.
@@ -2118,7 +2118,7 @@ const frReplaceThis = async () => {
     }
     const oldIndex = frIndex.value
     const n = await frApplyReplacements([frMatches.value[oldIndex]])
-    if (!n) { frStatus.value = 'Chưa thay được chỗ này ạ — chủ bấm Tìm rồi thử lại nhé.'; return }
+    if (!n) { frStatus.value = 'Chưa thay được chỗ này ạ — bạn bấm Tìm rồi thử lại nhé.'; return }
     const rest = await frCollect()
     if (rest.length) {
       await frGoToMatch(Math.min(oldIndex, rest.length-1))
@@ -2127,7 +2127,7 @@ const frReplaceThis = async () => {
       frIndex.value = -1
       frStatus.value = 'Đã thay 1 chỗ. Không còn chỗ nào nữa ạ.'
     }
-  } catch { frStatus.value = 'Chưa thay được ạ — không tải được font hoặc file có vấn đề, chủ thử lại nhé.' }
+  } catch { frStatus.value = 'Chưa thay được ạ — không tải được font hoặc file có vấn đề, bạn thử lại nhé.' }
   finally { frBusy.value = false }
 }
 const frReplaceAll = async () => {
@@ -2137,7 +2137,7 @@ const frReplaceAll = async () => {
     const targets = await frCollect() // tìm lại tươi trước khi thay, tránh chỗ cũ đã lệch
     if (!targets.length) { frIndex.value = -1; frStatus.value = `Không thấy “${frFind.value}” để thay ạ.`; return }
     const n = await frApplyReplacements(targets)
-    if (!n) { frStatus.value = 'Chưa thay được ạ — chủ bấm Tìm rồi thử lại nhé.'; return }
+    if (!n) { frStatus.value = 'Chưa thay được ạ — bạn bấm Tìm rồi thử lại nhé.'; return }
     const rest = await frCollect()
     if (rest.length) { // nội dung thay thế vẫn chứa chữ cần tìm
       await frGoToMatch(0)
@@ -2146,7 +2146,7 @@ const frReplaceAll = async () => {
       frIndex.value = -1
       frStatus.value = `Đã thay tất cả ${n} chỗ ạ. Bấm Hoàn tác để khôi phục.`
     }
-  } catch { frStatus.value = 'Chưa thay được ạ — không tải được font hoặc file có vấn đề, chủ thử lại nhé.' }
+  } catch { frStatus.value = 'Chưa thay được ạ — không tải được font hoặc file có vấn đề, bạn thử lại nhé.' }
   finally { frBusy.value = false }
 }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
@@ -2202,7 +2202,7 @@ const imageToPngBytes = async (blob: Blob): Promise<Uint8Array> => {
 const wordToPdf = async (e: Event) => {
   const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''
   if (!file) return
-  if (/\.doc$/i.test(file.name)) { message.info('File .doc cũ chưa hỗ trợ ạ. Chủ lưu lại thành .docx rồi chuyển nhé.'); return }
+  if (/\.doc$/i.test(file.name)) { message.info('File .doc cũ chưa hỗ trợ ạ. Bạn lưu lại thành .docx rồi chuyển nhé.'); return }
   wordBusy.value = true; status.value = `Đang chuyển ${file.name} sang PDF…`
   try {
     const buf = await file.arrayBuffer(); const head = new Uint8Array(buf.slice(0, 4))
@@ -2406,11 +2406,12 @@ const wordToPdf = async (e: Event) => {
     }
     doc.setTitle(file.name.replace(/\.docx$/i, '')); doc.setAuthor('Office Tiếng Việt')
     ensureTabForNewFile()
-    bytes = await doc.save()
+    const outBytes = await doc.save()
+    bytes = outBytes
     fileName.value = file.name.replace(/\.docx$/i, '') + '.pdf'; current.value = 1
     await refresh()
     status.value = `Đã chuyển ${file.name} → ${fileName.value} (${pageCount.value} trang)`
-    downloadBytes(bytes, fileName.value)
+    downloadBytes(outBytes, fileName.value)
     message.success(status.value)
   } catch (err) {
     status.value = 'Chưa chuyển được Word sang PDF: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + ' ạ.'
@@ -2419,7 +2420,7 @@ const wordToPdf = async (e: Event) => {
 }
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
-  if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
+  if (!pdfDoc) { message.info('Bạn mở file PDF trước ạ'); return }
   aiBusy.value = true
   try {
     let text = ''
@@ -2428,7 +2429,7 @@ const askAi = async () => {
 ${text.slice(0, 8000)}
 
 Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Trả lời tiếng Việt ngắn gọn dựa trên nội dung PDF, không markdown.' })
-  } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được, chủ thử lại sau ạ.' }
+  } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được, bạn thử lại sau ạ.' }
   aiBusy.value = false
 }
 </script>
