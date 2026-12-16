@@ -17,7 +17,7 @@
         <label class="rbtn word" title="Chuyển Word sang PDF"><span class="ms">description</span>{{ wordBusy ? 'Đang chuyển…' : 'Word → PDF' }}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
         <label class="rbtn" title="Ảnh sang PDF"><span class="ms">image</span>Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
         <button class="rbtn" title="Tạo PDF trắng" @click="blankPdf"><span class="ms">note_add</span>PDF trắng</button>
-        <button class="rbtn" title="Tải PDF đã xử lý" :disabled="!pageCount" @click="download"><span class="ms">download</span>Tải PDF</button>
+        <button class="rbtn" title="Tải PDF đã xử lý (Ctrl+S)" :disabled="!pageCount" @click="download"><span class="ms">download</span>Tải PDF</button>
       </div><div class="rlabel">Tập tin</div></div>
       <div class="rgroup"><div class="rbtns">
         <button class="rbtn" title="Thêm trang" :disabled="!pageCount" @click="addPage"><span class="ms">post_add</span>Thêm trang</button>
@@ -40,10 +40,10 @@
         <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign()"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm & thay: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:frOpen}" @click="toggleFindReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
-        <button class="rbtn" title="Hoàn tác" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
+        <button class="rbtn" title="Hoàn tác (Ctrl+Z)" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
       </div><div class="rlabel">Chỉnh sửa</div></div>
       <div class="rgroup"><div class="rbtns">
-        <button class="rbtn" title="Tìm trong PDF" :disabled="!pageCount" @click="findText"><span class="ms">search</span>Tìm kiếm</button>
+        <button class="rbtn" title="Tìm trong PDF (Ctrl+F)" :disabled="!pageCount" @click="findText"><span class="ms">search</span>Tìm kiếm</button>
         <button class="rbtn" title="Trích xuất chữ" :disabled="!pageCount" @click="extractText"><span class="ms">article</span>Trích chữ</button>
         <button class="rbtn" title="In file" :disabled="!pageCount" @click="printPdf"><span class="ms">print</span>In file</button>
         <button class="rbtn ai" title="AI tóm tắt PDF" :disabled="!pageCount" @click="aiSummary"><span class="ms">auto_awesome</span>AI tóm tắt</button>
@@ -82,7 +82,18 @@
 </div>
 <div v-if="stampOpen && !applyBusy" class="stamp-preview" :style="stampPreviewStyle" title="Kéo để di chuyển dấu" @mousedown.prevent="startStampDrag"><img v-if="stampType==='image' && stampImageUrl" :src="stampImageUrl" alt="Dấu hình" draggable="false" /><span v-else>{{ stampText || 'ĐÓNG DẤU' }}</span></div>
 </div>
-        <p v-if="!pageCount" class="empty"><span class="ms empty-ic">picture_as_pdf</span><br />Mở file PDF, hoặc tạo PDF từ Word / ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
+        <div v-if="!pageCount && !busy" class="empty">
+          <span class="ms empty-ic">picture_as_pdf</span>
+          <p class="empty-title">Chưa mở file PDF nào</p>
+          <p class="empty-sub">Mở file có sẵn, tạo PDF trắng, hoặc chuyển từ Word / ảnh. Xử lý ngay trên trình duyệt, không tải file lên máy chủ.</p>
+          <div class="empty-actions">
+            <label class="empty-btn primary"><span class="ms">folder_open</span>Mở file PDF<input type="file" accept="application/pdf" hidden @change="openPdf" /></label>
+            <button class="empty-btn" @click="blankPdf"><span class="ms">note_add</span>Tạo PDF trắng</button>
+            <label class="empty-btn"><span class="ms">description</span>Word → PDF<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden :disabled="wordBusy" @change="wordToPdf" /></label>
+          </div>
+          <small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small>
+        </div>
+        <div v-if="busy || applyBusy || wordBusy" class="pdf-busy" role="status" aria-live="polite"><span class="pdf-spinner"></span>{{ wordBusy ? 'Đang chuyển Word sang PDF…' : 'Đang xử lý PDF…' }}</div>
         <div v-if="pageCount" class="pager">
           <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
         </div>
@@ -335,11 +346,11 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick, computed } from 'vue'
+import { ref, nextTick, computed, onMounted, onBeforeUnmount } from 'vue'
 import message from '@/utils/message'
 import { askAiText } from '@/utils/ai'
 defineEmits<{ (e: 'home'): void }>()
-const fileName = ref(''); const status = ref('Chưa mở file PDF.')
+const fileName = ref(''); const status = ref('Chưa mở file PDF.'); const busy = ref(false)
 const pageCount = ref(0); const current = ref(1); const selectedPages = ref<number[]>([]); let anchorPage = 1; const historyCount = ref(0); let deletedFileName = ''
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
@@ -726,6 +737,8 @@ const libs = async () => {
   return w
 }
 const refresh = async () => {
+  busy.value = true
+  try {
   if (!tabs.value.length) { const t: PdfTab = { id: ++tabSeq, name: fileName.value || 'PDF chưa đặt tên', data: bytes, page: current.value }; tabs.value.push(t); activeTabId.value = t.id }
   snapshotTab()
   const w = await libs()
@@ -737,6 +750,7 @@ const refresh = async () => {
   anchorPage = Math.min(Math.max(1, anchorPage), Math.max(1, pageCount.value))
   status.value = `${fileName.value} · ${pageCount.value} trang`
   await nextTick(); await renderPage(); await renderThumbs()
+  } finally { busy.value = false }
 }
 
 // Nhận diện font gốc phổ thông -> font nguồn mở gần nhất cùng dáng, đủ dấu tiếng Việt.
@@ -972,12 +986,23 @@ const persistLinkRepairs = async (repairs:{url:string,oldRect:number[],newRect:n
   } catch { /* trình xem đã thu hẹp; ghi file lỗi thì lần mở sau thử lại */ }
 }
 const renderThumbs = async () => {
-  for (let n = 1; n <= Math.min(pageCount.value, 30); n++) {
-    const canvas = thumbs[n]; if (!canvas) continue
-    const page = await pdfDoc.getPage(n); const viewport = page.getViewport({ scale: 0.22 })
-    canvas.width = viewport.width; canvas.height = viewport.height
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+  if (!pdfDoc) return
+  // Trang đang xem vẽ trước để thumbnail cập nhật ngay sau khi sửa,
+  // các trang còn lại vẽ song song giới hạn 4 luồng, không cắt ở 30 trang.
+  const order = [current.value, ...Array.from({ length: pageCount.value }, (_, i) => i + 1).filter(n => n !== current.value)]
+  let idx = 0
+  const worker = async () => {
+    while (idx < order.length) {
+      const n = order[idx++]
+      const canvas = thumbs[n]; if (!canvas) continue
+      try {
+        const page = await pdfDoc.getPage(n); const viewport = page.getViewport({ scale: 0.22 })
+        canvas.width = viewport.width; canvas.height = viewport.height
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+      } catch { /* trang lỗi thì bỏ qua thumbnail, không chặn các trang khác */ }
+    }
   }
+  await Promise.all(Array.from({ length: Math.min(4, order.length) }, worker))
 }
 const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); selectOnly(current.value); renderPage() }
 const openPdf = async (e: Event) => {
@@ -2432,6 +2457,20 @@ Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Tr�
   } catch (e: any) { aiResult.value = e?.message || 'AI chưa trả lời được, bạn thử lại sau ạ.' }
   aiBusy.value = false
 }
+
+// Phím tắt: Ctrl/Cmd+Z hoàn tác, Ctrl/Cmd+S tải PDF, Ctrl/Cmd+F tìm kiếm.
+// Đang gõ trong ô nhập thì để trình duyệt xử lý như thường.
+const onPdfKeydown = (e: KeyboardEvent) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+  const el = e.target as HTMLElement | null
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+  const k = e.key.toLowerCase()
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoPdf() }
+  else if (k === 's') { e.preventDefault(); if (pageCount.value) download() }
+  else if (k === 'f') { e.preventDefault(); if (pageCount.value) findText() }
+}
+onMounted(() => document.addEventListener('keydown', onPdfKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 </script>
 
 <style lang="scss" scoped>
@@ -2554,6 +2593,19 @@ Câu hỏi: ${aiPrompt.value || 'Tóm tắt tài liệu này'}`, { system: 'Tr�
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .pdf-bar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
 
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:48px 24px;color:#475569}
+.empty-title{font-size:20px;font-weight:700;color:#0f172a;margin:4px 0 0}
+.empty-sub{max-width:460px;line-height:1.6;margin:0}
+.empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:10px 0 4px}
+.empty-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;padding:10px 16px;border-radius:9px;cursor:pointer;font-size:14px;font-family:inherit}
+.empty-btn:hover{border-color:#dc2626;color:#991b1b}
+.empty-btn.primary{background:#dc2626;border-color:#dc2626;color:#fff}
+.empty-btn.primary:hover{background:#b91c1c;color:#fff}
+.pdf-busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(238,241,246,.82);color:#334155;font-weight:600;z-index:20}
+.pdf-spinner{width:38px;height:38px;border-radius:50%;border:4px solid #fecaca;border-top-color:#dc2626;animation:pdf-spin .8s linear infinite}
+@keyframes pdf-spin{to{transform:rotate(360deg)}}
+.pdf-view{position:relative}
+.rlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;text-align:center;padding-top:3px}
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
 .pdf-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
 </style>
