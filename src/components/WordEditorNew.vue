@@ -10,7 +10,7 @@
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
-      <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
+      <label class="btn">📂 Mở DOCX/.doc/.txt/.html<input type="file" accept=".docx,.doc,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
@@ -1830,6 +1830,7 @@ async function openTextFile(ev: Event) {
   ;(ev.target as HTMLInputElement).value = ''
   if (!file) return
   if (/\.docx$/i.test(file.name)) { await importDocx(file); return }
+  if (/\.doc$/i.test(file.name)) { await importDocLegacy(file); return }
   file.text().then(text => {
     const el = editor()
     if (!el) return
@@ -1840,14 +1841,55 @@ async function openTextFile(ev: Event) {
   }).catch(() => flash('Không đọc được file này.'))
 }
 
+// --- Mở .doc cũ (Word 97-2003, OLE): trích nội dung chữ từ stream WordDocument ---
+// Layout gốc của .doc không giữ được trong trình duyệt; lấy chữ + đoạn để sửa tiếp rồi xuất DOCX/PDF chuẩn.
+async function importDocLegacy(file: File) {
+  const el = editor(); if (!el) return
+  docxBusy.value = true
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer())
+    if (!(buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error('file không phải .doc OLE chuẩn')
+    await loadScript('https://cdn.jsdelivr.net/npm/cfb@1.2.2/dist/cfb.min.js')
+    const CFB = (window as any).CFB
+    const cfb = CFB.read(buf, { type: 'array' })
+    if (CFB.find(cfb, 'EncryptionInfo')) throw new Error('file .doc có mật khẩu — bỏ mật khẩu trong Word rồi mở lại ạ')
+    const entry = CFB.find(cfb, 'WordDocument')
+    if (!entry?.content) throw new Error('không thấy nội dung WordDocument trong file .doc')
+    const data: Uint8Array = entry.content
+    // Quét các đoạn UTF-16LE in được (chữ Việt có dấu nằm ở đây), bỏ đoạn rác ngắn.
+    const runs: string[] = []
+    let cur = ''
+    for (let i = 0; i + 1 < data.length; i += 2) {
+      const code = data[i] | (data[i + 1] << 8)
+      const ch = String.fromCharCode(code)
+      if (code === 13 || code === 10) { cur += '\n'; continue }
+      if (code >= 32 && code !== 0xfffd && !/[\u0000-\u001f\ue000-\uf8ff]/.test(ch)) cur += ch
+      else { if (cur.trim().length >= 4) runs.push(cur); cur = '' }
+    }
+    if (cur.trim().length >= 4) runs.push(cur)
+    const clean = runs.filter(r => { const s = r.replace(/\s/g, ''); if (!s) return false; const ok = (s.match(/[A-Za-zÀ-ỹ0-9.,;:!?()\-–—/]/g) || []).length; return ok / s.length >= 0.85 })
+    const text = clean.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+    if (!text) throw new Error('không trích được chữ từ file .doc này')
+    el.innerHTML = textToHtml(text)
+    docTitle.value = file.name.replace(/\.doc$/i, '')
+    decorateBoxes(); onInput(); nextTick(() => { paginate(); refreshFootnotes() })
+    flash('Đã mở .doc cũ: lấy được nội dung chữ, layout gốc không giữ nguyên — kiểm tra lại rồi xuất DOCX/PDF.')
+  } catch (e: any) {
+    flash('Không mở được .doc: ' + (e?.message || e))
+  } finally { docxBusy.value = false }
+}
+
 // --- Mở DOCX thật: tự đọc OOXML bằng JSZip ---
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 async function importDocx(file: File) {
   const el = editor(); if (!el) return
   docxBusy.value = true
   try {
+    const rawBuf = await file.arrayBuffer()
+    const head = new Uint8Array(rawBuf.slice(0, 4))
+    if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('DOCX có mật khẩu (file mã hóa OLE) — bỏ mật khẩu trong Word rồi mở lại ạ')
     const { default: JSZip } = await import('jszip')
-    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    const zip = await JSZip.loadAsync(rawBuf)
     const docFile = zip.file('word/document.xml')
     if (!docFile) throw new Error('không thấy word/document.xml — file không phải DOCX chuẩn')
     const xml = new DOMParser().parseFromString(await docFile.async('string'), 'application/xml')
