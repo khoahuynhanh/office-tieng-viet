@@ -2448,8 +2448,8 @@ async function openPptx(ev: Event) {
         .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0])).forEach(n => slidePaths.push(n))
     }
     if (!slidePaths.length) throw new Error('File PPTX không có slide nào đọc được.')
-    let unsupported = 0
-    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' }
+    let unsupported = 0, clipCount = 0
+    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv', mkv: 'video/x-matroska', ogv: 'video/ogg', mpg: 'video/mpeg', mpeg: 'video/mpeg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg' }
     const shapeMap: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
     const out: Slide[] = []
     for (const path of slidePaths) {
@@ -2491,13 +2491,34 @@ async function openPptx(ev: Event) {
             }
             else if (!fill) unsupported++
           } else if (kind === 'pic') {
-            const blip = firstDesc(node, 'blip')
-            const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-            const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
-            if (media && rel) {
-              const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
-              els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
-            } else unsupported++
+            // Clip/âm thanh trong PPTX nằm trong p:pic: nvPr chứa videoFile/audioFile
+            // (r:link) hoặc p14:media (r:embed), blip chỉ là ảnh bìa. Đọc file media
+            // thật thành phần tử media để phát + chuột phải 'Lưu clip về PC' được.
+            const mediaNode = firstDesc(node, 'videoFile') || firstDesc(node, 'audioFile') || firstDesc(node, 'media')
+            const mediaRid = mediaNode?.getAttribute('r:link') || mediaNode?.getAttribute('r:embed')
+              || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'link')
+              || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
+            const mediaRel = mediaRid ? rels.get(mediaRid) : null
+            if (mediaNode && mediaRel) {
+              const isAudio = localName(mediaNode) === 'audioFile' || /\.(mp3|wav|m4a|ogg)(\?|$)/i.test(mediaRel.target)
+              if (/^https?:\/\//i.test(mediaRel.target)) {
+                els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: mediaRel.target, ...xfrmOf(node, cx, cy) })); clipCount++
+              } else {
+                const mediaFile = zip.file(mediaRel.target)
+                if (mediaFile) {
+                  const ext = mediaRel.target.split('.').pop()?.toLowerCase() || 'mp4'
+                  els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: `data:${mime[ext] || (isAudio ? 'audio/mpeg' : 'video/mp4')};base64,` + await mediaFile.async('base64'), ...xfrmOf(node, cx, cy) })); clipCount++
+                } else unsupported++
+              }
+            } else {
+              const blip = firstDesc(node, 'blip')
+              const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
+              const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
+              if (media && rel) {
+                const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
+                els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
+              } else unsupported++
+            }
           } else if (kind === 'graphicFrame') {
             const tbl = firstDesc(node, 'tbl')
             if (tbl) {
@@ -2527,7 +2548,7 @@ async function openPptx(ev: Event) {
     deckTitle.value = file.name.replace(/\.pptx$/i, '')
     const r = cx / cy
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
-    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
+    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng${clipCount ? `, ${clipCount} clip/âm thanh` : ''}).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
   } catch (err) {
     flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
   } finally { pptxBusy.value = false }
