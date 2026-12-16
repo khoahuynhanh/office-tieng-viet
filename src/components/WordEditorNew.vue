@@ -1940,6 +1940,11 @@ async function importDocx(file: File) {
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
           if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          for (const tx of descendants(node, 'txbxContent')) {
+            let box = ''
+            for (const bp of Array.from(tx.children).filter(c => c.localName === 'p')) box += await paraHtml(bp)
+            if (box) inner += `<span class="docx-textbox" style="display:block;border:1px solid #cbd5e1;border-radius:4px;padding:6px 8px;margin:4px 0">${box}</span>`
+          }
         }
       }
       if (!inner) return ''
@@ -1978,11 +1983,33 @@ async function importDocx(file: File) {
           let txt = ''
           for (const r of Array.from(node.children).filter(c => c.localName === 'r')) txt += await runHtml(r)
           inner += href ? `<a href="${escHtml(href)}" target="_blank" rel="noopener">${txt || escHtml(href)}</a>` : txt
+        } else if (['smartTag','sdt','ins','customXml'].includes(node.localName)) {
+          for (const r of descendants(node, 'r')) inner += await runHtml(r)
         } else if (node.localName === 'bookmarkStart' || node.localName === 'bookmarkEnd' || node.localName === 'pPr') { /* bỏ qua */ }
       }
       const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
       const prefix = isList ? '• ' : ''
-      return `<${tag}${align ? ` style="text-align:${align}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
+      const pStyles: string[] = []
+      if (align) pStyles.push('text-align:' + align)
+      const spacing = pPr ? child(pPr, 'spacing') : undefined
+      if (spacing) {
+        const before = Number(attr(spacing, 'before')), after = Number(attr(spacing, 'after')), line = Number(attr(spacing, 'line'))
+        if (before) pStyles.push('margin-top:' + Math.round(before / 20) + 'pt')
+        if (after) pStyles.push('margin-bottom:' + Math.round(after / 20) + 'pt')
+        if (line && attr(spacing, 'lineRule') !== 'exact' && attr(spacing, 'lineRule') !== 'atLeast') pStyles.push('line-height:' + (line / 240).toFixed(2))
+        else if (line) pStyles.push('line-height:' + Math.round(line / 20) + 'pt')
+      }
+      const ind = pPr ? child(pPr, 'ind') : undefined
+      if (ind) {
+        const first = Number(attr(ind, 'firstLine')), left = Number(attr(ind, 'left')), hanging = Number(attr(ind, 'hanging'))
+        if (first) pStyles.push('text-indent:' + Math.round(first / 20) + 'pt')
+        if (left) pStyles.push('margin-left:' + Math.round(left / 20) + 'pt')
+        if (hanging) pStyles.push('text-indent:-' + Math.round(hanging / 20) + 'pt')
+      }
+      const shd = pPr ? child(pPr, 'shd') : undefined
+      const fill = shd ? attr(shd, 'fill') : ''
+      if (fill && fill !== 'auto') pStyles.push('background:#' + fill)
+      return `<${tag}${pStyles.length ? ` style="${pStyles.join(';')}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
     }
     async function tableHtml(tbl: Element): Promise<string> {
       let rows = ''
@@ -1994,7 +2021,26 @@ async function importDocx(file: File) {
             if (node.localName === 'p') cell += await paraHtml(node)
             else if (node.localName === 'tbl') cell += await tableHtml(node)
           }
-          cells += `<td>${cell || '&nbsp;'}</td>`
+          const tcPr = child(tc, 'tcPr')
+          const gridSpan = tcPr && child(tcPr, 'gridSpan') ? Number(attr(child(tcPr, 'gridSpan')!, 'val')) : 1
+          const vMerge = tcPr ? child(tcPr, 'vMerge') : undefined
+          if (vMerge && attr(vMerge, 'val') !== 'restart') continue
+          let rowSpan = 1
+          if (vMerge && attr(vMerge, 'val') === 'restart') {
+            const trs = Array.from(tbl.children).filter(c => c.localName === 'tr')
+            const ci = Array.from(tr.children).filter(c => c.localName === 'tc').indexOf(tc)
+            for (let ri = trs.indexOf(tr) + 1; ri < trs.length; ri++) {
+              const below = Array.from(trs[ri].children).filter(c => c.localName === 'tc')[ci]
+              const bPr = below ? child(below, 'tcPr') : undefined
+              const bMerge = bPr ? child(bPr, 'vMerge') : undefined
+              if (bMerge && attr(bMerge, 'val') !== 'restart') rowSpan++; else break
+            }
+          }
+          const tcShd = tcPr ? child(tcPr, 'shd') : undefined
+          const tcFill = tcShd ? attr(tcShd, 'fill') : ''
+          const tcW = tcPr && child(tcPr, 'tcW') ? Number(attr(child(tcPr, 'tcW')!, 'w')) : 0
+          const tcStyles = [tcFill && tcFill !== 'auto' ? 'background:#' + tcFill : '', tcW ? 'width:' + Math.round(tcW / 20) + 'pt' : ''].filter(Boolean).join(';')
+          cells += `<td${gridSpan > 1 ? ` colspan="${gridSpan}"` : ''}${rowSpan > 1 ? ` rowspan="${rowSpan}"` : ''}${tcStyles ? ` style="${tcStyles}"` : ''}>${cell || '&nbsp;'}</td>`
         }
         rows += `<tr>${cells}</tr>`
       }
@@ -2018,7 +2064,7 @@ async function importDocx(file: File) {
     el.innerHTML = html || '<p></p>'
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
-    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
+    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Textbox, gộp ô bảng, giãn dòng/thụt đoạn đã giữ; cột báo và vị trí nổi tuyệt đối có thể chưa giữ nguyên.`)
   } catch (err) {
     flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
   } finally { docxBusy.value = false }
