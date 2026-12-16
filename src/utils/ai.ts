@@ -35,7 +35,14 @@ function loadSettings(): AiSettings {
 // Một đối tượng dùng chung: mọi phần import cùng settings này.
 export const aiSettings = reactive<AiSettings>(loadSettings())
 export function saveAiSettings() {
-  try { localStorage.setItem('office-ai-settings', JSON.stringify({ ...aiSettings })) } catch { /* bỏ qua */ }
+  try {
+    // Key trống không được ghi đè mất key đã lưu trên máy.
+    if (aiSettings.provider !== 'free' && !aiSettings.key.trim()) {
+      const old = JSON.parse(localStorage.getItem('office-ai-settings') || 'null')
+      if (old?.key?.trim()) aiSettings.key = old.key
+    }
+    localStorage.setItem('office-ai-settings', JSON.stringify({ ...aiSettings }))
+  } catch { /* bỏ qua */ }
 }
 export function aiLabel(): string {
   return aiSettings.provider === 'free'
