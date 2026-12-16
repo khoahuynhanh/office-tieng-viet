@@ -38,7 +38,7 @@
         <button class="rbtn" title="Tô sáng: kéo chuột quét ngang chọn đoạn chữ muốn tô, quét nhiều dòng cũng được; bấm lại đoạn đã tô để xóa tô" :disabled="!pageCount" :class="{active:highlightMode}" @click="highlightText"><span class="ms">highlight</span>Tô sáng</button>
         <button class="rbtn" title="Xóa tô sáng của nhóm đã quét chọn, chưa chọn thì xóa mọi vệt tô trên trang này" :disabled="!pageCount" @click="clearHighlights()"><span class="ms">format_color_reset</span>Xóa tô</button>
         <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign()"><span class="ms">draw</span>Ký tên</button>
-        <button class="rbtn" title="Che thông tin nhạy cảm" :disabled="!pageCount" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
+        <button class="rbtn" title="Che nhạy cảm: bấm rồi kéo chuột khoanh trực tiếp vùng cần che trên trang, hoặc bấm vào dòng chữ để che cả dòng" :disabled="!pageCount" :class="{active:redactMode}" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm & thay: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:frOpen}" @click="toggleFindReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
         <button class="rbtn" title="Hoàn tác (Ctrl+Z)" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
       </div><div class="rlabel">Chỉnh sửa</div></div>
@@ -66,6 +66,7 @@
       <section class="pdf-view">
         <div v-show="pageCount" class="page-wrap" :class="{placing:addTextMode}" @mousedown.capture="pageMouseDown" @click.capture="swallowSweepClick"><canvas ref="canvasRef"></canvas>
 <div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode && !highlightMode, hl:t.highlighted, linkmode:linkOpen, linksel:linkOpen && linkWholeLineIds.includes(t.id)}" :title="linkOpen ? (t.hoverLink ? `Đã có link: ${t.hoverLink} — bấm để sửa` : 'Kéo quét chọn đoạn chữ gắn link, hoặc bấm chọn cả dòng') : editMode ? `Sửa cả dòng · font gốc: ${t.fontName || 'không rõ'} · ghi bằng ${t.writeFont || 'Arimo'} · ${Math.round(t.pdfSize)}pt` : (t.hoverLink || '')" :style="textBoxStyle(t)" @click="clickText(t,$event)" @mousedown="startDrag($event,t)" @mousemove="hoverText(t,$event)" @mouseleave="t.hoverLink=''" @contextmenu.prevent="linkMenu(t,$event)">{{ (editMode || (linkOpen && linkSelectedIds.includes(t.id))) ? t.text : t.shown }}</div>
+<div v-if="redactSelect" class="redact-select" :style="{left:redactSelect.x+'px',top:redactSelect.y+'px',width:redactSelect.w+'px',height:redactSelect.h+'px'}"></div>
 <div v-if="hlSelect" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:hlSelect.x+'px',top:hlSelect.y+'px',width:hlSelect.w+'px',height:hlSelect.h+'px'}"></div>
 <div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <div v-if="frCurrentStyle" class="fr-current" :style="frCurrentStyle"></div>
@@ -413,7 +414,7 @@ const stampPreviewStyle = computed(() => ({
   fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value, fontFamily: NUM_FONTS[stampFont.value].css,
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
-const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const textItems = ref<any[]>([])
+const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const redactMode = ref(false); const redactSelect = ref<any>(null); const textItems = ref<any[]>([])
 // --- Tạo link: hộp điều khiển panel phải giống Đóng dấu ---
 const linkOpen = ref(false); const linkUrl = ref(''); const linkColor = ref('#2563eb')
 const linkUnderline = ref(true); const linkBold = ref(false); const linkSelectedIds = ref<string[]>([])
@@ -690,7 +691,7 @@ const tabs = ref<PdfTab[]>([{ id: 1, name: 'PDF chưa đặt tên', data: null, 
 const snapshotTab = () => { const t = tabs.value.find(x => x.id === activeTabId.value); if (t) { t.name = fileName.value || 'PDF chưa đặt tên'; t.data = bytes; t.page = current.value } }
 const clearView = () => {
   bytes = null; pdfDoc = null; fileName.value = ''; pageCount.value = 0; current.value = 1; selectedPages.value = []; anchorPage = 1
-  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; frOpen.value = false; frMatches.value = []; frIndex.value = -1; frSearchedKey = ''; closeObjPanels(); linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''; editMode.value = false; addTextMode.value = false; highlightMode.value = false; aiResult.value = ''
+  textItems.value = []; inlineItem.value = null; stampOpen.value = false; numOpen.value = false; linkOpen.value = false; frOpen.value = false; frMatches.value = []; frIndex.value = -1; frSearchedKey = ''; closeObjPanels(); linkSelectedIds.value = []; linkSegs.value = []; linkDisplayText.value=''; linkOrigText.value=''; editMode.value = false; addTextMode.value = false; highlightMode.value = false; redactMode.value = false; redactSelect.value = null; aiResult.value = ''
   status.value = 'Chưa mở file PDF.'
   if (canvasRef.value) { canvasRef.value.width = 0; canvasRef.value.height = 0 }
   Object.keys(thumbs).forEach(k => delete thumbs[Number(k)])
@@ -1590,6 +1591,7 @@ const addTextBox = () => {
   if (addTextMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
 const pageMouseDown = (e: MouseEvent) => {
+  if (redactMode.value && canvasRef.value) { startRedactSweep(e); return }
   if (linkOpen.value && canvasRef.value) { startLinkSweep(e); return }
   if (highlightMode.value && canvasRef.value) { startHighlightSweep(e); return }
   if (!addTextMode.value || !canvasRef.value) return
@@ -2176,7 +2178,55 @@ const frReplaceAll = async () => {
 }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
-const redactText = async () => { const q=prompt('Nhập chữ nhạy cảm cần che'); if(!q) return; const t=textItems.value.find((x:any)=>x.text.includes(q)); if(t) await applyText(t,'██████'); else message.info('Không thấy ở trang này ạ') }
+// Che nhạy cảm trực tiếp trên trang: không hộp thoại nhập chữ.
+// Bấm nút -> kéo khoanh vùng cần che (hộp đen), hoặc bấm vào dòng chữ để che cả dòng.
+const redactText = () => {
+  if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
+  redactMode.value = !redactMode.value
+  if (redactMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; addTextMode.value = false; editMode.value = false; inlineItem.value = null; closeObjPanels() }
+  message.info(redactMode.value ? 'Kéo chuột khoanh vùng cần che ngay trên trang, hoặc bấm vào dòng chữ để che cả dòng. Bấm lại nút Che nhạy cảm để tắt.' : 'Đã tắt che nhạy cảm')
+}
+const applyRedactRect = async (x:number, y:number, w:number, h:number) => {
+  // Tọa độ canvas (scale 1.4) -> điểm PDF, gốc dưới-trái.
+  const canvas = canvasRef.value!
+  const pdfX = x / 1.4, pdfW = w / 1.4, pdfH = h / 1.4
+  const pdfY = (canvas.height - y - h) / 1.4
+  await edit((doc:any, lib:any) => {
+    const page = doc.getPage(current.value - 1)
+    page.drawRectangle({ x: pdfX, y: pdfY, width: pdfW, height: pdfH, color: lib.PDFLib.rgb(0, 0, 0) })
+  }, 'Đã che vùng nhạy cảm')
+}
+const startRedactSweep = (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu')) return
+  e.preventDefault(); e.stopPropagation()
+  const canvas = canvasRef.value!
+  const toCanvas = (ev: MouseEvent) => { const r = canvas.getBoundingClientRect()
+    return { x:(ev.clientX-r.left)*canvas.width/Math.max(1,r.width), y:(ev.clientY-r.top)*canvas.height/Math.max(1,r.height) } }
+  const dispScale = () => { const r = canvas.getBoundingClientRect(); return r.width/Math.max(1,canvas.width) }
+  const start = toCanvas(e); let moved = false
+  const move = (ev: MouseEvent) => { const p = toCanvas(ev)
+    if (Math.hypot(p.x-start.x, p.y-start.y) > 3) moved = true
+    if (moved) { const ds = dispScale()
+      redactSelect.value = { x:Math.min(start.x,p.x)*ds, y:Math.min(start.y,p.y)*ds, w:Math.abs(p.x-start.x)*ds, h:Math.abs(p.y-start.y)*ds } } }
+  const up = async (ev: MouseEvent) => { document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    redactSelect.value = null
+    const end = toCanvas(ev)
+    if (!moved && Math.hypot(end.x-start.x, end.y-start.y) > 3) moved = true
+    suppressTextClickUntil = Date.now() + 800
+    if (moved) {
+      const x = Math.min(start.x,end.x), y = Math.min(start.y,end.y)
+      const w = Math.abs(end.x-start.x), h = Math.abs(end.y-start.y)
+      if (w >= 4 && h >= 4) await applyRedactRect(x, y, w, h)
+      return
+    }
+    // Bấm thường: che cả dòng chữ dưới con trỏ.
+    const t = textItems.value.find((it:any) => end.x >= it.x && end.x <= it.x + it.w && end.y >= it.y && end.y <= it.y + it.h)
+    if (t) await applyRedactRect(t.x - 2, t.y - 2, t.w + 4, t.h + 4)
+    else message.info('Kéo chuột khoanh vùng cần che, hoặc bấm đúng vào dòng chữ ạ')
+  }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
 // --- Word (.docx) → PDF: đọc OOXML bằng JSZip, vẽ bằng pdf-lib + font Roboto nhúng (giữ dấu tiếng Việt) ---
 const FONT_URLS = {
   regular: 'https://cdn.jsdelivr.net/gh/googlefonts/roboto@main/src/hinted/Roboto-Regular.ttf',
@@ -2605,6 +2655,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 .pdf-spinner{width:38px;height:38px;border-radius:50%;border:4px solid #fecaca;border-top-color:#dc2626;animation:pdf-spin .8s linear infinite}
 @keyframes pdf-spin{to{transform:rotate(360deg)}}
 .pdf-view{position:relative}
+.redact-select{position:absolute;border:2px solid #dc2626;background:rgba(0,0,0,.55);z-index:15;pointer-events:none}
 .rlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;text-align:center;padding-top:3px}
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
 .pdf-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
