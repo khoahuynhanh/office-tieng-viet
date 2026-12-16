@@ -431,7 +431,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     if(status>=500)return '✗ Máy chủ '+name+' đang lỗi (HTTP '+status+'), thử lại sau ít phút.';
     return '✗ '+name+' báo lỗi HTTP '+status+(detail?': '+detail.slice(0,160):'');
   }
-  // Kiểm tra Gemini nhẹ nhất: ít token ra, thinking tối thiểu, timeout 15 giây,
+  // Kiểm tra Gemini nhẹ nhất: ít token ra, thinking tối thiểu, timeout 30 giây,
   // 503 tự thử lại 1 lần; 3.8 vẫn 503 thì tự thử 3.7 và báo rõ mô hình dùng được.
   function testGemini(modelName,key,attempt){
     var thinking=/^gemini-3/.test(modelName)?{thinkingConfig:{thinkingLevel:'low'}}
@@ -439,7 +439,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     var cfg={temperature:0,maxOutputTokens:16};
     for(var k in thinking)cfg[k]=thinking[k];
     var ctrl=('AbortController' in window)?new AbortController():null;
-    var timer=ctrl?setTimeout(function(){ctrl.abort();},15000):null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},30000):null;
     return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(modelName)+':generateContent',{
       method:'POST',signal:ctrl?ctrl.signal:undefined,
       headers:{'Content-Type':'application/json','x-goog-api-key':key},
@@ -474,7 +474,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             else done(false,'✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Bạn thử lại sau ít phút.');
           });
         }
-        if(r.detail==='timeout'){done(false,'✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Bạn thử lại.');return;}
+        if(r.detail==='timeout'){done(false,'✗ Kiểm tra quá 30 giây chưa xong (mạng hoặc Gemini chậm). Bạn thử lại.');return;}
         done(false,errText(name,r.status,r.detail));
       }).catch(function(){done(false,'✗ Không gọi được Gemini (mạng hoặc trình duyệt chặn). Bạn kiểm tra mạng rồi thử lại.');});
       return;

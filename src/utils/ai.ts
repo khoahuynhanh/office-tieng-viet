@@ -195,14 +195,14 @@ export async function askAiText(
   }
 }
 
-// Kiểm tra key bằng gọi nhẹ nhất: ít token ra, thinking tối thiểu, timeout 15 giây,
+// Kiểm tra key bằng gọi nhẹ nhất: ít token ra, thinking tối thiểu, timeout 30 giây,
 // 503 tự thử lại 1 lần; gemini-3.8-flash vẫn 503 thì tự thử gemini-3.7-flash.
 async function testGeminiModel(model: string, key: string): Promise<{ ok: boolean; status: number; detail: string }> {
   const thinking = /^gemini-3/.test(model) ? { thinkingConfig: { thinkingLevel: 'low' } }
     : /^gemini-2\.5/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 15000)
+    const timer = setTimeout(() => controller.abort(), 30000)
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST', signal: controller.signal,
@@ -240,13 +240,13 @@ export async function testAiKey(): Promise<string> {
       throw new Error('✗ Cả gemini-3.8-flash và gemini-3.7-flash đều lỗi 503 (máy chủ Gemini bận), key chưa chắc sai. Bạn thử lại sau ít phút.')
     }
     if (!r.ok) {
-      if (r.detail === 'timeout') throw new Error('✗ Kiểm tra quá 15 giây chưa xong (mạng hoặc Gemini chậm). Bạn thử lại.')
+      if (r.detail === 'timeout') throw new Error('✗ Kiểm tra quá 30 giây chưa xong (mạng hoặc Gemini chậm). Bạn thử lại.')
       throw new Error(aiErrorMessage('gemini', r.status, r.detail))
     }
     recordAiStatus('primary', 'gemini'); return '✓ Key dùng được — Gemini · mô hình ' + wanted + ' đã trả lời. Bạn bấm Lưu cài đặt để dùng cho toàn Office.'
   }
   try {
-    await askAiText('Trả lời đúng một từ: OK', { timeoutMs: 15000, noFallback: true })
+    await askAiText('Trả lời đúng một từ: OK', { timeoutMs: 30000, noFallback: true })
   } catch (e: any) {
     if (aiSettings.provider === 'free')
       throw new Error('✗ AI miễn phí Pollinations đang bận hoặc không trả lời được. Đây không phải lỗi key (bạn đang dùng bản không cần key); thử lại sau ít phút hoặc gắn key Gemini/Muse để ổn định hơn.')
