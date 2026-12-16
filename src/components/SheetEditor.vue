@@ -113,7 +113,10 @@ const num = (refName: string): number => {
     const r = evalValue(v.slice(1)); visiting.delete(refName)
     return typeof r === 'number' ? r : 0
   }
-  return parseFloat(v.replace(/[^\d.-]/g, '')) || 0
+  const s = v.trim().replace(/\s/g, '')
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0
+  if (/^-?\d+,\d+$/.test(s)) return parseFloat(s.replace(',', '.')) || 0
+  return parseFloat(s.replace(/[^\d.-]/g, '')) || 0
 }
 const splitArgs = (t: string) => { const out: string[] = []; let d = 0, cur = '', q = ''; for (const ch of t) { if (q) { cur += ch; if (ch === q) q = '' } else if (ch === '"' || ch === "'") { q = ch; cur += ch } else if (ch === '(') { d++; cur += ch } else if (ch === ')') { d--; cur += ch } else if (ch === ',' && !d) { out.push(cur); cur = '' } else cur += ch } if (cur) out.push(cur); return out }
 const evalValue = (expr: string): number | string => {
@@ -140,12 +143,12 @@ const calc = (expr: string): number => {
   if (fnM) { const vals = rangeVals(fnM[2].toUpperCase(), +fnM[3], fnM[4].toUpperCase(), +fnM[5]); if (!vals.length) return 0; const fn = fnM[1].toUpperCase(); return fn === 'SUM' ? vals.reduce((a, b) => a + b, 0) : fn === 'AVERAGE' ? vals.reduce((a, b) => a + b, 0) / vals.length : fn === 'MAX' ? Math.max(...vals) : fn === 'MIN' ? Math.min(...vals) : vals.length }
   const safe = expr.replace(/([A-Z]+\d+)/gi, m => String(num(m.toUpperCase())))
   const pct = safe.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)')
-  if (/^[0-9+\-*/(). ]+$/.test(pct)) { try { return Function(`return (${pct})`)() } catch { return 0 } }
+  if (/^[0-9+\-*/(). ]+$/.test(pct)) { try { const r = Function(`return (${pct})`)(); return Number.isFinite(r) ? r : NaN } catch { return 0 } }
   return 0
 }
 const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
-  if (v.startsWith('=')) { visiting.clear(); visiting.add(key(r, c)); const r2 = evalValue(v.slice(1)); visiting.clear(); return String(r2) === '0' && v.toUpperCase().includes(key(r, c)) ? '#REF! Vòng lặp' : (/^-?\d+(\.\d+)?$/.test(String(r2)) ? Number(r2).toLocaleString('vi-VN') : String(r2)) }
+  if (v.startsWith('=')) { visiting.clear(); visiting.add(key(r, c)); const r2 = evalValue(v.slice(1)); visiting.clear(); return Number.isNaN(r2 as number) ? '#DIV/0!' : String(r2) === '0' && v.toUpperCase().includes(key(r, c)) ? '#REF! Vòng lặp' : (/^-?\d+(\.\d+)?$/.test(String(r2)) ? Number(r2).toLocaleString('vi-VN') : String(r2)) }
   const out = v
   return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }

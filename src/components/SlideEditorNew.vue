@@ -2283,7 +2283,6 @@ async function aiCreate() {
   const topic = aiPrompt.value.trim()
   if (aiBusy.value) return
   if (!topic) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
-  if (!confirmReplaceDeck('Tạo bài mới bằng AI')) return
   aiBusy.value = true
   flash('AI đang tạo bài…',120000)
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
