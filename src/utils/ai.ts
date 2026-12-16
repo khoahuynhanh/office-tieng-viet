@@ -154,7 +154,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       const body = await res.text().catch(() => '')
       if (res.ok && body.trim() && !/Free limit reached/i.test(body)) return body.trim()
       const m = body.match(/wait\s*(\d+)\s*seconds/i)
-      if ((res.status === 402 || res.status === 429 || /Free limit reached/i.test(body)) && attempt < 1) {
+      if ((res.status === 402 || res.status === 429 || /Free limit reached/i.test(body)) && attempt < 1 && !(opts.timeoutMs && opts.timeoutMs <= 30000)) {
         const wait = Math.min(50, Math.max(3, m ? Number(m[1]) + 2 : 20))
         opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
         await new Promise(r => setTimeout(r, wait * 1000))
