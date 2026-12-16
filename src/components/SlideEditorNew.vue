@@ -3040,7 +3040,29 @@ async function driveLoad(f:{id:string;name:string}){
 let driveTimer=0
 watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
 
-async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){
+  const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean)
+  if(!texts.length)return
+  flash('Đang dịch…')
+  const apply=(lines:string[])=>{pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})})}
+  try{
+    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m)})
+    apply(text.split('\n'));flash('Đã dịch toàn bài.')
+  }catch(e:any){
+    // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
+    try{
+      flash('AI đang bận, chuyển dịch dự phòng…')
+      const lines:string[]=[]
+      for(const line of texts){
+        const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
+        if(!r.ok)throw new Error('gtx '+r.status)
+        const d=await r.json()
+        lines.push((d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')||line)
+      }
+      apply(lines);flash('Đã dịch toàn bài (dịch dự phòng).')
+    }catch{flash(e?.message||'Dịch thất bại, thử lại sau.')}
+  }
+}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[0].id];resetMasters();openMenu.value='';dialog.value='';save();flash('Đã tạo bài mới: 1 slide trống.')}
