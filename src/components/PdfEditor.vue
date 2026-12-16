@@ -2418,7 +2418,9 @@ const setFormField = async (f: any, value: any) => {
     if (f.type === 'text') form.getTextField(f.name).setText(String(value))
     else if (f.type === 'checkbox') { const cb = form.getCheckBox(f.name); value ? cb.check() : cb.uncheck() }
     else if (f.type === 'dropdown') form.getDropdown(f.name).select(String(value))
-    try { form.updateFieldAppearances() } catch {}
+    // Font tiếng Việt cho hình thức ô form, nếu không dấu sẽ mất khi mở lại
+    try { const f = await embeddedChosenFont(doc, 'form-arimo', 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf')
+      form.updateFieldAppearances(f) } catch { try { form.updateFieldAppearances() } catch {} }
   }, 'Đã điền ô form ' + f.name)
   if (formMode.value) await loadFormFields()
 }
