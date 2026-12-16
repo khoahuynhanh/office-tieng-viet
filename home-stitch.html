@@ -429,9 +429,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     hasSaved=true;savedSnapshot=JSON.stringify(cur);rememberProvider();
     refreshDot();showSaved();
   });
+  // Tự lưu ngay khi đổi bất cứ ô nào: qua tab/trang khác quay lại vẫn nhớ.
+  var autoSaveTimer=null;
+  function autoSave(){clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(function(){
+    var cur=current();
+    if(cur.provider!=='free'&&!cur.key.trim()){var old=load();if(old.key&&old.key.trim())cur.key=old.key;}
+    try{localStorage.setItem('office-ai-settings',JSON.stringify(cur));
+      localStorage.setItem('office-ai-settings-saved-at',new Date().toISOString());}catch(e){}
+    hasSaved=true;savedSnapshot=JSON.stringify(cur);rememberProvider();refreshDot();showSaved();showAiStatus();
+  },400);}
   [provider,model,key,tone,fallback].forEach(function(el){
-    el.addEventListener('input',updateSavedStatus);
-    el.addEventListener('change',updateSavedStatus);
+    el.addEventListener('input',autoSave);
+    el.addEventListener('change',autoSave);
   });
   function errText(name,status,detail){
     if(name==='AI miễn phí'&&(status===400||status===402||status===429))return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.';
