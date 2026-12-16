@@ -194,6 +194,7 @@
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
+      <button class="btn primary" :disabled="aiBusy || pptxBusy" title="Nhập chủ đề, một cú nhấp: AI tạo slide rồi xuất file PowerPoint luôn" @click="aiOneClickPptx">✨ Tạo PowerPoint 1 cú nhấp</button>
       <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
     </div>
 
@@ -2278,6 +2279,12 @@ function deckFromOutline(topic: string, items: { title: string; bullets: string[
 function confirmReplaceDeck(action: string): boolean {
   const hasContent = slides.value.length > 1 || slides.value.some(s => s.els.some(e => (e.text || '').trim()))
   return !hasContent || confirm(action + ' sẽ thay toàn bộ bài hiện tại (' + slides.value.length + ' slide). Bài hiện tại vẫn khôi phục được bằng Hoàn tác. Tiếp tục?')
+}
+async function aiOneClickPptx() {
+  if (!aiPrompt.value.trim()) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
+  if (!confirmReplaceDeck('Tạo PowerPoint bằng AI')) return
+  await aiCreate()
+  if (slides.value.length) await exportPptx()
 }
 async function aiCreate() {
   const topic = aiPrompt.value.trim()
