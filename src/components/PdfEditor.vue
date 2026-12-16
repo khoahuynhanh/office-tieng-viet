@@ -40,6 +40,9 @@
         <button class="rbtn" title="Ký tên: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:sign.open}" @click="toggleSign()"><span class="ms">draw</span>Ký tên</button>
         <button class="rbtn" title="Che nhạy cảm: bấm rồi kéo chuột khoanh trực tiếp vùng cần che trên trang, hoặc bấm vào dòng chữ để che cả dòng" :disabled="!pageCount" :class="{active:redactMode}" @click="redactText"><span class="ms">shield</span>Che nhạy cảm</button>
         <button class="rbtn" title="Tìm & thay: mở hộp điều khiển bên phải" :disabled="!pageCount" :class="{active:frOpen}" @click="toggleFindReplace"><span class="ms">find_replace</span>Tìm &amp; thay</button>
+        <button class="rbtn" title="Điền form: hiện các ô biểu mẫu để điền trực tiếp trên trang" :disabled="!pageCount" :class="{active:formMode}" @click="toggleForm"><span class="ms">edit_document</span>Điền form</button>
+        <button class="rbtn" title="Vẽ & ghi chú: bút vẽ, mũi tên, hình khối, comment" :disabled="!pageCount" :class="{active:drawMode}" @click="toggleDraw"><span class="ms">gesture</span>Vẽ/ghi chú</button>
+        <button class="rbtn" title="Mục lục: xem và nhảy tới mục trong PDF" :disabled="!pageCount" :class="{active:outlineOpen}" @click="toggleOutline"><span class="ms">toc</span>Mục lục</button>
         <button class="rbtn" title="Hoàn tác (Ctrl+Z)" :disabled="!pageCount && !historyCount" @click="undoPdf"><span class="ms">undo</span>Hoàn tác</button>
       </div><div class="rlabel">Chỉnh sửa</div></div>
       <div class="rgroup"><div class="rbtns">
@@ -73,6 +76,15 @@
 <div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg?.style">{{ sg?.text }}</div>
 <input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
+<template v-if="formMode">
+  <template v-for="f in formFields" :key="f.id">
+    <input v-if="f.type==='text'" class="form-field" :style="f.style" :value="f.value" :placeholder="f.name" @change="setFormField(f, ($event.target as HTMLInputElement).value)" @mousedown.stop @click.stop />
+    <input v-else-if="f.type==='checkbox'" type="checkbox" class="form-check" :style="f.style" :checked="f.checked" @change="setFormField(f, ($event.target as HTMLInputElement).checked)" @mousedown.stop @click.stop />
+    <select v-else-if="f.type==='dropdown'" class="form-field" :style="f.style" :value="f.value" @change="setFormField(f, ($event.target as HTMLSelectElement).value)" @mousedown.stop @click.stop>
+      <option v-for="o in f.options" :key="o" :value="o">{{ o }}</option>
+    </select>
+  </template>
+</template>
 <div v-for="o in placedObjs" :key="o.id" class="placed-obj" :class="{selected:selectedObjId===o.id}" :style="placedStyle(o)" :title="(o.kind==='sign'?'Chữ ký':'Dấu giáp lai')+' — bấm chọn rồi phím Delete để xóa, kéo để di chuyển, chuột phải chọn lớp/xóa'" @mousedown.prevent.stop="startPlacedDrag($event,o)" @contextmenu.prevent.stop="openObjMenu($event,o)"></div>
 <div v-if="sign.open && sign.url && !applyBusy" class="obj-preview" :style="objPreviewStyle(sign)" title="Kéo chữ ký để di chuyển, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,sign)" @contextmenu.prevent="openPreviewMenu($event,sign)"><img :src="sign.url" alt="Chữ ký" draggable="false" /></div>
 <div v-if="seal.open && seal.url && !applyBusy && sealSlice" class="obj-preview seal-slice" :style="sealPreviewStyle" title="Phần dấu giáp lai trên trang này — kéo lên/xuống, chuột phải chọn lớp" @mousedown.prevent="startObjDrag($event,seal,true)" @contextmenu.prevent="openPreviewMenu($event,seal)"><img :src="seal.url" alt="Dấu giáp lai" draggable="false" :style="sealImgStyle" /></div>
@@ -247,6 +259,36 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
+        <template v-if="outlineOpen">
+          <div class="stamp-head"><h4>MỤC LỤC</h4><button class="stamp-close" @click="outlineOpen=false">×</button></div>
+          <p v-if="!outlineItems.length" class="stamp-hint">PDF này không có mục lục sẵn.</p>
+          <button v-for="(o,i) in outlineItems" :key="i" class="outline-item" :style="{paddingLeft:(8+o.level*14)+'px'}" @click="goOutline(o)">{{ o.title }}<span v-if="o.page"> · tr.{{ o.page }}</span></button>
+          <button class="stamp-cancel" @click="outlineOpen=false">Đóng</button>
+        </template>
+        <template v-if="drawMode">
+          <div class="stamp-head"><h4>VẼ &amp; GHI CHÚ</h4><button class="stamp-close" @click="toggleDraw">×</button></div>
+          <label class="stamp-label">Công cụ</label>
+          <div class="redact-styles">
+            <button type="button" :class="{active:drawTool==='pen'}" @click="drawTool='pen'">Bút vẽ tay</button>
+            <button type="button" :class="{active:drawTool==='arrow'}" @click="drawTool='arrow'">Mũi tên</button>
+            <button type="button" :class="{active:drawTool==='rect'}" @click="drawTool='rect'">Hình chữ nhật</button>
+            <button type="button" :class="{active:drawTool==='ellipse'}" @click="drawTool='ellipse'">Hình tròn/elip</button>
+            <button type="button" :class="{active:drawTool==='note'}" @click="drawTool='note'">Comment (bấm vào trang)</button>
+          </div>
+          <label class="stamp-label">Màu</label>
+          <div class="hl-swatches">
+            <button v-for="c in REDACT_COLORS" :key="c.value" type="button" class="hl-swatch" :class="{active:drawColor===c.value}" :style="{background:c.value}" :title="c.name" @click="drawColor=c.value"></button>
+            <label class="hl-custom"><input type="color" v-model="drawColor" />Tùy ý</label>
+          </div>
+          <label class="stamp-label">Độ dày nét: {{ drawWidth }}pt</label>
+          <input v-model.number="drawWidth" type="range" min="1" max="8" class="stamp-range" />
+          <template v-if="drawTool==='note'">
+            <label class="stamp-label">Nội dung comment</label>
+            <input v-model="noteText" class="stamp-input" placeholder="Nhập ghi chú rồi bấm vào trang" />
+          </template>
+          <p class="stamp-hint">Kéo trên trang để vẽ. Hoàn tác để xóa nét vừa vẽ.</p>
+          <button class="stamp-cancel" @click="toggleDraw">Tắt vẽ/ghi chú</button>
+        </template>
         <template v-if="pdfPwOpen">
           <div class="stamp-head"><h4>PDF CÓ MẬT KHẨU</h4><button class="stamp-close" title="Đóng" @click="cancelPdfPassword">×</button></div>
           <p class="stamp-hint">{{ pdfPwWrong ? 'Mật khẩu chưa đúng, nhập lại ạ.' : 'File PDF này có mật khẩu mở file. Nhập mật khẩu để mở — mật khẩu chỉ dùng trên máy này, không gửi đi đâu.' }}</p>
@@ -694,6 +736,9 @@ const startObjDrag = (e:MouseEvent, o:any, verticalOnly=false) => {
 }
 // Đối tượng đã đặt (chữ ký/dấu): nhận diện qua annotation ẩn OTV-OBJ, chọn lại kéo + chuột phải chọn lớp.
 const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null); const selectedObjId = ref('')
+const formMode = ref(false); const formFields = ref<any[]>([])
+const drawMode = ref(false); const outlineOpen = ref(false); const outlineItems = ref<any[]>([])
+const drawTool = ref<'pen'|'arrow'|'rect'|'ellipse'|'note'>('pen'); const drawColor = ref('#dc2626'); const drawWidth = ref(2); const noteText = ref('')
 const placedStyle = (o:any) => ({ left:(o.rect[0]/pagePtW.value*100)+'%', top:((pagePtH.value-o.rect[3])/pagePtH.value*100)+'%',
   width:((o.rect[2]-o.rect[0])/pagePtW.value*100)+'%', height:((o.rect[3]-o.rect[1])/pagePtH.value*100)+'%', zIndex:o.layer==='below'?3:7 })
 const openObjMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:o, preview:null } }
@@ -1663,6 +1708,7 @@ const addTextBox = () => {
   if (addTextMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
 const pageMouseDown = (e: MouseEvent) => {
+  if (drawMode.value && canvasRef.value) { startDrawSweep(e); return }
   if (redactMode.value && canvasRef.value) { startRedactSweep(e); return }
   if (linkOpen.value && canvasRef.value) { startLinkSweep(e); return }
   if (highlightMode.value && canvasRef.value) { startHighlightSweep(e); return }
@@ -2250,6 +2296,114 @@ const frReplaceAll = async () => {
 }
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
+// --- Điền form AcroForm ---
+const toggleForm = async () => {
+  formMode.value = !formMode.value
+  if (!formMode.value) { formFields.value = []; return }
+  drawMode.value = false; redactMode.value = false; highlightMode.value = false; editMode.value = false
+  await loadFormFields()
+  message.info(formFields.value.length ? `Trang này có ${formFields.value.length} ô form — điền trực tiếp, rời ô là lưu vào PDF` : 'Trang này không có ô form nào ạ')
+}
+const loadFormFields = async () => {
+  formFields.value = []
+  if (!pdfDoc) return
+  const page = await pdfDoc.getPage(current.value)
+  const annots = await page.getAnnotations()
+  const fields: any[] = []
+  for (const a of annots) {
+    if (a.subtype !== 'Widget' || a.readOnly) continue
+    const [x1, y1, x2, y2] = a.rect
+    const style = { left: (x1 * 1.4) + 'px', top: ((pagePtH.value - y2) * 1.4) + 'px', width: ((x2 - x1) * 1.4) + 'px', height: ((y2 - y1) * 1.4) + 'px' }
+    if (a.fieldType === 'Tx') fields.push({ id: a.id, name: a.fieldName, type: 'text', value: a.fieldValue || '', style })
+    else if (a.fieldType === 'Btn' && a.checkBox) fields.push({ id: a.id, name: a.fieldName, type: 'checkbox', checked: !!a.fieldValue && a.fieldValue !== 'Off', style })
+    else if (a.fieldType === 'Ch') fields.push({ id: a.id, name: a.fieldName, type: 'dropdown', value: Array.isArray(a.fieldValue) ? a.fieldValue[0] : a.fieldValue || '', options: (a.options || []).map((o:any) => o.displayValue || o.exportValue), style })
+  }
+  formFields.value = fields
+}
+const setFormField = async (f: any, value: any) => {
+  await edit(async (doc:any) => {
+    const form = doc.getForm()
+    if (f.type === 'text') form.getTextField(f.name).setText(String(value))
+    else if (f.type === 'checkbox') { const cb = form.getCheckBox(f.name); value ? cb.check() : cb.uncheck() }
+    else if (f.type === 'dropdown') form.getDropdown(f.name).select(String(value))
+    try { form.updateFieldAppearances() } catch {}
+  }, 'Đã điền ô form ' + f.name)
+  if (formMode.value) await loadFormFields()
+}
+// --- Vẽ & ghi chú ---
+const toggleDraw = () => {
+  drawMode.value = !drawMode.value
+  if (drawMode.value) { formMode.value = false; redactMode.value = false; highlightMode.value = false; editMode.value = false; addTextMode.value = false }
+  message.info(drawMode.value ? 'Kéo trên trang để vẽ, chọn công cụ ở panel phải' : 'Đã tắt vẽ/ghi chú')
+}
+const startDrawSweep = (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (target.closest('.inline-edit,.stamp-preview,.num-preview,.obj-preview,.placed-obj,.obj-menu,.form-field,.form-check')) return
+  e.preventDefault(); e.stopPropagation()
+  const canvas = canvasRef.value!
+  const toPdf = (ev: MouseEvent) => { const r = canvas.getBoundingClientRect()
+    const cx = (ev.clientX - r.left) * canvas.width / Math.max(1, r.width)
+    const cy = (ev.clientY - r.top) * canvas.height / Math.max(1, r.height)
+    return { x: cx / 1.4, y: (canvas.height - cy) / 1.4, cx, cy } }
+  const start = toPdf(e); const points = [{ x: start.x, y: start.y }]
+  const ctx = canvas.getContext('2d')!
+  const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const move = (ev: MouseEvent) => { const p = toPdf(ev); points.push({ x: p.x, y: p.y })
+    ctx.putImageData(snapshot, 0, 0); ctx.strokeStyle = drawColor.value; ctx.lineWidth = drawWidth.value * 1.4; ctx.lineCap = 'round'
+    ctx.beginPath()
+    if (drawTool.value === 'pen') { points.forEach((pt, i) => { const px = pt.x * 1.4, py = canvas.height - pt.y * 1.4; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py) }) }
+    else if (drawTool.value === 'rect') ctx.rect(start.cx, start.cy, p.cx - start.cx, p.cy - start.cy)
+    else if (drawTool.value === 'ellipse') ctx.ellipse((start.cx + p.cx) / 2, (start.cy + p.cy) / 2, Math.abs(p.cx - start.cx) / 2, Math.abs(p.cy - start.cy) / 2, 0, 0, Math.PI * 2)
+    else { ctx.moveTo(start.cx, start.cy); ctx.lineTo(p.cx, p.cy) }
+    ctx.stroke() }
+  const up = async (ev: MouseEvent) => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up)
+    const end = toPdf(ev); const [r, g, b] = hexRgb(drawColor.value)
+    suppressTextClickUntil = Date.now() + 800
+    if (drawTool.value === 'note') {
+      const text = noteText.value.trim(); if (!text) { message.info('Nhập nội dung comment ở panel phải trước ạ'); await renderPage(); return }
+      await edit(async (doc:any, w:any) => { const page = doc.getPages()[current.value - 1]
+        const annot = doc.context.obj({ Type: 'Annot', Subtype: 'Text', Rect: [end.x, end.y, end.x + 20, end.y + 20], Contents: w.PDFLib.PDFString.of(text), Open: true, C: [1, 0.85, 0] })
+        const ref = doc.context.register(annot); const existing = page.node.Annots()
+        if (existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([ref])) }, 'Đã thêm comment')
+      return
+    }
+    if (Math.hypot(end.x - start.x, end.y - start.y) < 3 && drawTool.value !== 'pen') { await renderPage(); return }
+    await edit(async (doc:any, w:any) => { const page = doc.getPages()[current.value - 1]
+      const color = w.PDFLib.rgb(r, g, b); const thickness = drawWidth.value
+      if (drawTool.value === 'pen') {
+        for (let i = 1; i < points.length; i++) page.drawLine({ start: points[i-1], end: points[i], thickness, color })
+      } else if (drawTool.value === 'rect') {
+        page.drawRectangle({ x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y), borderColor: color, borderWidth: thickness })
+      } else if (drawTool.value === 'ellipse') {
+        page.drawEllipse({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, xScale: Math.abs(end.x - start.x) / 2, yScale: Math.abs(end.y - start.y) / 2, borderColor: color, borderWidth: thickness })
+      } else {
+        page.drawLine({ start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y }, thickness, color })
+        const ang = Math.atan2(end.y - start.y, end.x - start.x); const len = 12
+        for (const da of [2.6, -2.6]) page.drawLine({ start: { x: end.x, y: end.y }, end: { x: end.x + len * Math.cos(ang + da), y: end.y + len * Math.sin(ang + da) }, thickness, color })
+      } }, 'Đã vẽ lên trang ' + current.value)
+  }
+  document.addEventListener('mousemove', move); document.addEventListener('mouseup', up)
+}
+// --- Mục lục ---
+const toggleOutline = async () => {
+  outlineOpen.value = !outlineOpen.value
+  if (!outlineOpen.value || !pdfDoc) return
+  const outline = await pdfDoc.getOutline()
+  const items: any[] = []
+  const walk = async (nodes: any[], level: number) => {
+    for (const n of nodes || []) {
+      let page = 0
+      try { const dest = typeof n.dest === 'string' ? await pdfDoc.getDestination(n.dest) : n.dest
+        if (dest?.[0]) page = (await pdfDoc.getPageIndex(dest[0])) + 1 } catch {}
+      items.push({ title: n.title, level, page })
+      if (n.items?.length) await walk(n.items, level + 1)
+    }
+  }
+  await walk(outline || [], 0)
+  outlineItems.value = items
+}
+const goOutline = (o: any) => { if (o.page) { current.value = o.page; selectOnly(o.page); renderPage(); if (formMode.value) loadFormFields() } }
+
 // Che nhạy cảm trực tiếp trên trang: không hộp thoại nhập chữ.
 // Bấm nút -> kéo khoanh vùng cần che (hộp đen), hoặc bấm vào dòng chữ để che cả dòng.
 const redactText = () => {
@@ -2764,6 +2918,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 .pdf-spinner{width:38px;height:38px;border-radius:50%;border:4px solid #fecaca;border-top-color:#dc2626;animation:pdf-spin .8s linear infinite}
 @keyframes pdf-spin{to{transform:rotate(360deg)}}
 .pdf-view{position:relative}
+.form-field{position:absolute;z-index:9;background:rgba(219,234,254,.65);border:1.5px solid #2563eb;border-radius:3px;padding:1px 4px;font:inherit;box-sizing:border-box}.form-check{position:absolute;z-index:9;width:18px;height:18px;accent-color:#2563eb}.outline-item{display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 8px;cursor:pointer;font:inherit;border-radius:6px}.outline-item:hover{background:#fee2e2}
 .redact-styles{display:grid;gap:6px;margin-bottom:8px}.redact-styles button{padding:8px 10px;border:1px solid #d8dee9;border-radius:8px;background:#fff;cursor:pointer;text-align:left;font:inherit}.redact-styles button.active{border-color:#dc2626;background:#fef2f2;color:#b91c1c;font-weight:600}
 .redact-select{position:absolute;border:2px solid #dc2626;background:rgba(0,0,0,.55);z-index:15;pointer-events:none}
 .rlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;text-align:center;padding-top:3px}
