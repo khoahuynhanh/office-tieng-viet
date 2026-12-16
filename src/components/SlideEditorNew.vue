@@ -2478,15 +2478,32 @@ function fillOf(spPr: Element | null): string {
   const solid = kids(spPr, 'solidFill')[0]
   return solid ? colorOf(solid) : ''
 }
-function xfrmOf(node: Element, cx: number, cy: number) {
+type GroupTr = { ox: number; oy: number; sx: number; sy: number; chx: number; chy: number }
+function xfrmOf(node: Element, cx: number, cy: number, tr?: GroupTr) {
   const xfrm = firstDesc(node, 'xfrm')
   const off = xfrm ? kids(xfrm, 'off')[0] : null, ext = xfrm ? kids(xfrm, 'ext')[0] : null
   const num = (el: Element | null, attr: string, fallback: number) => { const v = Number(el?.getAttribute(attr)); return Number.isFinite(v) && v !== 0 ? v : fallback }
+  let ex = num(off, 'x', cx * 0.08), ey = num(off, 'y', cy * 0.1)
+  let ew = num(ext, 'cx', cx * 0.5), eh = num(ext, 'cy', cy * 0.15)
+  if (tr) { ex = tr.ox + (ex - tr.chx) * tr.sx; ey = tr.oy + (ey - tr.chy) * tr.sy; ew *= tr.sx; eh *= tr.sy }
   return {
-    x: Math.round(num(off, 'x', cx * 0.08) / cx * W), y: Math.round(num(off, 'y', cy * 0.1) / cy * H),
-    w: Math.max(30, Math.round(num(ext, 'cx', cx * 0.5) / cx * W)), h: Math.max(20, Math.round(num(ext, 'cy', cy * 0.15) / cy * H)),
+    x: Math.round(ex / cx * W), y: Math.round(ey / cy * H),
+    w: Math.max(30, Math.round(ew / cx * W)), h: Math.max(20, Math.round(eh / cy * H)),
     rotate: Math.round((Number(xfrm?.getAttribute('rot')) || 0) / 60000),
   }
+}
+function groupTrOf(node: Element, parent?: GroupTr): GroupTr | undefined {
+  const xfrm = firstDesc(node, 'xfrm')
+  if (!xfrm) return parent
+  const off = kids(xfrm, 'off')[0], ext = kids(xfrm, 'ext')[0]
+  const chOff = kids(xfrm, 'chOff')[0], chExt = kids(xfrm, 'chExt')[0]
+  const n = (el: Element | undefined, attr: string) => Number(el?.getAttribute(attr)) || 0
+  let ox = n(off, 'x'), oy = n(off, 'y')
+  let sx = n(chExt, 'cx') ? n(ext, 'cx') / n(chExt, 'cx') : 1
+  let sy = n(chExt, 'cy') ? n(ext, 'cy') / n(chExt, 'cy') : 1
+  const chx = n(chOff, 'x'), chy = n(chOff, 'y')
+  if (parent) { ox = parent.ox + (ox - parent.chx) * parent.sx; oy = parent.oy + (oy - parent.chy) * parent.sy; sx *= parent.sx; sy *= parent.sy }
+  return { ox, oy, sx, sy, chx, chy }
 }
 function textOfBody(txBody: Element | null) {
   if (!txBody) return { text: '', props: {} as Partial<El> }
@@ -2557,15 +2574,28 @@ async function openPptx(ev: Event) {
       const transNode = firstDesc(doc, 'transition')
       const transKind = transNode ? localName(kids(transNode)[0] || transNode) : ''
       const transition: Transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind as Transition : 'none'
+      // Chữ placeholder có thể nằm ở slide layout (slide chỉ giữ khung trống):
+      // đọc chữ layout theo loại placeholder để không mất text khi mở.
+      const layoutPhText = new Map<string, { text: string; props: Partial<El> }>()
+      for (const rel of rels.values()) {
+        if (!rel.type.endsWith('/slideLayout') || !zip.file(rel.target)) continue
+        const ldoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
+        for (const sp of desc(ldoc, 'sp')) {
+          const ph = firstDesc(sp, 'ph'); if (!ph) continue
+          const key = (ph.getAttribute('type') || 'body') + ':' + (ph.getAttribute('idx') || '')
+          const got = textOfBody(kids(sp, 'txBody')[0] || null)
+          if (got.text.trim()) layoutPhText.set(key, got)
+        }
+      }
       const els: El[] = []
       let title = ''
-      const walk = async (parent: Element) => {
+      const walk = async (parent: Element, tr?: GroupTr) => {
         for (const node of kids(parent)) {
           const kind = localName(node)
-          if (kind === 'grpSp') { await walk(node); continue }
+          if (kind === 'grpSp') { await walk(node, groupTrOf(node, tr)); continue }
           if (kind === 'sp' || kind === 'cxnSp') {
             const phType = firstDesc(node, 'ph')?.getAttribute('type') || ''
-            let box = xfrmOf(node, cx, cy)
+            let box = xfrmOf(node, cx, cy, tr)
             if (!firstDesc(node, 'xfrm')) { // placeholder kế thừa vị trí từ layout
               if (phType === 'title' || phType === 'ctrTitle') box = { x: 64, y: 44, w: 832, h: 110, rotate: 0 }
               else if (phType === 'subTitle') box = { x: 64, y: 180, w: 832, h: 80, rotate: 0 }
@@ -2574,7 +2604,13 @@ async function openPptx(ev: Event) {
             const spPr = kids(node, 'spPr')[0] || null
             const fill = fillOf(spPr)
             const prst = spPr ? firstDesc(spPr, 'prstGeom')?.getAttribute('prst') || 'rect' : 'rect'
-            const { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
+            let { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
+            if (!text.trim() && phType) {
+              const phEl = firstDesc(node, 'ph')
+              const inherited = layoutPhText.get(phType + ':' + (phEl?.getAttribute('idx') || ''))
+                || layoutPhText.get(phType + ':')
+              if (inherited) { text = inherited.text; props = inherited.props }
+            }
             const ph = firstDesc(node, 'ph')?.getAttribute('type') || ''
             if ((ph === 'title' || ph === 'ctrTitle') && text.trim()) title = text.split('\n')[0]
             if (fill && prst !== 'rect' || fill && !text) els.push(mkEl({ type: 'shape', shape: shapeMap[prst] || 'rect', ...box, fill }))
@@ -2598,12 +2634,12 @@ async function openPptx(ev: Event) {
             if (mediaNode && mediaRel) {
               const isAudio = localName(mediaNode) === 'audioFile' || /\.(mp3|wav|m4a|ogg)(\?|$)/i.test(mediaRel.target)
               if (/^https?:\/\//i.test(mediaRel.target)) {
-                els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: mediaRel.target, ...xfrmOf(node, cx, cy) })); clipCount++
+                els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: mediaRel.target, ...xfrmOf(node, cx, cy, tr) })); clipCount++
               } else {
                 const mediaFile = zip.file(mediaRel.target)
                 if (mediaFile) {
                   const ext = mediaRel.target.split('.').pop()?.toLowerCase() || 'mp4'
-                  els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: `data:${mime[ext] || (isAudio ? 'audio/mpeg' : 'video/mp4')};base64,` + await mediaFile.async('base64'), ...xfrmOf(node, cx, cy) })); clipCount++
+                  els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: `data:${mime[ext] || (isAudio ? 'audio/mpeg' : 'video/mp4')};base64,` + await mediaFile.async('base64'), ...xfrmOf(node, cx, cy, tr) })); clipCount++
                 } else unsupported++
               }
             } else {
@@ -2612,14 +2648,14 @@ async function openPptx(ev: Event) {
               const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
               if (media && rel) {
                 const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
-                els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
+                els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy, tr) }))
               } else unsupported++
             }
           } else if (kind === 'graphicFrame') {
             const tbl = firstDesc(node, 'tbl')
             if (tbl) {
               const rows = desc(tbl, 'tr').map(tr => kids(tr, 'tc').map(tc => textOfBody(kids(tc, 'txBody')[0] || null).text.replace(/\n/g, ' ')))
-              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
+              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy, tr), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
             } else unsupported++ // biểu đồ/SmartArt: chưa đọc được
           }
         }
