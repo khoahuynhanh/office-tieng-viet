@@ -2536,11 +2536,149 @@ function textOfBody(txBody: Element | null) {
   }
   return { text: lines.join('\n'), props }
 }
+
+// Mở PPTX theo cách PPTist: dùng thư viện pptxtojson (cùng thư viện PPTist
+// dùng) để giữ đúng vị trí/kích thước/layout, rồi map sang phần tử Office.
+// Lỗi thì rơi về bộ đọc OOXML tự viết bên dưới.
+async function blobUrlToDataUrl(url: string): Promise<string> {
+  const blob = await (await fetch(url)).blob()
+  return await new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result || ''))
+    r.onerror = () => reject(new Error('Không đọc được media trong PPTX.'))
+    r.readAsDataURL(blob)
+  })
+}
+function parseRichText(html: string) {
+  const doc = new DOMParser().parseFromString(html || '', 'text/html')
+  const lines: string[] = []
+  let props: Partial<El> = {}
+  for (const p of Array.from(doc.querySelectorAll('p'))) {
+    const text = (p.textContent || '').replace(/ /g, ' ')
+    if (text.trim()) lines.push(text)
+    if (!props.fontSize && text.trim()) {
+      const span = p.querySelector('span') as HTMLElement | null
+      const st = span?.style
+      const align = (p as HTMLElement).style.textAlign
+      props = {
+        fontSize: st?.fontSize ? parseFloat(st.fontSize) : undefined,
+        bold: st?.fontWeight === 'bold' || Number(st?.fontWeight) >= 600,
+        italic: st?.fontStyle === 'italic',
+        underline: (st?.textDecoration || '').includes('underline'),
+        color: st?.color || undefined,
+        fontFamily: (st?.fontFamily || '').replace(/['"]/g, '').split(',')[0] || undefined,
+        align: align === 'center' ? 'center' : align === 'right' ? 'right' : 'left',
+      }
+    }
+  }
+  if (!lines.length && doc.body.textContent?.trim()) lines.push(doc.body.textContent.trim())
+  return { text: lines.join('\n'), props }
+}
 async function openPptx(ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]; input.value = ''
   if (!file || pptxBusy.value) return
   pptxBusy.value = true; flash('Đang mở file PPTX…')
+  try {
+    const { parse } = await import('pptxtojson')
+    const json: any = await parse(await file.arrayBuffer(), { imageMode: 'base64', videoMode: 'blob', audioMode: 'blob' })
+    if (!json?.slides?.length) throw new Error('File PPTX không có slide nào đọc được.')
+    const sx = W / (json.size?.width || W), sy = H / (json.size?.height || H)
+    const box = (el: any) => ({
+      x: Math.round((el.left || 0) * sx), y: Math.round((el.top || 0) * sy),
+      w: Math.max(10, Math.round((el.width || 100) * sx)), h: Math.max(10, Math.round((el.height || 40) * sy)),
+      rotate: Math.round(el.rotate || 0),
+    })
+    const fillColor = (fill: any) => fill?.type === 'color' ? String(fill.value || '') : ''
+    let clipCount = 0, unsupported = 0
+    const out: Slide[] = []
+    for (const s of json.slides) {
+      const els: El[] = []
+      let title = ''
+      const addEl = async (el: any): Promise<void> => {
+        if (!el) return
+        if (el.type === 'group' || el.type === 'diagram') {
+          for (const child of el.elements || []) await addEl(child)
+          return
+        }
+        if (el.type === 'text' || el.type === 'shape') {
+          const { text, props } = parseRichText(el.content || '')
+          const fill = fillColor(el.fill)
+          const shapType = String(el.shapType || '')
+          if (fill && el.type === 'shape' && shapType !== 'rect' || fill && !text.trim()) {
+            const shapeMap2: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
+            els.push(mkEl({ type: 'shape', shape: shapeMap2[shapType] || 'rect', ...box(el), fill,
+              borderColor: el.borderColor || '#333333', borderWidth: el.borderWidth || 0 }))
+          }
+          if (text.trim()) {
+            if (!title) title = text.split('\n')[0].slice(0, 60)
+            els.push(mkEl({ type: 'text', text, ...box(el),
+              fontSize: props.fontSize ? Math.max(8, Math.round(props.fontSize * sy)) : 28,
+              bold: !!props.bold, italic: !!props.italic, underline: !!props.underline,
+              color: props.color || '#1a1b23', fontFamily: props.fontFamily || 'Segoe UI',
+              align: props.align || 'left', link: el.link || '' }))
+          }
+          return
+        }
+        if (el.type === 'image') {
+          const src = String(el.base64 || el.blob || '')
+          if (src) els.push(mkEl({ type: 'image', src: src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('http') ? src : 'data:image/png;base64,' + src, ...box(el) }))
+          else unsupported++
+          return
+        }
+        if (el.type === 'video' || el.type === 'audio') {
+          if (el.blob) {
+            els.push(mkEl({ type: 'media', shape: el.type, src: await blobUrlToDataUrl(el.blob), ...box(el) }))
+            clipCount++
+          } else unsupported++
+          return
+        }
+        if (el.type === 'table') {
+          const rows = (el.data || []).map((row: any[]) => row.map((c: any) => String(c?.text || '')))
+          if (rows.length) els.push(mkEl({ type: 'table', rows, ...box(el), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
+          return
+        }
+        if (el.type === 'chart') {
+          const values = el.data?.[0]?.values || []
+          const data = values.map((v: any) => ({ label: String(v.x ?? ''), value: Number(v.y) || 0 }))
+          const kind = String(el.chartType || '').includes('line') ? 'line' : String(el.chartType || '').includes('pie') || String(el.chartType || '').includes('doughnut') ? 'pie' : 'bar'
+          if (data.length) els.push(mkEl({ type: 'chart', shape: kind, data, ...box(el) }))
+          else unsupported++
+          return
+        }
+        if (el.type === 'math' && (el.text || el.latex)) {
+          els.push(mkEl({ type: 'text', text: String(el.text || el.latex), ...box(el), fontSize: 28 }))
+          return
+        }
+        unsupported++
+      }
+      const ordered = [...(s.layoutElements || []), ...(s.elements || [])]
+        .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+      for (const el of ordered) await addEl(el)
+      // Clip không đè lên chữ
+      els.sort((a, b) => (a.type === 'media' ? 0 : 1) - (b.type === 'media' ? 0 : 1))
+      const bg = fillColor(s.fill) || '#ffffff'
+      const slide = mkSlide(title || ('Slide ' + (out.length + 1)), bg, els)
+      slide.notes = String(s.note || '')
+      const transKind = String(s.transition?.type || '')
+      slide.transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind : 'none'
+      out.push(slide)
+    }
+    if (!out.length) throw new Error('Không đọc được slide nào trong file.')
+    pushHistory()
+    slides.value = out; cur.value = 0; selId.value = ''
+    resetMasters()
+    deckTitle.value = file.name.replace(/\.pptx$/i, '')
+    const r = (json.size?.width || W) / (json.size?.height || H)
+    deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
+    flash('Đã mở PPTX gồm ' + out.length + ' slide (chữ, hình, ảnh, bảng' + (clipCount ? ', ' + clipCount + ' clip/âm thanh' : '') + ').'
+      + (unsupported ? ' Có ' + unsupported + ' phần tử chưa đọc được nên layout có thể khác bản gốc.' : ''))
+  } catch (err) {
+    try { await openPptxManual(file) }
+    catch { flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
+  } finally { pptxBusy.value = false }
+}
+async function openPptxManual(file: File) {
   try {
     const { default: JSZip } = await import('jszip')
     const zip = await JSZip.loadAsync(file)
@@ -2700,8 +2838,8 @@ async function openPptx(ev: Event) {
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
     flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng${clipCount ? `, ${clipCount} clip/âm thanh` : ''}).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
   } catch (err) {
-    flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
-  } finally { pptxBusy.value = false }
+    throw err
+  }
 }
 async function importWord(ev: Event) {
   const input = ev.target as HTMLInputElement
