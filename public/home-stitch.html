@@ -401,21 +401,32 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     if(hasSaved)showSaved();
     else{savedEl.style.display='block';savedEl.style.background='#f1f5f9';savedEl.style.color='#475569';
       savedEl.textContent='Chưa lưu cài đặt nào trên máy này.';keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
-    box.style.display='flex';}
+    lastProvider=provider.value;rememberProvider();box.style.display='flex';}
   function close(){box.style.display='none';}
   function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value,autoFallback:fallback.checked};}
   gear.addEventListener('click',open);
   document.getElementById('office-ai-x').addEventListener('click',close);
   box.addEventListener('click',function(e){if(e.target===box)close();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
-  provider.addEventListener('change',function(){model.value=DEFAULTS[provider.value];msg.style.display='none';refresh();});
+  // Nhớ riêng từng nhà cung cấp: chuyển qua lại không mất key/mô hình, không báo chưa lưu oan.
+  function byProvider(){try{return JSON.parse(localStorage.getItem('office-ai-by-provider')||'{}');}catch(e){return{};}}
+  function rememberProvider(){var map=byProvider();map[provider.value]={model:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
+  var lastProvider=null;
+  provider.addEventListener('change',function(){
+    if(lastProvider){var map=byProvider();map[lastProvider]={model:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
+    var saved=byProvider()[provider.value]||{};
+    model.value=saved.model||DEFAULTS[provider.value];
+    if(saved.key)key.value=saved.key;
+    lastProvider=provider.value;
+    msg.style.display='none';refresh();updateSavedStatus();
+  });
   saveBtn.addEventListener('click',function(){
     // Ô key trống mà máy đã có key cũ thì giữ key cũ, không ghi đè mất key.
     var cur=current();
     if(cur.provider!=='free'&&!cur.key.trim()){var old=load();if(old.key&&old.key.trim()){cur.key=old.key;key.value=old.key;}}
     try{localStorage.setItem('office-ai-settings',JSON.stringify(cur));
       localStorage.setItem('office-ai-settings-saved-at',new Date().toISOString());}catch(e){}
-    hasSaved=true;savedSnapshot=JSON.stringify(cur);
+    hasSaved=true;savedSnapshot=JSON.stringify(cur);rememberProvider();
     refreshDot();showSaved();
   });
   [provider,model,key,tone,fallback].forEach(function(el){
