@@ -165,7 +165,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       const detail = String(data?.error?.message || data?.error || '')
       if (false) {
         const m = detail.match(/retry after\s*(\d+)\s*s/i)
-        const wait = Math.min(50, Math.max(5, m && m[1] ? Number(m[1]) + 2 : 20))
+        const wait = 20
         opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
         await new Promise(r => setTimeout(r, wait * 1000))
         continue
