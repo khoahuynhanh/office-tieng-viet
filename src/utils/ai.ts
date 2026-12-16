@@ -119,7 +119,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
         const res = await fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
-          body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } }),
         }, opts.timeoutMs || 90000)
         const data = await res.json().catch(() => ({}))
         if (res.ok) {
@@ -146,33 +146,23 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       if (!text) throw new AiCallError('✗ Muse trả về trống. Bạn thử lại hoặc đổi mô hình.')
       return text
     }
-    const messages = opts.system
-      ? [{ role: 'system', content: opts.system }, { role: 'user', content: prompt }]
-      : [{ role: 'user', content: prompt }]
-    // AI miễn phí giới hạn 1 lượt/45 giây mỗi mạng (402/429): tự chờ đúng
-    // số giây máy chủ báo rồi gọi lại, tối đa 2 lần, thay vì báo lỗi ngay.
+    // AI miễn phí Pollinations: gọi GET (nhanh), hết lượt 402 thì chờ đúng
+    // số giây máy chủ báo rồi gọi lại một lần.
     for (let attempt = 0; ; attempt++) {
-      const res = await fetchT('https://text.pollinations.ai/openai', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
-      }, opts.timeoutMs || 60000)
-      const data = await res.json().catch(() => ({}))
-      if (res.ok) {
-        const text = String(data?.choices?.[0]?.message?.content || '').trim()
-        if (!text) throw new AiCallError('✗ AI miễn phí trả về trống, bạn thử lại sau ít phút.')
-        return text
-      }
-      const detail = String(data?.error?.message || data?.error || '')
-      if (false) {
-        const m = detail.match(/retry after\s*(\d+)\s*s/i)
-        const wait = 20
+      const url = 'https://text.pollinations.ai/' + encodeURIComponent(full) + '?model=openai'
+      const res = await fetchT(url, { method: 'GET' }, opts.timeoutMs || 60000)
+      const body = await res.text().catch(() => '')
+      if (res.ok && body.trim() && !/Free limit reached/i.test(body)) return body.trim()
+      const m = body.match(/wait\s*(\d+)\s*seconds/i)
+      if ((res.status === 402 || res.status === 429 || /Free limit reached/i.test(body)) && attempt < 1) {
+        const wait = Math.min(50, Math.max(3, m ? Number(m[1]) + 2 : 20))
         opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
         await new Promise(r => setTimeout(r, wait * 1000))
         continue
       }
-      if (res.status === 400 || res.status === 402 || res.status === 429)
-        throw new AiCallError('✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng). Bạn chờ khoảng 1 phút rồi thử lại, hoặc gắn key Gemini trong Cài đặt AI để không bị giới hạn.', res.status)
-      throw new AiCallError(aiErrorMessage('free', res.status, detail), res.status)
+      if (res.status === 402 || res.status === 429 || /Free limit reached/i.test(body))
+        throw new AiCallError('✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng). Bạn chờ khoảng 1 phút rồi thử lại, hoặc gắn key Gemini trong Cài đặt AI để không bị giới hạn.', 402)
+      throw new AiCallError(aiErrorMessage('free', res.status, body.slice(0, 160)), res.status)
     }
   } catch (e) { throw e }
 }
