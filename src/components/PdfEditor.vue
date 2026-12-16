@@ -114,7 +114,7 @@
           <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
         </div>
       </section>
-      <aside class="pdf-panel">
+      <aside class="pdf-panel" @mousedown="panelMouseDown">
         <div class="panel-tabs"><span class="active">Công cụ</span></div>
         <template v-if="numOpen">
           <div class="stamp-head"><h4>ĐÁNH SỐ TRANG</h4><button class="stamp-close" title="Đóng hộp đánh số" @click="numOpen=false">×</button></div>
@@ -1768,11 +1768,16 @@ const startInline = async (t:any) => {
   inlineItem.value = t; inlineText.value = t.text
   await nextTick(); inlineInput.value?.focus(); inlineInput.value?.select()
 }
+const panelMouseDown = (e: MouseEvent) => {
+  // Bấm nút màu/đậm ở panel không làm ô chữ mất focus rồi tự đóng
+  const el = e.target as HTMLElement
+  if (inlineItem.value && !el.closest('input,select,textarea')) e.preventDefault()
+}
 const inlineBlur = (e: FocusEvent) => {
   // Bấm sang panel phải chỉnh thông số thì không đóng ô chữ
   const to = e.relatedTarget as HTMLElement | null
-  if (to?.closest?.('.navi')) return
-  setTimeout(() => { if (document.activeElement?.closest?.('.navi')) return; commitInline() }, 150)
+  if (to?.closest?.('.pdf-panel')) return
+  setTimeout(() => { if (document.activeElement?.closest?.('.pdf-panel')) return; commitInline() }, 150)
 }
 const cancelInline = () => { const t = inlineItem.value; inlineItem.value = null
   if (t?.added && !t.text) textItems.value = textItems.value.filter((x:any)=>x!==t) }
@@ -2394,12 +2399,13 @@ const loadFormFields = async () => {
   formFields.value = []
   if (!pdfDoc) return
   const page = await pdfDoc.getPage(current.value)
+  const vp = page.getViewport({ scale: 1.4 })
   const annots = await page.getAnnotations()
   const fields: any[] = []
   for (const a of annots) {
     if (a.subtype !== 'Widget' || a.readOnly) continue
-    const [x1, y1, x2, y2] = a.rect
-    const style = { left: (x1 * 1.4) + 'px', top: ((pagePtH.value - y2) * 1.4) + 'px', width: ((x2 - x1) * 1.4) + 'px', height: ((y2 - y1) * 1.4) + 'px' }
+    const [vx1, vy1, vx2, vy2] = vp.convertToViewportRectangle(a.rect)
+    const style = { left: Math.min(vx1,vx2) + 'px', top: Math.min(vy1,vy2) + 'px', width: Math.abs(vx2-vx1) + 'px', height: Math.abs(vy2-vy1) + 'px' }
     if (a.fieldType === 'Tx') fields.push({ id: a.id, name: a.fieldName, type: 'text', value: a.fieldValue || '', style })
     else if (a.fieldType === 'Btn' && a.checkBox) fields.push({ id: a.id, name: a.fieldName, type: 'checkbox', checked: !!a.fieldValue && a.fieldValue !== 'Off', style })
     else if (a.fieldType === 'Ch') fields.push({ id: a.id, name: a.fieldName, type: 'dropdown', value: Array.isArray(a.fieldValue) ? a.fieldValue[0] : a.fieldValue || '', options: (a.options || []).map((o:any) => o.displayValue || o.exportValue), style })
