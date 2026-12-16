@@ -2299,10 +2299,10 @@ async function aiCreate() {
     })))
     resetMasters()
     cur.value = 0; selId.value = ''
-    flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
+    flash('AI đã tạo xong ' + slides.value.length + ' slide. Bạn sửa chữ/hình trực tiếp trên slide.')
   } catch (e: any) {
     if (aiSettings.provider !== 'free') {
-      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ về trang bạn bấm icon bánh răng kiểm tra key.')
+      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Bạn về trang chủ bấm icon bánh răng kiểm tra key.')
       aiBusy.value = false
       return
     }
@@ -3120,7 +3120,7 @@ function unmergeShapes() {
   selId.value = restored[0]?.id || ''
   flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
 }
-async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}if(!confirmReplaceDeck('Chia văn bản dài thành slide'))return;aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
+async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
   const found: { slide: number; text: string }[] = []
   slides.value.forEach((s, i) => {
