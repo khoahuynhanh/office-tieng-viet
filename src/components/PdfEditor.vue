@@ -262,6 +262,29 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
+        <template v-if="inlineItem">
+          <div class="stamp-head"><h4>CHỮ ĐANG SỬA</h4><button class="stamp-close" @click="cancelInline">×</button></div>
+          <label class="stamp-label">Font</label>
+          <select v-model="inlineItem.fontChoice" class="stamp-input">
+            <option value="">Giống chữ gốc trên dòng</option>
+            <option v-for="(f,k) in NUM_FONTS" :key="k" :value="k">{{ k }}</option>
+          </select>
+          <label class="stamp-label">Cỡ chữ (pt): {{ Math.round(inlineItem.pdfSize) }}</label>
+          <input v-model.number="inlineItem.pdfSize" type="range" min="6" max="72" class="stamp-range" @input="syncInlineSize" />
+          <input v-model.number="inlineItem.pdfSize" type="number" min="6" max="200" class="stamp-input" @input="syncInlineSize" />
+          <label class="stamp-label">Màu chữ</label>
+          <div class="hl-swatches">
+            <button v-for="c in REDACT_COLORS" :key="c.value" type="button" class="hl-swatch" :style="{background:c.value}" :title="c.name" @click="setInlineColor(c.value)"></button>
+            <label class="hl-custom"><input type="color" :value="inlineColorHex" @input="setInlineColor(($event.target as HTMLInputElement).value)" />Tùy ý</label>
+          </div>
+          <div class="stamp-seg">
+            <button :class="{active:inlineItem.bold}" @click="inlineItem.bold=!inlineItem.bold; inlineItem.boldEdited=true"><b>B Đậm</b></button>
+            <button :class="{active:inlineItem.italic}" @click="inlineItem.italic=!inlineItem.italic; inlineItem.italicEdited=true"><i>I Nghiêng</i></button>
+            <button :class="{active:inlineItem.underline}" @click="inlineItem.underline=!inlineItem.underline"><u>U Gạch chân</u></button>
+          </div>
+          <button class="panel-btn" @click="commitInline">Áp dụng</button>
+          <button class="stamp-cancel" @click="cancelInline">Hủy</button>
+        </template>
         <template v-if="outlineOpen">
           <div class="stamp-head"><h4>MỤC LỤC</h4><button class="stamp-close" @click="outlineOpen=false">×</button></div>
           <p v-if="!outlineItems.length" class="stamp-hint">PDF này không có mục lục sẵn.</p>
@@ -761,9 +784,13 @@ const openObjMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:
 const openPreviewMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:null, preview:o } }
 const inlineItem = ref<any>(null); const inlineText = ref(''); const inlineInput = ref<HTMLInputElement>()
 const inlineStyle = computed(() => { const t = inlineItem.value; if (!t) return {}; const c = t.color || [0,0,0]
-  return { left:(t.x-2)+'px', top:(t.y-2)+'px', width:Math.max(t.w+16,120)+'px', height:(t.h+4)+'px',
-    fontSize:t.size+'px', fontFamily:t.cssFont, fontWeight:t.bold?700:400, fontStyle:t.italic?'italic':'normal',
+  return { left:(t.x-2)+'px', top:(t.y-2)+'px', width:Math.max(t.w+16,120)+'px', height:Math.max(t.h+4, t.pdfSize*1.4*1.3)+'px',
+    fontSize:(t.pdfSize*1.4)+'px', fontFamily:t.fontChoice ? (NUM_FONTS as any)[t.fontChoice].css : t.cssFont, fontWeight:t.bold?700:400, fontStyle:t.italic?'italic':'normal',
     textDecoration:t.underline?'underline':'none', color:`rgb(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)})` } })
+const inlineColorHex = computed(() => { const c = inlineItem.value?.color || [0,0,0]
+  return '#'+c.map((v:number)=>Math.round(v*255).toString(16).padStart(2,'0')).join('') })
+const setInlineColor = (hex:string) => { if (inlineItem.value) { inlineItem.value.color = hexRgb(hex); inlineItem.value.colorEdited = true } }
+const syncInlineSize = () => { const t = inlineItem.value; if (t) { t.size = t.pdfSize*1.4; t.h = t.size*1.25 } }
 let bytes: Uint8Array | null = null
 let pdfDoc: any = null
 let dragPage = 0
@@ -1672,7 +1699,8 @@ const applyText = async (t:any, newText:string) => {
     const page = doc.getPages()[current.value-1]
     if (!t.added) page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
     // Ghi theo từng đoạn gốc: mỗi đoạn giữ font/size/màu/đậm riêng (vd tiêu đề đỏ đậm + năm đen nhỏ).
-    const runs = (t.runs?.length && !t.added) ? t.runs : [{ text:newText, pdfX:t.pdfX, pdfY:t.pdfY, pdfW:t.pdfW, pdfSize:t.pdfSize, fontName:t.fontName, bold:t.bold, italic:t.italic, color:t.color }]
+    const runs = (t.runs?.length && !t.added && !t.fontChoice) ? t.runs.map((r:any)=>({ ...r, pdfSize:r.pdfSize*(t.pdfSize/(t.origPdfSize||t.pdfSize)), color:t.colorEdited?t.color:r.color, bold:t.boldEdited?t.bold:r.bold, italic:t.italicEdited?t.italic:r.italic }))
+      : [{ text:newText, pdfX:t.pdfX, pdfY:t.pdfY, pdfW:t.pdfW, pdfSize:t.pdfSize, fontName:t.fontName, bold:t.bold, italic:t.italic, color:t.color }]
     const origText = runs.map((r:any)=>r.text).join(' ')
     // Chia chữ mới theo tỉ lệ độ dài đoạn gốc, cắt tại khoảng trắng gần nhất.
     const segs: string[] = []; let rest = newText
@@ -1693,7 +1721,8 @@ const applyText = async (t:any, newText:string) => {
         await loadScript('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'); doc.registerFontkit(w.fontkit)
         font = await doc.embedFont(r.fontData, { subset: true }); font.widthOfTextAtSize(seg, r.pdfSize)
       } catch { font = null } }
-      if (!font) font = await embeddedChosenFont(doc, 'line-'+rlf.url, rlf.url)
+      if (t.fontChoice) { const nf = (NUM_FONTS as any)[t.fontChoice]; font = await embeddedChosenFont(doc, 'line-'+(t.bold?nf.boldUrl:nf.url), t.bold?nf.boldUrl:nf.url) }
+      else if (!font) font = await embeddedChosenFont(doc, 'line-'+rlf.url, rlf.url)
       prepared.push({ r, seg, font, w: font.widthOfTextAtSize(seg, r.pdfSize) }) }
     const totalW = prepared.reduce((s,p)=>s+p.w,0) + Math.max(0,prepared.length-1)*t.pdfSize*0.28
     const scale = (!t.added && totalW > 0) ? Math.min(1.25, Math.max(0.7, t.pdfW/totalW)) : 1
@@ -1735,6 +1764,7 @@ const clickText = async (t:any, e?: MouseEvent) => {
   startInline(t)
 }
 const startInline = async (t:any) => {
+  t.fontChoice = t.fontChoice || ''; t.origPdfSize = t.pdfSize
   inlineItem.value = t; inlineText.value = t.text
   await nextTick(); inlineInput.value?.focus(); inlineInput.value?.select()
 }
