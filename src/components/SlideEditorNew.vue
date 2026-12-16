@@ -13,7 +13,7 @@
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
-      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng bài, tạo bài mới 1 slide trống" @click="newDeck">×</button></div>
+      <div v-for="d in deckTabs" :key="d.id" class="deck-tab" :class="{on:d.id===activeDeckId}" @click="switchDeck(d.id)"><span>{{ d.id===activeDeckId ? deckTitle : d.title }}</span><button title="Đóng bài này" @click.stop="closeDeck(d.id)">×</button></div>
       <button class="tab-add" title="Bài mới" @click="newDeck">+</button>
     </div>
     <div class="toolbar">
@@ -3074,7 +3074,14 @@ async function translateDeck(to:string){
 }
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[0].id];resetMasters();openMenu.value='';dialog.value='';save();flash('Đã tạo bài mới: 1 slide trống.')}
+type DeckTab={id:number;title:string;snap:string}
+const deckTabs=ref<DeckTab[]>([{id:1,title:deckTitle.value,snap:''}])
+const activeDeckId=ref(1)
+function syncTab(){const d=deckTabs.value.find(x=>x.id===activeDeckId.value);if(d){d.title=deckTitle.value;d.snap=snapshot()}}
+function loadSnap(snap:string){try{const data=JSON.parse(snap);slides.value=data.slides;deckTitle.value=data.title;cur.value=Math.min(data.cur||0,slides.value.length-1);if(data.ratio)deckRatio.value=data.ratio;if(data.masters)masters.value=data.masters;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[cur.value].id]}catch{}}
+function switchDeck(id:number){if(id===activeDeckId.value)return;syncTab();const d=deckTabs.value.find(x=>x.id===id);if(!d)return;activeDeckId.value=id;if(d.snap)loadSnap(d.snap);save()}
+function closeDeck(id:number){const i=deckTabs.value.findIndex(x=>x.id===id);if(i<0)return;deckTabs.value.splice(i,1);if(!deckTabs.value.length){activeDeckId.value=Date.now();deckTabs.value=[{id:activeDeckId.value,title:'Bài thuyết trình chưa đặt tên',snap:''}];slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selectedSlideIds.value=[slides.value[0].id]}else if(id===activeDeckId.value){const d=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=d.id;if(d.snap)loadSnap(d.snap)}save();flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
+function newDeck(){syncTab();const id=Date.now();deckTabs.value.push({id,title:'Bài thuyết trình chưa đặt tên',snap:''});activeDeckId.value=id;slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[0].id];resetMasters();openMenu.value='';dialog.value='';save();flash('Đã tạo bài mới: 1 slide trống. Bài cũ vẫn ở tab bên cạnh.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
@@ -3829,4 +3836,5 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .text-el{white-space:pre-wrap;word-break:break-word;overflow:hidden}
 .theme-colors{flex-wrap:wrap}
 .theme-colors>span{white-space:nowrap}
+.deck-tab{cursor:pointer;opacity:.65}.deck-tab.on{opacity:1}
 </style>
