@@ -2677,6 +2677,9 @@ async function openPptx(ev: Event) {
       }
       const spTree = firstDesc(doc, 'spTree')
       if (spTree) await walk(spTree)
+      // Clip không được đè lên chữ: đưa media xuống dưới, chữ/hình giữ nguyên
+      // thứ tự tương đối và nằm trên clip như layout gốc.
+      els.sort((a, b) => (a.type === 'media' ? 0 : 1) - (b.type === 'media' ? 0 : 1))
       if (!title) title = els.find(e => e.type === 'text' && e.text.trim())?.text.split('\n')[0].slice(0, 60) || ('Slide ' + (out.length + 1))
       let notes = ''
       for (const rel of rels.values()) {
