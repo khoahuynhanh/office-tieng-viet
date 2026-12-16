@@ -50,8 +50,8 @@
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
     <!-- Thông báo vàng nằm dưới thanh công cụ (navi thứ 2), trên banner master/canvas.
-         Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
-    <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
+         Luôn giữ sẵn chiều cao ô thông báo trải hết chiều ngang để thông báo hiện/hết layout không nhảy. -->
+    <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
