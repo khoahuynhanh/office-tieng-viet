@@ -286,6 +286,12 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
+        <template v-if="searchOpen">
+          <div class="stamp-head"><h4>TÌM KIẾM</h4><button class="stamp-close" @click="searchOpen=false">×</button></div>
+          <input v-model="searchQuery" class="stamp-input" placeholder="Nhập chữ cần tìm" @keydown.enter="doSearch" />
+          <button class="panel-btn" @click="doSearch">Tìm</button>
+          <p v-if="searchStatus" class="stamp-hint">{{ searchStatus }}</p>
+        </template>
         <template v-if="outlineOpen">
           <div class="stamp-head"><h4>MỤC LỤC</h4><button class="stamp-close" @click="outlineOpen=false">×</button></div>
           <p v-if="!outlineItems.length" class="stamp-hint">PDF này không có mục lục sẵn.</p>
@@ -449,7 +455,8 @@
           <button class="panel-btn" @click="applyMeta">Lưu thông tin file</button>
           <label class="stamp-label">Mật khẩu mở file khi tải xuống</label>
           <input v-model="exportPw" type="password" class="stamp-input" placeholder="Để trống nếu không đặt" />
-          <button class="panel-btn" :disabled="!exportPw" @click="downloadWithPassword">Tải PDF có mật khẩu</button>
+          <p v-if="exportPw && exportPw.length < 4" class="stamp-hint">Mật khẩu quá ngắn, nhập ít nhất 4 ký tự ạ.</p>
+          <button class="panel-btn" :disabled="exportPw.length < 4" @click="downloadWithPassword">Tải PDF có mật khẩu</button>
           <p class="stamp-hint">Người nhận phải nhập đúng mật khẩu mới mở được. Quên mật khẩu là không mở lại được.</p>
         </template>
         <h4>PDF</h4><p>{{ status }}</p>
@@ -778,6 +785,7 @@ const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null); const selecte
 const formMode = ref(false); const formFields = ref<any[]>([])
 const drawMode = ref(false); const outlineOpen = ref(false); const outlineItems = ref<any[]>([])
 const drawTool = ref<'pen'|'arrow'|'rect'|'ellipse'|'note'>('pen'); const drawColor = ref('#dc2626'); const drawWidth = ref(2); const noteText = ref('')
+const searchOpen = ref(false); const searchQuery = ref(''); const searchStatus = ref('')
 const ocrBusy = ref(false); const secOpen = ref(false); const metaTitle = ref(''); const metaAuthor = ref(''); const exportPw = ref('')
 const placedStyle = (o:any) => ({ left:(o.rect[0]/pagePtW.value*100)+'%', top:((pagePtH.value-o.rect[3])/pagePtH.value*100)+'%',
   width:((o.rect[2]-o.rect[0])/pagePtW.value*100)+'%', height:((o.rect[3]-o.rect[1])/pagePtH.value*100)+'%', zIndex:o.layer==='below'?3:7 })
@@ -1889,7 +1897,13 @@ const compressPdf = async () => {
   else { history.pop(); historyCount.value = history.length; status.value = `PDF đã gọn (${(before/1024).toFixed(0)} KB), nén thêm không giảm được nữa ạ.`; message.info(status.value) }
 }
 const blankPdf = async () => { ensureTabForNewFile(); const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
-const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; selectOnly(n); renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
+const findText = () => { searchOpen.value = !searchOpen.value }
+const doSearch = async () => { const q = searchQuery.value.trim()
+  if (!q) { searchStatus.value = 'Nhập chữ cần tìm trước ạ'; return }
+  if (!pdfDoc) return
+  for (let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent()
+    if (c.items.some((i:any)=>i.str.toLowerCase().includes(q.toLowerCase()))){ current.value=n; selectOnly(n); renderPage(); searchStatus.value='Thấy ở trang '+n; return } }
+  searchStatus.value = 'Không thấy chữ này ạ' }
 const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
 // Hoàn tác khi hộp Tìm & thay đang mở: báo trong hộp, không toast trên đầu; kết quả tìm cũ bỏ để tránh thay lệch.
 const undoPdf = async () => { const prev=history.pop(); historyCount.value = history.length
@@ -2903,6 +2917,7 @@ const wordToPdf = async (e: Event) => {
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Bạn mở file PDF trước ạ'); return }
+  if (!aiPrompt.value.trim()) { message.info('Nhập câu hỏi trước ạ'); return }
   aiBusy.value = true
   try {
     let text = ''
