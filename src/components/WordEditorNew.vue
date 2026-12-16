@@ -2093,7 +2093,7 @@ async function importDocx(file: File) {
         // Đầu/cuối trang thật từ word/header*.xml, footer*.xml qua quan hệ sectPr
         for (const refName of ['headerReference', 'footerReference']) {
           const ref = child(node, refName)
-          const rid = ref?.getAttribute('r:id') || ref?.getAttribute('id') || ''
+          const rid = ref ? (Array.from(ref.attributes).find(a => a.localName === 'id')?.value || '') : ''
           const target = rid ? rels.get(rid) : ''
           if (!target) continue
           const hf = zip.file('word/' + target.replace(/^\//, '').replace(/^word\//, ''))
