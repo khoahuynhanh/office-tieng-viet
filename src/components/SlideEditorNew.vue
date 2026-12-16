@@ -2285,10 +2285,10 @@ async function aiCreate() {
   if (!topic) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
   if (!confirmReplaceDeck('Tạo bài mới bằng AI')) return
   aiBusy.value = true
-  flash('AI đang tạo bài…')
+  flash('AI đang tạo bài…',120000)
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
   try {
-    const text = await askAiText(prompt, { onWait: m => flash(m) })
+    const text = await askAiText(prompt, { onWait: m => flash(m,120000), timeoutMs: 30000 })
     const match = text.match(/\[[\s\S]*\]/)
     const items = match ? JSON.parse(match[0]) : null
     if (!Array.isArray(items) || !items.length) throw new Error('AI trả về không đúng định dạng')
