@@ -944,10 +944,14 @@ const renderPage = async () => {
     const tr = i.transform; const pdfSize = Math.hypot(tr[2],tr[3])
     // Tên font thật (vd Arial-BoldMT) nằm ở font object sau khi render;
     // styles.fontFamily chỉ là họ generic (sans-serif/serif/monospace).
-    let realName = ''
-    try { const co:any = (page as any).commonObjs; if (co?.has?.(i.fontName)) { const fo = co.get(i.fontName); realName = fo?.name || fo?.fallbackName || '' } } catch {}
+    let realName = ''; let fontData: any = null
+    try { const co:any = (page as any).commonObjs; if (co?.has?.(i.fontName)) { const fo = co.get(i.fontName); realName = fo?.name || fo?.fallbackName || ''
+      // Font gốc nhúng trong PDF: giữ bytes để ghi lại đúng font đó 100% khi sửa.
+      const d = fo?.data || fo?.file?.data || fo?.fontFile
+      if (d && d.length > 100) fontData = d instanceof Uint8Array ? d : new Uint8Array(d)
+    } } catch {}
     const fontName = (realName || content.styles?.[i.fontName]?.fontFamily || i.fontName || '') as string
-    return { text:i.str, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize, fontName }
+    return { text:i.str, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize, fontName, fontData }
   }).sort((a:any,b:any)=> (Math.abs(b.pdfY-a.pdfY) > Math.max(2, Math.max(a.pdfSize,b.pdfSize)*0.3) ? b.pdfY-a.pdfY : a.pdfX-b.pdfX))
   const lines: any[] = []
   for (const it of raw) {
@@ -1683,7 +1687,13 @@ const applyText = async (t:any, newText:string) => {
     const prepared: any[] = []
     for (let i=0;i<runs.length;i++) { const r = runs[i]; const seg = segs[i] || ''; if (!seg) continue
       const rlf = lineFont({ fontName:r.fontName, bold:r.bold, italic:r.italic })
-      const font = await embeddedChosenFont(doc, 'line-'+rlf.url, rlf.url)
+      let font: any = null
+      // Ưu tiên font gốc của chính dòng đó; font subset thiếu ký tự mới mới dùng font tương đương.
+      if (r.fontData) { try { const w:any = window
+        await loadScript('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'); doc.registerFontkit(w.fontkit)
+        font = await doc.embedFont(r.fontData, { subset: true }); font.widthOfTextAtSize(seg, r.pdfSize)
+      } catch { font = null } }
+      if (!font) font = await embeddedChosenFont(doc, 'line-'+rlf.url, rlf.url)
       prepared.push({ r, seg, font, w: font.widthOfTextAtSize(seg, r.pdfSize) }) }
     const totalW = prepared.reduce((s,p)=>s+p.w,0) + Math.max(0,prepared.length-1)*t.pdfSize*0.28
     const scale = (!t.added && totalW > 0) ? Math.min(1.25, Math.max(0.7, t.pdfW/totalW)) : 1
