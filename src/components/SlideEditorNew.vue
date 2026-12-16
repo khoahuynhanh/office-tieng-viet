@@ -3819,4 +3819,9 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .drive-open{font-size:17px;color:#b6bfce;flex:none}
 .drive-row:hover .drive-open{color:#4182e0}
 .drive-empty{color:#8a94a6;font-size:13px;text-align:center;padding:18px 0}
+
+.tabrow{align-items:center}
+.tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border-radius:6px}
+.tab-add:hover{background:#eef3fb;color:#4182e0}
+.deck-tab button{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1}
 </style>
