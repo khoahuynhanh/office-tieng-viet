@@ -116,6 +116,30 @@
       </section>
       <aside class="pdf-panel" @mousedown="panelMouseDown">
         <div class="panel-tabs"><span class="active">Công cụ</span></div>
+        <template v-if="inlineItem">
+          <div class="stamp-head"><h4>{{ inlineItem.added ? 'CHỮ ĐANG THÊM' : 'CHỮ ĐANG SỬA' }}</h4><button class="stamp-close" @click="cancelInline">×</button></div>
+          <label class="stamp-label">Font</label>
+          <select v-model="inlineItem.fontChoice" class="stamp-input">
+            <option value="">Giống chữ gốc trên dòng</option>
+            <option v-for="(f,k) in NUM_FONTS" :key="k" :value="k">{{ k }}</option>
+          </select>
+          <label class="stamp-label">Cỡ chữ (pt): {{ Math.round(inlineItem.pdfSize) }}</label>
+          <input v-model.number="inlineItem.pdfSize" type="range" min="6" max="72" class="stamp-range" @input="syncInlineSize" />
+          <input v-model.number="inlineItem.pdfSize" type="number" min="6" max="200" class="stamp-input" @input="syncInlineSize" />
+          <label class="stamp-label">Màu chữ</label>
+          <div class="hl-swatches">
+            <button v-for="c in REDACT_COLORS" :key="c.value" type="button" class="hl-swatch" :style="{background:c.value}" :title="c.name" @click="setInlineColor(c.value)"></button>
+            <label class="hl-custom"><input type="color" :value="inlineColorHex" @input="setInlineColor(($event.target as HTMLInputElement).value)" />Tùy ý</label>
+          </div>
+          <div class="stamp-seg">
+            <button :class="{active:inlineItem.bold}" @click="inlineItem.bold=!inlineItem.bold; inlineItem.boldEdited=true"><b>B Đậm</b></button>
+            <button :class="{active:inlineItem.italic}" @click="inlineItem.italic=!inlineItem.italic; inlineItem.italicEdited=true"><i>I Nghiêng</i></button>
+            <button :class="{active:inlineItem.underline}" @click="inlineItem.underline=!inlineItem.underline"><u>U Gạch chân</u></button>
+          </div>
+          <button class="panel-btn" @click="commitInline">Áp dụng</button>
+          <button class="stamp-cancel" @click="cancelInline">Hủy</button>
+        </template>
+
         <template v-if="numOpen">
           <div class="stamp-head"><h4>ĐÁNH SỐ TRANG</h4><button class="stamp-close" title="Đóng hộp đánh số" @click="numOpen=false">×</button></div>
           <label class="stamp-label">Vị trí ngang</label>
@@ -262,29 +286,6 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
-        <template v-if="inlineItem">
-          <div class="stamp-head"><h4>{{ inlineItem.added ? 'CHỮ ĐANG THÊM' : 'CHỮ ĐANG SỬA' }}</h4><button class="stamp-close" @click="cancelInline">×</button></div>
-          <label class="stamp-label">Font</label>
-          <select v-model="inlineItem.fontChoice" class="stamp-input">
-            <option value="">Giống chữ gốc trên dòng</option>
-            <option v-for="(f,k) in NUM_FONTS" :key="k" :value="k">{{ k }}</option>
-          </select>
-          <label class="stamp-label">Cỡ chữ (pt): {{ Math.round(inlineItem.pdfSize) }}</label>
-          <input v-model.number="inlineItem.pdfSize" type="range" min="6" max="72" class="stamp-range" @input="syncInlineSize" />
-          <input v-model.number="inlineItem.pdfSize" type="number" min="6" max="200" class="stamp-input" @input="syncInlineSize" />
-          <label class="stamp-label">Màu chữ</label>
-          <div class="hl-swatches">
-            <button v-for="c in REDACT_COLORS" :key="c.value" type="button" class="hl-swatch" :style="{background:c.value}" :title="c.name" @click="setInlineColor(c.value)"></button>
-            <label class="hl-custom"><input type="color" :value="inlineColorHex" @input="setInlineColor(($event.target as HTMLInputElement).value)" />Tùy ý</label>
-          </div>
-          <div class="stamp-seg">
-            <button :class="{active:inlineItem.bold}" @click="inlineItem.bold=!inlineItem.bold; inlineItem.boldEdited=true"><b>B Đậm</b></button>
-            <button :class="{active:inlineItem.italic}" @click="inlineItem.italic=!inlineItem.italic; inlineItem.italicEdited=true"><i>I Nghiêng</i></button>
-            <button :class="{active:inlineItem.underline}" @click="inlineItem.underline=!inlineItem.underline"><u>U Gạch chân</u></button>
-          </div>
-          <button class="panel-btn" @click="commitInline">Áp dụng</button>
-          <button class="stamp-cancel" @click="cancelInline">Hủy</button>
-        </template>
         <template v-if="outlineOpen">
           <div class="stamp-head"><h4>MỤC LỤC</h4><button class="stamp-close" @click="outlineOpen=false">×</button></div>
           <p v-if="!outlineItems.length" class="stamp-hint">PDF này không có mục lục sẵn.</p>
@@ -2418,9 +2419,9 @@ const setFormField = async (f: any, value: any) => {
     if (f.type === 'text') form.getTextField(f.name).setText(String(value))
     else if (f.type === 'checkbox') { const cb = form.getCheckBox(f.name); value ? cb.check() : cb.uncheck() }
     else if (f.type === 'dropdown') form.getDropdown(f.name).select(String(value))
-    // Font tiếng Việt cho hình thức ô form, nếu không dấu sẽ mất khi mở lại
-    try { const f = await embeddedChosenFont(doc, 'form-arimo', 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf')
-      form.updateFieldAppearances(f) } catch { try { form.updateFieldAppearances() } catch {} }
+    // Giữ giá trị có dấu: để trình đọc tự vẽ lại hình thức ô form
+    try { form.acroForm.dict.set(doc.context.obj('NeedAppearances'), doc.context.obj(true)) } catch {}
+    try { const { PDFName, PDFBool } = (window as any).PDFLib; form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True) } catch {}
   }, 'Đã điền ô form ' + f.name)
   if (formMode.value) await loadFormFields()
 }
