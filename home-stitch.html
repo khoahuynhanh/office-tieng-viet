@@ -420,6 +420,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     el.addEventListener('change',updateSavedStatus);
   });
   function errText(name,status,detail){
+    if(name==='AI miễn phí'&&(status===400||status===402||status===429))return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.';
     if(status===400&&/api key|api_key|invalid/i.test(detail))return '✗ Key '+name+' không đúng hoặc đã bị thu hồi. Bạn kiểm tra lại key rồi bấm Kiểm tra key.';
     if(status===401||status===403)return '✗ Key '+name+' bị từ chối (sai key hoặc chưa bật quyền). Bạn kiểm tra lại key.';
     if(status===404)return '✗ Mô hình không tồn tại với key này. Bạn đổi mô hình khác rồi kiểm tra lại.';
