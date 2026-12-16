@@ -2372,7 +2372,8 @@ async function exportPptx() {
   // Học PPTGyan checkLayout: kiểm tra chữ tràn/tràn khung trước khi xuất
   const layoutIssues = checkDeck(true)
   if (layoutIssues.length) {
-    flash(`Có ${layoutIssues.length} điểm tràn chữ/khung — xem cột phải, bấm từng dòng để sửa. Vẫn xuất file.`)
+    const ok = window.confirm(`Có ${layoutIssues.length} điểm tràn chữ/khung:\n` + layoutIssues.slice(0, 5).map(i => '• ' + i.text).join('\n') + '\n\nBấm OK để vẫn xuất PPTX, Hủy để sửa trước (xem cột phải).')
+    if (!ok) { flash('Đã hủy xuất — sửa các điểm tràn ở cột phải rồi xuất lại.'); return }
   }
   pptxBusy.value = true
   flash('Đang xuất file PPTX…')
