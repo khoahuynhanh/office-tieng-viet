@@ -740,7 +740,7 @@ async function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(
  const removedNow=await dedupeExistingSlides();if(removedNow)render();
  const steps=['Phân tích ảnh thật trong thư mục...','AI bỏ '+removedSimilar+' ảnh giống/trùng, giữ ảnh nét nhất...','Viết nội dung theo ngôn ngữ & mật độ...','Dàn layout 1–10 hình mỗi slide...','Hoàn tất · Sẵn sàng xuất PPTX'];let i=0;
  const t=setInterval(()=>{$('pipeText').textContent=steps[i]+' '+((i+1)*20)+'%';$('pipeBar').style.width=((i+1)*20)+'%';
-  if(i==2)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
+  if(i==2&&!window.__topicMode)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
   if(i==3)assignDeckVariants();
   if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});render();$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
 ['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D','Báo cáo Xanh–Trắng hiện đại':'FFFFFF'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value];assignDeckVariants()}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512,false)).src}catch(err){logoData=await blobToDataURL(f)}render()};
@@ -1031,8 +1031,9 @@ $('topicBtn').onclick=async()=>{
  $('cfgTitle').value=topic;
  const parts=['01. Mở đầu','02. Vấn đề','03. Giải pháp','04. Lợi ích','05. Kế hoạch','06. Rủi ro','07. Đo lường','08. Kết luận','09. Thảo luận','10. Tổng kết'].slice(0,n);
  const g={};parts.forEach(x=>g[x]=[]);
- makeSlides(g,topic.toUpperCase());
- slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodyFor(parts[i],0)});
+ window.__topicMode=true;makeSlides(g,topic.toUpperCase());
+ const bodies=[`**${topic}** — mục tiêu, đối tượng và kết quả mong đợi.`,`Vấn đề hiện tại của **${topic}**: điểm đau lớn nhất, nguyên nhân và hậu quả nếu không xử lý.`,`Giải pháp cho **${topic}**: cách làm chính, các bước triển khai và nguồn lực cần chuẩn bị.`,`Lợi ích của **${topic}**: tiết kiệm thời gian, giảm chi phí, tăng chất lượng rõ rệt.`,`Kế hoạch **${topic}**: tuần 1 khởi động, tuần 2–3 triển khai, tuần 4 tổng kết và cải tiến.`,`Rủi ro khi làm **${topic}** và cách phòng ngừa, phương án dự phòng.`,`Đo lường **${topic}**: chỉ số theo dõi mỗi tuần, mốc kiểm tra và điều chỉnh.`,`Kết luận **${topic}**: thông điệp chính và hành động tiếp theo ngay hôm nay.`,`Thảo luận **${topic}**: điểm cần thống nhất, người chịu trách nhiệm, hạn hoàn thành.`,`Tổng kết **${topic}**: ba ý quan trọng nhất và bước bắt đầu ngay.`];
+ slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodies[i]||bodies[0]});
  render();
  await runPipeline();
  setTimeout(()=>$('exportPptx').click(),2200);
