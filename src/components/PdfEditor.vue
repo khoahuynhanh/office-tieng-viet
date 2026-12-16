@@ -1777,7 +1777,7 @@ const commitInline = async () => {
   if (v === t.text) return
   t.text = v; t.shown = v; t.pdfW = Math.max(t.pdfW, v.length * t.pdfSize * 0.55)
   await applyText(t, v)
-  if (t.added) message.info('Đã thêm text — bật Sửa text rồi kéo dòng chữ để di chuyển')
+  if (t.added) message.info('Đã thêm text — bấm tiếp trên trang để thêm dòng nữa, bấm nút Thêm text để tắt')
 }
 // Thêm text: bấm nút rồi click/kéo trên trang -> ô gõ hiện trực tiếp tại chỗ,
 // không hộp thoại trình duyệt. Enter/click ra ngoài lưu, Esc hủy.
@@ -1785,7 +1785,7 @@ const commitInline = async () => {
 const addTextBox = () => {
   if(!bytes){ message.info('Bạn mở file PDF trước ạ'); return }
   addTextMode.value = !addTextMode.value
-  if (addTextMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
+  if (addTextMode.value) { editMode.value = false; highlightMode.value = false; linkOpen.value = false; frOpen.value = false; message.info('Click hoặc kéo trên trang để đặt ô chữ, gõ trực tiếp tại chỗ, Enter lưu, Esc hủy') }
 }
 const pageMouseDown = (e: MouseEvent) => {
   if (drawMode.value && canvasRef.value) { startDrawSweep(e); return }
@@ -1817,7 +1817,7 @@ const pageMouseDown = (e: MouseEvent) => {
     rt.pdfX = p.x/1.4; rt.pdfY = (canvas.height-p.y-size)/1.4 }
   const up = async () => {
     document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up)
-    addTextMode.value = false; editMode.value = true
+    // Giữ nguyên chế độ Thêm text, không tự nhảy sang Sửa text
     suppressTextClickUntil = Date.now() + 400 // click ngay sau mouseup không mở sửa dòng cũ bên dưới
     await nextTick(); inlineInput.value?.focus()
   }
