@@ -1066,9 +1066,19 @@ const renderThumbs = async () => {
   await Promise.all(Array.from({ length: Math.min(4, order.length) }, worker))
 }
 const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1, current.value + d)); selectOnly(current.value); renderPage() }
+// Nhận diện PDF đặc biệt để cảnh báo đúng, tránh sửa xong mới biết mất hiệu lực.
+const warnPdfKind = () => {
+  if (!bytes) return
+  const head = new TextDecoder('latin1').decode(bytes.slice(0, Math.min(bytes.length, 4_000_000)))
+  const notes: string[] = []
+  if (/\/ByteRange\s*\[/.test(head) || /\/Type\s*\/Sig\b/.test(head)) notes.push('PDF đã ký số: xem được, nhưng sửa/lưu lại sẽ làm chữ ký mất hiệu lực')
+  if (/\/XFA\b/.test(head)) notes.push('PDF form XFA (kiểu Adobe): xem được phần nền, ô form XFA có thể không điền/lưu đúng như Adobe')
+  if (/\/AcroForm\b/.test(head)) notes.push('PDF có form điền sẵn: giữ nguyên ô form khi lưu')
+  if (notes.length) message.info(notes.join('. ') + '.')
+}
 const openPdf = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return
-  try { ensureTabForNewFile(); fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
+  try { ensureTabForNewFile(); fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh(); warnPdfKind() }
   catch { bytes = null; fileName.value = ''; snapshotTab(); pageCount.value = 0; status.value = 'Không mở được file này ạ. File có thể hỏng nặng, là PDF XFA/DRM, hoặc mật khẩu chưa đúng.'; message.info(status.value) }
 }
 const saveBytes = async (doc: any) => { bytes = await doc.save({ useObjectStreams: false, updateFields: false }); await refresh() }
