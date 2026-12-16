@@ -2389,7 +2389,9 @@ const frReplaceAll = async () => {
 const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
 const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
 // --- Điền form AcroForm ---
+let formSavePending: Promise<any> | null = null
 const toggleForm = async () => {
+  if (formSavePending) await formSavePending
   formMode.value = !formMode.value
   if (!formMode.value) { formFields.value = []; return }
   drawMode.value = false; redactMode.value = false; highlightMode.value = false; editMode.value = false
@@ -2414,7 +2416,7 @@ const loadFormFields = async () => {
   formFields.value = fields
 }
 const setFormField = async (f: any, value: any) => {
-  await edit(async (doc:any) => {
+  formSavePending = edit(async (doc:any) => {
     const form = doc.getForm()
     if (f.type === 'text') form.getTextField(f.name).setText(String(value))
     else if (f.type === 'checkbox') { const cb = form.getCheckBox(f.name); value ? cb.check() : cb.uncheck() }
@@ -2423,6 +2425,7 @@ const setFormField = async (f: any, value: any) => {
     const ff = await embeddedChosenFont(doc, 'form-arimo', 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf')
     form.updateFieldAppearances(ff)
   }, 'Đã điền ô form ' + f.name)
+  await formSavePending; formSavePending = null
   if (formMode.value) await loadFormFields()
 }
 // --- Vẽ & ghi chú ---
