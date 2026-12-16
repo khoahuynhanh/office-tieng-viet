@@ -155,7 +155,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       const res = await fetchT('https://text.pollinations.ai/openai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
-      }, 60000)
+      }, opts.timeoutMs || 60000)
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         const text = String(data?.choices?.[0]?.message?.content || '').trim()

@@ -3048,7 +3048,7 @@ async function translateDeck(to:string){
   const done=(m:string)=>{window.clearInterval(tick);flash(m,10000)}
   const apply=(lines:string[])=>{pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})})}
   try{
-    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m)})
+    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m,120000),timeoutMs:20000})
     apply(text.split('\n'));done('Đã dịch toàn bài bằng '+(aiStatus.state==='fallback'&&aiStatus.provider===aiSettings.provider?'AI miễn phí ('+(aiSettings.provider==='gemini'?'Gemini':'Muse')+' đang bận)':aiSettings.provider==='gemini'?'Gemini':aiSettings.provider==='muse'?'Muse':'AI miễn phí')+'.')
   }catch(e:any){
     // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
