@@ -152,27 +152,27 @@
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
       <div class="import-grid">
-        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
-        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
+        <label class="import-card"><span class="file-ic ppt">P</span><b>PPTX</b><input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
+        <label class="import-card"><span class="file-ic json">J</span><b>JSON</b><small>(Chỉ để thử nghiệm)</small><input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card"><span class="file-ic pptist">≡</span><b>PPTIST</b><small>(Định dạng riêng)</small><input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card"><span class="file-ic word">W</span><b>Word</b><small>(.docx)</small><input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
       </div>
-      <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
-      <button class="menu-col-btn" @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
-      <button class="menu-col-btn" @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
-      <button class="menu-col-btn" @click="driveToggleAuto">{{ driveAuto ? "✓" : "○" }} Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
-      <button class="menu-col-btn" @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
-      <button class="menu-col-btn" @click="openMenu='';driveOpen()">📂 Mở từ Drive</button>
+      <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')"><span class="ms">download</span>Xuất file</button>
+      <button class="menu-col-btn" @click="openMenu='';checkDeck()"><span class="ms">check_circle</span>Kiểm tra lỗi</button>
+      <button class="menu-col-btn" @click="openMenu='';grayImages()"><span class="ms">grid_view</span>Đổi hình → khối xám</button>
+      <button class="menu-col-btn" :class="{on:driveAuto}" @click="driveToggleAuto"><span class="ms">{{ driveAuto ? 'check' : 'cloud_upload' }}</span>Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
+      <button class="menu-col-btn" @click="openMenu='';driveSave()"><span class="ms">upload</span>Lưu lên Drive ngay</button>
+      <button class="menu-col-btn" @click="openMenu='';driveOpen()"><span class="ms">folder_open</span>Mở từ Drive</button>
       <hr>
-      <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
-      <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')">文 Nhật → Việt</button>
-      <button class="menu-col-btn" @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button>
+      <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')"><span class="ms">translate</span>Việt → Nhật</button>
+      <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')"><span class="ms">translate</span>Nhật → Việt</button>
+      <button class="menu-col-btn" @click="openMenu='';imageToLayout()"><span class="ms">image</span>Ảnh → Layout</button>
       <hr>
-      <button class="menu-col-btn" @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
-      <button class="menu-col-btn" @click="openMasterEdit()">▦ Slide Master</button>
-      <button class="menu-col-btn" @click="openMenu='';newDeck()">+ Bài mới</button>
-      <button class="menu-col-btn" @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
-      <button class="menu-col-btn" @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
+      <button class="menu-col-btn" @click="openMenu='';resetSlide()"><span class="ms">restart_alt</span>Đặt lại slide</button>
+      <button class="menu-col-btn" @click="openMasterEdit()"><span class="ms">dashboard</span>Slide Master</button>
+      <button class="menu-col-btn" @click="openMenu='';newDeck()"><span class="ms">add</span>Bài mới</button>
+      <button class="menu-col-btn" @click="openMenu='';dialog='tag'"><span class="ms">flag</span>Gắn nhãn loại slide</button>
+      <button class="menu-col-btn" @click="openMenu='';dialog='shortcuts'"><span class="ms">keyboard_command_key</span>Thao tác nhanh</button>
     </div>
     <div v-else-if="openMenu==='export'" class="tool-menu list-menu export-menu" @click.stop>
       <div class="menu-head">Xuất file</div>
@@ -3761,4 +3761,20 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .topbar .home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .topbar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
+
+/* Menu chính kiểu PPTist */
+.main-menu{width:min(420px,calc(100vw - 16px));padding:10px 0 12px;border-radius:12px;box-shadow:0 10px 36px rgba(15,35,75,.18)}
+.main-menu .menu-head{background:transparent;color:#666;font-size:13px;font-weight:400;padding:2px 18px 8px}
+.main-menu .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 14px 12px}
+.main-menu .import-card{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid #e3e8f0;border-radius:10px;padding:14px 2px 12px;cursor:pointer;background:#fff}
+.main-menu .import-card:hover{border-color:#4182e0;background:#f5f9ff}
+.main-menu .import-card b{font-size:13px;font-weight:600;color:#222}
+.main-menu .import-card small{font-size:10.5px;color:#9aa3b2;text-align:center;line-height:1.25}
+.file-ic{display:grid;place-items:center;width:30px;height:36px;border-radius:4px 10px 4px 4px;color:#fff;font-weight:700;font-size:16px;margin-bottom:5px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.12)}
+.file-ic.ppt{background:#d24726}.file-ic.json{background:#e8a13a}.file-ic.pptist{background:#e07a4a}.file-ic.word{background:#2b579a}
+.main-menu .menu-col-btn{display:flex;align-items:center;gap:14px;width:calc(100% - 16px);margin:1px 8px;border:none;background:transparent;border-radius:8px;padding:9px 12px;font-size:14px;color:#222;cursor:pointer;text-align:left}
+.main-menu .menu-col-btn .ms{font-size:20px;color:#333}
+.main-menu .menu-col-btn:hover{background:#f2f4f8;color:#111}
+.main-menu .menu-col-btn.on{background:#eef1f6;font-weight:600}
+.main-menu hr{border:none;border-top:1px solid #eceff4;margin:8px 18px}
 </style>
