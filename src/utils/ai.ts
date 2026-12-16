@@ -92,7 +92,7 @@ export function aiStatusText(): string {
   return 'Đang dùng ' + name
 }
 
-async function callAiProvider(provider: AiProvider, prompt: string, opts: { system?: string; timeoutMs?: number }): Promise<string> {
+async function callAiProvider(provider: AiProvider, prompt: string, opts: { system?: string; timeoutMs?: number; onWait?: (msg: string) => void }): Promise<string> {
   const { model, key } = aiSettings
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs || 90000)
@@ -129,21 +129,37 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
     const messages = opts.system
       ? [{ role: 'system', content: opts.system }, { role: 'user', content: prompt }]
       : [{ role: 'user', content: prompt }]
-    const res = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new AiCallError(aiErrorMessage('free', res.status, String(data?.error?.message || '')), res.status)
-    const text = String(data?.choices?.[0]?.message?.content || '').trim()
-    if (!text) throw new AiCallError('✗ AI miễn phí trả về trống, bạn thử lại sau ít phút.')
-    return text
+    // AI miễn phí giới hạn 1 lượt/45 giây mỗi mạng (402/429): tự chờ đúng
+    // số giây máy chủ báo rồi gọi lại, tối đa 2 lần, thay vì báo lỗi ngay.
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        const text = String(data?.choices?.[0]?.message?.content || '').trim()
+        if (!text) throw new AiCallError('✗ AI miễn phí trả về trống, bạn thử lại sau ít phút.')
+        return text
+      }
+      const detail = String(data?.error?.message || data?.error || '')
+      if ((res.status === 402 || res.status === 429) && attempt < 2) {
+        const m = detail.match(/retry after\s*(\d+)\s*s/i)
+        const wait = Math.min(50, Math.max(5, m ? Number(m[1]) + 2 : 20))
+        opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
+        await new Promise(r => setTimeout(r, wait * 1000))
+        continue
+      }
+      if (res.status === 402 || res.status === 429)
+        throw new AiCallError('✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng). Bạn chờ khoảng 1 phút rồi thử lại, hoặc gắn key Gemini trong Cài đặt AI để không bị giới hạn.', res.status)
+      throw new AiCallError(aiErrorMessage('free', res.status, detail), res.status)
+    }
   } finally { clearTimeout(timer) }
 }
 
 export async function askAiText(
   prompt: string,
-  opts: { system?: string; timeoutMs?: number; noFallback?: boolean; onFallback?: (msg: string) => void } = {},
+  opts: { system?: string; timeoutMs?: number; noFallback?: boolean; onFallback?: (msg: string) => void; onWait?: (msg: string) => void } = {},
 ): Promise<string> {
   const provider = aiSettings.provider
   try {

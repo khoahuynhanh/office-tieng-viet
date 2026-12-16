@@ -2288,7 +2288,7 @@ async function aiCreate() {
   flash('AI đang tạo bài…')
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
   try {
-    const text = await askAiText(prompt)
+    const text = await askAiText(prompt, { onWait: m => flash(m) })
     const match = text.match(/\[[\s\S]*\]/)
     const items = match ? JSON.parse(match[0]) : null
     if (!Array.isArray(items) || !items.length) throw new Error('AI trả về không đúng định dạng')
