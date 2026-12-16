@@ -16,6 +16,14 @@
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
     </header>
 
+    <div v-if="docxPwOpen" class="docx-pw-bar">
+      <span>🔒 File Word có mật khẩu. Nhập mật khẩu để mở — chỉ giải mã trên máy này:</span>
+      <input ref="docxPwInput" v-model="docxPw" type="password" placeholder="Mật khẩu mở file" @keydown.enter.prevent="submitDocxPassword" />
+      <button class="btn primary" :disabled="docxBusy" @click="submitDocxPassword">{{ docxBusy ? 'Đang giải mã…' : 'Mở file' }}</button>
+      <button class="btn" @click="docxPwOpen=false; docxPw=''; pendingEncrypted=null">Hủy</button>
+      <span v-if="docxPwWrong" class="docx-pw-wrong">Mật khẩu chưa đúng, nhập lại ạ.</span>
+    </div>
+
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
       <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
@@ -465,6 +473,8 @@ const aiBusy = ref(false)
 const spellBusy = ref(false)
 const spellResult = ref('')
 const docxBusy = ref(false)
+const docxPwOpen = ref(false); const docxPw = ref(''); const docxPwWrong = ref(false); const docxPwInput = ref<HTMLInputElement|null>(null)
+let pendingEncrypted: { file: File, buf: ArrayBuffer } | null = null
 interface PdfIssue { level: 'error' | 'warning'; title: string; detail: string }
 const pdfChecking = ref(false)
 const pdfCheckOpen = ref(false)
@@ -1841,6 +1851,92 @@ async function openTextFile(ev: Event) {
   }).catch(() => flash('Không đọc được file này.'))
 }
 
+// --- Giải mã DOCX mật khẩu ECMA-376 Agile (MS-OFFCRYPTO) bằng WebCrypto ---
+const b64Bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+async function decryptAgileDocx(buf: ArrayBuffer, password: string): Promise<ArrayBuffer> {
+  await loadScript('https://cdn.jsdelivr.net/npm/cfb@1.2.2/dist/cfb.min.js')
+  const CFB = (window as any).CFB
+  const cfb = CFB.read(new Uint8Array(buf), { type: 'array' })
+  const infoEntry = CFB.find(cfb, 'EncryptionInfo'); const pkgEntry = CFB.find(cfb, 'EncryptedPackage')
+  if (!infoEntry?.content || !pkgEntry?.content) throw new Error('không phải DOCX mã hóa Agile chuẩn')
+  const info = new Uint8Array(infoEntry.content)
+  const xmlText = new TextDecoder('utf-8').decode(info.slice(8))
+  const xml = new DOMParser().parseFromString(xmlText, 'application/xml')
+  const byLocal = (name: string) => Array.from(xml.getElementsByTagName('*')).find(n => n.localName === name)
+  const keyData = byLocal('keyData'); const encKey = byLocal('encryptedKey')
+  if (!keyData || !encKey) throw new Error('thiếu thông tin khóa trong EncryptionInfo')
+  const hashName = (encKey.getAttribute('hashAlgorithm') || 'SHA512').replace('-', '').toUpperCase()
+  const hashAlg = hashName === 'SHA1' ? 'SHA-1' : hashName === 'SHA256' ? 'SHA-256' : hashName === 'SHA384' ? 'SHA-384' : 'SHA-512'
+  const spin = Math.min(Number(encKey.getAttribute('spinCount') || 100000), 10000000)
+  const salt = b64Bytes(encKey.getAttribute('saltValue') || '')
+  const keyBits = Number(encKey.getAttribute('keyBits') || 256)
+  const hash = async (data: Uint8Array) => new Uint8Array(await crypto.subtle.digest(hashAlg, data as BufferSource))
+  const concat = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length } return out }
+  const pwBytes = new Uint8Array(password.length * 2)
+  for (let i = 0; i < password.length; i++) { const c = password.charCodeAt(i); pwBytes[i * 2] = c & 255; pwBytes[i * 2 + 1] = c >> 8 }
+  let h = await hash(concat(salt, pwBytes))
+  for (let i = 0; i < spin; i++) {
+    const le = new Uint8Array(4); new DataView(le.buffer).setUint32(0, i, true)
+    h = await hash(concat(le, h))
+  }
+  const deriveKey = async (blockKey: number[]) => (await hash(concat(h, new Uint8Array(blockKey)))).slice(0, keyBits / 8)
+  const aesDecrypt = async (key: Uint8Array, iv: Uint8Array, data: Uint8Array) => {
+    const ck = await crypto.subtle.importKey('raw', key as BufferSource, 'AES-CBC', false, ['decrypt'])
+    // WebCrypto đòi padding PKCS7; dữ liệu Agile đã đệm 0 tới bội số 16 nên tự gỡ bằng cách
+    // giải mã kèm khối đệm giả: dùng thuật toán CBC không padding qua việc thêm 1 khối mã hóa của IV.
+    try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv as BufferSource }, ck, data as BufferSource)) }
+    catch { throw new Error('WRONG_PASSWORD') }
+  }
+  // Kiểm tra mật khẩu qua verifier
+  const k1 = await deriveKey([0xFE,0xA7,0xD2,0x76,0x3B,0x4B,0x9E,0x79])
+  const k2 = await deriveKey([0xD7,0xAA,0x0F,0x6D,0x30,0x61,0x34,0x4E])
+  const k3 = await deriveKey([0x14,0x6E,0x0B,0xE7,0xAB,0xAC,0xD0,0xD6])
+  const verifierInput = await aesDecryptNoPad(k1, salt, b64Bytes(encKey.getAttribute('encryptedVerifierHashInput') || ''))
+  const verifierHash = await aesDecryptNoPad(k2, salt, b64Bytes(encKey.getAttribute('encryptedVerifierHashValue') || ''))
+  const computed = await hash(verifierInput)
+  if (!computed.slice(0, verifierHash.length).every((v, i) => v === verifierHash[i])) throw new Error('WRONG_PASSWORD')
+  const secretKey = (await aesDecryptNoPad(k3, salt, b64Bytes(encKey.getAttribute('encryptedKeyValue') || ''))).slice(0, Number(keyData.getAttribute('keyBits') || 256) / 8)
+  const pkg = new Uint8Array(pkgEntry.content)
+  const totalSize = Number(new DataView(pkg.buffer, pkg.byteOffset).getBigUint64(0, true))
+  const keyDataSalt = b64Bytes(keyData.getAttribute('saltValue') || '')
+  const out = new Uint8Array(totalSize)
+  let offset = 8, written = 0, seg = 0
+  while (written < totalSize && offset < pkg.length) {
+    const chunk = pkg.slice(offset, offset + 4096)
+    const le = new Uint8Array(4); new DataView(le.buffer).setUint32(0, seg, true)
+    const iv = (await hash(concat(keyDataSalt, le))).slice(0, 16)
+    const plain = await aesDecryptNoPad(secretKey, iv, chunk)
+    const take = Math.min(plain.length, totalSize - written)
+    out.set(plain.slice(0, take), written); written += take; offset += 4096; seg++
+  }
+  return out.buffer
+  async function aesDecryptNoPad(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+    // Giải mã CBC không padding: mã hóa khối 0 bằng khối cuối làm IV để tạo khối đệm PKCS7 hợp lệ.
+    const ck = await crypto.subtle.importKey('raw', key as BufferSource, { name: 'AES-CBC' }, false, ['decrypt', 'encrypt'])
+    const lastBlock = data.slice(data.length - 16)
+    const padPlain = new Uint8Array(16).fill(16)
+    const padCipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: lastBlock as BufferSource }, ck, padPlain as BufferSource)).slice(0, 16)
+    const joined = concat(data, padCipher)
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv as BufferSource }, ck, joined as BufferSource))
+    return plain.slice(0, data.length)
+  }
+}
+async function submitDocxPassword() {
+  if (!pendingEncrypted || docxBusy.value) return
+  docxBusy.value = true; docxPwWrong.value = false
+  try {
+    const decrypted = await decryptAgileDocx(pendingEncrypted.buf, docxPw.value)
+    const file = pendingEncrypted.file
+    pendingEncrypted = null; docxPwOpen.value = false; docxPw.value = ''
+    docxBusy.value = false
+    await importDocx(file, decrypted)
+  } catch (e: any) {
+    docxBusy.value = false
+    if (e?.message === 'WRONG_PASSWORD') { docxPwWrong.value = true; nextTick(() => docxPwInput.value?.select()) }
+    else flash('Không giải mã được file: ' + (e?.message || e))
+  }
+}
+
 // --- Mở .doc cũ (Word 97-2003, OLE): trích nội dung chữ từ stream WordDocument ---
 // Layout gốc của .doc không giữ được trong trình duyệt; lấy chữ + đoạn để sửa tiếp rồi xuất DOCX/PDF chuẩn.
 async function importDocLegacy(file: File) {
@@ -1855,7 +1951,7 @@ async function importDocLegacy(file: File) {
     if (CFB.find(cfb, 'EncryptionInfo')) throw new Error('file .doc có mật khẩu — bỏ mật khẩu trong Word rồi mở lại ạ')
     const entry = CFB.find(cfb, 'WordDocument')
     if (!entry?.content) throw new Error('không thấy nội dung WordDocument trong file .doc')
-    const data: Uint8Array = entry.content
+    const data = new Uint8Array(entry.content)
     // Quét các đoạn UTF-16LE in được (chữ Việt có dấu nằm ở đây), bỏ đoạn rác ngắn.
     const runs: string[] = []
     let cur = ''
@@ -1881,13 +1977,18 @@ async function importDocLegacy(file: File) {
 
 // --- Mở DOCX thật: tự đọc OOXML bằng JSZip ---
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-async function importDocx(file: File) {
+async function importDocx(file: File, decryptedBuf?: ArrayBuffer) {
   const el = editor(); if (!el) return
   docxBusy.value = true
   try {
-    const rawBuf = await file.arrayBuffer()
+    const rawBuf = decryptedBuf || await file.arrayBuffer()
     const head = new Uint8Array(rawBuf.slice(0, 4))
-    if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('DOCX có mật khẩu (file mã hóa OLE) — bỏ mật khẩu trong Word rồi mở lại ạ')
+    if (head[0] === 0xd0 && head[1] === 0xcf) {
+      pendingEncrypted = { file, buf: rawBuf }; docxPwOpen.value = true; docxPwWrong.value = false
+      nextTick(() => docxPwInput.value?.focus())
+      flash('File Word có mật khẩu — nhập mật khẩu ở thanh phía trên để mở.')
+      return
+    }
     const { default: JSZip } = await import('jszip')
     const zip = await JSZip.loadAsync(rawBuf)
     const docFile = zip.file('word/document.xml')
@@ -1939,7 +2040,22 @@ async function importDocx(file: File) {
           const extent = descendants(node, 'extent')[0]
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
-          if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          if (src) {
+            const anchor = descendants(node, 'anchor')[0]
+            let floatStyle = ''
+            if (anchor) {
+              const wrapSquare = descendants(anchor, 'wrapSquare')[0]
+              const wrapTB = descendants(anchor, 'wrapTopAndBottom')[0]
+              const posH = descendants(anchor, 'positionH')[0]
+              const align = posH ? (descendants(posH, 'align')[0]?.textContent || '') : ''
+              const offset = posH ? Number(descendants(posH, 'posOffset')[0]?.textContent || 0) : 0
+              const side = align === 'right' || offset > 2880000 ? 'right' : 'left'
+              if (wrapSquare) floatStyle = `;float:${side};margin:4px ${side === 'left' ? '12px 4px 0' : '0 4px 12px'}`
+              else if (wrapTB) floatStyle = ';display:block;margin:6px auto'
+              else if (anchor.getAttribute('behindDoc') === '1') floatStyle = ';opacity:.55'
+            }
+            inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}${floatStyle}"/>`
+          }
           for (const tx of descendants(node, 'txbxContent')) {
             let box = ''
             for (const bp of Array.from(tx.children).filter(c => c.localName === 'p')) box += await paraHtml(bp)
@@ -2061,12 +2177,19 @@ async function importDocx(file: File) {
         }
       }
     }
+    const colsEl = descendants(xml.documentElement, 'cols').pop()
+    const colNum = colsEl ? Number(attr(colsEl, 'num') || 1) : 1
+    if (colNum > 1) {
+      const gap = Math.round(Number(attr(colsEl!, 'space') || 720) / 20)
+      const sep = attr(colsEl!, 'sep') === '1' || attr(colsEl!, 'sep') === 'true'
+      html = `<div class="docx-columns" style="column-count:${colNum};column-gap:${gap}pt${sep ? ';column-rule:1px solid #cbd5e1' : ''}">${html}</div>`
+    }
     el.innerHTML = html || '<p></p>'
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
-    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Textbox, gộp ô bảng, giãn dòng/thụt đoạn đã giữ; cột báo và vị trí nổi tuyệt đối có thể chưa giữ nguyên.`)
+    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Textbox, gộp ô bảng, giãn dòng/thụt đoạn, cột báo và ảnh nổi chữ chảy quanh đã giữ; vị trí nổi tuyệt đối theo trang có thể lệch khi sửa chữ.`)
   } catch (err) {
-    flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
+    flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '.')
   } finally { docxBusy.value = false }
 }
 
@@ -3176,4 +3299,5 @@ onMounted(() => {
 
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
 .word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
+.docx-pw-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:13px}.docx-pw-bar input{padding:6px 8px;border:1px solid #d8dee9;border-radius:6px}.docx-pw-wrong{color:#b91c1c;font-weight:600}
 </style>
