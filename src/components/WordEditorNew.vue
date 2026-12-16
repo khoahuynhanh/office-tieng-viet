@@ -464,6 +464,7 @@ const replaceText = ref('')
 const paper = ref<'A4' | 'A5' | 'Letter'>('A4')
 const orientation = ref<'portrait' | 'landscape'>('portrait')
 const marginPreset = ref<'admin' | 'normal' | 'narrow' | 'wide'>('admin')
+const docxMargins = ref<{ top: number; right: number; bottom: number; left: number } | null>(null) // lề thật từ pgMar của DOCX (học ONLYOFFICE giữ bố cục)
 const showRuler = ref(true)
 const zoom = ref(0.85)
 const headerText = ref('')
@@ -585,7 +586,7 @@ const paperSize = computed(() => {
   return orientation.value === 'portrait' ? base : [base[1], base[0]]
 })
 const pageW = computed(() => paperSize.value[0])
-const margins = computed(() => ({
+const margins = computed(() => docxMargins.value || ({
   admin: { top: 20, right: 18, bottom: 20, left: 32 },
   normal: { top: 20, right: 20, bottom: 20, left: 25 },
   narrow: { top: 12, right: 12, bottom: 12, left: 15 },
@@ -2060,6 +2061,16 @@ async function importDocx(file: File) {
       }
       return `<table class="doc-table"><tbody>${rows}</tbody></table><p></p>`
     }
+    // Style mặc định tài liệu (docDefaults) như ONLYOFFICE: font/cỡ gốc khi run không ghi riêng
+    const stylesFile = zip.file('word/styles.xml')
+    if (stylesFile) {
+      const sXml = new DOMParser().parseFromString(await stylesFile.async('string'), 'application/xml')
+      const def = descendants(sXml.documentElement, 'docDefaults')[0]
+      const rPrDef = def ? descendants(def, 'rPr')[0] : undefined
+      const fDef = rPrDef ? child(rPrDef, 'rFonts') : undefined
+      const fnameDef = fDef ? (attr(fDef, 'ascii') || attr(fDef, 'hAnsi')) : ''
+      if (fnameDef) fontName.value = fnameDef
+    }
     const body = descendants(xml.documentElement, 'body')[0]
     if (!body) throw new Error('DOCX thiếu phần body')
     let html = '', imgCount = 0, tblCount = 0
@@ -2072,6 +2083,24 @@ async function importDocx(file: File) {
           const w = Number(attr(pgSz, 'w')), h = Number(attr(pgSz, 'h'))
           orientation.value = attr(pgSz, 'orient') === 'landscape' || w > h ? 'landscape' : 'portrait'
           paper.value = Math.abs(Math.min(w, h) - 8391) < 400 ? 'A5' : Math.abs(Math.min(w, h) - 12240) < 400 ? 'Letter' : 'A4'
+        }
+        const pgMar = child(node, 'pgMar')
+        if (pgMar) {
+          const mm = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 56.7 * 10) / 10
+          const m = { top: mm('top'), right: mm('right'), bottom: mm('bottom'), left: mm('left') }
+          if (m.top && m.left) docxMargins.value = m
+        }
+        // Đầu/cuối trang thật từ word/header*.xml, footer*.xml qua quan hệ sectPr
+        for (const refName of ['headerReference', 'footerReference']) {
+          const ref = child(node, refName)
+          const rid = ref?.getAttribute('r:id') || ref?.getAttribute('id') || ''
+          const target = rid ? rels.get(rid) : ''
+          if (!target) continue
+          const hf = zip.file('word/' + target.replace(/^\//, '').replace(/^word\//, ''))
+          if (!hf) continue
+          const hfXml = new DOMParser().parseFromString(await hf.async('string'), 'application/xml')
+          const txt = descendants(hfXml.documentElement, 't').map(n => n.textContent || '').join(' ').trim()
+          if (txt) { if (refName === 'headerReference') headerText.value = txt; else footerText.value = txt }
         }
       }
     }
