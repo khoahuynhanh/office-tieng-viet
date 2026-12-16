@@ -521,6 +521,7 @@
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán <small>Ctrl + V</small></button>
         <hr />
         <button @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
+        <button v-if="selected.type === 'media' && selected.shape === 'video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; addImageFile($event)" /></label>
         <hr />
         <div class="ctx-submenu-wrap">
@@ -2032,6 +2033,40 @@ async function saveElementImage() {
   const a = document.createElement('a')
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
+}
+// Lưu clip về PC từ menu chuột phải (yêu cầu user 2026-12-16): clip chèn từ
+// máy là data URL nên tải trực tiếp; clip từ link fetch -> blob rồi tải,
+// trang khác chặn CORS thì mở tab mới để tự lưu, không báo lỗi câm.
+async function saveElementClip() {
+  const e = selected.value
+  if (!e || e.type !== 'media' || e.shape !== 'video' || !e.src) { flash('Chọn một clip trước rồi bấm lưu.'); return }
+  const src = e.src
+  let name = ''
+  if (/^https?:\/\//i.test(src)) {
+    try {
+      const n = decodeURIComponent(new URL(src).pathname.split('/').pop() || '')
+      if (/\.(mp4|webm|mov|avi|mkv|ogv|wmv|flv|mpeg|mpg|m4v|3gp)$/i.test(n)) name = n
+    } catch { /* dùng tên mặc định bên dưới */ }
+  }
+  try {
+    const res = await fetch(src)
+    if (!res.ok) throw new Error('fetch ' + res.status)
+    const blob = await res.blob()
+    if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
+    if (!name) {
+      const extMap: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-msvideo': 'avi', 'video/ogg': 'ogv', 'video/x-ms-wmv': 'wmv', 'video/mpeg': 'mpeg', 'video/3gpp': '3gp' }
+      const m = /^data:([^;,]+)/.exec(src)
+      const mime = blob.type || (m ? m[1].toLowerCase() : '')
+      name = 'clip-slide-' + (cur.value + 1) + '.' + (extMap[mime] || 'mp4')
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = name; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    flash('Đã lưu clip về PC.')
+  } catch {
+    if (/^https?:\/\//i.test(src)) { window.open(src, '_blank', 'noopener'); flash('Clip ở trang khác nên đã mở tab mới — bấm chuột phải vào clip để lưu.') }
+    else flash('Không tải được clip này.')
+  }
 }
 function startDrag(ev: PointerEvent, e: El) {
   thumbFocus.value = false
