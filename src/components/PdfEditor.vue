@@ -1016,7 +1016,10 @@ const renderPage = async () => {
     const x = pdfX*1.4, y = viewport.height - main.pdfY*1.4 - size
     const f = (main.fontName||'').toLowerCase()
     return { id:'t'+idx, text, shown:'', x, y, w:Math.max(pdfW*1.4,20), h:size*1.25, size,
-      pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName, runs:line.runs,
+      pdfX, pdfY:main.pdfY, pdfW, pdfSize:main.pdfSize, fontName:main.fontName,
+      runs:line.runs.map((r:any)=>{ const rf=(r.fontName||'').toLowerCase()
+        return { ...r, bold:/bold|black|heavy|semibold|demi|extrabold/.test(rf), italic:/italic|oblique|boldit/.test(rf),
+          color:sampleColor(r.pdfX*1.4, viewport.height-r.pdfY*1.4-r.pdfSize*1.4, Math.max(r.pdfW*1.4,8), r.pdfSize*1.4*1.25) } }),
       bold:/bold|black|heavy|semibold|demi|extrabold/.test(f), italic:/italic|oblique|boldit|[^a-z]it$/.test(f), underline:/underline/.test(f) || hasUnderline(x, y+size, pdfW*1.4, size),
       cssFont:cssFontOf(main.fontName), writeFont:writeFontOf(main.fontName),
       color:sampleColor(x, y, pdfW*1.4, size*1.25), added:false,
@@ -1660,15 +1663,36 @@ const lineFont = (t:any) => {
 }
 const applyText = async (t:any, newText:string) => {
   const lf = lineFont(t)
-  const note = `Đã sửa dòng · font gốc ${t.fontName || 'không rõ'} ${Math.round(t.pdfSize)}pt, ghi bằng ${lf.name} cùng cỡ`
+  const note = `Đã sửa dòng · giữ font/size/màu từng đoạn gốc (${t.fontName || 'không rõ'} ${Math.round(t.pdfSize)}pt)`
   await edit(async (doc,w)=>{
-    const font = await embeddedChosenFont(doc, 'line-'+lf.url, lf.url)
     const page = doc.getPages()[current.value-1]
-    // Che chữ cũ vừa khít dòng, ghi chữ mới cùng vị trí/baseline, size và màu gốc.
     if (!t.added) page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-t.pdfSize*0.38, width:t.pdfW+2, height:t.pdfSize*1.45, color:w.PDFLib.rgb(1,1,1) })
-    const c = t.color || [0,0,0]; const col = w.PDFLib.rgb(c[0],c[1],c[2])
-    page.drawText(newText, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:col })
-    if (t.underline) page.drawLine({ start:{x:t.pdfX, y:t.pdfY-t.pdfSize*0.14}, end:{x:t.pdfX+font.widthOfTextAtSize(newText,t.pdfSize), y:t.pdfY-t.pdfSize*0.14}, thickness:Math.max(0.6,t.pdfSize*0.06), color:col })
+    // Ghi theo từng đoạn gốc: mỗi đoạn giữ font/size/màu/đậm riêng (vd tiêu đề đỏ đậm + năm đen nhỏ).
+    const runs = (t.runs?.length && !t.added) ? t.runs : [{ text:newText, pdfX:t.pdfX, pdfY:t.pdfY, pdfW:t.pdfW, pdfSize:t.pdfSize, fontName:t.fontName, bold:t.bold, italic:t.italic, color:t.color }]
+    const origText = runs.map((r:any)=>r.text).join(' ')
+    // Chia chữ mới theo tỉ lệ độ dài đoạn gốc, cắt tại khoảng trắng gần nhất.
+    const segs: string[] = []; let rest = newText
+    runs.forEach((r:any, i:number) => {
+      if (i === runs.length-1) { segs.push(rest); return }
+      const share = Math.max(1, Math.round(newText.length * r.text.length / Math.max(1, origText.length)))
+      let cut = rest.lastIndexOf(' ', share); if (cut < share*0.5) cut = rest.indexOf(' ', share)
+      if (cut <= 0) cut = Math.min(share, rest.length)
+      segs.push(rest.slice(0, cut)); rest = rest.slice(cut).replace(/^ /, '')
+    })
+    // Đo tổng bề ngang, co/giãn size nhẹ để khớp bề ngang dòng gốc như lúc xem trước.
+    const prepared: any[] = []
+    for (let i=0;i<runs.length;i++) { const r = runs[i]; const seg = segs[i] || ''; if (!seg) continue
+      const rlf = lineFont({ fontName:r.fontName, bold:r.bold, italic:r.italic })
+      const font = await embeddedChosenFont(doc, 'line-'+rlf.url, rlf.url)
+      prepared.push({ r, seg, font, w: font.widthOfTextAtSize(seg, r.pdfSize) }) }
+    const totalW = prepared.reduce((s,p)=>s+p.w,0) + Math.max(0,prepared.length-1)*t.pdfSize*0.28
+    const scale = (!t.added && totalW > 0) ? Math.min(1.25, Math.max(0.7, t.pdfW/totalW)) : 1
+    let x = t.pdfX
+    for (const p of prepared) { const c = p.r.color || t.color || [0,0,0]; const col = w.PDFLib.rgb(c[0],c[1],c[2])
+      const size = p.r.pdfSize * scale
+      page.drawText(p.seg, { x, y:p.r.pdfY ?? t.pdfY, size, font:p.font, color:col })
+      if (t.underline) page.drawLine({ start:{x, y:t.pdfY-size*0.14}, end:{x:x+p.w*scale, y:t.pdfY-size*0.14}, thickness:Math.max(0.6,size*0.06), color:col })
+      x += p.w*scale + t.pdfSize*0.28*scale }
   }, note)
 }
 const clickText = async (t:any, e?: MouseEvent) => {
