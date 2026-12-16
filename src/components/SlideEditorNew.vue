@@ -471,7 +471,7 @@
 
     <div v-if="dialog" class="dialog-backdrop" @click.self="dialog=''"><div class="dialog">
       <button class="dialog-x" @click="dialog=''">×</button>
-      <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length">Chưa có file bài thuyết trình nào trên Drive.</p><button v-for="f in driveFiles" :key="f.id" class="wide" @click="driveLoad(f)">{{ f.name }} · {{ f.modifiedTime }}</button></template>
+      <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length" class="drive-empty">Chưa có file bài thuyết trình nào trên Drive.</p><div class="drive-list"><button v-for="f in driveFiles" :key="f.id" class="drive-row" @click="driveLoad(f)"><span class="file-ic ppt">P</span><span class="drive-meta"><b>{{ f.name }}</b><small>{{ f.modifiedTime }}</small></span><span class="ms drive-open">open_in_new</span></button></div></template>
       <template v-else-if="dialog==='history'"><h3>Lịch sử phiên bản</h3>
         <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
         <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
@@ -3777,4 +3777,16 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .main-menu .menu-col-btn:hover{background:#f2f4f8;color:#111}
 .main-menu .menu-col-btn.on{background:#eef1f6;font-weight:600}
 .main-menu hr{border:none;border-top:1px solid #eceff4;margin:8px 18px}
+
+/* Hộp mở từ Drive */
+.drive-list{display:flex;flex-direction:column;gap:6px;max-height:min(56vh,520px);overflow:auto;padding:2px}
+.drive-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #e3e8f0;border-radius:10px;background:#fff;padding:10px 12px;cursor:pointer}
+.drive-row:hover{border-color:#4182e0;background:#f5f9ff}
+.drive-row .file-ic{width:26px;height:32px;font-size:14px;margin:0;flex:none}
+.drive-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.drive-meta b{font-size:13.5px;font-weight:600;color:#1c2733;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drive-meta small{font-size:11.5px;color:#8a94a6}
+.drive-open{font-size:17px;color:#b6bfce;flex:none}
+.drive-row:hover .drive-open{color:#4182e0}
+.drive-empty{color:#8a94a6;font-size:13px;text-align:center;padding:18px 0}
 </style>
