@@ -373,7 +373,7 @@
         <label>Hiệu ứng chuyển slide<select v-model="slide.transition"><option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option></select></label>
         <button class="btn wide" @click="applyTransitionAll">Áp hiệu ứng cho toàn bài</button>
         <label>Hiệu ứng phần tử<select :disabled="!selected" :value="selected?.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
-        <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
+        <button class="btn wide" @click="checkDeck()">Kiểm tra lỗi slide</button>
         <div v-if="issues.length" class="issues"><b>{{ issues.length }} điểm cần xem:</b><ul><li v-for="(it,i) in issues" :key="i" @click="cur=it.slide">{{ it.text }}</li></ul></div>
         <p v-else-if="checked" class="hint">Không phát hiện lỗi rõ ràng.</p>
         </div>
@@ -2369,6 +2369,11 @@ function importJson(ev: Event) {
 }
 async function exportPptx() {
   if (pptxBusy.value) return
+  // Học PPTGyan checkLayout: kiểm tra chữ tràn/tràn khung trước khi xuất
+  const layoutIssues = checkDeck(true)
+  if (layoutIssues.length) {
+    flash(`Có ${layoutIssues.length} điểm tràn chữ/khung — xem cột phải, bấm từng dòng để sửa. Vẫn xuất file.`)
+  }
   pptxBusy.value = true
   flash('Đang xuất file PPTX…')
   try {
@@ -3128,7 +3133,7 @@ function unmergeShapes() {
   flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
 }
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
-function checkDeck() {
+function checkDeck(silent = false) {
   const found: { slide: number; text: string }[] = []
   slides.value.forEach((s, i) => {
     const label = `Slide ${i + 1} (${s.title}): `
@@ -3138,16 +3143,34 @@ function checkDeck() {
       if (e.x < 0 || e.y < 0 || e.x + e.w > W + 4 || e.y + e.h > H + 4) found.push({ slide: i, text: label + typeName(e.type) + ' nằm ngoài khung slide.' })
       if (e.type === 'text') {
         if (e.fontSize < 16) found.push({ slide: i, text: label + 'có chữ quá nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.' })
-        const charsPerLine = Math.max(8, e.w / (e.fontSize * 0.52))
-        const lines = e.text.split('\n').reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
-        if (lines * e.fontSize * 1.28 > e.h + 12) found.push({ slide: i, text: label + 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”' })
+        // Đo chữ thật bằng canvas theo font/cỡ/đậm, chính xác hơn ước lượng ký tự
+        const lines = measureTextLines(e)
+        if (lines * e.fontSize * 1.28 > e.h + 4) found.push({ slide: i, text: label + 'chữ tràn hộp (' + lines + ' dòng): “' + e.text.slice(0, 36) + '…”' })
         if (e.color.toLowerCase() === s.bg.toLowerCase()) found.push({ slide: i, text: label + 'màu chữ trùng màu nền, sẽ không đọc được.' })
       }
       if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
     }
   })
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
-  flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
+  if (!silent) flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
+  return found
+}
+let measureCtx: CanvasRenderingContext2D | null = null
+function measureTextLines(e: any) {
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')
+  const ctx = measureCtx!
+  ctx.font = `${e.bold ? '700' : '400'} ${e.fontSize}px ${e.fontFamily || "'Segoe UI',Arial,sans-serif"}`
+  let lines = 0
+  for (const para of String(e.text || '').split('\n')) {
+    if (!para) { lines++; continue }
+    let line = ''
+    for (const word of para.split(/\s+/)) {
+      const trial = line ? line + ' ' + word : word
+      if (ctx.measureText(trial).width > e.w && line) { lines++; line = word } else line = trial
+    }
+    lines++
+  }
+  return lines
 }
 function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn Lưu dưới dạng PDF.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { closeMasterEdit(); present.value = true }
