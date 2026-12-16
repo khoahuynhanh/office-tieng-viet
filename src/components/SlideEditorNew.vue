@@ -13,7 +13,7 @@
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
-      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng tab" @click="$emit('home')">×</button></div>
+      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng bài, tạo bài mới 1 slide trống" @click="newDeck">×</button></div>
       <button class="tab-add" title="Bài mới" @click="addSlide()">+</button>
     </div>
     <div class="toolbar">
@@ -693,17 +693,8 @@ function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
   return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '', layoutId: '', hideMaster: false }
 }
 function defaultDeck(): Slide[] {
-  return [
-    mkSlide('Trang bìa', '#091540', [
-      mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
-      mkEl({ text: 'Bài thuyết trình của chủ', x: 64, y: 110, w: 832, h: 130, fontSize: 56, bold: true, color: '#ffffff' }),
-      mkEl({ text: 'Bấm đúp để sửa chữ · kéo để di chuyển · AI tạo slide ở thanh trên', x: 64, y: 270, w: 800, h: 80, fontSize: 26, color: '#bae6fd' }),
-    ]),
-    mkSlide('Nội dung chính', '#ffffff', [
-      titleEl('Ý chính nổi bật, chữ phụ nhỏ hơn', '#091540'),
-      bodyEl(['Phần chính dùng chữ đậm và cỡ lớn', 'Phần phụ giải thích ngắn gọn, dễ đọc', 'Mỗi slide chỉ giữ một thông điệp'], '#334155'),
-    ]),
-  ]
+  // Bài mới: chỉ 1 slide trắng trống.
+  return [mkSlide('Slide 1', '#ffffff', [])]
 }
 function normalizeEls(raw: unknown): El[] {
   return (Array.isArray(raw) ? raw : []).map((e: any) => mkEl({
@@ -2726,7 +2717,7 @@ watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearT
 async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
+function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[0].id];resetMasters();openMenu.value='';dialog.value='';save();flash('Đã tạo bài mới: 1 slide trống.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
