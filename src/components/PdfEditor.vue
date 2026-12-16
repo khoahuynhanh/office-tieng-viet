@@ -247,6 +247,32 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
+        <template v-if="redactMode">
+          <div class="stamp-head"><h4>CHE NHẠY CẢM</h4><button class="stamp-close" title="Đóng hộp che nhạy cảm" @click="redactText">×</button></div>
+          <p class="stamp-hint">Kéo chuột khoanh vùng cần che ngay trên trang, hoặc bấm vào dòng chữ để che cả dòng.</p>
+          <label class="stamp-label">Kiểu che</label>
+          <div class="redact-styles">
+            <button type="button" :class="{active:redactStyle==='solid'}" @click="redactStyle='solid'">Hộp màu</button>
+            <button type="button" :class="{active:redactStyle==='pixel'}" @click="redactStyle='pixel'">Làm vỡ hạt (che mặt phim)</button>
+            <button type="button" :class="{active:redactStyle==='blur'}" @click="redactStyle='blur'">Làm mờ nhòe</button>
+          </div>
+          <template v-if="redactStyle==='solid'">
+            <label class="stamp-label">Màu che</label>
+            <div class="hl-swatches">
+              <button v-for="c in REDACT_COLORS" :key="c.value" type="button" class="hl-swatch" :class="{active:redactColor===c.value}" :style="{background:c.value}" :title="c.name" @click="redactColor=c.value"></button>
+              <label class="hl-custom" title="Chọn màu che tùy ý"><input type="color" v-model="redactColor" />Tùy ý</label>
+            </div>
+          </template>
+          <template v-else>
+            <label class="stamp-label">Độ mạnh {{ redactStyle==='pixel' ? 'vỡ hạt' : 'làm mờ' }}: {{ redactStrength }}%</label>
+            <input v-model.number="redactStrength" type="range" min="10" max="100" class="stamp-range" />
+          </template>
+          <label class="stamp-label">Độ đậm lớp che (opacity): {{ redactOpacity }}%</label>
+          <input v-model.number="redactOpacity" type="range" min="10" max="100" class="stamp-range" />
+          <p class="stamp-hint">100% là che kín hẳn. Hạ xuống nếu muốn lớp che trong mờ, vẫn thấy lờ mờ bên dưới.</p>
+          <button class="stamp-cancel" @click="redactText">Tắt che nhạy cảm</button>
+        </template>
+
         <template v-if="frOpen">
           <div class="stamp-head"><h4>TÌM &amp; THAY</h4><button class="stamp-close" title="Đóng hộp tìm & thay" @click="frOpen=false">×</button></div>
           <label class="stamp-label">Nội dung tìm</label>
@@ -414,7 +440,14 @@ const stampPreviewStyle = computed(() => ({
   fontSize: (stampSize.value * 1.4) + 'px', color: stampColor.value, fontFamily: NUM_FONTS[stampFont.value].css,
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
-const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const redactMode = ref(false); const redactSelect = ref<any>(null); const textItems = ref<any[]>([])
+const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const redactMode = ref(false); const redactSelect = ref<any>(null)
+const redactStyle = ref<'solid'|'pixel'|'blur'>('solid'); const redactColor = ref('#000000')
+const redactOpacity = ref(100); const redactStrength = ref(70)
+const REDACT_COLORS = [
+  { name:'Đen', value:'#000000' }, { name:'Trắng', value:'#ffffff' }, { name:'Đỏ', value:'#dc2626' },
+  { name:'Xanh dương', value:'#2563eb' }, { name:'Xám', value:'#6b7280' }, { name:'Vàng', value:'#eab308' },
+];
+const textItems = ref<any[]>([])
 // --- Tạo link: hộp điều khiển panel phải giống Đóng dấu ---
 const linkOpen = ref(false); const linkUrl = ref(''); const linkColor = ref('#2563eb')
 const linkUnderline = ref(true); const linkBold = ref(false); const linkSelectedIds = ref<string[]>([])
@@ -2186,15 +2219,46 @@ const redactText = () => {
   if (redactMode.value) { highlightMode.value = false; linkOpen.value = false; frOpen.value = false; addTextMode.value = false; editMode.value = false; inlineItem.value = null; closeObjPanels() }
   message.info(redactMode.value ? 'Kéo chuột khoanh vùng cần che ngay trên trang, hoặc bấm vào dòng chữ để che cả dòng. Bấm lại nút Che nhạy cảm để tắt.' : 'Đã tắt che nhạy cảm')
 }
+// Chụp vùng trang đang hiển thị rồi làm vỡ hạt / mờ nhòe như che mặt trong phim,
+// xuất PNG để dán đè lên đúng vùng đó trong PDF.
+const redactEffectPng = (x:number, y:number, w:number, h:number): Promise<Uint8Array> => new Promise((resolve, reject) => {
+  const canvas = canvasRef.value!
+  const out = document.createElement('canvas'); out.width = Math.max(2, Math.round(w)); out.height = Math.max(2, Math.round(h))
+  const ctx = out.getContext('2d')!
+  const strength = redactStrength.value / 100
+  if (redactStyle.value === 'pixel') {
+    const cell = Math.max(4, Math.round(4 + strength * 26))
+    const small = document.createElement('canvas')
+    small.width = Math.max(1, Math.round(w / cell)); small.height = Math.max(1, Math.round(h / cell))
+    small.getContext('2d')!.drawImage(canvas, x, y, w, h, 0, 0, small.width, small.height)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(small, 0, 0, small.width, small.height, 0, 0, out.width, out.height)
+  } else {
+    ctx.filter = `blur(${Math.max(2, Math.round(2 + strength * 14))}px)`
+    ctx.drawImage(canvas, x, y, w, h, -8, -8, out.width + 16, out.height + 16)
+  }
+  out.toBlob(async (blob) => { if (!blob) { reject(new Error('Không tạo được ảnh che')); return } resolve(new Uint8Array(await blob.arrayBuffer())) }, 'image/png')
+})
 const applyRedactRect = async (x:number, y:number, w:number, h:number) => {
   // Tọa độ canvas (scale 1.4) -> điểm PDF, gốc dưới-trái.
   const canvas = canvasRef.value!
   const pdfX = x / 1.4, pdfW = w / 1.4, pdfH = h / 1.4
   const pdfY = (canvas.height - y - h) / 1.4
-  await edit((doc:any, lib:any) => {
+  const opacity = redactOpacity.value / 100
+  if (redactStyle.value === 'solid') {
+    const [r, g, b] = hexRgb(redactColor.value)
+    await edit((doc:any, lib:any) => {
+      const page = doc.getPage(current.value - 1)
+      page.drawRectangle({ x: pdfX, y: pdfY, width: pdfW, height: pdfH, color: lib.PDFLib.rgb(r, g, b), opacity })
+    }, 'Đã che vùng nhạy cảm')
+    return
+  }
+  const png = await redactEffectPng(x, y, w, h)
+  await edit(async (doc:any) => {
+    const img = await doc.embedPng(png)
     const page = doc.getPage(current.value - 1)
-    page.drawRectangle({ x: pdfX, y: pdfY, width: pdfW, height: pdfH, color: lib.PDFLib.rgb(0, 0, 0) })
-  }, 'Đã che vùng nhạy cảm')
+    page.drawImage(img, { x: pdfX, y: pdfY, width: pdfW, height: pdfH, opacity })
+  }, redactStyle.value === 'pixel' ? 'Đã che vỡ hạt vùng nhạy cảm' : 'Đã làm mờ vùng nhạy cảm')
 }
 const startRedactSweep = (e: MouseEvent) => {
   const target = e.target as HTMLElement
@@ -2657,6 +2721,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 .pdf-spinner{width:38px;height:38px;border-radius:50%;border:4px solid #fecaca;border-top-color:#dc2626;animation:pdf-spin .8s linear infinite}
 @keyframes pdf-spin{to{transform:rotate(360deg)}}
 .pdf-view{position:relative}
+.redact-styles{display:grid;gap:6px;margin-bottom:8px}.redact-styles button{padding:8px 10px;border:1px solid #d8dee9;border-radius:8px;background:#fff;cursor:pointer;text-align:left;font:inherit}.redact-styles button.active{border-color:#dc2626;background:#fef2f2;color:#b91c1c;font-weight:600}
 .redact-select{position:absolute;border:2px solid #dc2626;background:rgba(0,0,0,.55);z-index:15;pointer-events:none}
 .rlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;text-align:center;padding-top:3px}
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
