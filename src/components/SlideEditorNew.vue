@@ -194,7 +194,7 @@
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
-      <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
+      <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
     </div>
 
     <main>
@@ -1147,7 +1147,7 @@ function textStyle(e: El) {
   return {
     fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
-    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
+    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl' as const:'horizontal-tb' as const,
   }
 }
 function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
@@ -1345,7 +1345,7 @@ function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
 function addSlide(after = cur.value) {
   if (masterMode.value) { addLayout(); return }
   pushHistory()
-  const s = mkSlide('Slide ' + (slides.value.length + 1), '#ffffff', [
+  const s = mkSlide('Slide ' + (after + 2), '#ffffff', [
     titleEl('Tiêu đề mới', '#091540'),
     bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
   ])
@@ -2275,9 +2275,15 @@ function deckFromOutline(topic: string, items: { title: string; bullets: string[
   })
   return out
 }
+function confirmReplaceDeck(action: string): boolean {
+  const hasContent = slides.value.length > 1 || slides.value.some(s => s.els.some(e => (e.text || '').trim()))
+  return !hasContent || confirm(action + ' sẽ thay toàn bộ bài hiện tại (' + slides.value.length + ' slide). Bài hiện tại vẫn khôi phục được bằng Hoàn tác. Tiếp tục?')
+}
 async function aiCreate() {
   const topic = aiPrompt.value.trim()
-  if (!topic || aiBusy.value) return
+  if (aiBusy.value) return
+  if (!topic) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
+  if (!confirmReplaceDeck('Tạo bài mới bằng AI')) return
   aiBusy.value = true
   flash('AI đang tạo bài…')
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
@@ -2297,7 +2303,7 @@ async function aiCreate() {
     flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
   } catch (e: any) {
     if (aiSettings.provider !== 'free') {
-      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ về trang chủ bấm icon bánh răng kiểm tra key.')
+      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ về trang bạn bấm icon bánh răng kiểm tra key.')
       aiBusy.value = false
       return
     }
@@ -2309,10 +2315,15 @@ async function aiCreate() {
       { title: 'Lợi ích mang lại', bullets: ['Tiết kiệm thời gian', 'Giảm chi phí', 'Tăng chất lượng rõ rệt'] },
       { title: 'Kế hoạch hành động', bullets: ['Tuần 1: khởi động', 'Tuần 2–3: triển khai', 'Tuần 4: tổng kết, cải tiến'] },
       { title: 'Kết luận', bullets: ['Thông điệp chính cần nhớ', 'Hành động tiếp theo ngay hôm nay'] },
+      { title: 'Rủi ro và cách xử lý', bullets: ['Rủi ro chính khi triển khai ' + topic, 'Cách phòng ngừa từ đầu', 'Phương án dự phòng nếu chậm tiến độ'] },
+      { title: 'Đo lường kết quả', bullets: ['Chỉ số cần theo dõi mỗi tuần', 'Mốc kiểm tra và điều chỉnh', 'Bài học rút ra sau mỗi giai đoạn'] },
+      { title: 'Câu hỏi thảo luận', bullets: ['Điểm nào cần cả nhóm thống nhất?', 'Ai chịu trách nhiệm bước tiếp theo?', 'Hạn hoàn thành cụ thể là khi nào?'] },
+      { title: 'Tài nguyên cần chuẩn bị', bullets: ['Nhân sự và thời gian', 'Công cụ, dữ liệu, ngân sách', 'Người phê duyệt cuối cùng'] },
+      { title: 'Tổng kết', bullets: ['Ba ý quan trọng nhất của ' + topic, 'Hành động bắt đầu ngay hôm nay'] },
     ].slice(0, Math.max(2, aiCount.value - 1)))
     resetMasters()
     cur.value = 0; selId.value = ''
-    flash('AI miễn phí đang bận nên em dựng dàn ý mẫu trước — chủ sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
+    flash('AI miễn phí đang bận nên app dựng dàn ý mẫu đủ ' + slides.value.length + ' slide về “' + topic + '” — bạn sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
   } finally { aiBusy.value = false }
 }
 
@@ -2940,7 +2951,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
     } else if (e.type === 'text') {
       ctx.fillStyle = e.color
       ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
-      ctx.textAlign = e.align
+      ctx.textAlign = e.align === 'justify' ? 'left' : e.align
       const tx = e.align === 'center' ? e.w * kx / 2 : e.align === 'right' ? e.w * kx : 0
       let y = e.fontSize * scale
       for (const raw of e.text.split('\n')) {
@@ -3078,7 +3089,7 @@ function unmergeShapes() {
   selId.value = restored[0]?.id || ''
   flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
 }
-async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
+async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}if(!confirmReplaceDeck('Chia văn bản dài thành slide'))return;aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
   const found: { slide: number; text: string }[] = []
   slides.value.forEach((s, i) => {
