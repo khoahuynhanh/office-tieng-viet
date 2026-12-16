@@ -2943,12 +2943,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPdfKeydown))
 .pdf-tabs .tab-close:hover{background:#fee2e2;color:#dc2626}
 .pdf-tabs .plus{padding:8px;color:#64748b}
 .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 0,'wght' 450,'GRAD' 0,'opsz' 24}
-.pdf-ribbon{display:flex;gap:0;background:linear-gradient(#fff,#f8fafc);border-bottom:1px solid #d7dee8;padding:6px 10px 4px;overflow-x:auto;scrollbar-width:thin}
-.rgroup{display:flex;flex-direction:column;padding:0 10px;border-right:1px solid #e2e8f0}
+.pdf-ribbon{display:flex;flex-wrap:wrap;gap:2px 0;background:linear-gradient(#fff,#f8fafc);border-bottom:1px solid #d7dee8;padding:6px 8px 4px;overflow:visible}
+.rgroup{display:flex;flex-direction:column;padding:0 6px;border-right:1px solid #e2e8f0}
 .rgroup:first-child{padding-left:2px}.rgroup:last-child{border-right:0}
 .rbtns{display:grid;grid-template-rows:repeat(2,30px);grid-auto-flow:column;gap:2px 2px}
-.rbtn{border:1px solid transparent;background:transparent;height:30px;padding:0 8px;border-radius:7px;cursor:pointer;font-size:12.5px;color:#334155;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:inherit}
-.rbtn .ms{font-size:19px;color:#475569}
+.rbtn{border:1px solid transparent;background:transparent;height:29px;padding:0 5px;border-radius:7px;cursor:pointer;font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:inherit}
+.rbtn .ms{font-size:17px;color:#475569}
 .rbtn:hover:not(:disabled){background:#fee2e2;color:#991b1b}.rbtn:hover:not(:disabled) .ms{color:#dc2626}
 .rbtn.active{background:#dc2626;color:#fff}.rbtn.active .ms{color:#fff}
 .rbtn:disabled{opacity:.38;cursor:not-allowed}
