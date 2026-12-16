@@ -410,9 +410,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   provider.addEventListener('change',function(){model.value=DEFAULTS[provider.value];msg.style.display='none';refresh();});
   saveBtn.addEventListener('click',function(){
-    try{localStorage.setItem('office-ai-settings',JSON.stringify(current()));
+    // Ô key trống mà máy đã có key cũ thì giữ key cũ, không ghi đè mất key.
+    var cur=current();
+    if(cur.provider!=='free'&&!cur.key.trim()){var old=load();if(old.key&&old.key.trim()){cur.key=old.key;key.value=old.key;}}
+    try{localStorage.setItem('office-ai-settings',JSON.stringify(cur));
       localStorage.setItem('office-ai-settings-saved-at',new Date().toISOString());}catch(e){}
-    hasSaved=true;savedSnapshot=JSON.stringify(current());
+    hasSaved=true;savedSnapshot=JSON.stringify(cur);
     refreshDot();showSaved();
   });
   [provider,model,key,tone,fallback].forEach(function(el){
