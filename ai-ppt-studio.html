@@ -25,6 +25,7 @@
 #stage.bw:before{content:"";position:absolute;left:0;top:0;bottom:0;width:1.8%;background:#3062DC}
 #stage.bw .stage-title{font-family:Inter,Arial,sans-serif;font-weight:700;letter-spacing:-.02em;color:#262626}
 #stage.bw .stage-body{color:#515151}
+#stage.bw strong{color:#3062DC!important}
 #stage.bw .stage-meta{color:#3062DC}
 #stage.bw .stage-foot{border-top-color:#D9E2F5}
 #stage.bw .stage-cell{border-radius:0}
@@ -114,7 +115,7 @@
 
 <section class="rounded-xl border bg-white p-6 flex flex-col gap-5">
 <div class="flex flex-wrap justify-between gap-3"><div><div class="text-xs tracking-wider text-[#0037B0]">XEM TRƯỚC &amp; CHỈNH SỬA</div><h3 class="font-semibold text-xl" id="deckTitle">Bài thuyết trình đã tạo</h3></div>
-<div class="flex flex-wrap gap-2"><button id="likeLayout" class="rounded-full border border-pink-300 bg-pink-50 text-pink-700 px-4 py-2 text-sm">♡ Thích bố cục này</button><button id="newVariant" class="rounded-full border border-violet-300 bg-violet-50 text-violet-700 px-4 py-2 text-sm">AI sinh biến thể mới</button><button id="redesignOne" class="rounded-full border px-4 py-2 text-sm">AI thiết kế lại slide này</button><button id="redesignAll" class="rounded-full border border-[#0037B0] bg-[#E6F3FF] text-[#0037B0] px-4 py-2 text-sm">Thiết kế lại toàn bài</button></div></div>
+<div class="flex flex-wrap gap-2"><button id="applyBlueWhite" class="rounded-full border-2 border-[#3062DC] bg-white text-[#262626] px-4 py-2 text-sm font-semibold shadow-sm"><span class="inline-block w-3 h-3 rounded-sm bg-[#3062DC] align-[-1px] mr-1"></span>Áp dụng Báo cáo Xanh–Trắng</button><button id="likeLayout" class="rounded-full border border-pink-300 bg-pink-50 text-pink-700 px-4 py-2 text-sm">♡ Thích bố cục này</button><button id="newVariant" class="rounded-full border border-violet-300 bg-violet-50 text-violet-700 px-4 py-2 text-sm">AI sinh biến thể mới</button><button id="redesignOne" class="rounded-full border px-4 py-2 text-sm">AI thiết kế lại slide này</button><button id="redesignAll" class="rounded-full border border-[#0037B0] bg-[#E6F3FF] text-[#0037B0] px-4 py-2 text-sm">Thiết kế lại toàn bài</button></div></div>
 <div class="grid lg:grid-cols-12 gap-5 items-start">
 <div class="lg:col-span-4 min-w-0 flex flex-col gap-2"><div id="thumbs" class="flex flex-col gap-2"></div><button id="addSlide" class="rounded-lg border border-dashed py-2.5 text-[#0037B0]">+ Thêm slide mới</button></div>
 <div class="lg:col-span-8 min-w-0 flex flex-col gap-4">
@@ -153,7 +154,8 @@ function showPanel(k){renderNav(k);const p=$('sidePanel');if(k=='create'){p.clas
  p.innerHTML=`<h3 class="font-display text-2xl mb-4">${titles[k]}</h3>`+body;
  const chk=$('autoSaveChk');if(chk)chk.onchange=()=>{localStorage.setItem('ai-ppt-autosave',chk.checked?'1':'0');if(chk.checked)saveDraft()};
  p.scrollIntoView({behavior:'smooth',block:'start'});}
-function applyTemplate(style,color){$('cfgStyle').value=[...$('cfgStyle').options].find(o=>o.text==style)?.text||style;$('cfgColor').value=color;render();showPanel('create')}
+function applyTemplate(style,color){$('cfgStyle').value=[...$('cfgStyle').options].find(o=>o.text==style)?.text||style;$('cfgColor').value=color;assignDeckVariants();render();
+ $('pipeText').textContent='Đã áp dụng phong cách '+style+' cho toàn bài';$('stage').scrollIntoView({behavior:'smooth',block:'center'})}
 let slides=[],active=0,totalPhotos=0,logoData='',imgMeta={},previewMap={},imgFingerprint={},removedSimilar=0,dedupeReport={};
 const prevSrc=src=>previewMap[src]||src;
 const layouts=['cover','split','two','gallery','split','closing'];
@@ -395,23 +397,50 @@ function preferenceBonus(s,variant){
  return Math.min(.68,bonus)}
 function setVariant(s,index){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
  const v=Math.max(0,Math.min(vars.length-1,index|0));s.variant=v;s.variantSig=rectSig(vars[v]);return vars[v]}
+/* Khoảng cách bố cục ĐÃ RENDER trên canvas (sau khi chuẩn hoá khung hình
+   và đặt vùng chữ trái/phải/trên). Đo trên rect thô là chưa đủ: rect bị
+   normRects kéo giãn lấp đầy gallery nên hai biến thể khác nhau trên giấy
+   vẫn hiện giống hệt nhau (nhất là slide 1 hình) — đó là lý do bấm nút mà
+   chủ không thấy đổi. Chỉ nhận biến thể cách bố cục hiện tại đủ xa. */
+function renderedRects(variant,n){
+ const gallery=variant.textPos=='left'?{x:.37,y:.13,w:.59,h:.74}
+  :variant.textPos=='right'?{x:.04,y:.13,w:.59,h:.74}
+  :{x:.04,y:.105+(n>=7?.28:.32)+.025,w:.92,h:.885-(.105+(n>=7?.28:.32)+.025)};
+ return normRects(variant.rects).map(r=>({x:gallery.x+r.x*gallery.w,y:gallery.y+r.y*gallery.h,
+  w:r.w*gallery.w,h:r.h*gallery.h}))}
+function layoutDistance(a,b,n){
+ const A=renderedRects(a,n),B=renderedRects(b,n);let d=0;
+ for(let i=0;i<n;i++)d+=Math.abs((A[i].x+A[i].w/2)-(B[i].x+B[i].w/2))+
+  Math.abs((A[i].y+A[i].h/2)-(B[i].y+B[i].h/2))+
+  Math.abs(A[i].w-B[i].w)+Math.abs(A[i].h-B[i].h);
+ return d/n+((a.textPos||'top')!=(b.textPos||'top')?.3:0)}
 function generateFreshVariant(s){
  const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
  const existing=new Set(vars.map(rectSig));
+ const current=slideVariant(s).variant;
  const L=getLayoutLearning();
- const bases=[...L.liked.filter(x=>x.n==n).slice(0,8),slideVariant(s).variant,
+ const bases=[...L.liked.filter(x=>x.n==n).slice(0,8),current,
    ...rankedVariants(s).slice(0,6).map(r=>vars[r.i])].filter(Boolean);
- let best=null,bestScore=1e9;
- for(let t=0;t<140;t++){
+ let best=null,bestScore=1e9,far=null,farDist=-1;
+ for(let t=0;t<260;t++){
   const rng=seededRng((Date.now()%1000000007)+t*2654435761+n*97);
   let cand;
-  if(bases.length&&t%3!=2){const base=bases[Math.floor(rng()*bases.length)];cand=mutateVariant(base,rng);
+  if(bases.length&&t%4==3){const base=bases[Math.floor(rng()*bases.length)];cand=mutateVariant(base,rng);
    cand.name='AI biến thể mới · từ “'+String(base.name||'gu của bạn').slice(0,34)+'”'}
   else{cand=proceduralVariant(n,1000+Math.floor(rng()*100000),rng);cand.name='AI biến thể mới · '+cand.name.replace(/^AI tự sinh \d+ · /,'')}
   if(!validRects(cand.rects,n)||existing.has(rectSig(cand)))continue;
-  const score=variantScore(s,cand)-preferenceBonus(s,cand)*.8+rng()*.05;
+  const dist=layoutDistance(current,cand,n);
+  if(dist>farDist){farDist=dist;far=cand}
+  if(dist<.3)continue; // quá giống bố cục hiện tại: bấm mà như không đổi
+  const score=variantScore(s,cand)-preferenceBonus(s,cand)*.8-dist*.35+rng()*.05;
   if(score<bestScore){bestScore=score;best=cand}}
- if(!best)return null;
+ if(!best)best=far;
+ if(!best||layoutDistance(current,best,n)<.12){
+  // Dự phòng: chọn kiểu có sẵn xa bố cục hiện tại nhất, vẫn đổi rõ rệt
+  let bi=-1,bd=-1;vars.forEach((v,i)=>{const d=layoutDistance(current,v,n);
+   if(d>bd){bd=d;bi=i}});
+  if(bi>=0&&bd>=.12){setVariant(s,bi);return{variant:vars[bi],index:bi,total:vars.length}}
+  return null}
  vars.push(best);existing.add(rectSig(best));
  const custom=L.custom[n]=L.custom[n]||[];
  custom.push({name:best.name,textPos:best.textPos,rects:best.rects.map(r=>({x:+r.x.toFixed(4),y:+r.y.toFixed(4),w:+r.w.toFixed(4),h:+r.h.toFixed(4)}))});
@@ -617,7 +646,8 @@ function render(){
   $('thumbs').innerHTML=slides.map((s,i)=>`<button data-i="${i}" class="thumb w-full rounded-lg ${i==active?'border-2 border-[#0037B0] bg-[#E6F3FF]':'border bg-[#F3F2FE]'} p-2 text-left flex items-center gap-2">${s.images[0]?`<img src="${prevSrc(s.images[0])}" loading="lazy" decoding="async" class="w-14 h-9 rounded object-cover shrink-0">`:'<span class="w-14 h-9 rounded bg-[#11225E] grid place-items-center text-[#38BDF8]"><span class="material-symbols-outlined">image</span></span>'}<span class="min-w-0"><span class="block text-xs text-[#0037B0] truncate">${esc(s.folder)}</span><span class="block text-sm font-medium truncate">${esc(s.title)}</span></span></button>`).join('');
   document.querySelectorAll('.thumb').forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
   const s=slides[active];if(!s)return;
-  const bw=isBlueWhite();$('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':'#'+$('cfgColor').value;$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
+  const bw=isBlueWhite();const bwBtn=$('applyBlueWhite');if(bwBtn){bwBtn.innerHTML='<span class="inline-block w-3 h-3 rounded-sm bg-[#3062DC] align-[-1px] mr-1"></span>'+(bw?'✓ Đang dùng Báo cáo Xanh–Trắng':'Áp dụng Báo cáo Xanh–Trắng');bwBtn.classList.toggle('bg-[#EAF0FE]',bw)}
+  $('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':'#'+$('cfgColor').value;$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
   const {variant,index:vi,vars}=slideVariant(s);const z=slideZones(s);const n=z.n;
   const pct=v=>(v*100).toFixed(2)+'%';
   const head=`<div class="stage-head"><span class="${bw?'text-[#3062DC] font-semibold':'text-[#38BDF8]'} uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="${bw?'text-[#515151]':'text-[#B8C7F0]'} ellipsis">${bw?esc($('cfgOrg').value):'Slide '+(active+1)+'/'+slides.length}</span></div>`;
@@ -714,6 +744,7 @@ $('editLayout').onchange=e=>{const s=slides[active];const v=setVariant(s,+e.targ
  $('pipeText').textContent='AI đã ghi nhớ bố cục bạn chọn: '+v.name+' (đã học '+layoutLearningCount()+' lựa chọn)';render()};
 $('likeLayout').onclick=()=>{const s=slides[active];if(!s)return;const {variant}=slideVariant(s);learnLayout(s,variant,5);
  $('pipeText').textContent='♥ AI đã học gu của bạn: '+variant.name+'. Lần sau AI ưu tiên kiểu tương tự và sinh biến thể từ kiểu này.';render()};
+$('applyBlueWhite').onclick=()=>applyTemplate('Báo cáo Xanh–Trắng hiện đại','FFFFFF');
 $('newVariant').onclick=()=>{const s=slides[active];if(!s)return;const r=generateFreshVariant(s);
  if(r)$('pipeText').textContent='AI vừa sinh biến thể mới: '+r.variant.name+' · điểm đẹp '+variantQuality(s,r.variant)+'/100 ('+(r.index+1)+'/'+r.total+' kiểu). Thích thì bấm ♡ để AI học gu này.';
  render()};
@@ -741,12 +772,57 @@ $('exportPptx').onclick=async()=>{learnDeckLayouts(.5);splitSlides();
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';
 };
-$('openSlide').onclick=()=>{learnDeckLayouts(.5);splitSlides();const W=960,H=$('cfgRatio').value=='4:3'?720:540;const uid=()=>Math.random().toString(36).slice(2,9);
- const bw=isBlueWhite();const els=(s)=>{const z=slideZones(s),n=z.n;const out=[...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:0,y:0,w:W*.018,h:H,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),{id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:bw?'#262626':'#ffffff',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0},{id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:bw?'#515151':'#b8c7f0',fontFamily:bw?'Inter':'Arial',align:'left',opacity:1,rotate:0}];
-  z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:s.images[j],x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
-  if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});return out};
- localStorage.setItem('office-slides-new-v2',JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s)}))}));
- localStorage.setItem('office-slides-new-title',$('cfgTitle').value);localStorage.setItem('office-slides-ratio',$('cfgRatio').value);location.href='./?app=slideapp'};
+$('openSlide').onclick=async()=>{
+ const btn=$('openSlide');if(btn.disabled)return;btn.disabled=true;btn.classList.add('opacity-60');
+ const oldLabel=btn.textContent;btn.textContent='Đang mở trong Slide...';
+ try{
+  learnDeckLayouts(.5);splitSlides();
+  if(!slides.length)throw new Error('Chưa có slide nào để mở.');
+  /* Trình Slide dùng khung logic cố định 960x540 (tọa độ tính theo %),
+     tỉ lệ 16:9 hay 4:3 chỉ đổi hình dáng canvas. Dùng đúng 960x540 cho
+     mọi tỉ lệ để hình/chữ không tràn khỏi slide. */
+  const W=960,H=540;const uid=()=>Math.random().toString(36).slice(2,9);
+  const bw=isBlueWhite(),font=bw?'Inter':'Arial';
+  const els=(s,imgSrc)=>{const z=slideZones(s),n=z.n;
+   const out=[...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:0,y:0,w:W*.018,h:H,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),
+    {id:uid(),type:'text',text:s.folder||'',x:W*.04,y:H*.03,w:W*(logoData?.6:.74),h:H*.055,fontSize:15,bold:true,color:bw?'#3062dc':'#38bdf8',fontFamily:font,align:'left',opacity:1,rotate:0},
+    {id:uid(),type:'text',text:s.title,x:z.text.x*W,y:z.text.y*H,w:z.text.w*W,h:z.text.h*H*.52,fontSize:Math.round(fitFont(s.title,z.text.w<.5?34:40,20,z.text.w<.5?16:42)),bold:true,color:bw?'#262626':'#ffffff',fontFamily:font,align:'left',opacity:1,rotate:0},
+    ...(bw?[{id:uid(),type:'shape',shape:'rect',text:'',x:z.text.x*W,y:Math.min(H*.96,(z.text.y+z.text.h+.012)*H),w:W*Math.min(.09,z.text.w),h:4,fill:'#3062dc',color:'#3062dc',opacity:1,rotate:0}]:[]),
+    {id:uid(),type:'text',text:s.body.replace(/\*\*/g,''),x:z.text.x*W,y:(z.text.y+z.text.h*.55)*H,w:z.text.w*W,h:z.text.h*H*.45,fontSize:Math.round(fitFont(s.body,20,13,z.text.w<.5?30:78)),color:bw?'#515151':'#b8c7f0',fontFamily:font,align:'left',opacity:1,rotate:0}];
+   z.rects.slice(0,n).forEach((r,j)=>{if(s.images[j])out.push({id:uid(),type:'image',src:imgSrc(s.images[j]),x:(z.gallery.x+r.x*z.gallery.w)*W,y:(z.gallery.y+r.y*z.gallery.h)*H,w:r.w*z.gallery.w*W,h:r.h*z.gallery.h*H,opacity:1,rotate:0})});
+   if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});
+   out.push({id:uid(),type:'text',text:($('cfgOrg').value||'')+' · Office Tiếng Việt',x:W*.04,y:H*.925,w:W*.72,h:H*.05,fontSize:13,bold:false,color:bw?'#515151':'#b8c7f0',fontFamily:font,align:'left',opacity:1,rotate:0});
+   return out};
+  const buildDeck=imgSrc=>JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s,imgSrc)}))});
+  /* Bài nhiều ảnh 1600px có thể vượt dung lượng localStorage (~5MB):
+     thử bản đầy đủ trước, nếu đầy thì hạ dần ảnh (800px xem trước,
+     rồi nén 1000/700px) thay vì bấm nút không có phản hồi. */
+  const shrinkCache={};
+  const shrink=async(src,maxDim,q)=>{const key=maxDim+'|'+src.slice(0,64)+'|'+src.length;
+   if(shrinkCache[key])return shrinkCache[key];
+   try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
+    const out=await encodeBitmap(bmp,maxDim,q,false);if(bmp.close)bmp.close();
+    shrinkCache[key]=out?await blobToDataURL(out):src}catch(e){shrinkCache[key]=src}
+   return shrinkCache[key]};
+  let saved=false;
+  const trySave=imgSrc=>{try{localStorage.setItem('office-slides-new-v2',buildDeck(imgSrc));return true}catch(e){return false}};
+  saved=trySave(src=>src)||trySave(src=>prevSrc(src));
+  for(const maxDim of[1000,700]){if(saved)break;const map={};
+   for(const src of[...new Set(slides.flatMap(x=>x.images))])map[src]=await shrink(src,maxDim,maxDim>700?.7:.6);
+   saved=trySave(src=>map[src]||src)}
+  if(!saved)throw new Error('Bài quá nhiều ảnh, bộ nhớ trình duyệt không đủ để chuyển sang Slide. Hãy xuất PPTX rồi mở file trong Slide.');
+  const check=JSON.parse(localStorage.getItem('office-slides-new-v2')||'null');
+  if(!check||!Array.isArray(check.slides)||check.slides.length!==slides.length)
+   throw new Error('Chuyển bài sang Slide chưa thành công, vui lòng thử lại.');
+  localStorage.setItem('office-slides-new-title',$('cfgTitle').value);
+  localStorage.setItem('office-slides-ratio',$('cfgRatio').value);
+  $('exportMsg').textContent='Đang mở bài "'+$('cfgTitle').value+'" ('+slides.length+' slide) trong PowerPoint của app...';
+  location.href='./?app=slideapp';
+ }catch(e){
+  $('exportMsg').textContent=e.message||'Không mở được trong Slide, vui lòng thử lại.';
+  btn.disabled=false;btn.classList.remove('opacity-60');btn.textContent=oldLabel;
+ }
+};
 async function buildPreviewsIdle(){const all=[...new Set(slides.flatMap(x=>x.images))].filter(src=>src&&src.startsWith('data:')&&!previewMap[src]);
  for(const src of all){try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
    if(Math.max(bmp.width,bmp.height)>800){const pb=await encodeBitmap(bmp,800,.72,false);if(pb)previewMap[src]=await blobToDataURL(pb)}
