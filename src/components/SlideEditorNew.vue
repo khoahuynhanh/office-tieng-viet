@@ -288,7 +288,7 @@
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
+              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls @play="applyMediaVolume(e, $event)"></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls @play="applyMediaVolume(e, $event)"></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
@@ -393,6 +393,18 @@
             <label>Cắt trái {{ Math.round(selected.cropLeft || 0) }}%<input type="range" min="0" max="90" :value="selected.cropLeft || 0" @input="setCrop('cropLeft', $event)" /></label>
             <label>Cắt phải {{ Math.round(selected.cropRight || 0) }}%<input type="range" min="0" max="90" :value="selected.cropRight || 0" @input="setCrop('cropRight', $event)" /></label>
             <button class="btn wide" @click="resetCrop">Đặt lại cắt ảnh (0%)</button>
+          </template>
+          <template v-if="selected.type === 'media'">
+            <h3>Âm lượng clip</h3>
+            <label>Âm lượng {{ selected.volume ?? 100 }}%<input type="range" min="0" max="300" step="5" :value="selected.volume ?? 100" @input="selected.volume = Number(($event.target as HTMLInputElement).value)" /></label>
+            <div class="row">
+              <button class="btn" @click="selected.volume = 100">100%</button>
+              <button class="btn" @click="selected.volume = 150">150%</button>
+              <button class="btn" @click="selected.volume = 200">200%</button>
+              <button class="btn" @click="selected.volume = 300">300%</button>
+            </div>
+            <p class="hint">Trên 100% là khuếch đại như CapCut. Chuột phải vào clip → Lưu clip về PC sẽ xuất clip với âm lượng này (xuất chạy theo thời lượng clip).</p>
+            <button v-if="selected.shape === 'video'" class="btn wide" @click="saveElementClip">Lưu clip về PC (âm lượng {{ selected.volume ?? 100 }}%)</button>
           </template>
           <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
@@ -647,7 +659,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; points?: { x: number; y: number }[]; volume?: number
   parts?: El[]
 }
 type Transition = string
@@ -676,7 +688,7 @@ function mkEl(partial: Partial<El>): El {
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [],
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [], volume: 100,
     ...partial,
   }
 }
@@ -2025,12 +2037,105 @@ async function saveElementImage() {
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
 }
+
+// Âm lượng clip kiểu CapCut: 0–300%. Phát thử dùng WebAudio GainNode để
+// nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
+// chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
+const mediaGainNodes = new WeakMap<HTMLMediaElement, GainNode>()
+function applyMediaVolume(e: El, ev: Event) {
+  const el = ev.target as HTMLMediaElement
+  const vol = Math.min(300, Math.max(0, e.volume ?? 100)) / 100
+  el.volume = Math.min(1, vol)
+  if (vol <= 1 || !/^(data:|blob:)/i.test(e.src)) return
+  try {
+    let gain = mediaGainNodes.get(el)
+    if (!gain) {
+      const AC = window.AudioContext || (window as any).webkitAudioContext
+      if (!AC) return
+      const ac = new AC()
+      const srcNode = ac.createMediaElementSource(el)
+      gain = ac.createGain()
+      const comp = ac.createDynamicsCompressor()
+      comp.threshold.value = -3; comp.ratio.value = 12
+      srcNode.connect(gain); gain.connect(comp); comp.connect(ac.destination)
+      mediaGainNodes.set(el, gain)
+      void ac.resume()
+    }
+    gain.gain.value = vol
+  } catch { /* trình duyệt không hỗ trợ: nghe ở 100% */ }
+}
+async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
+  const res = await fetch(e.src)
+  if (!res.ok) throw new Error('fetch ' + res.status)
+  const blob = await res.blob()
+  if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
+  const url = URL.createObjectURL(blob)
+  const video = document.createElement('video')
+  video.src = url; video.playsInline = true; video.preload = 'auto'
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve()
+      video.onerror = () => reject(new Error('Không đọc được clip để chỉnh âm lượng.'))
+    })
+    const capture = (video as any).captureStream?.bind(video) || (video as any).mozCaptureStream?.bind(video)
+    const AC = window.AudioContext || (window as any).webkitAudioContext
+    if (!capture || !AC || typeof MediaRecorder === 'undefined') return false
+    const ac = new AC()
+    const srcNode = ac.createMediaElementSource(video)
+    const gain = ac.createGain(); gain.gain.value = volPct / 100
+    const comp = ac.createDynamicsCompressor()
+    comp.threshold.value = -3; comp.knee.value = 6; comp.ratio.value = 12
+    const dest = ac.createMediaStreamDestination()
+    srcNode.connect(gain); gain.connect(comp); comp.connect(dest)
+    const stream = new MediaStream([
+      ...capture().getVideoTracks(),
+      ...dest.stream.getAudioTracks(),
+    ])
+    const mime = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      .find(m => { try { return MediaRecorder.isTypeSupported(m) } catch { return false } }) || ''
+    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 })
+    const chunks: Blob[] = []
+    rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data) }
+    const done = new Promise<void>(resolve => { rec.onstop = () => resolve() })
+    const dur = Number.isFinite(video.duration) ? video.duration : 0
+    const timer = window.setInterval(() => {
+      const pct = dur ? Math.min(99, Math.round(video.currentTime / dur * 100)) : 0
+      flash('Đang xuất clip âm lượng ' + volPct + '%: ' + pct + '% (chạy theo thời lượng clip, đừng đóng tab).')
+    }, 1000)
+    flash('Đang xuất clip âm lượng ' + volPct + '%… (chạy theo thời lượng clip, đừng đóng tab).')
+    rec.start(500)
+    await video.play()
+    await new Promise<void>(resolve => { video.onended = () => resolve() })
+    window.clearInterval(timer)
+    rec.stop(); await done
+    await ac.close().catch(() => {})
+    const outType = rec.mimeType || mime || 'video/webm'
+    const ext = outType.includes('mp4') ? 'mp4' : 'webm'
+    const out = new Blob(chunks, { type: outType })
+    if (!out.size) return false
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(out)
+    a.download = 'clip-slide-' + (cur.value + 1) + '-am-luong-' + volPct + '.' + ext
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    flash('Đã lưu clip về PC với âm lượng ' + volPct + '%.')
+    return true
+  } finally {
+    video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url)
+  }
+}
 // Lưu clip về PC từ menu chuột phải (yêu cầu user 2026-12-16): clip chèn từ
 // máy là data URL nên tải trực tiếp; clip từ link fetch -> blob rồi tải,
 // trang khác chặn CORS thì mở tab mới để tự lưu, không báo lỗi câm.
 async function saveElementClip() {
   const e = selected.value
   if (!e || e.type !== 'media' || e.shape !== 'video' || !e.src) { flash('Chọn một clip trước rồi bấm lưu.'); return }
+  const volPct = Math.round(Math.min(300, Math.max(0, e.volume ?? 100)))
+  if (volPct !== 100) {
+    try { if (await exportClipWithVolume(e, volPct)) return }
+    catch { /* xuất chỉnh âm lượng lỗi: tải bản gốc bên dưới */ }
+    flash('Trình duyệt không xuất được clip chỉnh âm lượng, đang tải bản gốc ' + '100%.')
+  }
   const src = e.src
   let name = ''
   if (/^https?:\/\//i.test(src)) {
