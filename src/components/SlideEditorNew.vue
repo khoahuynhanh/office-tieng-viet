@@ -288,7 +288,7 @@
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls @play="applyMediaVolume(e, $event)"></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls @play="applyMediaVolume(e, $event)"></audio>
+              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :data-el-id="e.id" :src="e.src" controls @play="applyMediaVolume(e, $event)"></video><audio v-else-if="e.type==='media'" class="img-el" :data-el-id="e.id" :src="e.src" controls @play="applyMediaVolume(e, $event)"></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
@@ -396,12 +396,12 @@
           </template>
           <template v-if="selected.type === 'media'">
             <h3>Âm lượng clip</h3>
-            <label>Âm lượng {{ selected.volume ?? 100 }}%<input type="range" min="0" max="300" step="5" :value="selected.volume ?? 100" @input="selected.volume = Number(($event.target as HTMLInputElement).value)" /></label>
+            <label>Âm lượng {{ selected.volume ?? 100 }}%<input type="range" min="0" max="300" step="5" :value="selected.volume ?? 100" @input="setMediaVolume(Number(($event.target as HTMLInputElement).value))" /></label>
             <div class="row">
-              <button class="btn" @click="selected.volume = 100">100%</button>
-              <button class="btn" @click="selected.volume = 150">150%</button>
-              <button class="btn" @click="selected.volume = 200">200%</button>
-              <button class="btn" @click="selected.volume = 300">300%</button>
+              <button class="btn" @click="setMediaVolume(100)">100%</button>
+              <button class="btn" @click="setMediaVolume(150)">150%</button>
+              <button class="btn" @click="setMediaVolume(200)">200%</button>
+              <button class="btn" @click="setMediaVolume(300)">300%</button>
             </div>
             <p class="hint">Trên 100% là khuếch đại như CapCut. Chuột phải vào clip → Lưu clip về PC sẽ xuất clip với âm lượng này (xuất chạy theo thời lượng clip).</p>
             <button v-if="selected.shape === 'video'" class="btn wide" @click="saveElementClip">Lưu clip về PC (âm lượng {{ selected.volume ?? 100 }}%)</button>
@@ -2042,11 +2042,10 @@ async function saveElementImage() {
 // nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
 // chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
 const mediaGainNodes = new WeakMap<HTMLMediaElement, GainNode>()
-function applyMediaVolume(e: El, ev: Event) {
-  const el = ev.target as HTMLMediaElement
+function applyVolumeToEl(e: El, el: HTMLMediaElement) {
   const vol = Math.min(300, Math.max(0, e.volume ?? 100)) / 100
   el.volume = Math.min(1, vol)
-  if (vol <= 1 || !/^(data:|blob:)/i.test(e.src)) return
+  if (!/^(data:|blob:)/i.test(e.src)) return
   try {
     let gain = mediaGainNodes.get(el)
     if (!gain) {
@@ -2063,6 +2062,14 @@ function applyMediaVolume(e: El, ev: Event) {
     }
     gain.gain.value = vol
   } catch { /* trình duyệt không hỗ trợ: nghe ở 100% */ }
+}
+function applyMediaVolume(e: El, ev: Event) { applyVolumeToEl(e, ev.target as HTMLMediaElement) }
+// Kéo thanh âm lượng là nghe to/nhỏ ngay, kể cả clip đang phát.
+function setMediaVolume(pct: number) {
+  const e = selected.value; if (!e || e.type !== 'media') return
+  e.volume = pct
+  const el = document.querySelector<HTMLMediaElement>('[data-el-id="' + e.id + '"]')
+  if (el) applyVolumeToEl(e, el)
 }
 async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
   const res = await fetch(e.src)
