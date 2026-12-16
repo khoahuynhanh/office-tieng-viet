@@ -14,7 +14,10 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 type AppKey = 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'
-const emit = defineEmits<{ (e: 'choose', app: AppKey): void }>()
+type EditorKey = 'slideapp' | 'wordapp' | 'sheetapp' | 'pdfapp' | 'tools'
+// Trang chính bấm module là vào thẳng editor, bỏ qua trang giới thiệu (landing).
+const EDITOR: Record<AppKey, EditorKey> = { slide: 'slideapp', word: 'wordapp', sheet: 'sheetapp', pdf: 'pdfapp', tools: 'tools' }
+const emit = defineEmits<{ (e: 'choose', app: EditorKey): void }>()
 const loading = ref(true)
 // Phiên bản theo thời điểm mở trang: iframe luôn tải home-stitch.html mới nhất,
 // không bị cache giữ bản cũ (nút/chữ cũ) và không bắt người dùng Ctrl+F5.
@@ -25,7 +28,7 @@ const onMessage = (event: MessageEvent) => {
   const data = event.data as { type?: string; app?: AppKey } | null
   if (!data || data.type !== 'office-choose') return
   if (data.app && ['slide', 'word', 'sheet', 'pdf', 'tools'].includes(data.app)) {
-    emit('choose', data.app)
+    emit('choose', EDITOR[data.app])
   }
 }
 
