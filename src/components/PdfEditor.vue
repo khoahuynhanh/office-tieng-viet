@@ -77,7 +77,7 @@
 <div v-for="(r,i) in hlPreview" :key="'hlp'+i" :class="linkOpen ? 'link-select' : 'hl-select'" :style="{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'}"></div>
 <div v-if="frCurrentStyle" class="fr-current" :style="frCurrentStyle"></div>
 <div v-for="(sg,i) in linkPreviewSegs" :key="'lkp'+i" class="link-seg-preview" :style="sg?.style">{{ sg?.text }}</div>
-<input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="commitInline" @mousedown.stop @click.stop />
+<input v-if="inlineItem" ref="inlineInput" v-model="inlineText" class="inline-edit" :placeholder="inlineItem.added ? 'Gõ chữ rồi Enter' : ''" :style="inlineStyle" @keydown.enter.prevent="commitInline" @keydown.esc.prevent="cancelInline" @blur="inlineBlur" @mousedown.stop @click.stop />
 <div v-if="numOpen && pageCount && !applyBusy" class="num-preview" :style="numPreviewStyle" title="Kéo để chỉnh vị trí số trang" @mousedown.prevent="startNumDrag"><img v-if="numIconType==='image' && numImageUrl" :src="numImageUrl" alt="" draggable="false" :style="{height:(numIconSize*1.4)+'px'}" /><span v-else-if="numIconType==='material'" class="ms" :style="{fontSize:(numIconSize*1.4)+'px'}">{{ numIcon }}</span><span>{{ numLabel(current - 1) }}</span></div>
 <template v-if="formMode">
   <template v-for="f in formFields" :key="f.id">
@@ -263,7 +263,7 @@
         </template>
 
         <template v-if="inlineItem">
-          <div class="stamp-head"><h4>CHỮ ĐANG SỬA</h4><button class="stamp-close" @click="cancelInline">×</button></div>
+          <div class="stamp-head"><h4>{{ inlineItem.added ? 'CHỮ ĐANG THÊM' : 'CHỮ ĐANG SỬA' }}</h4><button class="stamp-close" @click="cancelInline">×</button></div>
           <label class="stamp-label">Font</label>
           <select v-model="inlineItem.fontChoice" class="stamp-input">
             <option value="">Giống chữ gốc trên dòng</option>
@@ -1768,6 +1768,12 @@ const startInline = async (t:any) => {
   inlineItem.value = t; inlineText.value = t.text
   await nextTick(); inlineInput.value?.focus(); inlineInput.value?.select()
 }
+const inlineBlur = (e: FocusEvent) => {
+  // Bấm sang panel phải chỉnh thông số thì không đóng ô chữ
+  const to = e.relatedTarget as HTMLElement | null
+  if (to?.closest?.('.navi')) return
+  setTimeout(() => { if (document.activeElement?.closest?.('.navi')) return; commitInline() }, 150)
+}
 const cancelInline = () => { const t = inlineItem.value; inlineItem.value = null
   if (t?.added && !t.text) textItems.value = textItems.value.filter((x:any)=>x!==t) }
 const commitInline = async () => {
@@ -1808,7 +1814,7 @@ const pageMouseDown = (e: MouseEvent) => {
   const pos = toCanvas(e)
   const t:any = { id:'a'+Date.now(), text:'', shown:'', x:pos.x, y:pos.y, w:240, h:size*1.25, size,
     pdfX:pos.x/1.4, pdfY:(canvas.height-pos.y-size)/1.4, pdfW:170, pdfSize,
-    added:true, bold:false, italic:false, underline:false, color:[0,0,0],
+    added:true, bold:false, italic:false, underline:false, color:[0,0,0], fontChoice:'arial', origPdfSize:pdfSize,
     cssFont:"Arial,Arimo,sans-serif", fontName:'Arial' }
   textItems.value.push(t)
   const rt = textItems.value[textItems.value.length-1] // bản reactive để kéo là ô gõ đi theo
