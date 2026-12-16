@@ -104,9 +104,15 @@ const commitFormula = () => { cells[key(sel.r, sel.c)] = formula.value }
 const moveDown = () => select(Math.min(rows.value, sel.r + 1), sel.c)
 const addRow = () => rows.value++
 const addCol = () => cols.value = Math.min(20, cols.value + 1)
+const visiting = new Set<string>()
 const num = (refName: string): number => {
   const v = cells[refName] || ''
-  if (v.startsWith('=')) { const r = evalValue(v.slice(1)); return typeof r === 'number' ? r : 0 }
+  if (v.startsWith('=')) {
+    if (visiting.has(refName)) return 0
+    visiting.add(refName)
+    const r = evalValue(v.slice(1)); visiting.delete(refName)
+    return typeof r === 'number' ? r : 0
+  }
   return parseFloat(v.replace(/[^\d.-]/g, '')) || 0
 }
 const splitArgs = (t: string) => { const out: string[] = []; let d = 0, cur = '', q = ''; for (const ch of t) { if (q) { cur += ch; if (ch === q) q = '' } else if (ch === '"' || ch === "'") { q = ch; cur += ch } else if (ch === '(') { d++; cur += ch } else if (ch === ')') { d--; cur += ch } else if (ch === ',' && !d) { out.push(cur); cur = '' } else cur += ch } if (cur) out.push(cur); return out }
@@ -139,7 +145,8 @@ const calc = (expr: string): number => {
 }
 const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
-  const out = v.startsWith('=') ? String(evalValue(v.slice(1))) : v
+  if (v.startsWith('=')) { visiting.clear(); visiting.add(key(r, c)); const r2 = evalValue(v.slice(1)); visiting.clear(); return String(r2) === '0' && v.toUpperCase().includes(key(r, c)) ? '#REF! Vòng lặp' : (/^-?\d+(\.\d+)?$/.test(String(r2)) ? Number(r2).toLocaleString('vi-VN') : String(r2)) }
+  const out = v
   return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }
 const windowPrint = () => window.print()
