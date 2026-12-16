@@ -113,14 +113,14 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       if (!key.trim()) throw new AiCallError('Chưa nhập key Gemini. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
       const m0 = (model || AI_DEFAULT_MODELS.gemini).trim()
       // Mô hình chính lỗi máy chủ 503/hết quota thì thử mô hình Gemini còn lại trước khi dự phòng.
-      const models = [m0, ...['gemini-3.7-flash', 'gemini-3.8-flash'].filter(x => x !== m0)]
+      const models = [m0]
       let lastErr: any = null
       for (const m of models) {
         const res = await fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
           body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
-        }, opts.timeoutMs || 60000)
+        }, opts.timeoutMs || 90000)
         const data = await res.json().catch(() => ({}))
         if (res.ok) {
           const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
@@ -163,7 +163,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
         return text
       }
       const detail = String(data?.error?.message || data?.error || '')
-      if ((res.status === 400 || res.status === 402 || res.status === 429) && attempt < 2) {
+      if (false) {
         const m = detail.match(/retry after\s*(\d+)\s*s/i)
         const wait = Math.min(50, Math.max(5, m ? Number(m[1]) + 2 : 20))
         opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
