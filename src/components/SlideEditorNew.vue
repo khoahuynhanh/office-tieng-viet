@@ -3046,34 +3046,26 @@ async function translateDeck(to:string){
   flash('Đang dịch…')
   const apply=(lines:string[])=>{pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})})}
   try{
-    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m),timeoutMs:30000})
+    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m),timeoutMs:45000})
     apply(text.split('\n'));flash('Đã dịch toàn bài.')
   }catch(e:any){
     // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
     try{
       flash('AI đang bận, chuyển dịch dự phòng…')
       const lines:string[]=[]
-      // 1) Dịch ngay trong trình duyệt (Chrome Translator) nếu có.
-      const T=(window as any).Translator
-      if(T?.create){
-        const tr=await T.create({sourceLanguage:to==='ja'?'vi':'ja',targetLanguage:to})
-        for(const line of texts)lines.push(await tr.translate(line)||line)
-      }else{
-        // 2) MyMemory, 3) Google Dịch.
-        for(const line of texts){
-          let out=''
-          try{
-            const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
-            const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
-            if(tt&&!/MYMEMORY WARNING/i.test(tt))out=tt
-          }catch{/* thử nguồn kế */}
-          if(!out){
-            const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
-            if(!r.ok)throw new Error('gtx '+r.status)
-            const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')
-          }
-          lines.push(out||line)
+      for(const line of texts){
+        let out=''
+        try{
+          const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
+          const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
+          if(tt&&!/MYMEMORY WARNING/i.test(tt))out=tt
+        }catch{/* thử nguồn kế */}
+        if(!out){
+          const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
+          if(!r.ok)throw new Error('gtx '+r.status)
+          const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('')
         }
+        lines.push(out||line)
       }
       apply(lines);flash('Đã dịch toàn bài (dịch dự phòng).')
     }catch{flash(e?.message||'Dịch thất bại, thử lại sau.')}

@@ -102,9 +102,12 @@ export function aiStatusText(): string {
 
 async function callAiProvider(provider: AiProvider, prompt: string, opts: { system?: string; timeoutMs?: number; onWait?: (msg: string) => void }): Promise<string> {
   const { model, key } = aiSettings
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || 90000)
   const full = opts.system ? opts.system + '\n\n' + prompt : prompt
+  // Mỗi lượt gọi một đồng hồ riêng, không dùng chung tín hiệu hủy.
+  const fetchT = async (url: string, init: RequestInit, ms: number) => {
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), ms)
+    try { return await fetch(url, { ...init, signal: c.signal }) } finally { clearTimeout(tm) }
+  }
   try {
     if (provider === 'gemini') {
       if (!key.trim()) throw new AiCallError('Chưa nhập key Gemini. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
@@ -113,11 +116,11 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       const models = [m0, ...['gemini-3.7-flash', 'gemini-3.8-flash'].filter(x => x !== m0)]
       let lastErr: any = null
       for (const m of models) {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
-          method: 'POST', signal: controller.signal,
+        const res = await fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.trim() },
           body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.7 } }),
-        })
+        }, opts.timeoutMs || 60000)
         const data = await res.json().catch(() => ({}))
         if (res.ok) {
           const text = (data?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('').trim()
@@ -132,11 +135,11 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
     if (provider === 'muse') {
       if (!key.trim()) throw new AiCallError('Chưa nhập key Muse. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
       const m = (model || AI_DEFAULT_MODELS.muse).trim()
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', signal: controller.signal,
+      const res = await fetchT('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: JSON.stringify({ model: m, max_tokens: 4096, ...(opts.system ? { system: opts.system } : {}), messages: [{ role: 'user', content: prompt }] }),
-      })
+      }, opts.timeoutMs || 90000)
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new AiCallError(aiErrorMessage('muse', res.status, String(data?.error?.message || '')), res.status)
       const text = (data?.content || []).map((x: any) => x?.text || '').join('').trim()
@@ -149,10 +152,10 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
     // AI miễn phí giới hạn 1 lượt/45 giây mỗi mạng (402/429): tự chờ đúng
     // số giây máy chủ báo rồi gọi lại, tối đa 2 lần, thay vì báo lỗi ngay.
     for (let attempt = 0; ; attempt++) {
-      const res = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      const res = await fetchT('https://text.pollinations.ai/openai', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: 'openai', messages, temperature: 0.7 }),
-      })
+      }, 60000)
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         const text = String(data?.choices?.[0]?.message?.content || '').trim()
@@ -171,7 +174,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
         throw new AiCallError('✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng). Bạn chờ khoảng 1 phút rồi thử lại, hoặc gắn key Gemini trong Cài đặt AI để không bị giới hạn.', res.status)
       throw new AiCallError(aiErrorMessage('free', res.status, detail), res.status)
     }
-  } finally { clearTimeout(timer) }
+  } catch (e) { throw e }
 }
 
 export async function askAiText(
