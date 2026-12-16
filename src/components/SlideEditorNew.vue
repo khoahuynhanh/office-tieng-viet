@@ -2095,7 +2095,7 @@ async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
     const dest = ac.createMediaStreamDestination()
     srcNode.connect(gain); gain.connect(comp); comp.connect(dest)
     // Vẽ qua canvas tối đa 1280px để giảm tải mã hóa, tránh sập tab với clip lớn.
-    const scale = Math.min(1, 1280 / (video.videoWidth || 1280))
+    const scale = 1 // giữ nguyên độ phân giải gốc của clip
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(2, Math.round((video.videoWidth || 1280) * scale / 2) * 2)
     canvas.height = Math.max(2, Math.round((video.videoHeight || 720) * scale / 2) * 2)
@@ -2110,7 +2110,7 @@ async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
     ])
     const mime = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
       .find(m => { try { return MediaRecorder.isTypeSupported(m) } catch { return false } }) || ''
-    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4_000_000, audioBitsPerSecond: 128_000 })
+    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 })
     const chunks: Blob[] = []
     rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data) }
     const done = new Promise<void>(resolve => { rec.onstop = () => resolve() })
