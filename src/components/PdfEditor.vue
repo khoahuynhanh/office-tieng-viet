@@ -2419,9 +2419,9 @@ const setFormField = async (f: any, value: any) => {
     if (f.type === 'text') form.getTextField(f.name).setText(String(value))
     else if (f.type === 'checkbox') { const cb = form.getCheckBox(f.name); value ? cb.check() : cb.uncheck() }
     else if (f.type === 'dropdown') form.getDropdown(f.name).select(String(value))
-    // Giữ giá trị có dấu: để trình đọc tự vẽ lại hình thức ô form
-    try { form.acroForm.dict.set(doc.context.obj('NeedAppearances'), doc.context.obj(true)) } catch {}
-    try { const { PDFName, PDFBool } = (window as any).PDFLib; form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True) } catch {}
+    // Font nhúng tiếng Việt vẽ lại ô form: giữ dấu, giá trị bền khi mở lại
+    const ff = await embeddedChosenFont(doc, 'form-arimo', 'https://cdn.jsdelivr.net/gh/googlefonts/arimo@main/fonts/ttf/Arimo-Regular.ttf')
+    form.updateFieldAppearances(ff)
   }, 'Đã điền ô form ' + f.name)
   if (formMode.value) await loadFormFields()
 }
