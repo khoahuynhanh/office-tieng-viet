@@ -45,6 +45,7 @@ export function aiLabel(): string {
 
 function aiErrorMessage(provider: string, status: number, detail: string): string {
   const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
+  if (provider === 'free' && (status === 400 || status === 402 || status === 429)) return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.'
   if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Bạn mở Cài đặt AI kiểm tra lại key rồi bấm Kiểm tra key.'
   if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Bạn mở Cài đặt AI kiểm tra lại key.'
   if (status === 404) return '✗ Mô hình "' + aiSettings.model + '" không tồn tại với key này. Bạn mở Cài đặt AI đổi mô hình khác rồi kiểm tra lại.'
@@ -143,14 +144,14 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
         return text
       }
       const detail = String(data?.error?.message || data?.error || '')
-      if ((res.status === 402 || res.status === 429) && attempt < 2) {
+      if ((res.status === 400 || res.status === 402 || res.status === 429) && attempt < 2) {
         const m = detail.match(/retry after\s*(\d+)\s*s/i)
         const wait = Math.min(50, Math.max(5, m ? Number(m[1]) + 2 : 20))
         opts.onWait?.('AI miễn phí đang chờ lượt (giới hạn 1 lượt/45 giây), tự gọi lại sau ' + wait + ' giây…')
         await new Promise(r => setTimeout(r, wait * 1000))
         continue
       }
-      if (res.status === 402 || res.status === 429)
+      if (res.status === 400 || res.status === 402 || res.status === 429)
         throw new AiCallError('✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng). Bạn chờ khoảng 1 phút rồi thử lại, hoặc gắn key Gemini trong Cài đặt AI để không bị giới hạn.', res.status)
       throw new AiCallError(aiErrorMessage('free', res.status, detail), res.status)
     }
