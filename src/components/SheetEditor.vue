@@ -150,6 +150,7 @@ const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
   if (v.startsWith('=')) { visiting.clear(); visiting.add(key(r, c)); const r2 = evalValue(v.slice(1)); visiting.clear(); return Number.isNaN(r2 as number) ? '#DIV/0!' : String(r2) === '0' && v.toUpperCase().includes(key(r, c)) ? '#REF! Vòng lặp' : (/^-?\d+(\.\d+)?$/.test(String(r2)) ? Number(r2).toLocaleString('vi-VN') : String(r2)) }
   const out = v
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(out.trim())) return out.trim()
   return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }
 const windowPrint = () => window.print()
