@@ -50,6 +50,9 @@
         <button class="rbtn" title="Trích xuất chữ" :disabled="!pageCount" @click="extractText"><span class="ms">article</span>Trích chữ</button>
         <button class="rbtn" title="In file" :disabled="!pageCount" @click="printPdf"><span class="ms">print</span>In file</button>
         <button class="rbtn ai" title="AI tóm tắt PDF" :disabled="!pageCount" @click="aiSummary"><span class="ms">auto_awesome</span>AI tóm tắt</button>
+        <button class="rbtn" title="OCR tiếng Việt trang đang xem (PDF scan)" :disabled="!pageCount || ocrBusy" @click="ocrPage"><span class="ms">document_scanner</span>{{ ocrBusy ? 'Đang OCR…' : 'OCR tiếng Việt' }}</button>
+        <button class="rbtn" title="Bảo mật & thông tin file: đặt mật khẩu khi tải, sửa tiêu đề/tác giả" :disabled="!pageCount" :class="{active:secOpen}" @click="secOpen=!secOpen"><span class="ms">lock</span>Bảo mật</button>
+        <label class="rbtn" title="So sánh với PDF khác: tìm dòng chữ khác nhau"><span class="ms">compare</span>So sánh PDF<input type="file" accept="application/pdf" hidden :disabled="!pageCount" @change="comparePdf" /></label>
       </div><div class="rlabel">Đọc &amp; AI</div></div>
     </div>
     <div class="pdf-main">
@@ -413,6 +416,18 @@
           <button class="panel-btn" :disabled="applyBusy || !seal.url" @click="applySeal">{{ applyBusy ? 'Đang áp dụng…' : 'Áp dụng dấu giáp lai' }}</button>
           <button class="stamp-cancel" @click="seal.open=false">Hủy (bỏ xem trước)</button>
         </template>
+        <template v-if="secOpen">
+          <div class="stamp-head"><h4>BẢO MẬT &amp; THÔNG TIN</h4><button class="stamp-close" @click="secOpen=false">×</button></div>
+          <label class="stamp-label">Tiêu đề</label>
+          <input v-model="metaTitle" class="stamp-input" placeholder="Tiêu đề tài liệu" />
+          <label class="stamp-label">Tác giả</label>
+          <input v-model="metaAuthor" class="stamp-input" placeholder="Tên tác giả" />
+          <button class="panel-btn" @click="applyMeta">Lưu thông tin file</button>
+          <label class="stamp-label">Mật khẩu mở file khi tải xuống</label>
+          <input v-model="exportPw" type="password" class="stamp-input" placeholder="Để trống nếu không đặt" />
+          <button class="panel-btn" :disabled="!exportPw" @click="downloadWithPassword">Tải PDF có mật khẩu</button>
+          <p class="stamp-hint">Người nhận phải nhập đúng mật khẩu mới mở được. Quên mật khẩu là không mở lại được.</p>
+        </template>
         <h4>PDF</h4><p>{{ status }}</p>
         <h4>AI</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Hỏi AI về nội dung PDF"></textarea>
@@ -739,6 +754,7 @@ const placedObjs = ref<any[]>([]); const objMenu = ref<any>(null); const selecte
 const formMode = ref(false); const formFields = ref<any[]>([])
 const drawMode = ref(false); const outlineOpen = ref(false); const outlineItems = ref<any[]>([])
 const drawTool = ref<'pen'|'arrow'|'rect'|'ellipse'|'note'>('pen'); const drawColor = ref('#dc2626'); const drawWidth = ref(2); const noteText = ref('')
+const ocrBusy = ref(false); const secOpen = ref(false); const metaTitle = ref(''); const metaAuthor = ref(''); const exportPw = ref('')
 const placedStyle = (o:any) => ({ left:(o.rect[0]/pagePtW.value*100)+'%', top:((pagePtH.value-o.rect[3])/pagePtH.value*100)+'%',
   width:((o.rect[2]-o.rect[0])/pagePtW.value*100)+'%', height:((o.rect[3]-o.rect[1])/pagePtH.value*100)+'%', zIndex:o.layer==='below'?3:7 })
 const openObjMenu = (e:MouseEvent, o:any) => { objMenu.value = { x:e.clientX, y:e.clientY, obj:o, preview:null } }
@@ -2403,6 +2419,58 @@ const toggleOutline = async () => {
   outlineItems.value = items
 }
 const goOutline = (o: any) => { if (o.page) { current.value = o.page; selectOnly(o.page); renderPage(); if (formMode.value) loadFormFields() } }
+
+// --- OCR tiếng Việt trang đang xem ---
+const ocrPage = async () => {
+  if (!canvasRef.value || ocrBusy.value) return
+  ocrBusy.value = true; message.info('Đang OCR tiếng Việt trang ' + current.value + ', lần đầu tải bộ nhận diện hơi lâu…')
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js')
+    const Tesseract = (window as any).Tesseract
+    const { data } = await Tesseract.recognize(canvasRef.value, 'vie+eng')
+    const text = (data?.text || '').trim()
+    aiResult.value = text || 'Không nhận diện được chữ ở trang này ạ.'
+    if (text) downloadBytes(new TextEncoder().encode(text), 'ocr-trang-' + current.value + '.txt')
+    message.success('OCR xong trang ' + current.value)
+  } catch { message.info('OCR chưa chạy được — kiểm tra mạng rồi thử lại ạ') } finally { ocrBusy.value = false }
+}
+// --- Bảo mật & thông tin file ---
+const applyMeta = async () => {
+  await edit(async (doc:any) => { doc.setTitle(metaTitle.value); doc.setAuthor(metaAuthor.value); doc.setProducer('Office Tiếng Việt'); doc.setCreator('Office Tiếng Việt') }, 'Đã lưu thông tin file')
+}
+const downloadWithPassword = async () => {
+  if (!bytes || !exportPw.value) return
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js')
+    const Lib = (window as any).PDFLib
+    const doc = await Lib.PDFDocument.load(bytes, { ignoreEncryption: true })
+    const out = await doc.save({ userPassword: exportPw.value, ownerPassword: exportPw.value })
+    downloadBytes(out, (fileName.value || 'tai-lieu.pdf').replace(/\.pdf$/i, '') + '-mat-khau.pdf')
+    message.success('Đã tải PDF có mật khẩu')
+  } catch { message.info('Chưa đặt được mật khẩu ạ — thử lại nhé') }
+}
+// --- So sánh 2 PDF theo dòng chữ ---
+const comparePdf = async (e: Event) => {
+  const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''
+  if (!f || !pdfDoc) return
+  message.info('Đang so sánh với ' + f.name + '…')
+  try {
+    const w = await libs()
+    const other = await w.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise
+    const linesOf = async (doc:any) => { const lines: string[] = []
+      for (let n = 1; n <= doc.numPages; n++) { const page = await doc.getPage(n); const c = await page.getTextContent()
+        lines.push(...c.items.map((i:any) => i.str.trim()).filter(Boolean)) } return lines }
+    const a = await linesOf(pdfDoc); const b = await linesOf(other)
+    const setB = new Map<string, number>(); b.forEach(l => setB.set(l, (setB.get(l) || 0) + 1))
+    const onlyA: string[] = []
+    for (const l of a) { const n = setB.get(l) || 0; if (n) setB.set(l, n - 1); else onlyA.push(l) }
+    const onlyB: string[] = []; setB.forEach((n, l) => { for (let i = 0; i < n; i++) onlyB.push(l) })
+    aiResult.value = (!onlyA.length && !onlyB.length)
+      ? 'Hai file giống nhau về nội dung chữ.'
+      : `Khác nhau: ${onlyA.length} đoạn chỉ có ở file đang mở, ${onlyB.length} đoạn chỉ có ở ${f.name}.\n\n— Chỉ ở file đang mở:\n` + onlyA.slice(0, 40).join('\n') + '\n\n— Chỉ ở file kia:\n' + onlyB.slice(0, 40).join('\n')
+    message.success('So sánh xong')
+  } catch { message.info('Không so sánh được — file kia có mật khẩu hoặc hỏng ạ') }
+}
 
 // Che nhạy cảm trực tiếp trên trang: không hộp thoại nhập chữ.
 // Bấm nút -> kéo khoanh vùng cần che (hộp đen), hoặc bấm vào dòng chữ để che cả dòng.
