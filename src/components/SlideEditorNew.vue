@@ -2589,12 +2589,18 @@ async function openPptx(ev: Event) {
       }
       const els: El[] = []
       let title = ''
-      const walk = async (parent: Element, tr?: GroupTr) => {
+      const walk = async (parent: Element, tr?: GroupTr, relsUse = rels, skipPh = false) => {
         for (const node of kids(parent)) {
           const kind = localName(node)
-          if (kind === 'grpSp') { await walk(node, groupTrOf(node, tr)); continue }
+          if (kind === 'grpSp') { await walk(node, groupTrOf(node, tr), relsUse, skipPh); continue }
+          if (kind === 'AlternateContent') {
+            const branch = kids(node, 'Choice')[0] || kids(node, 'Fallback')[0]
+            if (branch) await walk(branch, tr, relsUse, skipPh)
+            continue
+          }
           if (kind === 'sp' || kind === 'cxnSp') {
             const phType = firstDesc(node, 'ph')?.getAttribute('type') || ''
+            if (skipPh && firstDesc(node, 'ph')) continue
             let box = xfrmOf(node, cx, cy, tr)
             if (!firstDesc(node, 'xfrm')) { // placeholder kế thừa vị trí từ layout
               if (phType === 'title' || phType === 'ctrTitle') box = { x: 64, y: 44, w: 832, h: 110, rotate: 0 }
@@ -2630,7 +2636,7 @@ async function openPptx(ev: Event) {
             const mediaRid = mediaNode?.getAttribute('r:link') || mediaNode?.getAttribute('r:embed')
               || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'link')
               || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-            const mediaRel = mediaRid ? rels.get(mediaRid) : null
+            const mediaRel = mediaRid ? relsUse.get(mediaRid) : null
             if (mediaNode && mediaRel) {
               const isAudio = localName(mediaNode) === 'audioFile' || /\.(mp3|wav|m4a|ogg)(\?|$)/i.test(mediaRel.target)
               if (/^https?:\/\//i.test(mediaRel.target)) {
@@ -2645,7 +2651,7 @@ async function openPptx(ev: Event) {
             } else {
               const blip = firstDesc(node, 'blip')
               const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-              const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
+              const rel = relsUse.get(rid); const media = rel ? zip.file(rel.target) : null
               if (media && rel) {
                 const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
                 els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy, tr) }))
@@ -2659,6 +2665,15 @@ async function openPptx(ev: Event) {
             } else unsupported++ // biểu đồ/SmartArt: chưa đọc được
           }
         }
+      }
+      // Hình/chữ trang trí nằm ở slide layout (không phải placeholder) cũng là
+      // layout của người ta: vẽ trước, slide vẽ đè lên sau.
+      for (const rel of rels.values()) {
+        if (!rel.type.endsWith('/slideLayout') || !zip.file(rel.target)) continue
+        const ldoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
+        const lrels = await relsMap(zip, rel.target.replace(/([^/]+)$/, '_rels/$1.rels'))
+        const ltree = firstDesc(ldoc, 'spTree')
+        if (ltree) await walk(ltree, undefined, lrels, true)
       }
       const spTree = firstDesc(doc, 'spTree')
       if (spTree) await walk(spTree)
