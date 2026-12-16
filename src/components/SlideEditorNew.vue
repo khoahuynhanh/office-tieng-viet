@@ -14,7 +14,7 @@
     </header>
     <div class="tabrow">
       <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng bài, tạo bài mới 1 slide trống" @click="newDeck">×</button></div>
-      <button class="tab-add" title="Thêm slide" @click="addSlide()">+</button>
+      <button class="tab-add" title="Bài mới" @click="newDeck">+</button>
     </div>
     <div class="toolbar">
       <div class="tb-left">
