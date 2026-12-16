@@ -58,6 +58,12 @@
 <div class="rounded-xl border bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 <div><div class="text-xs tracking-wider text-[#0037B0]">TẠO POWERPOINT BẰNG AI</div><h2 class="font-display text-3xl mt-1">Biến thư mục hình ảnh thành bài thuyết trình</h2></div>
 <button id="genBtn" class="rounded-full bg-[#0037B0] text-white px-6 py-3 shrink-0"><span class="material-symbols-outlined">bolt</span> TẠO PPT NGAY</button></div>
+<div class="rounded-xl border-2 border-[#0037B0] bg-[#E6F3FF] p-4 flex flex-col sm:flex-row gap-3 sm:items-center">
+<input id="topicInput" placeholder="Nhập chủ đề, ví dụ: Kế hoạch kinh doanh quán cà phê 2026" class="flex-1 rounded-full border bg-white px-5 py-3 min-w-0">
+<select id="topicCount" class="rounded-full border bg-white px-4 py-3"><option value="5">5 slide</option><option value="8" selected>8 slide</option><option value="10">10 slide</option></select>
+<button id="topicBtn" class="rounded-full bg-[#0037B0] text-white px-6 py-3 shrink-0 font-semibold">✨ 1 cú nhấp: tạo + tải PPTX</button>
+</div>
+<p class="text-sm text-gray-600 -mt-3">Không cần thư mục ảnh: nhập chủ đề, bấm 1 cú nhấp là AI dựng bài và tải file PowerPoint luôn. Muốn dùng ảnh thật thì chọn thư mục ở dưới.</p>
 
 <div class="grid xl:grid-cols-2 gap-6">
 <section class="rounded-xl border bg-white p-6 flex flex-col gap-4">
@@ -1018,6 +1024,20 @@ $('tplApply').onclick=async()=>{
 };
 $('dupSlide').onclick=()=>{const s=slides[active];slides.splice(active+1,0,JSON.parse(JSON.stringify(s)));active++;render()};
 $('genBtn').onclick=runPipeline;$('genBtn2').onclick=runPipeline;
+$('topicBtn').onclick=async()=>{
+ const topic=$('topicInput').value.trim();
+ if(!topic){$('topicInput').focus();$('pipeText').textContent='Nhập chủ đề trước rồi bấm 1 cú nhấp.';return}
+ const n=+$('topicCount').value;
+ $('cfgTitle').value=topic;
+ const parts=['01. Mở đầu','02. Vấn đề','03. Giải pháp','04. Lợi ích','05. Kế hoạch','06. Rủi ro','07. Đo lường','08. Kết luận','09. Thảo luận','10. Tổng kết'].slice(0,n);
+ const g={};parts.forEach(x=>g[x]=[]);
+ makeSlides(g,topic.toUpperCase());
+ slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodyFor(parts[i],0)});
+ render();
+ await runPipeline();
+ setTimeout(()=>$('exportPptx').click(),2200);
+};
+$('topicInput').addEventListener('keydown',e=>{if(e.key=='Enter')$('topicBtn').click()});
 
 renderNav('create');
 try{const d=JSON.parse(localStorage.getItem('ai-ppt-studio-v1')||'null');if(d&&d.slides&&d.slides.length){slides=d.slides;splitSlides();active=Math.min(d.active||0,slides.length-1);totalPhotos=d.totalPhotos||0;removedSimilar=d.removedSimilar||0;dedupeReport=d.dedupeReport||{};logoData=d.logoData||'';imgMeta=d.imgMeta||{};const c=d.cfg||{};$('cfgTitle').value=c.title||$('cfgTitle').value;$('cfgOrg').value=c.org||$('cfgOrg').value;$('cfgRatio').value=c.ratio||'16:9';$('cfgLang').value=c.lang||'Tiếng Việt';$('cfgStyle').value=c.style||$('cfgStyle').value;$('cfgDensity').value=c.density||'Tiêu chuẩn';$('cfgColor').value=c.color||'091540';$('folderName').textContent='Bài đã tự lưu';$('folderCount').textContent=slides.length+' slide';render();buildPreviewsIdle()}else demo()}catch(e){demo()}
