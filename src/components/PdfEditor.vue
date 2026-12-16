@@ -247,6 +247,15 @@
           <button class="stamp-cancel link-delete" @click="clearHighlights('page')">Xóa mọi vệt tô trên trang này</button>
         </template>
 
+        <template v-if="pdfPwOpen">
+          <div class="stamp-head"><h4>PDF CÓ MẬT KHẨU</h4><button class="stamp-close" title="Đóng" @click="cancelPdfPassword">×</button></div>
+          <p class="stamp-hint">{{ pdfPwWrong ? 'Mật khẩu chưa đúng, nhập lại ạ.' : 'File PDF này có mật khẩu mở file. Nhập mật khẩu để mở — mật khẩu chỉ dùng trên máy này, không gửi đi đâu.' }}</p>
+          <label class="stamp-label">Mật khẩu mở PDF</label>
+          <input ref="pdfPwInput" v-model="pdfPw" type="password" class="stamp-input" placeholder="Nhập mật khẩu" @keydown.enter.prevent="submitPdfPassword" />
+          <button class="panel-btn" @click="submitPdfPassword">Mở PDF</button>
+          <button class="stamp-cancel" @click="cancelPdfPassword">Hủy</button>
+        </template>
+
         <template v-if="redactMode">
           <div class="stamp-head"><h4>CHE NHẠY CẢM</h4><button class="stamp-close" title="Đóng hộp che nhạy cảm" @click="redactText">×</button></div>
           <p class="stamp-hint">Kéo chuột khoanh vùng cần che ngay trên trang, hoặc bấm vào dòng chữ để che cả dòng.</p>
@@ -441,6 +450,10 @@ const stampPreviewStyle = computed(() => ({
   width: stampType.value === 'image' ? stampImageW.value + '%' : 'auto',
 }))
 const editMode = ref(false); const addTextMode = ref(false); const wordBusy = ref(false); const highlightMode = ref(false); const redactMode = ref(false); const redactSelect = ref<any>(null)
+const pdfPwOpen = ref(false); const pdfPw = ref(''); const pdfPwWrong = ref(false); const pdfPwInput = ref<HTMLInputElement|null>(null)
+let pdfPwCallback: ((pw:string)=>void)|null = null; let pdfPwReject: (()=>void)|null = null
+const submitPdfPassword = () => { const cb = pdfPwCallback; pdfPwCallback = null; pdfPwReject = null; pdfPwOpen.value = false; cb?.(pdfPw.value); pdfPw.value = '' }
+const cancelPdfPassword = () => { const rj = pdfPwReject; pdfPwCallback = null; pdfPwReject = null; pdfPwOpen.value = false; pdfPw.value = ''; rj?.() }
 const redactStyle = ref<'solid'|'pixel'|'blur'>('solid'); const redactColor = ref('#000000')
 const redactOpacity = ref(100); const redactStrength = ref(70)
 const REDACT_COLORS = [
@@ -776,7 +789,21 @@ const refresh = async () => {
   if (!tabs.value.length) { const t: PdfTab = { id: ++tabSeq, name: fileName.value || 'PDF chưa đặt tên', data: bytes, page: current.value }; tabs.value.push(t); activeTabId.value = t.id }
   snapshotTab()
   const w = await libs()
-  pdfDoc = await w.pdfjsLib.getDocument({ data: bytes!.slice() }).promise
+  const loadingTask = w.pdfjsLib.getDocument({
+    data: bytes!.slice(),
+    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
+    useSystemFonts: true,
+  })
+  loadingTask.onPassword = (updatePassword: (pw:string)=>void, reason: number) => {
+    pdfPwWrong.value = reason === 2
+    pdfPwOpen.value = true
+    pdfPwCallback = updatePassword
+    pdfPwReject = () => { try { loadingTask.destroy() } catch {} }
+    nextTick(() => pdfPwInput.value?.focus())
+  }
+  pdfDoc = await loadingTask.promise
   pageCount.value = pdfDoc.numPages
   if (current.value > pageCount.value) current.value = 1
   selectedPages.value = selectedPages.value.filter(n => n >= 1 && n <= pageCount.value)
@@ -1000,7 +1027,7 @@ const persistLinkRepairs = async (repairs:{url:string,oldRect:number[],newRect:n
   if (!fresh.length || !bytes) return
   const bytesAtStart = bytes
   try {
-    const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytesAtStart.slice())
+    const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytesAtStart.slice(), { ignoreEncryption: true })
     const page = doc.getPages()[pageNo-1]; if (!page) return
     const annots = page.node.Annots(); if (!annots) return
     const num = (v:any) => { const o:any = doc.context.lookup(v); return o?.asNumber?.() ?? v?.asNumber?.() ?? Number(o?.toString?.() ?? v?.toString?.()) }
@@ -1016,7 +1043,7 @@ const persistLinkRepairs = async (repairs:{url:string,oldRect:number[],newRect:n
       dict.delete(w.PDFLib.PDFName.of('QuadPoints'))
       changed++
     }
-    if (changed && bytes === bytesAtStart) { bytes = await doc.save(); snapshotTab() }
+    if (changed && bytes === bytesAtStart) { bytes = await doc.save({ useObjectStreams: false, updateFields: false }); snapshotTab() }
   } catch { /* trình xem đã thu hẹp; ghi file lỗi thì lần mở sau thử lại */ }
 }
 const renderThumbs = async () => {
@@ -1042,12 +1069,12 @@ const go = (d: number) => { current.value = Math.min(pageCount.value, Math.max(1
 const openPdf = async (e: Event) => {
   const input = e.target as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return
   try { ensureTabForNewFile(); fileName.value = f.name; bytes = new Uint8Array(await f.arrayBuffer()); current.value = 1; await refresh() }
-  catch { bytes = null; fileName.value = ''; snapshotTab(); pageCount.value = 0; status.value = 'Không mở được file này. PDF có mật khẩu hoặc file hỏng chưa hỗ trợ ạ.'; message.info(status.value) }
+  catch { bytes = null; fileName.value = ''; snapshotTab(); pageCount.value = 0; status.value = 'Không mở được file này ạ. File có thể hỏng nặng, là PDF XFA/DRM, hoặc mật khẩu chưa đúng.'; message.info(status.value) }
 }
-const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
+const saveBytes = async (doc: any) => { bytes = await doc.save({ useObjectStreams: false, updateFields: false }); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void, successMsg = 'Đã xử lý PDF') => {
   if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
-  history.push(bytes.slice()); if(history.length>20) history.shift(); historyCount.value = history.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+  history.push(bytes.slice()); if(history.length>20) history.shift(); historyCount.value = history.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })
   await fn(doc, w); await saveBytes(doc); message.success(successMsg)
 }
 const rotateAll = () => edit(doc => doc.getPages().forEach((p: any) => p.setRotation((window as any).PDFLib.degrees(((p.getRotation().angle || 0) + 90) % 360))))
@@ -1353,8 +1380,8 @@ const deletePlacedObj = async () => {
 const mergePdf = async (e: Event) => {
   const files = [...((e.target as HTMLInputElement).files || [])]; if (!files.length) return
   const w = await libs(); const out = await w.PDFLib.PDFDocument.create()
-  if (bytes) { const src = await w.PDFLib.PDFDocument.load(bytes); (await out.copyPages(src, src.getPageIndices())).forEach((p: any) => out.addPage(p)) }
-  for (const f of files) { const src = await w.PDFLib.PDFDocument.load(await f.arrayBuffer()); (await out.copyPages(src, src.getPageIndices())).forEach((p: any) => out.addPage(p)) }
+  if (bytes) { const src = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p: any) => out.addPage(p)) }
+  for (const f of files) { const src = await w.PDFLib.PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p: any) => out.addPage(p)) }
   fileName.value = fileName.value || 'pdf-da-gop.pdf'; await saveBytes(out); message.success('Đã gộp PDF')
 }
 const splitPdf = async () => {
@@ -1363,13 +1390,13 @@ const splitPdf = async () => {
   // Chỉ chọn 1 trang / chưa chọn → tách trang đó / trang đang xem thành 1 file. Không tải nhiều file rời.
   const chosen = [...new Set(selectedPages.value)].filter(n => n >= 1 && n <= pageCount.value).sort((a, b) => a - b)
   const pages = chosen.length ? chosen : [current.value]
-  const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
+  const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })
   const out = await w.PDFLib.PDFDocument.create()
   ;(await out.copyPages(src, pages.map(n => n - 1))).forEach((p: any) => out.addPage(p))
   const base = (fileName.value || 'tai-lieu.pdf').replace(/\.pdf$/i, '')
   const contiguous = pages.length > 1 && pages[pages.length - 1] - pages[0] === pages.length - 1
   const suffix = pages.length === 1 ? `trang-${pages[0]}` : contiguous ? `trang-${pages[0]}-${pages[pages.length - 1]}` : `trang-${pages.join('_')}`
-  downloadBytes(await out.save(), `${base}-${suffix}.pdf`)
+  downloadBytes(await out.save({ useObjectStreams: false, updateFields: false }), `${base}-${suffix}.pdf`)
   message.success(pages.length > 1 ? `Đã tách ${pages.length} trang đã chọn thành 1 file PDF` : `Đã tách trang ${pages[0]} thành 1 file PDF`)
 }
 const extractText = async (): Promise<string> => {
@@ -1545,7 +1572,7 @@ const startLinkSweep = (e: MouseEvent) => {
 }
 const dropPage = async (target: number) => {
   if (!bytes || !dragPage || dragPage === target) return
-  const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
+  const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })
   const order = src.getPageIndices(); const [moved] = order.splice(dragPage - 1, 1); order.splice(target - 1, 0, moved)
   const out = await w.PDFLib.PDFDocument.create()
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
@@ -1705,7 +1732,7 @@ const pdfToImages = async () => { if(!pdfDoc) return message.info('Bạn mở PD
 const compressPdf = async () => {
   if (!bytes) { message.info('Bạn mở file PDF trước ạ'); return }
   history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
-  const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+  const before = bytes.length; const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })
   doc.setTitle(''); doc.setAuthor(''); doc.setSubject(''); doc.setKeywords([]); doc.setProducer('Office Tiếng Việt'); doc.setCreator('Office Tiếng Việt')
   const out = await doc.save({ useObjectStreams: true })
   if (out.length < before) { bytes = out; await refresh(); status.value = `Đã nén PDF: ${(before/1024).toFixed(0)} KB → ${(out.length/1024).toFixed(0)} KB`; message.success(status.value) }
@@ -2153,7 +2180,7 @@ const frApplyReplacements = async (targets:any[]) => {
   if (!jobs.length || !bytes) return 0
   history.push(bytes.slice()); if (history.length > 20) history.shift(); historyCount.value = history.length
   try {
-    const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+    const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })
     for (const job of jobs) {
       const page = doc.getPages()[job.pageNo-1]; if (!page) continue
       await redrawSeg(doc, w, page, job.line, job.line.pdfX, job.line.pdfX+job.line.pdfW, job.newText,
@@ -2545,7 +2572,7 @@ const wordToPdf = async (e: Event) => {
     }
     doc.setTitle(file.name.replace(/\.docx$/i, '')); doc.setAuthor('Office Tiếng Việt')
     ensureTabForNewFile()
-    const outBytes = await doc.save()
+    const outBytes = await doc.save({ useObjectStreams: false, updateFields: false })
     bytes = outBytes
     fileName.value = file.name.replace(/\.docx$/i, '') + '.pdf'; current.value = 1
     await refresh()
