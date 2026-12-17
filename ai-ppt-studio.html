@@ -678,6 +678,13 @@ const THEMES=[
  {id:'vangchanh',name:'Vàng Chanh Năng động',bg:['FEFCE8','FDE047'],ink:'422006',muted:'713F12',accent:'CA8A04',font:'Arial'},
  {id:'xanhpastel',name:'Xanh Pastel',bg:['EFF6FF','BFDBFE'],ink:'1E3A8A',muted:'1D4ED8',accent:'2563EB',font:'Inter'}];
 
+/* Mo rong kho theme len 100+ bang to hop mau co kiem soat tuong phan:
+   14 ho mau x 6 kieu (dam, sang, pastel, toi gian, sang trong, tuoi) */
+(function(){const hues=[['Xanh dương',222],['Xanh ngọc',174],['Xanh lá',142],['Vàng chanh',84],['Vàng',45],['Cam',28],['Đỏ',4],['Hồng',330],['Tím',270],['Chàm',245],['Nâu',25],['Xám xanh',210],['Xanh biển',199],['Hồng đào',350]];
+ const hsl=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return [f(0),f(8),f(4)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('').toUpperCase()};
+ const styles=[['Đậm',78,16,34,'FFFFFF','E2E8F0','FDE68A'],['Sâu',70,10,24,'FFFFFF','CBD5E1','FDE68A'],['Tươi',82,32,52,'FFFFFF','F1F5F9','FEF08A'],['Pastel',70,88,72,'1E293B','475569','B45309'],['Sáng',60,94,82,'1E293B','64748B','1D4ED8'],['Sang',45,18,30,'FFFBEB','FDE68A','F59E0B']];
+ hues.forEach(([hn,h])=>styles.forEach(([sn,sat,l1,l2,ink,muted,accent],i)=>{
+  THEMES.push({id:'g'+h+'-'+i,name:hn+' '+sn,bg:[hsl(h,sat,l1),hsl((h+24)%360,sat,l2)],ink,muted,accent,font:i==5?'Georgia':'Arial'})}))})();
 function curTheme(){const id=($('cfgTheme')||{}).value;return THEMES.find(t=>t.id==id)||THEMES[0]}
 function initThemes(){const sel=$('cfgTheme');if(!sel||sel.options.length)return;sel.innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');sel.onchange=()=>render()}
 function render(){
