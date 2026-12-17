@@ -385,7 +385,7 @@
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
           <div v-if="showRuler" class="ruler-v"><span v-for="cm in rulerMarksV" :key="cm" :style="{ top: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="true"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @dblclick="onEditorDblclick" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
               <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
@@ -1652,8 +1652,18 @@ function onEditorMousedown(ev: MouseEvent) {
     if (target) placeCaretIn(target, atEnd)
     return
   }
+  const handle = t.closest('.anchor-handle') as HTMLElement | null
+  if (handle && selectedAnchor.value) { startAnchorResize(ev, selectedAnchor.value, handle.dataset.handle || 'se'); return }
   const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
   const anchRect = anch?.getBoundingClientRect()
+  // Hộp text: kéo ở giữa hộp là quét chọn text; kéo sát viền mới dời hộp
+  if (anch && anch.tagName !== 'IMG' && anchRect && t.closest('.docx-anchor')) {
+    const edge = Math.min(ev.clientX - anchRect.left, anchRect.right - ev.clientX, ev.clientY - anchRect.top, anchRect.bottom - ev.clientY)
+    if (edge > 12) {
+      if (!multiSel.value.includes(anch)) { clearMultiSel(); selectAnchor(anch) }
+      return
+    }
+  }
   const isFrame = !!anchRect && anchRect.width > 500 && anchRect.height > 500
   const nearFrameEdge = !!anchRect && (ev.clientX - anchRect.left < 28 || anchRect.right - ev.clientX < 28 || ev.clientY - anchRect.top < 28 || anchRect.bottom - ev.clientY < 28)
   if (anch && (!isFrame || nearFrameEdge || t.closest('.docx-anchor'))) {
@@ -1806,9 +1816,21 @@ function alignSelected(mode: string) {
   const names: Record<string, string> = { left: 'canh trái', centerH: 'canh giữa ngang', right: 'canh phải', top: 'canh trên', middleV: 'canh giữa dọc', bottom: 'canh dưới', distH: 'cách đều theo ngang', distV: 'cách đều theo dọc' }
   flash('Đã ' + (names[mode] || 'canh') + ' cho ' + items.length + ' đối tượng/đoạn.')
 }
+function refreshAnchorHandles(a: HTMLElement | null) {
+  editor()?.querySelectorAll('.anchor-handle').forEach(n => n.remove())
+  if (!a || a.tagName === 'IMG') return
+  for (const hd of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
+    const h = document.createElement('span')
+    h.className = 'anchor-handle handle-' + hd
+    h.dataset.handle = hd
+    h.title = 'Kéo để thu hẹp/mở rộng hộp'
+    a.appendChild(h)
+  }
+}
 function selectAnchor(a: HTMLElement | null) {
-  editor()?.querySelectorAll('.sel-anchor').forEach(n => n.classList.remove('sel-anchor'))
+  editor()?.querySelectorAll('.sel-anchor').forEach(n => { if (!multiSel.value.includes(n as HTMLElement)) n.classList.remove('sel-anchor') })
   selectedAnchor.value = a
+  refreshAnchorHandles(multiSel.value.length > 1 ? null : a)
   if (a) {
     a.classList.add('sel-anchor')
     anchorZ.value = Number.parseInt(a.style.zIndex || '0', 10) || 0
@@ -1833,11 +1855,50 @@ function moveAnchorLayer(dir: number) {
   onInput()
   flash(dir > 0 ? 'Đã đưa lên lớp trên (lớp ' + next + ').' : 'Đã đưa xuống lớp dưới (lớp ' + next + ').')
 }
+function onEditorDblclick(ev: MouseEvent) {
+  const t = ev.target as HTMLElement
+  const anch = t.closest('.docx-anchor') as HTMLElement | null
+  if (!anch || anch.tagName === 'IMG') return
+  selectAnchor(anch)
+  anch.contentEditable = 'true'
+  anch.classList.add('editing-anchor')
+  anch.focus()
+  flash('Đang sửa chữ trong hộp: quét chọn text, sửa trực tiếp. Bấm ra ngoài để xong.')
+}
+function startAnchorResize(ev: MouseEvent, a: HTMLElement, hd: string) {
+  ev.preventDefault(); ev.stopPropagation()
+  const startX = ev.clientX, startY = ev.clientY
+  const ow = a.offsetWidth, oh = a.offsetHeight
+  const ol = Number.parseFloat(a.style.left || '0') || 0
+  const ot = Number.parseFloat(a.style.top || '0') || 0
+  const move = (e: PointerEvent) => {
+    const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
+    let w = ow, h = oh, l = ol, t = ot
+    if (hd.includes('e')) w = ow + dx
+    if (hd.includes('w')) { w = ow - dx; l = ol + dx }
+    if (hd.includes('s')) h = oh + dy
+    if (hd.includes('n')) { h = oh - dy; t = ot + dy }
+    w = Math.max(40, w); h = Math.max(24, h)
+    if (hd.includes('w')) l = ol + (ow - w)
+    if (hd.includes('n')) t = ot + (oh - h)
+    a.style.width = Math.round(w) + 'px'; a.style.height = Math.round(h) + 'px'
+    a.style.left = Math.round(l) + 'px'; a.style.top = Math.round(t) + 'px'
+  }
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+    onInput(); flash('Đã đổi cỡ hộp: ' + Math.round(a.offsetWidth / 37.8 * 10) / 10 + ' × ' + Math.round(a.offsetHeight / 37.8 * 10) / 10 + ' cm.')
+  }
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+}
 function onEditorClick(ev: MouseEvent) {
   const t = ev.target as HTMLElement
   const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
   const aRect = anch?.getBoundingClientRect()
   const frameOnly = !!aRect && aRect.width > 500 && aRect.height > 500 && !t.closest('.docx-anchor')
+  editor()?.querySelectorAll('.editing-anchor').forEach(n => {
+    const a = n as HTMLElement
+    if (a !== anch) { a.contentEditable = 'false'; a.classList.remove('editing-anchor'); onInput() }
+  })
   if (frameOnly) clearMultiSel()
   else if (anch && multiSel.value.length > 1 && multiSel.value.includes(anch)) { /* giu nhom dang chon */ }
   else if (anch) selectAnchor(anch)
@@ -2298,7 +2359,8 @@ function cleanHtml(): string {
     else copy.setAttribute('value', live.value)
     copy.removeAttribute('disabled'); copy.removeAttribute('readonly')
   })
-  clone.querySelectorAll('.auto-gap,.box-handle,.box-resize').forEach(n => n.remove())
+  clone.querySelectorAll('.auto-gap,.box-handle,.box-resize,.anchor-handle').forEach(n => n.remove())
+  clone.querySelectorAll('.sel-anchor,.sel-multi,.editing-anchor').forEach(n => { n.classList.remove('sel-anchor', 'sel-multi', 'editing-anchor'); n.removeAttribute('contenteditable') })
   unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
@@ -3700,6 +3762,16 @@ onMounted(() => {
 .sheet :deep(.sel-multi){outline:2px dashed #f97316;outline-offset:2px}
 .sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15;cursor:move}
 .sheet :deep(.docx-anchor.sel-anchor){outline:2px dashed #0037b0;outline-offset:2px}
+.sheet :deep(.docx-anchor.editing-anchor){outline:2px solid #f97316;cursor:text}
+.sheet :deep(.anchor-handle){position:absolute;width:10px;height:10px;background:#fff;border:2px solid #0037b0;border-radius:2px;z-index:60;box-sizing:border-box}
+.sheet :deep(.handle-nw){left:-6px;top:-6px;cursor:nwse-resize}
+.sheet :deep(.handle-n){left:calc(50% - 5px);top:-6px;cursor:ns-resize}
+.sheet :deep(.handle-ne){right:-6px;top:-6px;cursor:nesw-resize}
+.sheet :deep(.handle-e){right:-6px;top:calc(50% - 5px);cursor:ew-resize}
+.sheet :deep(.handle-se){right:-6px;bottom:-6px;cursor:nwse-resize}
+.sheet :deep(.handle-s){left:calc(50% - 5px);bottom:-6px;cursor:ns-resize}
+.sheet :deep(.handle-sw){left:-6px;bottom:-6px;cursor:nesw-resize}
+.sheet :deep(.handle-w){left:-6px;top:calc(50% - 5px);cursor:ew-resize}
 .sheet :deep(.docx-anchor span){line-height:1.15}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
