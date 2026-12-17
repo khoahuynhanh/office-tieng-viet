@@ -2001,8 +2001,13 @@ async function importDocx(file: File) {
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
           const anchor=descendants(node,'anchor')[0]
-          const behind=anchor?.getAttribute('behindDoc')==='1'
-          if (src) inner += behind ? `<img src="${src}" alt="Khung nền DOCX" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none"/>` : `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          if (src && anchor) {
+            const posH=descendants(anchor,'positionH')[0], posV=descendants(anchor,'positionV')[0]
+            const off=(n:any)=>Number(descendants(n,'posOffset')[0]?.textContent||0)
+            const x=Math.round(off(posH)/9525), y=Math.round(off(posV)/9525)
+            const behind=anchor.getAttribute('behindDoc')==='1'
+            inner += `<img src="${src}" alt="Ảnh neo DOCX" style="position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;z-index:${behind?0:2};pointer-events:none"/>`
+          } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
       if (!inner) return ''
