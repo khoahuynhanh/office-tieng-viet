@@ -57,8 +57,8 @@
           <select v-model.number="fontPt" @mousedown="saveRange" @change="applyFontSize" aria-label="Cỡ chữ">
             <option v-for="n in [8,9,10,11,12,13,14,16,18,20,24,28,32,36,48]" :key="n" :value="n">{{ n }}</option>
           </select>
-          <button title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
-          <button title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
+          <button class="sz" title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
+          <button class="sz" title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
           <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')">A⌫</button>
           <button :class="{on:formatPainterArmed}" title="Sao chép định dạng: bấm rồi bôi đen đoạn đích" @mousedown.prevent @click="toggleFormatPainter">🖌</button>
           <select v-model="caseMode" @mousedown="saveRange" @change="changeCase" aria-label="Đổi hoa thường" title="Đổi hoa/thường đoạn chọn">
@@ -73,8 +73,8 @@
           <button class="s" title="Gạch ngang" @mousedown.prevent @click="exec('strikeThrough')">ab</button>
           <button title="Chỉ số dưới" @mousedown.prevent @click="exec('subscript')">x₂</button>
           <button title="Chỉ số trên" @mousedown.prevent @click="exec('superscript')">x²</button>
-          <label class="color-btn" title="Màu chữ" @mousedown="saveRange"><span :style="{color:textColor}">A</span><input type="color" v-model="textColor" @input="applyColor('foreColor', textColor)" /></label>
-          <label class="color-btn hl" title="Tô sáng" @mousedown="saveRange">A<input type="color" v-model="highlight" @input="applyColor('hiliteColor', highlight)" /></label>
+          <label class="color-btn" title="Màu chữ" @mousedown="saveRange" :style="{borderBottomColor:textColor}"><span>A</span><input type="color" v-model="textColor" @input="applyColor('foreColor', textColor)" /></label>
+          <label class="color-btn hl" title="Tô sáng" @mousedown="saveRange" :style="{borderBottomColor:highlight}">A<input type="color" v-model="highlight" @input="applyColor('hiliteColor', highlight)" /></label>
         </div>
         <div class="ribbon-label">Font chữ</div>
       </div>
@@ -790,8 +790,8 @@ function refreshFootnotes() {
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
 const rulerMarksV = computed(() => Array.from({ length: Math.max(0, Math.floor((paperSize.value[1] - 1) / 10)) }, (_, i) => i + 1))
-// --- Thước kẻ ngang kiểu MS Word: số cm tính từ lề trái (0 ở mép lề), vạch chia 1mm/5mm/1cm,
-// vùng lề xám 2 đầu, dấu thụt đầu dòng / thụt treo / thụt trái kéo được, nút chọn kiểu tab ở góc trái ---
+// --- Thước kẻ ngang kiểu MS Word: nền xám, số cm tính từ lề trái (0 ở mép lề), vạch chia 1mm/5mm/1cm,
+// vùng lề xám đậm hơn 2 đầu, dấu thụt dạng đồng hồ cát (tam giác trên + tam giác dưới chụm tại 1 điểm, chữ nhật thụt trái nằm dưới) kéo được, nút L chọn kiểu tab ở góc trái ---
 const rulerNums = computed(() => {
   const start = margins.value.left
   const end = pageW.value - margins.value.right
@@ -805,10 +805,10 @@ const ticksPos = computed(() => {
   return `${o}, ${o}, ${o}`
 })
 const tabTypes = [
-  { key: 'left', title: 'Tab trái — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2v11h8" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
-  { key: 'center', title: 'Tab giữa — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v8" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
-  { key: 'right', title: 'Tab phải — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M12 2v11H4" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
-  { key: 'decimal', title: 'Tab thập phân — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v7" fill="none" stroke="#475569" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.4" fill="#475569"/></svg>' },
+  { key: 'left', title: 'Tab trái — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2v11h8" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
+  { key: 'center', title: 'Tab giữa — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v8" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
+  { key: 'right', title: 'Tab phải — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M12 2v11H4" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
+  { key: 'decimal', title: 'Tab thập phân — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v7" fill="none" stroke="#333" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.4" fill="#333"/></svg>' },
 ]
 const tabType = ref(0)
 const tabTypeSvg = computed(() => tabTypes[tabType.value].svg)
@@ -3527,8 +3527,8 @@ onMounted(() => {
 .ribbon-row select{padding:3px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px;font-size:12px}
 .ribbon-row.big b{font-size:17px;line-height:1.15}
-.ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#94a3b8;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
-.b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
+.ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#64748b;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
+.b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}.sz{color:#2b579a;font-weight:700}
 .color-btn{position:relative;padding:4px 8px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
 .color-btn.hl{border-bottom-color:#facc15}
 .color-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
@@ -3563,21 +3563,23 @@ onMounted(() => {
 /* top:-22px để thước dính sát mép trên khung cuộn (bù padding-top 22px của .word-scroll — sticky top:0 dính ở mép content-box, cách mép trên 22px) */
 .ruler-bar{position:sticky;top:-22px;z-index:30;height:26px;flex:none}
 .ruler-scale{position:relative;transform-origin:top left;height:26px}
-.ruler-tab{position:absolute;left:-20px;top:0;width:18px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:2px;cursor:pointer;box-sizing:border-box}
-.ruler-tab:hover{background:#eef2ff;border-color:#93c5fd}
+/* Thước kiểu MS Word: nền xám, số + vạch tối, dấu thụt dạng đồng hồ cát (tam giác trên + tam giác dưới chụm tại 1 điểm, chữ nhật thụt trái nằm ngay dưới) */
+.ruler-tab{position:absolute;left:-20px;top:0;width:18px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #b8b8b8;border-radius:2px;cursor:pointer;box-sizing:border-box}
+.ruler-tab:hover{background:#eef3fb;border-color:#93c5fd}
 .ruler-tab span{display:flex}
-.ruler{position:relative;width:100%;height:26px;background:linear-gradient(#ffffff,#f8fafc);border:1px solid #cbd5e1;border-bottom:1px solid #94a3b8;font-size:10px;color:#334155;box-sizing:border-box;overflow:hidden;box-shadow:0 2px 6px #0f172a1f}
-.ruler-margin{position:absolute;top:0;bottom:0;background:#e5e7eb;z-index:1}
-.ruler-margin.lm{left:0;border-right:1px solid #94a3b8}
-.ruler-margin.rm{right:0;border-left:1px solid #94a3b8}
-.ruler-ticks{position:absolute;left:0;right:0;top:17px;bottom:0;pointer-events:none;z-index:2;background-image:repeating-linear-gradient(90deg,#475569 0 1px,transparent 1px 10mm),repeating-linear-gradient(90deg,#94a3b8 0 1px,transparent 1px 5mm),repeating-linear-gradient(90deg,#cbd5e1 0 1px,transparent 1px 1mm);background-size:10mm 9px,5mm 6px,1mm 3px;background-repeat:repeat-x}
+.ruler{position:relative;width:100%;height:26px;background:linear-gradient(#ededed,#e2e2e2);border:1px solid #b8b8b8;border-bottom:1px solid #9a9a9a;font-size:10px;color:#333;box-sizing:border-box;overflow:hidden}
+.ruler-margin{position:absolute;top:0;bottom:0;background:#d2d2d2;z-index:1}
+.ruler-margin.lm{left:0;border-right:1px solid #a3a3a3}
+.ruler-margin.rm{right:0;border-left:1px solid #a3a3a3}
+.ruler-ticks{position:absolute;left:0;right:0;top:17px;bottom:0;pointer-events:none;z-index:2;background-image:repeating-linear-gradient(90deg,#4d4d4d 0 1px,transparent 1px 10mm),repeating-linear-gradient(90deg,#8a8a8a 0 1px,transparent 1px 5mm),repeating-linear-gradient(90deg,#c2c2c2 0 1px,transparent 1px 1mm);background-size:10mm 9px,5mm 6px,1mm 3px;background-repeat:repeat-x}
 .ruler-num{position:absolute;top:3px;transform:translateX(-50%);z-index:3;line-height:1;pointer-events:none}
 .ruler-marker{position:absolute;transform:translateX(-50%);cursor:ew-resize;z-index:5}
-.ruler-marker.first{top:0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #475569}
-.ruler-marker.hang{bottom:6px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:7px solid #475569}
-.ruler-marker.left{bottom:0;width:10px;height:6px;background:#475569;border-radius:1px 1px 0 0}
-.ruler-v{position:absolute;left:-20px;top:0;width:18px;height:100%;background:#fff;border:1px solid #d7dde8;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
-.ruler-v span{position:absolute;right:2px;transform:translateY(-50%)}
+.ruler-marker.first{top:0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid #3f3f3f}
+.ruler-marker.hang{top:9px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #3f3f3f}
+.ruler-marker.left{top:18px;width:10px;height:8px;background:#3f3f3f;border-radius:1px}
+.ruler-v{position:absolute;left:-20px;top:0;width:18px;height:100%;background:#ececec;border:1px solid #b8b8b8;font-size:9px;color:#555;box-sizing:border-box;overflow:hidden}
+.ruler-v span{position:absolute;left:2px;transform:translateY(-50%)}
+.ruler-v::after{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;pointer-events:none;background-image:repeating-linear-gradient(0deg,#666 0 1px,transparent 1px 10mm),repeating-linear-gradient(0deg,#999 0 1px,transparent 1px 5mm),repeating-linear-gradient(0deg,#c4c4c4 0 1px,transparent 1px 1mm);background-size:100% 10mm,100% 5mm,100% 1mm;background-repeat:repeat-y}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
 .sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
