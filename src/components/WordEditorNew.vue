@@ -4,7 +4,7 @@
   chỉ dùng API trình duyệt và thư viện được khai báo rõ trong từng tính năng.
 -->
 <template>
-  <div class="word-app">
+  <div class="word-app" @keydown="onWordAppKeydown">
     <header class="word-bar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
@@ -45,7 +45,9 @@
       <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
       <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
       <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
-      <span class="hint">Shift+bấm để chọn thêm · Kéo để dời</span>
+      <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()">⛓ Nhóm (Ctrl+G)</button>
+      <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
+      <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
       <button @click="clearMultiSel()">Bỏ chọn</button>
     </div>
 
@@ -1635,6 +1637,7 @@ function onEditorMousedown(ev: MouseEvent) {
     return
   }
   if (t === editor()) {
+    clearMultiSel()
     // Bấm vùng trống của tờ (lề trên/dưới, khoảng giữa các tờ): đặt con trỏ
     // vào khối gần nhất theo chiều dọc để gõ được ngay tại đó.
     ev.preventDefault(); focusEditor()
@@ -1654,21 +1657,27 @@ function onEditorMousedown(ev: MouseEvent) {
   const isFrame = !!anchRect && anchRect.width > 500 && anchRect.height > 500
   const nearFrameEdge = !!anchRect && (ev.clientX - anchRect.left < 28 || anchRect.right - ev.clientX < 28 || ev.clientY - anchRect.top < 28 || anchRect.bottom - ev.clientY < 28)
   if (anch && (!isFrame || nearFrameEdge || t.closest('.docx-anchor'))) {
-    selectAnchor(anch)
+    const members = groupMembers(anch)
+    if (members.length > 1) setMultiSel(members)
+    else if (!multiSel.value.includes(anch)) { clearMultiSel(); selectAnchor(anch) }
+    else selectAnchor(anch)
+    const dragItems = multiSel.value.length > 1 && multiSel.value.includes(anch) ? [...multiSel.value] : [anch]
+    const origins = dragItems.map(n => ({ n, l: Number.parseFloat(n.style.left || '0') || 0, t: Number.parseFloat(n.style.top || '0') || 0 }))
     const startX = ev.clientX, startY = ev.clientY
-    const startL = Number.parseFloat(anch.style.left || '0') || 0
-    const startT = Number.parseFloat(anch.style.top || '0') || 0
     let moved = false
     const move = (e: PointerEvent) => {
       const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
       if (!moved && Math.hypot(dx, dy) < 4) return
       moved = true
-      anch.style.left = Math.round(startL + dx) + 'px'
-      anch.style.top = Math.round(startT + dy) + 'px'
+      origins.forEach(o => {
+        if (!o.n.classList.contains('docx-anchor') && getComputedStyle(o.n).position === 'static') o.n.style.position = 'relative'
+        o.n.style.left = Math.round(o.l + dx) + 'px'
+        o.n.style.top = Math.round(o.t + dy) + 'px'
+      })
     }
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
-      if (moved) { onInput(); flash('Đã dời vị trí. Bấm nút lớp ở thanh phía trên để đưa lên/xuống lớp.') }
+      if (moved) { onInput(); flash(dragItems.length > 1 ? 'Đã dời cả nhóm ' + dragItems.length + ' đối tượng.' : 'Đã dời vị trí.') }
     }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
     if (anch.tagName === 'IMG') ev.preventDefault()
@@ -1705,6 +1714,41 @@ function anchorAtPoint(clientX: number, clientY: number): HTMLElement | null {
     return (Number.parseInt(b.style.zIndex || '0', 10) || 0) - (Number.parseInt(a.style.zIndex || '0', 10) || 0)
   })
   return hits[0]
+}
+function groupMembers(el: HTMLElement): HTMLElement[] {
+  const gid = el.dataset.group
+  if (!gid) return [el]
+  return Array.from(editor()?.querySelectorAll('[data-group="' + gid + '"]') || []) as HTMLElement[]
+}
+function groupSelected() {
+  if (multiSel.value.length < 2) { flash('Shift+bấm chọn từ 2 đối tượng/đoạn rồi Ctrl+G để nhóm.'); return }
+  const gid = 'g' + Date.now().toString(36)
+  multiSel.value.forEach(n => { n.dataset.group = gid })
+  onInput()
+  flash('Đã nhóm ' + multiSel.value.length + ' đối tượng. Kéo một đối tượng là cả nhóm đi cùng. Ctrl+Shift+G để rã nhóm.')
+}
+function ungroupSelected() {
+  const targets = multiSel.value.length ? multiSel.value : selectedAnchor.value ? [selectedAnchor.value] : []
+  let n = 0
+  targets.forEach(el => groupMembers(el).forEach(m => { delete m.dataset.group; n++ }))
+  onInput()
+  flash(n ? 'Đã rã nhóm.' : 'Đối tượng đang chọn chưa thuộc nhóm nào.')
+}
+function onWordAppKeydown(ev: KeyboardEvent) {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'g') {
+    ev.preventDefault()
+    if (ev.shiftKey) ungroupSelected(); else groupSelected()
+  }
+}
+function setMultiSel(items: HTMLElement[]) {
+  multiSel.value.forEach(n => n.classList.remove('sel-anchor', 'sel-multi'))
+  multiSel.value = items
+  items.forEach(n => n.classList.add('sel-anchor', 'sel-multi'))
+  if (items.length) {
+    selectedAnchor.value = items[items.length - 1]
+    anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0
+    anchorLabel.value = selectedAnchor.value.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (selectedAnchor.value.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40)
+  }
 }
 function clearMultiSel() {
   multiSel.value.forEach(n => n.classList.remove('sel-anchor', 'sel-multi'))
@@ -1794,7 +1838,10 @@ function onEditorClick(ev: MouseEvent) {
   const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
   const aRect = anch?.getBoundingClientRect()
   const frameOnly = !!aRect && aRect.width > 500 && aRect.height > 500 && !t.closest('.docx-anchor')
-  if (!frameOnly) selectAnchor(anch)
+  if (frameOnly) clearMultiSel()
+  else if (anch && multiSel.value.length > 1 && multiSel.value.includes(anch)) { /* giu nhom dang chon */ }
+  else if (anch) selectAnchor(anch)
+  else clearMultiSel()
   if (t.tagName !== 'IMG') selectImage(null)
   const tocRow = t.closest('.toc-row') as HTMLElement | null
   if (tocRow?.dataset.target) {
