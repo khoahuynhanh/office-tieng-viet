@@ -2768,11 +2768,12 @@ async function importDocx(file: File) {
           if (anchor) {
             const posH=descendants(anchor,'positionH')[0], posV=descendants(anchor,'positionV')[0]
             const off=(n:any)=>Number(descendants(n,'posOffset')[0]?.textContent||0)
-            const x=Math.round(off(posH)/9525), y=Math.round(off(posV)/9525)
+            const emuX=off(posH), emuY=off(posV)
+            const x=emuX*96/914400, y=emuY*96/914400
             const relH=posH?.getAttribute('relativeFrom')||'column', relV=posV?.getAttribute('relativeFrom')||'paragraph'
             const behind=anchor.getAttribute('behindDoc')==='1'
-            const base=`position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;max-width:none;z-index:${behind?-1:2}`
-            const data=`class="docx-anchor" data-rel-h="${relH}" data-rel-v="${relV}" data-off-x="${x}" data-off-y="${y}"`
+            const base=`position:absolute;left:${x}px;top:${y}px;width:${cx*96/914400}px;height:${cy*96/914400}px;max-width:none;z-index:${behind?-1:2}`
+            const data=`class="docx-anchor" data-rel-h="${relH}" data-rel-v="${relV}" data-emu-x="${emuX}" data-emu-y="${emuY}" data-emu-cx="${cx}" data-emu-cy="${cy}"`
             const txbx=descendants(anchor,'txbxContent')[0]
             if (txbx) {
               let box=''
@@ -2784,7 +2785,7 @@ async function importDocx(file: File) {
               }
               inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
             } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base}"/>`
-          } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${cx * 96 / 914400}px` : ''}${cy ? `;height:${cy * 96 / 914400}px` : ''}"/>`
         }
       }
       if (!inner) return ''
@@ -2881,7 +2882,7 @@ async function importDocx(file: File) {
           const mm = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 56.7 * 10) / 10
           const m = { top: mm('top'), right: mm('right'), bottom: mm('bottom'), left: mm('left') }
           if (m.top && m.left) docxMargins.value = m
-          const px = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 15)
+          const px = (v: string) => Number(attr(pgMar, v) || 0) * 96 / 1440
           marginPx = { top: px('top'), right: px('right'), bottom: px('bottom'), left: px('left') }
         }
         // Đầu/cuối trang thật từ word/header*.xml, footer*.xml qua quan hệ sectPr
@@ -2904,7 +2905,7 @@ async function importDocx(file: File) {
     el.querySelectorAll('.docx-anchor').forEach(n => {
       const a = n as HTMLElement
       const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
-      const offX = Number(a.dataset.offX || 0), offY = Number(a.dataset.offY || 0)
+      const offX = Number(a.dataset.emuX || 0) * 96 / 914400, offY = Number(a.dataset.emuY || 0) * 96 / 914400
       if (para) {
         // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
         // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
