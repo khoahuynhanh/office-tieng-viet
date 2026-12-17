@@ -3449,7 +3449,8 @@ onMounted(() => {
 .tab-close:hover{background:#fee2e2;color:#b91c1c}
 .tab-add{border:1px solid #cbd5e1;border-bottom:none;background:#eef2f7;cursor:pointer;font-size:17px;line-height:1;padding:5px 12px;border-radius:9px 9px 0 0;color:#0037b0;font-weight:700}
 .tab-add:hover{background:#fff}
-.sheet :deep(.docx-anchor){box-sizing:border-box}
+.sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15}
+.sheet :deep(.docx-anchor span){line-height:1.15}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
