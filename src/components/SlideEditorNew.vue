@@ -167,7 +167,10 @@
       <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')"><span class="ms">translate</span>Việt → Nhật</button>
       <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')"><span class="ms">translate</span>Nhật → Việt</button>
       <button class="menu-col-btn" @click="openMenu='';imageToLayout()"><span class="ms">image</span>Ảnh → Layout</button>
-      <button class="menu-col-btn" @click="addTextPreset('lorem')"><span class="ms">article</span>Đoạn văn giả</button>
+      <button class="menu-col-btn" @click="addLorem('vi',1)"><span class="ms">article</span>Đoạn văn giả Việt · 1 đoạn</button>
+      <button class="menu-col-btn" @click="addLorem('vi',3)"><span class="ms">article</span>Đoạn văn giả Việt · 3 đoạn</button>
+      <button class="menu-col-btn" @click="addLorem('ja',1)"><span class="ms">article</span>Đoạn văn giả Nhật · 1 đoạn</button>
+      <button class="menu-col-btn" @click="addLorem('ja',3)"><span class="ms">article</span>Đoạn văn giả Nhật · 3 đoạn</button>
       <hr>
       <button class="menu-col-btn" @click="openMenu='';resetSlide()"><span class="ms">restart_alt</span>Đặt lại slide</button>
       <button class="menu-col-btn" @click="openMasterEdit()"><span class="ms">dashboard</span>Slide Master</button>
@@ -1603,6 +1606,7 @@ function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); 
 function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
+function addLorem(lang:string,n:number){openMenu.value='';const vi='Đây là đoạn văn giả dùng để xem trước bố cục. Nội dung thật sẽ được thay vào sau, giữ nguyên vị trí, cỡ chữ và khoảng cách như thiết kế ban đầu.';const ja='これはレイアウト確認用のダミーテキストです。実際の内容は後で差し替え、位置、文字サイズ、間隔は元のデザインのまま保持します。';const text=Array.from({length:n},()=>lang==='ja'?ja:vi).join('\n\n');addEl(mkEl({text,x:90,y:180,w:760,h:Math.min(360,120*n),fontSize:24,color:contrastTextColor()}))}
 function addTextPreset(kind: string) {
   openMenu.value=''
   if (kind==='title') return addText(true)
