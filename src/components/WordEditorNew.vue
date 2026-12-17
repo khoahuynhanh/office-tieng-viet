@@ -3788,7 +3788,7 @@ onMounted(() => {
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 /* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
 .ribbon-wrap{position:relative;flex:none}
-.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;box-shadow:0 4px 16px rgba(124,45,18,.14);padding:6px 10px;font-size:13px;color:#7c2d12}
+.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:transparent;border:none;box-shadow:none;padding:6px 2px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .layer-bar button:hover{background:#ffedd5;border-color:#f97316}
 .align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
@@ -3833,7 +3833,7 @@ onMounted(() => {
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
 .notice-slot{height:32px;flex:none;background:transparent}
-.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;justify-content:center;text-align:center;justify-content:center;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice{margin:0;padding:0 14px;height:32px;line-height:32px;display:block;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
