@@ -13,7 +13,6 @@
       <button class="btn" @click="newDocument">📄 Mới</button>
       <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
-      <button class="btn" @click="versionsOpen = true">🕘 Lịch sử</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
       <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
@@ -333,7 +332,8 @@
       <div ref="scrollRef" class="word-scroll" @scroll="onScroll">
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
           <div v-if="showRuler" class="ruler"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
-          <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="true"
+          <div v-if="showRuler" class="ruler-v"><span v-for="cm in rulerMarksV" :key="cm" :style="{ top: cm * 10 + 'mm' }">{{ cm }}</span></div>
+          <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
             :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
@@ -359,9 +359,7 @@
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
-        <input class="find wide tpl-search" v-model="tplSearch" placeholder="Tìm mẫu… (gõ không dấu vẫn ra)" aria-label="Tìm mẫu" />
-        <button class="tpl" v-for="t in filteredTemplates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
-        <p class="panel-note" v-if="tplSearch && !filteredTemplates.length">Không tìm thấy mẫu nào tên "{{ tplSearch }}".</p>
+        <button class="tpl" v-for="t in templates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
         <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn ở một trang mới riêng.</p>
 
         <h4>BÌNH LUẬN ({{ comments.length }})</h4>
@@ -386,7 +384,6 @@
       <span>{{ wordCount }} từ · {{ charCount }} ký tự · {{ paraCount }} đoạn</span>
       <span>{{ paper }} {{ orientation === 'portrait' ? 'dọc' : 'ngang' }}</span>
       <span class="spacer"></span>
-      <button class="status-btn" title="Danh sách phím tắt" @click="openShortcuts">? Phím tắt</button>
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
     <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
@@ -410,7 +407,7 @@
           <select v-else-if="f.type==='select'" v-model="dialogValues[f.key]">
             <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
-          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="() => submitDialog()" />
+          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog" />
         </label>
         <div class="dialog-actions">
           <button class="btn" @click="closeDialog">Hủy</button>
@@ -437,15 +434,6 @@
           <button class="btn" @click="cancelPrintPdf">Hủy, sửa lại</button>
           <button class="btn primary" @click="continuePrintPdf">Vẫn xuất PDF</button>
         </div>
-      </div>
-    </div>
-    <div v-if="versionsOpen" class="dialog-backdrop" @click.self="versionsOpen = false">
-      <div class="dialog-card" role="dialog" aria-modal="true">
-        <h3>Lịch sử phiên bản</h3>
-        <p class="panel-note">Tối đa 20 bản — tự lưu mỗi 5 phút hoặc mỗi lần bấm Lưu. Bấm Khôi phục để quay về bản đó (bản hiện tại được giữ lại thành 1 phiên bản mới).</p>
-        <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
-        <p v-if="!versions.length" class="hint">Chưa có phiên bản nào.</p>
-        <div class="dialog-actions"><button class="btn primary" @click="versionsOpen = false">Đóng</button></div>
       </div>
     </div>
     <div class="print-head">{{ headerText }}</div>
@@ -579,74 +567,6 @@ function findMatches(text: string): RegExpMatchArray[] {
   if (!findText.value) return []
   try { return Array.from(text.matchAll(findRegex(true))) } catch { return [] }
 }
-// --- Tô vàng tất cả kết quả tìm (mark.find-hl): chỉ để xem, không lưu/xuất ---
-function unwrapMarks(root: HTMLElement) {
-  root.querySelectorAll('mark.find-hl').forEach(m => {
-    const p = m.parentNode; if (!p) return
-    while (m.firstChild) p.insertBefore(m.firstChild, m)
-    p.removeChild(m)
-  })
-}
-function clearFindHighlight() {
-  const el = editor(); if (!el) return
-  unwrapMarks(el); el.normalize()
-}
-function restoreSelectionSilent(pos: { start: number; end: number } | null) {
-  // Khôi phục vùng chọn theo vị trí ký tự, KHÔNG cướp tiêu điểm khỏi ô tìm
-  const el = editor(), sel = window.getSelection()
-  if (!el || !pos || !sel) return
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  let acc = 0, startNode: Text | null = null, startOff = 0, endNode: Text | null = null, endOff = 0, last: Text | null = null
-  while (walker.nextNode()) {
-    const n = walker.currentNode as Text; last = n
-    const len = n.data.length
-    if (!startNode && acc + len >= pos.start) { startNode = n; startOff = pos.start - acc }
-    if (!endNode && acc + len >= pos.end) { endNode = n; endOff = pos.end - acc }
-    acc += len
-    if (startNode && endNode) break
-  }
-  if (!startNode) { if (last) { startNode = last; startOff = last.data.length } else return }
-  if (!endNode) { endNode = startNode; endOff = startOff }
-  try {
-    const r = document.createRange()
-    r.setStart(startNode, Math.min(startOff, startNode.data.length))
-    r.setEnd(endNode, Math.min(endOff, endNode.data.length))
-    sel.removeAllRanges(); sel.addRange(r)
-  } catch { /* bỏ qua nếu vị trí không còn hợp lệ */ }
-}
-function highlightFind() {
-  const el = editor(); if (!el) return
-  const pos = caretOffset()
-  clearFindHighlight()
-  if (!findText.value) return
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  const nodes: Text[] = []
-  while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
-  nodes.forEach(n => {
-    const matches = findMatches(n.data)
-    if (!matches.length) return
-    const frag = document.createDocumentFragment()
-    let last = 0
-    matches.forEach(m => {
-      const idx = m.index ?? 0
-      if (idx > last) frag.appendChild(document.createTextNode(n.data.slice(last, idx)))
-      const mark = document.createElement('mark')
-      mark.className = 'find-hl'
-      mark.textContent = m[0]
-      frag.appendChild(mark)
-      last = idx + m[0].length
-    })
-    if (last < n.data.length) frag.appendChild(document.createTextNode(n.data.slice(last)))
-    n.parentNode?.replaceChild(frag, n)
-  })
-  restoreSelectionSilent(pos)
-}
-let findHlTimer = 0
-function scheduleHighlightFind() {
-  window.clearTimeout(findHlTimer)
-  findHlTimer = window.setTimeout(() => highlightFind(), 250)
-}
-watch([findText, findCase, findWhole], () => scheduleHighlightFind())
 const thumbSheetStyle = computed(() => ({ aspectRatio: `${paperSize.value[0]} / ${paperSize.value[1]}` }))
 function thumbInnerStyle(n: number) {
   const scale = 82 / (paperSize.value[0] * MM)
@@ -726,6 +646,7 @@ function refreshFootnotes() {
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
 const rulerMarks = computed(() => Array.from({ length: Math.max(0, Math.floor((pageW.value - 1) / 10)) }, (_, i) => i + 1))
+const rulerMarksV = computed(() => Array.from({ length: Math.max(0, Math.floor((paperSize.value[1] - 1) / 10)) }, (_, i) => i + 1))
 
 function flash(msg: string) {
   notice.value = msg
@@ -973,18 +894,6 @@ function submitDialog(extra = false) {
   restoreRange()
   cb?.(values, extra)
 }
-// --- Bảng liệt kê phím tắt (nút "?" ở thanh trạng thái) ---
-function openShortcuts() {
-  const rows: [string, string][] = [
-    ['Ctrl+S', 'Lưu văn bản'], ['Ctrl+F', 'Tìm trong văn bản'], ['Ctrl+H', 'Tìm & thay'],
-    ['Ctrl+K', 'Chèn liên kết'], ['Ctrl+Enter', 'Ngắt trang'], ['Ctrl+Home', 'Về đầu văn bản'],
-    ['Ctrl+B / I / U', 'Đậm / Nghiêng / Gạch chân'],
-    ['Ctrl+E / L / R / J', 'Căn giữa / Căn trái / Căn phải / Căn đều'],
-    ['Ctrl+Z / Y', 'Hoàn tác / Làm lại'], ['Ctrl+A', 'Chọn hết văn bản'],
-  ]
-  const html = '<div class="shortcut-list">' + rows.map(([k, d]) => `<div class="shortcut-row"><kbd>${k}</kbd><span>${d}</span></div>`).join('') + '</div>'
-  openDialog({ title: 'Phím tắt', note: 'Các phím tắt dùng trong trình soạn Word.', html, fields: [], submitLabel: 'Đóng' }, {}, () => {})
-}
 function insertTable(rows = 3, cols = 3) {
   tablePicker.value = false; pickerHover.value = { r: 0, c: 0 }
   rows = Math.min(30, Math.max(1, rows)); cols = Math.min(12, Math.max(1, cols))
@@ -1077,10 +986,6 @@ function onEditorKeydown(ev: KeyboardEvent) {
     if (k === 's') { ev.preventDefault(); save(true); return }
     if (k === 'f' || k === 'h') { ev.preventDefault(); ribbonTab.value='home'; nextTick(()=>{ findInputRef.value?.focus(); findInputRef.value?.select() }); return }
     if (k === 'k') { ev.preventDefault(); saveRange(); insertLink(); return }
-    if (k === 'e') { ev.preventDefault(); exec('justifyCenter'); return }
-    if (k === 'l') { ev.preventDefault(); exec('justifyLeft'); return }
-    if (k === 'r') { ev.preventDefault(); exec('justifyRight'); return }
-    if (k === 'j') { ev.preventDefault(); exec('justifyFull'); return }
     if (ev.key === 'Enter') { ev.preventDefault(); insertPageBreak(); return }
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Home') {
@@ -1296,7 +1201,7 @@ function addComment() {
   const text = v.text.trim(); if (!text) return
   const id = uid()
   const sel2 = window.getSelection(); sel2?.removeAllRanges(); sel2?.addRange(range)
-  const sel = sel2; if (!sel) return
+  const sel = sel2
   const mark = document.createElement('span')
   mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
   try { sel.getRangeAt(0).surroundContents(mark) }
@@ -1555,20 +1460,7 @@ const templates = [
   { name: 'Báo cáo công việc', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>BÁO CÁO CÔNG VIỆC</b></p><p>Kính gửi: ……………………</p><p><b>1. Kết quả đã thực hiện</b></p><p>……………………</p><p><b>2. Khó khăn, vướng mắc</b></p><p>……………………</p><p><b>3. Kế hoạch thời gian tới</b></p><p>……………………</p><p>Kính đề nghị …………………… xem xét, chỉ đạo.</p>${kyTen}` },
   { name: 'Hợp đồng lao động', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>HỢP ĐỒNG LAO ĐỘNG</b></p><p><b>Bên A (Người sử dụng lao động):</b> ……………………</p><p>Đại diện: …………………… Chức vụ: ……………………</p><p><b>Bên B (Người lao động):</b> …………………… Sinh năm: …………</p><p>Địa chỉ: ……………………</p><p>Hai bên thỏa thuận ký hợp đồng lao động với các điều khoản sau:</p><p><b>Điều 1.</b> Công việc: …………………… Địa điểm làm việc: ……………………</p><p><b>Điều 2.</b> Thời hạn hợp đồng: từ ngày …… đến ngày ……</p><p><b>Điều 3.</b> Mức lương: …………………… đồng/tháng.</p><p><b>Điều 4.</b> Quyền và nghĩa vụ của hai bên theo quy định của pháp luật lao động.</p><table class="sign-table"><tbody><tr><td style="text-align:center"><b>BÊN B</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td><td style="text-align:center"><b>BÊN A</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
   { name: 'Công văn', body: `<table class="sign-table"><tbody><tr><td style="text-align:center;width:45%"><b>CƠ QUAN ………………</b><br/>Số: ……/CV-……</td><td style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br/><b>Độc lập - Tự do - Hạnh phúc</b><br/>───────────────</td></tr></tbody></table>${diaDanh}<p style="text-align:center"><b>CÔNG VĂN</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p>……………………</p><p>Trân trọng./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
-  { name: 'Đơn xin nghỉ việc', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN XIN NGHỈ VIỆC</b></p><p>Kính gửi: Ban Giám đốc Công ty ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>Chức vụ: …………………… Phòng/Ban: ……………………</p><p>Nay tôi làm đơn này kính xin được nghỉ việc kể từ ngày …… tháng …… năm …… với lý do: ……………………</p><p>Trong thời gian làm việc, tôi đã bàn giao đầy đủ công việc cho ……………………</p><p>Kính mong Ban Giám đốc xem xét, chấp thuận. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Đơn đề nghị', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN ĐỀ NGHỊ</b></p><p>Kính gửi: ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>Địa chỉ: …………………… Điện thoại: ……………………</p><p>Nay tôi làm đơn này đề nghị …………………… xem xét, giải quyết việc: ……………………</p><p>Lý do: ……………………</p><p>Kính mong được xem xét, giải quyết. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Giấy ủy quyền', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>GIẤY ỦY QUYỀN</b></p><p><b>BÊN ỦY QUYỀN:</b></p><p>Họ tên: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: ……………………</p><p><b>BÊN ĐƯỢC ỦY QUYỀN:</b></p><p>Họ tên: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: ……………………</p><p><b>Nội dung ủy quyền:</b> ……………………</p><p><b>Thời hạn ủy quyền:</b> từ ngày ……/……/…… đến ngày ……/……/……</p><p>Giấy ủy quyền này được lập thành 02 bản có giá trị như nhau, mỗi bên giữ 01 bản.</p><table class="sign-table"><tbody><tr><td style="text-align:center"><b>BÊN ĐƯỢC ỦY QUYỀN</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td><td style="text-align:center"><b>BÊN ỦY QUYỀN</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
-  { name: 'Đơn xác nhận', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN XÁC NHẬN</b></p><p>Kính gửi: ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: …………………… Điện thoại: ……………………</p><p>Nay tôi làm đơn này kính đề nghị …………………… xác nhận: ……………………</p><p>Lý do xin xác nhận: ……………………</p><p>Kính mong được xem xét, xác nhận. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Tờ trình', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>TỜ TRÌNH</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p><b>1. Căn cứ:</b> ……………………</p><p><b>2. Nội dung trình:</b> ……………………</p><p><b>3. Đề xuất:</b> ……………………</p><p>Kính trình …………………… xem xét, phê duyệt.</p>${kyTen}` },
-  { name: 'Quyết định', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>QUYẾT ĐỊNH</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p style="text-align:center"><b>THỦ TRƯỞNG ……………………</b></p><p>Căn cứ ……………………;</p><p>Căn cứ ……………………;</p><p>Xét đề nghị của ……………………,</p><p style="text-align:center"><b>QUYẾT ĐỊNH:</b></p><p><b>Điều 1.</b> ……………………</p><p><b>Điều 2.</b> Quyết định này có hiệu lực kể từ ngày ký.</p><p><b>Điều 3.</b> …………………… chịu trách nhiệm thi hành Quyết định này./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
 ]
-// --- Tìm mẫu: gõ không dấu vẫn ra (vd. "don xin nghi viec") ---
-const tplSearch = ref('')
-const normVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
-const filteredTemplates = computed(() => {
-  const q = normVi(tplSearch.value.trim())
-  return q ? templates.filter(t => normVi(t.name).includes(q)) : templates
-})
 function insertTemplate(t: { name: string; body: string }) {
   const el = editor()
   if (!el) return
@@ -1763,8 +1655,6 @@ let paginateTimer = 0
 const composing = ref(false)
 function onInput() {
   schedulePaginate()
-  // Đang tô vàng kết quả tìm thì tô lại sau khi sửa văn bản
-  if (editor()?.querySelector('mark.find-hl')) scheduleHighlightFind()
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
@@ -1788,37 +1678,8 @@ function save(manual = false) {
       comments: comments.value, footnotes: footnotes.value,
     }))
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-    // Chụp phiên bản: mỗi lần bấm Lưu, hoặc tối đa 5 phút/lần khi tự lưu
-    if (manual || Date.now() - lastVersionAt > 5 * 60 * 1000) saveVersion()
     if (manual) flash('Đã lưu văn bản trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy tải DOCX để giữ bản sao.') }
-}
-// --- Lịch sử phiên bản: snapshot tối đa 20 bản (copy mẫu của Slide) ---
-const versions = ref<{ at: string; title: string; html: string }[]>([])
-try { versions.value = JSON.parse(localStorage.getItem('office-word-versions') || '[]') } catch { versions.value = [] }
-const versionsOpen = ref(false)
-let lastVersionAt = 0
-function saveVersion() {
-  const html = cleanHtml().slice(0, 200000)
-  if (!html.trim()) return
-  if (versions.value[0]?.html === html) return // trùng bản mới nhất thì bỏ qua
-  versions.value.unshift({ at: new Date().toLocaleString('vi-VN'), title: docTitle.value, html })
-  versions.value = versions.value.slice(0, 20)
-  try { localStorage.setItem('office-word-versions', JSON.stringify(versions.value)) }
-  catch {
-    versions.value = versions.value.slice(0, 10)
-    try { localStorage.setItem('office-word-versions', JSON.stringify(versions.value)) } catch { /* hết bộ nhớ: bỏ qua */ }
-  }
-  lastVersionAt = Date.now()
-}
-function restoreVersion(i: number) {
-  const v = versions.value[i]; if (!v) return
-  saveVersion() // giữ lại trạng thái hiện tại để còn quay lại được
-  const el = editor(); if (!el) return
-  el.innerHTML = v.html || '<p></p>'
-  onInput(); nextTick(() => { paginate(); focusEditor() })
-  versionsOpen.value = false
-  flash('Đã khôi phục phiên bản lúc ' + v.at + '.')
 }
 watch([docTitle, paper, orientation, marginPreset, headerText, footerText, fontName, lineHeight, columns, watermarkOn, watermarkText, watermarkOpacity, pageNumOn, pageNumPos, firstPageDifferent], () => { save(); nextTick(() => paginate()) })
 // --- Phân trang thật: mỗi trang 1 tờ giấy, nội dung tự chảy sang trang sau ---
@@ -1836,7 +1697,6 @@ function refreshThumb() {
   const el = editor(); if (!el) { thumbHtml.value = ''; return }
   const clone = el.cloneNode(true) as HTMLElement
   clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
-  unwrapMarks(clone)
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   thumbHtml.value = clone.innerHTML
 }
@@ -1853,7 +1713,6 @@ function cleanHtml(): string {
     copy.removeAttribute('disabled'); copy.removeAttribute('readonly')
   })
   clone.querySelectorAll('.auto-gap,.box-handle,.box-resize').forEach(n => n.remove())
-  unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
     const prev = n.previousElementSibling
@@ -2616,7 +2475,6 @@ function tableXml(table: HTMLElement): string {
 async function exportDocx() {
   const el = editor()
   if (!el || docxBusy.value) return
-  clearFindHighlight() // không để thẻ tô vàng khi tìm lọt vào file DOCX
   docxBusy.value = true
   try {
     const { default: JSZip } = await import('jszip')
@@ -3263,6 +3121,8 @@ onMounted(() => {
 .word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
 .ruler{position:relative;width:100%;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
 .ruler span{position:absolute;top:2px;transform:translateX(-50%)}
+.ruler-v{position:absolute;left:-20px;top:18px;width:18px;height:100%;background:#fff;border:1px solid #d7dde8;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
+.ruler-v span{position:absolute;right:2px;transform:translateY(-50%)}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
 .sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
@@ -3282,12 +3142,6 @@ onMounted(() => {
 .panel-btn:disabled{opacity:1;background:#1e293b;color:#bae6fd;cursor:not-allowed}
 .spell-result{margin-top:9px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;font-size:13px;white-space:pre-wrap;line-height:1.5}
 .tpl{display:block;width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;border:1px solid #d7dde8;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:14px}
-.find.wide.tpl-search{width:100%;margin-bottom:7px;box-sizing:border-box}
-.sheet :deep(mark.find-hl){background:#fde047;color:inherit;border-radius:2px}
-.status-btn{border:1px solid #d7dde8;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:13px;color:#475569}
-.version-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
-.shortcut-row{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:14px}
-.shortcut-row kbd{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:12px;min-width:140px;text-align:center;font-family:inherit}
 .tpl:hover{border-color:#0037b0;color:#0037b0}
 .panel-note{font-size:12px;color:#64748b;line-height:1.55}
 .word-status{min-height:32px;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:22px;align-items:center;padding:4px 14px;font-size:13px;color:#475569;flex-wrap:wrap}
@@ -3387,7 +3241,6 @@ onMounted(() => {
   .sheet-wrap{transform:none!important}
   .sheet{filter:none;background:none!important;width:auto!important;min-height:auto!important;padding:0!important}
   .sheet :deep(.auto-gap){height:0!important;page-break-after:always;break-after:page}
-  .sheet :deep(mark.find-hl){background:transparent!important}
   .sheet :deep(.page-break){page-break-after:always;break-after:page}
   .print-head{display:block;text-align:center;font-size:11pt;color:#555}
   .print-foot{display:block;text-align:center;font-size:11pt;color:#555}
