@@ -3788,7 +3788,7 @@ onMounted(() => {
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 /* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
 .ribbon-wrap{position:relative;flex:none}
-.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:transparent;border:none;box-shadow:none;padding:6px 2px;font-size:13px;color:#7c2d12}
+.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:transparent;border:none;border-left:1px solid #d7dde8;box-shadow:none;padding:6px 2px 6px 14px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .layer-bar button:hover{background:#ffedd5;border-color:#f97316}
 .align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
