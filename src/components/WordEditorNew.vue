@@ -1074,7 +1074,9 @@ function syncSelection() {
       bold: document.queryCommandState('bold'),
       italic: document.queryCommandState('italic'),
       underline: document.queryCommandState('underline'),
-      align: document.queryCommandState('justifyCenter') ? 'center'
+      align: selectedAnchor.value && selectedAnchor.value.tagName !== 'IMG'
+        ? (['center', 'right', 'justify'].includes(getComputedStyle(selectedAnchor.value).textAlign) ? getComputedStyle(selectedAnchor.value).textAlign : 'left')
+        : document.queryCommandState('justifyCenter') ? 'center'
         : document.queryCommandState('justifyRight') ? 'right'
         : document.queryCommandState('justifyFull') ? 'justify' : 'left',
     }
