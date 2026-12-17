@@ -313,6 +313,16 @@
           <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
           <span class="status-sel">{{ selIds.length > 1 ? 'Đang chọn ' + selIds.length + ' phần tử (Shift+click chọn thêm)' : selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
+          <span class="align-tools" role="toolbar" aria-label="Căn chỉnh phần tử">
+            <button title="Canh trái" aria-label="Canh trái" :disabled="!selIds.length" @click="alignElement('left')"><svg viewBox="0 0 20 20"><path d="M3 2v16M6 5h9M6 10h6M6 15h11" /></svg></button>
+            <button title="Canh giữa ngang" aria-label="Canh giữa ngang" :disabled="!selIds.length" @click="alignElement('centerH')"><svg viewBox="0 0 20 20"><path d="M10 2v16M4 5h12M6 10h8M3 15h14" /></svg></button>
+            <button title="Canh phải" aria-label="Canh phải" :disabled="!selIds.length" @click="alignElement('right')"><svg viewBox="0 0 20 20"><path d="M17 2v16M5 5h9M8 10h6M3 15h11" /></svg></button>
+            <button title="Canh trên" aria-label="Canh trên" :disabled="!selIds.length" @click="alignElement('top')"><svg viewBox="0 0 20 20"><path d="M2 3h16M5 6v9M10 6v6M15 6v11" /></svg></button>
+            <button title="Canh giữa dọc" aria-label="Canh giữa dọc" :disabled="!selIds.length" @click="alignElement('middle')"><svg viewBox="0 0 20 20"><path d="M2 10h16M5 4v12M10 6v8M15 3v14" /></svg></button>
+            <button title="Canh dưới" aria-label="Canh dưới" :disabled="!selIds.length" @click="alignElement('bottom')"><svg viewBox="0 0 20 20"><path d="M2 17h16M5 5v9M10 8v6M15 3v11" /></svg></button>
+            <button title="Cách đều theo ngang (Shift+chọn từ 3 phần tử)" aria-label="Cách đều theo ngang" :disabled="selIds.length < 3" @click="alignElement('distH')"><svg viewBox="0 0 20 20"><path d="M3 4v12M10 4v12M17 4v12M3 10h14" /></svg></button>
+            <button title="Cách đều theo dọc (Shift+chọn từ 3 phần tử)" aria-label="Cách đều theo dọc" :disabled="selIds.length < 3" @click="alignElement('distV')"><svg viewBox="0 0 20 20"><path d="M4 3h12M4 10h12M4 17h12M10 3v14" /></svg></button>
+          </span>
           <span class="spacer"></span>
           <span class="status-hint">Kéo node để đổi cỡ · ↻ xoay · chuột phải mở menu · bấm đúp sửa chữ</span>
           <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
@@ -1861,10 +1871,41 @@ function pasteElement() {
   copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
   slide.value.els.push(copy); selId.value = copy.id
 }
-function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom') {
+function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom' | 'distH' | 'distV') {
+  const group = slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)
+  if (group.length > 1) {
+    // Shift+chọn nhiều: canh các phần tử theo nhau (không theo mép slide)
+    if ((mode === 'distH' || mode === 'distV') && group.length < 3) { flash('Cách đều cần Shift+chọn từ 3 phần tử.'); return }
+    pushHistory()
+    const minL = Math.min(...group.map(e => e.x)), maxR = Math.max(...group.map(e => e.x + e.w))
+    const minT = Math.min(...group.map(e => e.y)), maxB = Math.max(...group.map(e => e.y + e.h))
+    if (mode === 'distH' || mode === 'distV') {
+      const horiz = mode === 'distH'
+      const sorted = [...group].sort((a, b) => horiz ? a.x - b.x : a.y - b.y)
+      const start = horiz ? sorted[0].x : sorted[0].y
+      const end = horiz ? sorted[sorted.length - 1].x + sorted[sorted.length - 1].w : sorted[sorted.length - 1].y + sorted[sorted.length - 1].h
+      const total = sorted.reduce((n, e) => n + (horiz ? e.w : e.h), 0)
+      const gap = (end - start - total) / (sorted.length - 1)
+      let cursor = start
+      sorted.forEach(e => { if (horiz) e.x = Math.round(cursor); else e.y = Math.round(cursor); cursor += (horiz ? e.w : e.h) + gap })
+    } else {
+      group.forEach(e => {
+        if (mode === 'left') e.x = minL
+        else if (mode === 'right') e.x = maxR - e.w
+        else if (mode === 'centerH') e.x = Math.round((minL + maxR) / 2 - e.w / 2)
+        else if (mode === 'top') e.y = minT
+        else if (mode === 'bottom') e.y = maxB - e.h
+        else if (mode === 'middle') e.y = Math.round((minT + maxB) / 2 - e.h / 2)
+      })
+    }
+    const names: Record<string, string> = { left: 'canh trái', centerH: 'canh giữa ngang', right: 'canh phải', top: 'canh trên', middle: 'canh giữa dọc', bottom: 'canh dưới', distH: 'cách đều theo ngang', distV: 'cách đều theo dọc' }
+    flash('Đã ' + names[mode] + ' cho ' + group.length + ' phần tử.')
+    return
+  }
   const e = selected.value
-  if (!e) return
+  if (!e) { flash('Bấm chọn phần tử trước, Shift+bấm để chọn thêm.'); return }
   if (e.locked) { flash('Phần tử đang khóa, không căn hàng được.'); return }
+  if (mode === 'distH' || mode === 'distV') { flash('Cách đều cần Shift+chọn từ 3 phần tử.'); return }
   pushHistory()
   if (mode === 'left') e.x = 0
   else if (mode === 'centerH') e.x = Math.round((W - e.w) / 2)
@@ -3876,4 +3917,9 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .theme-colors>span{white-space:nowrap}
 .deck-tab{cursor:pointer;opacity:.65}.deck-tab.on{opacity:1}
 .tabrow{overflow-x:auto;overflow-y:hidden}.deck-tab{flex:none}.tab-add{flex:none}
+.align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:2px;margin-left:8px;vertical-align:middle}
+.align-tools button{border:none;background:none;padding:4px 6px;display:grid;place-items:center;cursor:pointer;border-radius:6px}
+.align-tools button:hover:not(:disabled){background:#eef3fb}
+.align-tools button:disabled{opacity:.35;cursor:not-allowed}
+.align-tools svg{width:18px;height:18px;fill:none;stroke:#0037b0;stroke-width:1.7;stroke-linecap:round}
 </style>
