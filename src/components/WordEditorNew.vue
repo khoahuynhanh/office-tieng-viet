@@ -369,7 +369,7 @@
         </div>
       </aside>
 
-      <div ref="scrollRef" class="word-scroll" @scroll="onScroll">
+      <div ref="scrollRef" class="word-scroll" @scroll="onScroll" @mousedown.self="clearMultiSel()">
         <div v-if="showRuler" class="ruler-bar" :style="{ width: (pageW * zoom) + 'mm', height: (26 * zoom) + 'px' }">
           <div class="ruler-scale" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
             <button class="ruler-tab" @click="cycleTabType" :title="tabTypeTitle" :aria-label="tabTypeTitle"><span v-html="tabTypeSvg"></span></button>
