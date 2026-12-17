@@ -1706,9 +1706,32 @@ function onEditorMousedown(ev: MouseEvent) {
   if (t.tagName !== 'IMG') return
   const img = t as HTMLImageElement
   selectImage(img)
+  const members = groupMembers(img)
+  if (members.length > 1) setMultiSel(members)
+  else if (!multiSel.value.includes(img)) setMultiSel([img])
   const rect = img.getBoundingClientRect()
   const nearCorner = ev.clientX > rect.right - 18 && ev.clientY > rect.bottom - 18
-  if (!nearCorner) return
+  if (!nearCorner) {
+    // Kéo logo/ảnh: dời cả nhóm đang chọn
+    const dragItems = multiSel.value.length ? [...multiSel.value] : [img]
+    const origins = dragItems.map(n => ({ n, l: Number.parseFloat(n.style.left || '0') || 0, t: Number.parseFloat(n.style.top || '0') || 0 }))
+    const sx = ev.clientX, sy = ev.clientY
+    let moved = false
+    const move = (e: PointerEvent) => {
+      const dx = (e.clientX - sx) / zoom.value, dy = (e.clientY - sy) / zoom.value
+      if (!moved && Math.hypot(dx, dy) < 4) return
+      moved = true
+      origins.forEach(o => {
+        if (getComputedStyle(o.n).position === 'static') o.n.style.position = 'relative'
+        o.n.style.left = Math.round(o.l + dx) + 'px'
+        o.n.style.top = Math.round(o.t + dy) + 'px'
+      })
+    }
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); if (moved) onInput() }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+    ev.preventDefault()
+    return
+  }
   ev.preventDefault()
   const startX = ev.clientX, startW = img.clientWidth
   const move = (e: PointerEvent) => {
@@ -1938,7 +1961,8 @@ function onEditorClick(ev: MouseEvent) {
     const a = n as HTMLElement
     if (a !== anch) { a.contentEditable = 'false'; a.classList.remove('editing-anchor'); onInput() }
   })
-  if (frameOnly) clearMultiSel()
+  if (t.tagName === 'IMG' && !t.closest('.docx-anchor')) { /* logo/anh inline: giu thanh chon */ }
+  else if (frameOnly) clearMultiSel()
   else if (anch && multiSel.value.length > 1 && multiSel.value.includes(anch)) { /* giu nhom dang chon */ }
   else if (anch) selectAnchor(anch)
   else clearMultiSel()
