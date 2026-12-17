@@ -354,7 +354,7 @@
         </div>
       </div>
 
-    <p v-if="notice" class="notice">{{ notice }}</p>
+    <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
 
     <div class="word-main">
       <aside class="word-pages">
@@ -3828,7 +3828,8 @@ onMounted(() => {
 .inline + .inline{margin-left:6px}
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
-.notice{margin:0;padding:8px 14px;background:#fef9c3;color:#713f12;font-size:14px}
+.notice-slot{height:32px;flex:none;background:transparent}
+.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;justify-content:center;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
