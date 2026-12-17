@@ -626,19 +626,36 @@ function highlightFind() {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
-  nodes.forEach(n => {
-    const matches = findMatches(n.data)
-    if (!matches.length) return
+  // Ghép các text node thành văn bản phẳng kèm bản đồ vị trí → node: cụm từ
+  // tìm có thể bị cắt ngang bởi nhiều node (gõ IME, phân trang, định dạng)
+  // thì vẫn tô vàng đủ cả cụm. Trước đây khớp theo từng node riêng lẻ nên
+  // cụm bị cắt là tô thiếu (chỉ tô được từ đầu) hoặc không tô được gì.
+  let flat = ''
+  const spans = nodes.map(n => { const s = flat.length; flat += n.data; return { node: n, start: s, end: s + n.data.length } })
+  const matches = findMatches(flat)
+  if (!matches.length) { restoreSelectionSilent(pos); return }
+  const perNode = new Map<Text, Array<[number, number]>>()
+  matches.forEach(m => {
+    const ms = m.index ?? 0, me = ms + m[0].length
+    spans.forEach(sp => {
+      const s = Math.max(ms, sp.start), e = Math.min(me, sp.end)
+      if (s < e) {
+        const arr = perNode.get(sp.node) || []
+        arr.push([s - sp.start, e - sp.start])
+        perNode.set(sp.node, arr)
+      }
+    })
+  })
+  perNode.forEach((segs, n) => {
     const frag = document.createDocumentFragment()
     let last = 0
-    matches.forEach(m => {
-      const idx = m.index ?? 0
-      if (idx > last) frag.appendChild(document.createTextNode(n.data.slice(last, idx)))
+    segs.forEach(([s, e]) => {
+      if (s > last) frag.appendChild(document.createTextNode(n.data.slice(last, s)))
       const mark = document.createElement('mark')
       mark.className = 'find-hl'
-      mark.textContent = m[0]
+      mark.textContent = n.data.slice(s, e)
       frag.appendChild(mark)
-      last = idx + m[0].length
+      last = e
     })
     if (last < n.data.length) frag.appendChild(document.createTextNode(n.data.slice(last)))
     n.parentNode?.replaceChild(frag, n)
@@ -650,7 +667,12 @@ function scheduleHighlightFind() {
   window.clearTimeout(findHlTimer)
   findHlTimer = window.setTimeout(() => highlightFind(), 250)
 }
-watch([findText, findCase, findWhole], () => scheduleHighlightFind())
+// Tô vàng NGAY khi từ tìm đổi, không debounce: tô vàng luôn khớp đúng ô tìm,
+// không còn vết tô vàng cũ của từ khóa dở dang (vd. chỉ còn "Tiếng" khi đang
+// gõ "Tiếng Việt") và xóa ô tìm là hết tô vàng ngay. Trước đây debounce
+// 250ms nên tô vàng chậm hơn ô tìm tới 250ms — quan sát trong khoảng đó
+// sẽ thấy tô vàng thiếu chữ hoặc xóa ô tìm rồi mà vàng vẫn còn.
+watch([findText, findCase, findWhole], () => highlightFind())
 const thumbSheetStyle = computed(() => ({ aspectRatio: `${paperSize.value[0]} / ${paperSize.value[1]}` }))
 function thumbInnerStyle(n: number) {
   const scale = 82 / (paperSize.value[0] * MM)
