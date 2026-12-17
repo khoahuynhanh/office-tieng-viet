@@ -2000,7 +2000,9 @@ async function importDocx(file: File) {
           const extent = descendants(node, 'extent')[0]
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
-          if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          const anchor=descendants(node,'anchor')[0]
+          const behind=anchor?.getAttribute('behindDoc')==='1'
+          if (src) inner += behind ? `<img src="${src}" alt="Khung nền DOCX" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none"/>` : `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
       if (!inner) return ''
