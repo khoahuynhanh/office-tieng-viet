@@ -2907,17 +2907,19 @@ async function importDocx(file: File) {
       const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
       const offX = Number(a.dataset.emuX || 0) * 96 / 914400, offY = Number(a.dataset.emuY || 0) * 96 / 914400
       if (para) {
-        // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
-        // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
         para.style.position = 'relative'
-        const pageWpx = (orientation.value === 'landscape' ? Math.max(...paperSize.value) : Math.min(...paperSize.value)) * 96 / 25.4
+        const pageWpx = paperSize.value[0] * 96 / 25.4
         const aw = Number.parseFloat(a.style.width || '0') || 0
-        const x = a.dataset.relH === 'page' && aw > pageWpx * 0.8 ? (pageWpx - aw) / 2 - para.offsetLeft
-          : a.dataset.relH === 'page' ? offX - para.offsetLeft
+        const pageRect = el.getBoundingClientRect(), paraRect = para.getBoundingClientRect()
+        const scale = pageRect.width / pageWpx || 1
+        const paraPageX = (paraRect.left - pageRect.left) / scale
+        const paraPageY = (paraRect.top - pageRect.top) / scale
+        const x = a.dataset.relH === 'page' && aw > pageWpx * 0.8 ? (pageWpx - aw) / 2 - paraPageX
+          : a.dataset.relH === 'page' ? offX - paraPageX
           : a.dataset.relH === 'character' ? offX
-          : marginPx.left + offX - para.offsetLeft
-        const y = a.dataset.relV === 'page' ? offY - para.offsetTop
-          : a.dataset.relV === 'margin' ? marginPx.top + offY - para.offsetTop
+          : marginPx.left + offX - paraPageX
+        const y = a.dataset.relV === 'page' ? offY - paraPageY
+          : a.dataset.relV === 'margin' ? marginPx.top + offY - paraPageY
           : offY
         a.style.left = x + 'px'; a.style.top = y + 'px'
       } else {
