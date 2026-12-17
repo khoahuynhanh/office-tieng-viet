@@ -2006,7 +2006,7 @@ async function importDocx(file: File) {
             const off=(n:any)=>Number(descendants(n,'posOffset')[0]?.textContent||0)
             const x=Math.round(off(posH)/9525), y=Math.round(off(posV)/9525)
             const behind=anchor.getAttribute('behindDoc')==='1'
-            inner += `<img src="${src}" alt="Ảnh neo DOCX" style="position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;z-index:${behind?0:2};pointer-events:none"/>`
+            inner += `<img src="${src}" alt="Ảnh neo DOCX" style="position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;z-index:${behind?-1:2};pointer-events:none"/>`
           } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
