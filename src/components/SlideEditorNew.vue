@@ -192,7 +192,7 @@
     <div v-if="showAi" class="ai-bar">
       <span class="ms ai-spark">auto_awesome</span>
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
-      <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
+      <select v-model="aiStyle" title="Phong cách bài AI"><option value="xanh">Phong cách Xanh dương</option><option value="sang">Sáng tối giản</option><option value="cam">Cam năng lượng</option><option value="tim">Tím sáng tạo</option><option value="la">Xanh lá</option><option value="vang">Tối sang vàng</option></select><select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
       <button class="btn primary" :disabled="aiBusy || pptxBusy" title="Nhập chủ đề, một cú nhấp: AI tạo slide rồi xuất file PowerPoint luôn" @click="aiOneClickPptx">✨ Tạo PowerPoint 1 cú nhấp</button>
       <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
@@ -822,6 +822,7 @@ const present = ref(false)
 const showAi = ref(false)
 const aiPrompt = ref('')
 const aiCount = ref(8)
+const aiStyle = ref(localStorage.getItem('office-ai-style') || 'xanh')
 const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
@@ -2308,19 +2309,53 @@ function startRotate(ev: PointerEvent, e: El) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
-function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
-  const out: Slide[] = [mkSlide(topic, '#091540', [
-    mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
-    mkEl({ text: topic, x: 64, y: 110, w: 832, h: 160, fontSize: 54, bold: true, color: '#ffffff' }),
-    mkEl({ text: 'Bài thuyết trình tạo bằng AI miễn phí — Office Tiếng Việt', x: 64, y: 300, w: 800, h: 60, fontSize: 25, color: '#bae6fd' }),
+// Kho bố cục + phong cách PPT AI (ý tưởng học từ Oh My PPT, code riêng của Office)
+const AI_STYLES: Record<string,{bg:string;card:string;text:string;muted:string;accent:string;accent2:string}> = {
+  xanh:{bg:'#091540',card:'#12266e',text:'#ffffff',muted:'#bae6fd',accent:'#38bdf8',accent2:'#f59e0b'},
+  sang:{bg:'#ffffff',card:'#eef4ff',text:'#172554',muted:'#475569',accent:'#2563eb',accent2:'#f97316'},
+  cam:{bg:'#fff7ed',card:'#ffedd5',text:'#431407',muted:'#7c2d12',accent:'#ea580c',accent2:'#0f766e'},
+  tim:{bg:'#2e1065',card:'#3b1478',text:'#ffffff',muted:'#ddd6fe',accent:'#a78bfa',accent2:'#f472b6'},
+  la:{bg:'#052e16',card:'#0a3d20',text:'#ffffff',muted:'#bbf7d0',accent:'#4ade80',accent2:'#facc15'},
+  vang:{bg:'#111827',card:'#1f2937',text:'#f9fafb',muted:'#d1d5db',accent:'#d4af37',accent2:'#38bdf8'},
+}
+function fitFont(text:string, base:number, perLine:number){ const lines=Math.max(1,Math.ceil(text.length/perLine)); return Math.max(20, Math.round(base/Math.sqrt(lines))) }
+function deckFromOutline(topic: string, items: { title: string; bullets: string[]; layout?: string }[]): Slide[] {
+  localStorage.setItem('office-ai-style', aiStyle.value)
+  const st = AI_STYLES[aiStyle.value] || AI_STYLES.xanh
+  const out: Slide[] = [mkSlide(topic, st.bg, [
+    mkEl({type:'shape',shape:'round',x:64,y:58,w:132,h:12,fill:st.accent}),
+    mkEl({text:topic,x:64,y:104,w:832,h:190,fontSize:fitFont(topic,58,24),bold:true,color:st.text}),
+    mkEl({text:'Bài thuyết trình tạo bằng AI — Office Tiếng Việt',x:64,y:330,w:800,h:56,fontSize:25,color:st.muted}),
+    mkEl({type:'shape',shape:'round',x:64,y:452,w:832,h:10,fill:st.accent2}),
   ])]
-  items.forEach((item, i) => {
-    const dark = i % 3 === 2
-    out.push(mkSlide(item.title, dark ? '#091540' : '#ffffff', [
-      titleEl(item.title, dark ? '#ffffff' : '#091540'),
-      bodyEl(item.bullets.slice(0, 4), dark ? '#e2e8f0' : '#334155'),
-      mkEl({ type: 'shape', shape: 'round', x: 64, y: 478, w: 90, h: 8, fill: '#38bdf8' }),
-    ]))
+  const layouts=['cards','steps','split','big','compare','quote']
+  items.forEach((item,i)=>{
+    const bullets=item.bullets.slice(0,4).filter(Boolean)
+    const layout=layouts.includes(item.layout||'')?item.layout!:layouts[i%layouts.length]
+    const els:El[]=[mkEl({type:'shape',shape:'round',x:64,y:42,w:72,h:9,fill:st.accent}),
+      mkEl({text:item.title,x:64,y:62,w:832,h:104,fontSize:fitFont(item.title,44,30),bold:true,color:st.text})]
+    if(layout==='cards'||layout==='compare'){
+      const cols=bullets.length>2?2:Math.max(1,bullets.length), cw=cols===2?400:832
+      bullets.forEach((b,j)=>{const x=64+(j%cols)*(cw+32),y=190+Math.floor(j/cols)*132
+        els.push(mkEl({type:'shape',shape:'round',x,y,w:cw,h:112,fill:st.card}))
+        els.push(mkEl({text:String(j+1),x:x+18,y:y+14,w:42,h:42,fontSize:28,bold:true,color:st.accent2}))
+        els.push(mkEl({text:b,x:x+66,y:y+16,w:cw-84,h:84,fontSize:fitFont(b,25,34),color:st.text}))})
+    } else if(layout==='steps'){
+      bullets.forEach((b,j)=>{const y=186+j*72
+        els.push(mkEl({type:'shape',shape:'ellipse',x:72,y,w:48,h:48,fill:j%2?st.accent2:st.accent}))
+        els.push(mkEl({text:String(j+1),x:72,y:y+7,w:48,h:34,fontSize:24,bold:true,color:'#ffffff',align:'center'}))
+        els.push(mkEl({text:b,x:146,y:y+4,w:740,h:58,fontSize:fitFont(b,27,52),color:st.text}))})
+    } else if(layout==='split'){
+      els.push(mkEl({type:'shape',shape:'round',x:64,y:190,w:300,h:272,fill:st.accent}))
+      els.push(mkEl({text:String(i+1).padStart(2,'0'),x:92,y:238,w:244,h:110,fontSize:76,bold:true,color:'#ffffff',align:'center'}))
+      els.push(mkEl({text:bullets.map(b=>'• '+b).join('\n'),x:404,y:196,w:492,h:266,fontSize:fitFont(bullets.join(' '),27,120),color:st.text}))
+    } else if(layout==='big'||layout==='quote'){
+      els.push(mkEl({text:'“',x:64,y:160,w:90,h:90,fontSize:76,bold:true,color:st.accent2}))
+      els.push(mkEl({text:bullets[0]||item.title,x:150,y:190,w:740,h:150,fontSize:fitFont(bullets[0]||'',38,42),bold:true,color:st.text}))
+      if(bullets.length>1) els.push(mkEl({text:bullets.slice(1).map(b=>'• '+b).join('   '),x:150,y:370,w:740,h:90,fontSize:23,color:st.muted}))
+    }
+    els.push(mkEl({text:String(i+2)+' / '+(items.length+1),x:796,y:492,w:100,h:28,fontSize:16,color:st.muted,align:'right'}))
+    out.push(mkSlide(item.title,st.bg,els))
   })
   return out
 }
@@ -2340,7 +2375,7 @@ async function aiCreate() {
   if (!topic) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
   aiBusy.value = true
   flash('AI đang tạo bài…',120000)
-  const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
+  const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","layout":"cards|steps|split|big|compare|quote","bullets":["...","..."]}] — chọn layout hợp nội dung: cards ý song song, steps quy trình, split một ý lớn, big thông điệp, compare so sánh, quote trích dẫn`
   try {
     const text = await askAiText(prompt, { onWait: m => flash(m,120000), timeoutMs: 20000 })
     const match = text.match(/\[[\s\S]*\]/)
@@ -2350,7 +2385,7 @@ async function aiCreate() {
     deckTitle.value = topic
     slides.value = deckFromOutline(topic, items.map((it: any) => ({
       title: String(it?.title || 'Nội dung'),
-      bullets: (Array.isArray(it?.bullets) ? it.bullets : []).map(String).filter(Boolean),
+      bullets: (Array.isArray(it?.bullets) ? it.bullets : []).map(String).filter(Boolean), layout: String(it?.layout || ''),
     })))
     resetMasters()
     cur.value = 0; selId.value = ''
