@@ -1600,8 +1600,11 @@ function onEditorMousedown(ev: MouseEvent) {
     if (target) placeCaretIn(target, atEnd)
     return
   }
-  const anch = t.closest('.docx-anchor') as HTMLElement | null
-  if (anch) {
+  const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
+  const anchRect = anch?.getBoundingClientRect()
+  const isFrame = !!anchRect && anchRect.width > 500 && anchRect.height > 500
+  const nearFrameEdge = !!anchRect && (ev.clientX - anchRect.left < 28 || anchRect.right - ev.clientX < 28 || ev.clientY - anchRect.top < 28 || anchRect.bottom - ev.clientY < 28)
+  if (anch && (!isFrame || nearFrameEdge || t.closest('.docx-anchor'))) {
     selectAnchor(anch)
     const startX = ev.clientX, startY = ev.clientY
     const startL = Number.parseFloat(anch.style.left || '0') || 0
@@ -1637,6 +1640,23 @@ function onEditorMousedown(ev: MouseEvent) {
   const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); onInput(); requestAnimationFrame(() => paginate()) }
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
 }
+function anchorAtPoint(clientX: number, clientY: number): HTMLElement | null {
+  const all = Array.from(editor()?.querySelectorAll('.docx-anchor') || []) as HTMLElement[]
+  const hits = all.filter(a => {
+    const r = a.getBoundingClientRect()
+    return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
+  })
+  if (!hits.length) return null
+  // Ưu tiên đối tượng nhỏ nhất (chữ ký/hộp tên) thay vì khung nền to phủ cả trang;
+  // cùng cỡ thì lớp trên thắng.
+  hits.sort((a, b) => {
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
+    const d = ra.width * ra.height - rb.width * rb.height
+    if (Math.abs(d) > 4000) return d
+    return (Number.parseInt(b.style.zIndex || '0', 10) || 0) - (Number.parseInt(a.style.zIndex || '0', 10) || 0)
+  })
+  return hits[0]
+}
 function selectAnchor(a: HTMLElement | null) {
   editor()?.querySelectorAll('.sel-anchor').forEach(n => n.classList.remove('sel-anchor'))
   selectedAnchor.value = a
@@ -1658,8 +1678,10 @@ function moveAnchorLayer(dir: number) {
 }
 function onEditorClick(ev: MouseEvent) {
   const t = ev.target as HTMLElement
-  const anch = t.closest('.docx-anchor') as HTMLElement | null
-  selectAnchor(anch)
+  const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
+  const aRect = anch?.getBoundingClientRect()
+  const frameOnly = !!aRect && aRect.width > 500 && aRect.height > 500 && !t.closest('.docx-anchor')
+  if (!frameOnly) selectAnchor(anch)
   if (t.tagName !== 'IMG') selectImage(null)
   const tocRow = t.closest('.toc-row') as HTMLElement | null
   if (tocRow?.dataset.target) {
@@ -2555,13 +2577,11 @@ async function importDocx(file: File) {
         // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
         // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
         para.style.position = 'relative'
-        // offsetLeft/offsetTop của đoạn tính từ mép trong vùng đệm (padding) của tờ giấy,
-        // nên tọa độ trang của đoạn = lề + offset. Cộng lề thêm lần nữa là lệch (khung/hộp dời phải-xuống).
-        const x = a.dataset.relH === 'page' ? offX - marginPx.left - para.offsetLeft
+        const x = a.dataset.relH === 'page' ? offX - para.offsetLeft
           : a.dataset.relH === 'character' ? offX
-          : offX - para.offsetLeft
-        const y = a.dataset.relV === 'page' ? offY - marginPx.top - para.offsetTop
-          : a.dataset.relV === 'margin' ? offY - para.offsetTop
+          : marginPx.left + offX - para.offsetLeft
+        const y = a.dataset.relV === 'page' ? offY - para.offsetTop
+          : a.dataset.relV === 'margin' ? marginPx.top + offY - para.offsetTop
           : offY
         a.style.left = x + 'px'; a.style.top = y + 'px'
       } else {
