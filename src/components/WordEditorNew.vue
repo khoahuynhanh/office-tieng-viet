@@ -2043,7 +2043,12 @@ async function importDocx(file: File) {
       }
       const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
       const prefix = isList ? '• ' : ''
-      return `<${tag}${align ? ` style="text-align:${align}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
+      const pStyles:string[]=[]; if(align)pStyles.push('text-align:'+align)
+      const sp=pPr?child(pPr,'spacing'):undefined
+      if(sp){const b=Number(attr(sp,'before')||0),a=Number(attr(sp,'after')||0),ln=Number(attr(sp,'line')||0); if(b)pStyles.push('margin-top:'+(b/20)+'pt'); if(a)pStyles.push('margin-bottom:'+(a/20)+'pt'); if(ln)pStyles.push('line-height:'+(ln/240))}
+      const ind=pPr?child(pPr,'ind'):undefined
+      if(ind){const l=Number(attr(ind,'left')||0),r=Number(attr(ind,'right')||0),f=Number(attr(ind,'firstLine')||0); if(l)pStyles.push('margin-left:'+(l/20)+'pt'); if(r)pStyles.push('margin-right:'+(r/20)+'pt'); if(f)pStyles.push('text-indent:'+(f/20)+'pt')}
+      return `<${tag}${pStyles.length?` style="${pStyles.join(';')}"`:''}>${prefix}${inner || '&nbsp;'}</${tag}>`
     }
     async function tableHtml(tbl: Element): Promise<string> {
       let rows = ''
