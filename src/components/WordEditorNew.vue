@@ -28,6 +28,8 @@
       <button class="tab-add" title="Mở thêm file Word mới" aria-label="Mở thêm file Word mới" @click="newWordTab">+</button>
     </div>
 
+
+    <div class="ribbon-wrap">
     <div v-if="selectedAnchor || multiSel.length" class="layer-bar">
       <span v-if="multiSel.length > 1">Đang chọn <b>{{ multiSel.length }} đối tượng/đoạn</b></span>
       <span v-else>Đang chọn: <b>{{ anchorLabel }}</b> · Lớp {{ anchorZ }}</span>
@@ -52,7 +54,6 @@
       <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
       <button @click="clearMultiSel()">Bỏ chọn</button>
     </div>
-
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
       <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
@@ -353,6 +354,7 @@
           <button class="btn" @click="aiPreview=''">Bỏ qua</button>
         </div>
       </div>
+    </div>
 
     <div class="word-main">
       <aside class="word-pages">
@@ -3785,7 +3787,8 @@ onMounted(() => {
 .tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border:none;background:none;border-radius:6px;flex:none;cursor:pointer;color:#888;font-size:16px}
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 /* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
-.layer-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7ed;border-bottom:1px solid #fed7aa;padding:6px 12px;font-size:13px;color:#7c2d12}
+.ribbon-wrap{position:relative;flex:none}
+.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;box-shadow:0 4px 16px rgba(124,45,18,.14);padding:6px 10px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .layer-bar button:hover{background:#ffedd5;border-color:#f97316}
 .align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
