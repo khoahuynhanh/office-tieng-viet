@@ -7,6 +7,8 @@
   <div class="word-app">
     <header class="word-bar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
+      <span v-for="tb in wordTabs" :key="tb.id" class="word-tab" :class="{active:tb.id===activeWordTab}" @click="activateWordTab(tb.id)">{{ tb.title }}<button class="tab-close" @click.stop="closeWordTab(tb.id)">×</button></span>
+      <button class="btn" title="Mở tab mới" @click="newWordTab">+</button>
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
@@ -465,6 +467,11 @@ const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
+const wordTabs=ref<{id:number;title:string;html:string}[]>([{id:1,title:'Văn bản',html:''}]);const activeWordTab=ref(1);let wordTabSeq=1
+function snapshotWordTab(){const tb=wordTabs.value.find(x=>x.id===activeWordTab.value);if(tb){tb.title=docTitle.value;tb.html=editor()?.innerHTML||''}}
+function newWordTab(){snapshotWordTab();const tb={id:++wordTabSeq,title:'Văn bản mới',html:'<p></p>'};wordTabs.value.push(tb);activeWordTab.value=tb.id;docTitle.value=tb.title;if(editor())editor()!.innerHTML=tb.html;onInput();paginate()}
+function activateWordTab(id:number){if(id===activeWordTab.value)return;snapshotWordTab();const tb=wordTabs.value.find(x=>x.id===id);if(!tb)return;activeWordTab.value=id;docTitle.value=tb.title;if(editor())editor()!.innerHTML=tb.html||'<p></p>';onInput();paginate()}
+function closeWordTab(id:number){const i=wordTabs.value.findIndex(x=>x.id===id);if(i<0||wordTabs.value.length<2)return;wordTabs.value.splice(i,1);if(activeWordTab.value===id)activateWordTab(wordTabs.value[0].id)}
 const savedAt = ref('')
 const notice = ref('')
 const fontName = ref('Times New Roman')
@@ -3228,6 +3235,7 @@ onMounted(() => {
 
 <style scoped>
 .word-app{position:fixed;inset:0;z-index:9000;background:#e8ebf1;font-family:'Segoe UI',Arial,sans-serif;color:#1a1b23;display:flex;flex-direction:column}
+.word-tab{padding:4px 8px;border:1px solid #d7dde8;border-radius:8px 8px 0 0;cursor:pointer;white-space:nowrap}.word-tab.active{background:#e8f0fe;font-weight:600}.tab-close{border:none;background:none;cursor:pointer}
 .word-bar{height:48px;min-height:48px;box-sizing:border-box;background:#fff;display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap;box-shadow:0 1px 6px #0001}
 .icon-btn{width:38px;height:38px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:18px}
 .word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333;border:1px solid transparent;border-radius:8px;padding:7px 10px;min-width:200px}
