@@ -4,7 +4,7 @@
   chỉ dùng API trình duyệt và thư viện được khai báo rõ trong từng tính năng.
 -->
 <template>
-  <div class="word-app" @keydown="onWordAppKeydown">
+  <div class="word-app">
     <header class="word-bar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
@@ -1750,8 +1750,8 @@ function ungroupSelected() {
   flash(n ? 'Đã rã nhóm.' : 'Đối tượng đang chọn chưa thuộc nhóm nào.')
 }
 function onWordAppKeydown(ev: KeyboardEvent) {
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'g') {
-    ev.preventDefault()
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'g' && (multiSel.value.length > 1 || selectedAnchor.value?.dataset.group)) {
+    ev.preventDefault(); ev.stopPropagation()
     if (ev.shiftKey) ungroupSelected(); else groupSelected()
   }
 }
@@ -3727,6 +3727,7 @@ function diffWordsHtml(a: string[], b: string[]): string {
 }
 
 onMounted(() => {
+  window.addEventListener('keydown', onWordAppKeydown, true)
   const el = editor()
   if (!el) return
   try {
