@@ -189,14 +189,6 @@
       <label class="menu-item">Chèn âm thanh từ máy<input type="file" accept="audio/*" hidden @change="addMediaFile($event,'audio');openMenu=''" /></label>
       <button @click="openMenu='';addMediaUrl()">Video/âm thanh từ link…</button>
     </div>
-    <div v-if="showAi" class="ai-bar">
-      <span class="ms ai-spark">auto_awesome</span>
-      <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
-      <select v-model="aiStyle" title="Phong cách bài AI"><option value="xanh">Phong cách Xanh dương</option><option value="sang">Sáng tối giản</option><option value="cam">Cam năng lượng</option><option value="tim">Tím sáng tạo</option><option value="la">Xanh lá</option><option value="vang">Tối sang vàng</option></select><select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
-      <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
-      <button class="btn primary" :disabled="aiBusy || pptxBusy" title="Nhập chủ đề, một cú nhấp: AI tạo slide rồi xuất file PowerPoint luôn" @click="aiOneClickPptx">✨ Tạo PowerPoint 1 cú nhấp</button>
-      <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
-    </div>
 
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
@@ -267,6 +259,14 @@
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
         <!-- Thông báo vàng nằm trong khung canvas: giữa cột slide trái và panel phải,
              ngay dưới thanh công cụ, trên slide. Luôn giữ sẵn chiều cao để layout không nhảy. -->
+    <div v-if="showAi" class="ai-bar">
+          <span class="ms ai-spark">auto_awesome</span>
+          <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
+          <select v-model="aiStyle" title="Phong cách bài AI"><option value="xanh">Phong cách Xanh dương</option><option value="sang">Sáng tối giản</option><option value="cam">Cam năng lượng</option><option value="tim">Tím sáng tạo</option><option value="la">Xanh lá</option><option value="vang">Tối sang vàng</option></select><select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
+          <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
+          <button class="btn primary" :disabled="aiBusy || pptxBusy" title="Nhập chủ đề, một cú nhấp: AI tạo slide rồi xuất file PowerPoint luôn" @click="aiOneClickPptx">✨ Tạo PowerPoint 1 cú nhấp</button>
+          <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
+        </div>
         <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
         <div v-if="masterMode" class="master-banner">
           <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
