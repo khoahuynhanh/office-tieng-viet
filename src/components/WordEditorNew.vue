@@ -13,55 +13,19 @@
       <button class="btn" @click="newDocument">📄 Mới</button>
       <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
-      <button class="btn" @click="versionsOpen = true">🕘 Lịch sử</button>
-      <button class="btn" @mousedown="saveRange" @click="toggleFindPanel" title="Tìm & thay (Ctrl+F / Ctrl+H)">🔍 Tìm &amp; thay</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
       <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
     </header>
 
-    <div class="word-tabs" role="tablist" aria-label="Các file Word đang mở">
-      <div v-for="t in wordTabs" :key="t.id" class="word-tab" :class="{ active: t.id === activeWordTab }" role="tab" :aria-selected="t.id === activeWordTab" @click="activateWordTab(t.id)">
-        <span class="word-tab-title">{{ t.id === activeWordTab ? (docTitle || t.title) : t.title }}</span>
-        <button class="tab-close" title="Đóng file này" aria-label="Đóng file này" @click.stop="closeWordTab(t.id)">×</button>
-      </div>
-      <button class="tab-add" title="Mở thêm file Word mới" aria-label="Mở thêm file Word mới" @click="newWordTab">+</button>
-    </div>
-
-
-    <div class="ribbon-wrap">
-    <div v-if="selectedAnchor || multiSel.length" class="layer-bar">
-      <span v-if="multiSel.length > 1">Đang chọn <b>{{ multiSel.length }} đối tượng/đoạn</b></span>
-      <span v-else>Đang chọn: <b>{{ anchorLabel }}</b> · Lớp {{ anchorZ }}</span>
-      <span class="align-tools" role="toolbar" aria-label="Căn chỉnh đối tượng">
-        <button title="Canh trái" aria-label="Canh trái" @click="alignSelected('left')"><svg viewBox="0 0 20 20"><path d="M3 2v16M6 5h9M6 10h6M6 15h11" /></svg></button>
-        <button title="Canh giữa ngang" aria-label="Canh giữa ngang" @click="alignSelected('centerH')"><svg viewBox="0 0 20 20"><path d="M10 2v16M4 5h12M6 10h8M3 15h14" /></svg></button>
-        <button title="Canh phải" aria-label="Canh phải" @click="alignSelected('right')"><svg viewBox="0 0 20 20"><path d="M17 2v16M5 5h9M8 10h6M3 15h11" /></svg></button>
-        <button title="Canh trên" aria-label="Canh trên" @click="alignSelected('top')"><svg viewBox="0 0 20 20"><path d="M2 3h16M5 6v9M10 6v6M15 6v11" /></svg></button>
-        <button title="Canh giữa dọc" aria-label="Canh giữa dọc" @click="alignSelected('middleV')"><svg viewBox="0 0 20 20"><path d="M2 10h16M5 4v12M10 6v8M15 3v14" /></svg></button>
-        <button title="Canh dưới" aria-label="Canh dưới" @click="alignSelected('bottom')"><svg viewBox="0 0 20 20"><path d="M2 17h16M5 5v9M10 8v6M15 3v11" /></svg></button>
-        <button title="Cách đều theo ngang (chọn từ 3 đối tượng)" aria-label="Cách đều theo ngang" :disabled="multiSel.length < 3" @click="alignSelected('distH')"><svg viewBox="0 0 20 20"><path d="M3 4v12M10 4v12M17 4v12M3 10h14" /></svg></button>
-        <button title="Cách đều theo dọc (chọn từ 3 đối tượng)" aria-label="Cách đều theo dọc" :disabled="multiSel.length < 3" @click="alignSelected('distV')"><svg viewBox="0 0 20 20"><path d="M4 3h12M4 10h12M4 17h12M10 3v14" /></svg></button>
-      </span>
-      <button @click="moveAnchorLayer(1)">⬆ Lên lớp trên</button>
-      <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
-      <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
-      <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
-      <button v-if="selectedAnchor?.tagName === 'IMG' || selectedImg" title="Xóa nền trắng/sáng của ảnh đang chọn, giữ lại nét/khung/chữ ký" @click="removeBgSelected()">🪄 Xóa nền</button>
-      <button v-if="(selectedAnchor as any)?.dataset?.origSrc || (selectedImg as any)?.dataset?.origSrc" title="Khôi phục ảnh gốc trước khi xóa nền" @click="restoreBgSelected()">Khôi phục nền</button>
-      <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()">⛓ Nhóm (Ctrl+G)</button>
-      <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
-      <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
-      <button @click="clearMultiSel()">Bỏ chọn</button>
-    </div>
     <div class="ribbon-tabs">
-      <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
-      <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
-      <span :class="{ active: ribbonTab === 'layout' }" @click="ribbonTab = 'layout'">Bố cục</span>
-      <span :class="{ active: ribbonTab === 'refs' }" @click="ribbonTab = 'refs'">Tham chiếu</span>
-      <span :class="{ active: ribbonTab === 'table' }" @click="ribbonTab = 'table'">Bảng</span>
-      <span :class="{ active: ribbonTab === 'view' }" @click="ribbonTab = 'view'">Xem</span>
-      <span :class="{ active: ribbonTab === 'super' }" @click="ribbonTab = 'super'">Super Word</span>
+      <span :class="{ active: ribbonTab === 'home' }" @mousedown="saveRange" @click="ribbonTab = 'home'">Trang chủ</span>
+      <span :class="{ active: ribbonTab === 'insert' }" @mousedown="saveRange" @click="ribbonTab = 'insert'">Chèn</span>
+      <span :class="{ active: ribbonTab === 'layout' }" @mousedown="saveRange" @click="ribbonTab = 'layout'">Bố cục</span>
+      <span :class="{ active: ribbonTab === 'refs' }" @mousedown="saveRange" @click="ribbonTab = 'refs'">Tham chiếu</span>
+      <span :class="{ active: ribbonTab === 'table' }" @mousedown="saveRange" @click="ribbonTab = 'table'">Bảng</span>
+      <span :class="{ active: ribbonTab === 'view' }" @mousedown="saveRange" @click="ribbonTab = 'view'">Xem</span>
+      <span :class="{ active: ribbonTab === 'super' }" @mousedown="saveRange" @click="ribbonTab = 'super'">Super Word</span>
     </div>
 
     <div class="ribbon" v-if="ribbonTab === 'home'">
@@ -74,8 +38,8 @@
           <select v-model.number="fontPt" @mousedown="saveRange" @change="applyFontSize" aria-label="Cỡ chữ">
             <option v-for="n in [8,9,10,11,12,13,14,16,18,20,24,28,32,36,48]" :key="n" :value="n">{{ n }}</option>
           </select>
-          <button class="sz" title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
-          <button class="sz" title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
+          <button title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
+          <button title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
           <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')">A⌫</button>
           <button :class="{on:formatPainterArmed}" title="Sao chép định dạng: bấm rồi bôi đen đoạn đích" @mousedown.prevent @click="toggleFormatPainter">🖌</button>
           <select v-model="caseMode" @mousedown="saveRange" @change="changeCase" aria-label="Đổi hoa thường" title="Đổi hoa/thường đoạn chọn">
@@ -90,8 +54,8 @@
           <button class="s" title="Gạch ngang" @mousedown.prevent @click="exec('strikeThrough')">ab</button>
           <button title="Chỉ số dưới" @mousedown.prevent @click="exec('subscript')">x₂</button>
           <button title="Chỉ số trên" @mousedown.prevent @click="exec('superscript')">x²</button>
-          <label class="color-btn" title="Màu chữ" @mousedown="saveRange" :style="{borderBottomColor:textColor}"><span>A</span><input type="color" v-model="textColor" @input="applyColor('foreColor', textColor)" /></label>
-          <label class="color-btn hl" title="Tô sáng" @mousedown="saveRange" :style="{borderBottomColor:highlight}">A<input type="color" v-model="highlight" @input="applyColor('hiliteColor', highlight)" /></label>
+          <label class="color-btn" title="Màu chữ" @mousedown="saveRange"><span :style="{color:textColor}">A</span><input type="color" v-model="textColor" @input="applyColor('foreColor', textColor)" /></label>
+          <label class="color-btn hl" title="Tô sáng" @mousedown="saveRange">A<input type="color" v-model="highlight" @input="applyColor('hiliteColor', highlight)" /></label>
         </div>
         <div class="ribbon-label">Font chữ</div>
       </div>
@@ -124,25 +88,20 @@
         </div>
         <div class="ribbon-label">Đoạn văn</div>
       </div>
-    </div>
-
-    <div v-if="findPanelOpen" class="find-panel" :style="findPanelStyle" @keydown.escape="closeFindPanel">
-      <div class="find-panel-head"><b>Tìm &amp; thay</b><button title="Đóng (Esc)" @click="closeFindPanel">×</button></div>
-      <label class="find-field">Tìm:
-        <input ref="findInputRef" class="find" v-model="findText" placeholder="Tìm…" aria-label="Tìm" @keydown.enter.prevent="findNext" />
-      </label>
-      <label class="find-field">Thay bằng:
-        <input class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" @keydown.enter.prevent="replaceOne" />
-      </label>
-      <div class="find-actions">
-        <button @click="findNext">Tìm tiếp</button>
-        <button @mousedown.prevent @click="replaceOne">Thay 1 chỗ</button>
-        <button @click="replaceAll">Thay tất cả</button>
-        <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
-      </div>
-      <div class="find-opts">
-        <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
-        <label class="inline" title="Từ nguyên vẹn"><input type="checkbox" v-model="findWhole" /> Từ nguyên</label>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <input ref="findInputRef" class="find" v-model="findText" placeholder="Tìm… (Ctrl+F)" aria-label="Tìm" @keydown.enter.prevent="findNext" />
+          <input ref="replaceInputRef" class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" />
+        </div>
+        <div class="ribbon-row find-row">
+          <button @click="findNext">Tìm tiếp</button>
+          <button @click="replaceOne">Thay 1 chỗ</button>
+          <button @click="replaceAll">Thay tất cả</button>
+          <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
+          <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
+          <label class="inline" title="Từ nguyên vẹn"><input type="checkbox" v-model="findWhole" /> Từ nguyên</label>
+        </div>
+        <div class="ribbon-label">Tìm &amp; thay</div>
       </div>
     </div>
 
@@ -354,7 +313,8 @@
           <button class="btn" @click="aiPreview=''">Bỏ qua</button>
         </div>
       </div>
-    </div>
+
+    <p v-if="notice" class="notice">{{ notice }}</p>
 
     <div class="word-main">
       <aside class="word-pages">
@@ -369,27 +329,11 @@
         </div>
       </aside>
 
-      <section class="word-stage">
-        <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
-        <div ref="scrollRef" class="word-scroll" @scroll="onScroll" @mousedown.self="clearMultiSel()">
-        <div v-if="showRuler" class="ruler-bar" :style="{ width: (pageW * zoom) + 'mm', height: (26 * zoom) + 'px' }">
-          <div class="ruler-scale" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
-            <button class="ruler-tab" @click="cycleTabType" :title="tabTypeTitle" :aria-label="tabTypeTitle"><span v-html="tabTypeSvg"></span></button>
-            <div class="ruler">
-              <div class="ruler-margin lm" :style="{ width: margins.left + 'mm' }"></div>
-              <div class="ruler-margin rm" :style="{ width: margins.right + 'mm' }"></div>
-              <div class="ruler-ticks" :style="{ backgroundPosition: ticksPos }"></div>
-              <span class="ruler-num" v-for="n in rulerNums" :key="n.mm" :style="{ left: n.mm + 'mm' }">{{ n.label }}</span>
-              <div class="ruler-marker first" :style="{ left: firstLineMm + 'mm' }" title="Thụt đầu dòng — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('first', $event)"></div>
-              <div class="ruler-marker hang" :style="{ left: hangMm + 'mm' }" title="Thụt treo — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('hang', $event)"></div>
-              <div class="ruler-marker left" :style="{ left: leftMm + 'mm' }" title="Thụt trái — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('left', $event)"></div>
-            </div>
-          </div>
-        </div>
+      <div ref="scrollRef" class="word-scroll" @scroll="onScroll">
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
-          <div v-if="showRuler" class="ruler-v"><span v-for="cm in rulerMarksV" :key="cm" :style="{ top: cm * 10 + 'mm' }">{{ cm }}</span></div>
-          <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="true"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @dblclick="onEditorDblclick" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+          <div v-if="showRuler" class="ruler"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
+          <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="false"
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
               <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
@@ -402,8 +346,7 @@
             </template>
           </div>
         </div>
-        </div>
-      </section>
+      </div>
 
       <aside class="word-panel">
         <h4>AI VIẾT VĂN BẢN</h4>
@@ -415,9 +358,7 @@
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
-        <input class="find wide tpl-search" v-model="tplSearch" placeholder="Tìm mẫu… (gõ không dấu vẫn ra)" aria-label="Tìm mẫu" />
-        <button class="tpl" v-for="t in filteredTemplates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
-        <p class="panel-note" v-if="tplSearch && !filteredTemplates.length">Không tìm thấy mẫu nào tên "{{ tplSearch }}".</p>
+        <button class="tpl" v-for="t in templates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
         <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn ở một trang mới riêng.</p>
 
         <h4>BÌNH LUẬN ({{ comments.length }})</h4>
@@ -442,7 +383,6 @@
       <span>{{ wordCount }} từ · {{ charCount }} ký tự · {{ paraCount }} đoạn</span>
       <span>{{ paper }} {{ orientation === 'portrait' ? 'dọc' : 'ngang' }}</span>
       <span class="spacer"></span>
-      <button class="status-btn" title="Danh sách phím tắt" @click="openShortcuts">? Phím tắt</button>
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
     <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
@@ -466,10 +406,10 @@
           <select v-else-if="f.type==='select'" v-model="dialogValues[f.key]">
             <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
-          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="() => submitDialog()" />
+          <input v-else v-model="dialogValues[f.key]" :type="f.type||'text'" :placeholder="f.placeholder||''" @keydown.enter.prevent="submitDialog" />
         </label>
         <div class="dialog-actions">
-          <button class="btn" @click="closeDialog">Hủy</button>
+          <button v-if="!dialog.hideCancel" class="btn" @click="closeDialog">Hủy</button>
           <button v-if="dialog.extraLabel" class="btn" @click="submitDialog(true)">{{ dialog.extraLabel }}</button>
           <button class="btn primary" @click="submitDialog()">{{ dialog.submitLabel || 'Đồng ý' }}</button>
         </div>
@@ -495,15 +435,6 @@
         </div>
       </div>
     </div>
-    <div v-if="versionsOpen" class="dialog-backdrop" @click.self="versionsOpen = false">
-      <div class="dialog-card" role="dialog" aria-modal="true">
-        <h3>Lịch sử phiên bản</h3>
-        <p class="panel-note">Tối đa 20 bản — tự lưu mỗi 5 phút hoặc mỗi lần bấm Lưu. Bấm Khôi phục để quay về bản đó (bản hiện tại được giữ lại thành 1 phiên bản mới).</p>
-        <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
-        <p v-if="!versions.length" class="hint">Chưa có phiên bản nào.</p>
-        <div class="dialog-actions"><button class="btn primary" @click="versionsOpen = false">Đóng</button></div>
-      </div>
-    </div>
     <div class="print-head">{{ headerText }}</div>
     <div class="print-foot">{{ footerText }}</div>
     <div v-if="watermarkOn && watermarkText" class="print-wm" :style="{ opacity: watermarkOpacity / 100 }">{{ watermarkText }}</div>
@@ -520,10 +451,6 @@ const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
-interface WordTab { id: number; title: string; html: string }
-const wordTabs = ref<WordTab[]>([{ id: 1, title: 'Văn bản 1', html: '' }])
-const activeWordTab = ref(1)
-let nextWordTabId = 2
 const savedAt = ref('')
 const notice = ref('')
 const fontName = ref('Times New Roman')
@@ -537,7 +464,6 @@ const replaceText = ref('')
 const paper = ref<'A4' | 'A5' | 'Letter'>('A4')
 const orientation = ref<'portrait' | 'landscape'>('portrait')
 const marginPreset = ref<'admin' | 'normal' | 'narrow' | 'wide'>('admin')
-const docxMargins = ref<{ top: number; right: number; bottom: number; left: number } | null>(null) // lề thật từ pgMar của DOCX (học ONLYOFFICE giữ bố cục)
 const showRuler = ref(true)
 const zoom = ref(0.85)
 const headerText = ref('')
@@ -573,10 +499,6 @@ const paraCount = ref(0)
 const charNoSpace = ref(0)
 const speaking = ref(false)
 const selectedImg = ref<HTMLImageElement | null>(null)
-const selectedAnchor = ref<HTMLElement | null>(null)
-const anchorZ = ref(0)
-const anchorLabel = ref('')
-const multiSel = ref<HTMLElement[]>([])
 const imgWidth = ref(480)
 const imgWrap = ref<'block' | 'left' | 'right'>('block')
 interface CommentItem { id: string; quote: string; text: string }
@@ -590,27 +512,8 @@ const fnPlacements = ref<{ id: string; num: number; text: string; page: number }
 const fmt = ref({ bold: false, italic: false, underline: false, align: 'left' })
 const findCase = ref(false)
 const findInputRef = ref<HTMLInputElement | null>(null)
-// --- Panel Tìm & thay riêng (không nằm trong ribbon): ô tìm/thay vẫn gắn
-// cùng ref findText/replaceText/findCase/findWhole nên mọi hành vi tô vàng,
-// đếm, thay thế giữ nguyên — chỉ đổi chỗ hiển thị.
-const findPanelOpen = ref(false)
-const findPanelStyle = ref<Record<string, string>>({})
-function openFindPanel() {
-  saveRange()
-  findPanelOpen.value = true
-  const r = scrollRef.value?.getBoundingClientRect()
-  findPanelStyle.value = { top: ((r ? r.top : 220) + 8) + 'px' }
-  nextTick(() => { findInputRef.value?.focus(); findInputRef.value?.select() })
-}
-function closeFindPanel() {
-  findPanelOpen.value = false
-  restoreRange()
-  focusEditor()
-}
-function toggleFindPanel() {
-  if (findPanelOpen.value) closeFindPanel()
-  else openFindPanel()
-}
+const replaceInputRef = ref<HTMLInputElement | null>(null)
+const docVersion = ref(0)
 const caseMode = ref('')
 const formatPainterArmed = ref(false)
 let copiedFormat: Record<string,string> | null = null
@@ -644,20 +547,18 @@ const ctxItems = [
   { op: 'split', label: 'Tách ô' },
 ]
 interface DialogField { key: string; label: string; type?: string; rows?: number; placeholder?: string; options?: { value: string; label: string }[] }
-interface DialogState { title: string; note?: string; kind?: string; html?: string; fields: DialogField[]; submitLabel?: string; extraLabel?: string }
+interface DialogState { title: string; note?: string; kind?: string; html?: string; fields: DialogField[]; submitLabel?: string; extraLabel?: string; hideCancel?: boolean }
 const dialog = ref<DialogState | null>(null)
 const dialogValues = ref<Record<string, string>>({})
 let dialogCallback: ((v: Record<string, string>, extra: boolean) => void) | null = null
 const sigCanvas = ref<HTMLCanvasElement | null>(null)
 const mathSymbols = ['α','β','γ','π','θ','λ','μ','σ','Ω','∞','√','∑','∏','∫','∂','Δ','≈','≠','≤','≥','±','×','÷','→','⇒','∈','⊂','∪','∩','°','²','³','½','¼','¾']
-const findCountTick = ref(0) // đếm lại số chỗ sau mỗi lần thay/sửa (innerText không reactive)
 const findCount = computed(() => {
-  void findCountTick.value
+  void docVersion.value
   if (!findText.value) return 0
   const text = editor()?.innerText || ''
   return findMatches(text).length
 })
-function updateFindCount() { findCountTick.value++ }
 function findRegex(global = true): RegExp {
   const esc = findText.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const body = findWhole.value ? `(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])` : esc
@@ -667,96 +568,6 @@ function findMatches(text: string): RegExpMatchArray[] {
   if (!findText.value) return []
   try { return Array.from(text.matchAll(findRegex(true))) } catch { return [] }
 }
-// --- Tô vàng tất cả kết quả tìm (mark.find-hl): chỉ để xem, không lưu/xuất ---
-function unwrapMarks(root: HTMLElement) {
-  root.querySelectorAll('mark.find-hl').forEach(m => {
-    const p = m.parentNode; if (!p) return
-    while (m.firstChild) p.insertBefore(m.firstChild, m)
-    p.removeChild(m)
-  })
-}
-function clearFindHighlight() {
-  const el = editor(); if (!el) return
-  unwrapMarks(el); el.normalize()
-}
-function restoreSelectionSilent(pos: { start: number; end: number } | null) {
-  // Khôi phục vùng chọn theo vị trí ký tự, KHÔNG cướp tiêu điểm khỏi ô tìm
-  const el = editor(), sel = window.getSelection()
-  if (!el || !pos || !sel) return
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  let acc = 0, startNode: Text | null = null, startOff = 0, endNode: Text | null = null, endOff = 0, last: Text | null = null
-  while (walker.nextNode()) {
-    const n = walker.currentNode as Text; last = n
-    const len = n.data.length
-    if (!startNode && acc + len >= pos.start) { startNode = n; startOff = pos.start - acc }
-    if (!endNode && acc + len >= pos.end) { endNode = n; endOff = pos.end - acc }
-    acc += len
-    if (startNode && endNode) break
-  }
-  if (!startNode) { if (last) { startNode = last; startOff = last.data.length } else return }
-  if (!endNode) { endNode = startNode; endOff = startOff }
-  try {
-    const r = document.createRange()
-    r.setStart(startNode, Math.min(startOff, startNode.data.length))
-    r.setEnd(endNode, Math.min(endOff, endNode.data.length))
-    sel.removeAllRanges(); sel.addRange(r)
-  } catch { /* bỏ qua nếu vị trí không còn hợp lệ */ }
-}
-function highlightFind() {
-  const el = editor(); if (!el) return
-  const pos = caretOffset()
-  clearFindHighlight()
-  if (!findText.value) return
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  const nodes: Text[] = []
-  while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
-  // Ghép các text node thành văn bản phẳng kèm bản đồ vị trí → node: cụm từ
-  // tìm có thể bị cắt ngang bởi nhiều node (gõ IME, phân trang, định dạng)
-  // thì vẫn tô vàng đủ cả cụm. Trước đây khớp theo từng node riêng lẻ nên
-  // cụm bị cắt là tô thiếu (chỉ tô được từ đầu) hoặc không tô được gì.
-  let flat = ''
-  const spans = nodes.map(n => { const s = flat.length; flat += n.data; return { node: n, start: s, end: s + n.data.length } })
-  const matches = findMatches(flat)
-  if (!matches.length) { restoreSelectionSilent(pos); return }
-  const perNode = new Map<Text, Array<[number, number]>>()
-  matches.forEach(m => {
-    const ms = m.index ?? 0, me = ms + m[0].length
-    spans.forEach(sp => {
-      const s = Math.max(ms, sp.start), e = Math.min(me, sp.end)
-      if (s < e) {
-        const arr = perNode.get(sp.node) || []
-        arr.push([s - sp.start, e - sp.start])
-        perNode.set(sp.node, arr)
-      }
-    })
-  })
-  perNode.forEach((segs, n) => {
-    const frag = document.createDocumentFragment()
-    let last = 0
-    segs.forEach(([s, e]) => {
-      if (s > last) frag.appendChild(document.createTextNode(n.data.slice(last, s)))
-      const mark = document.createElement('mark')
-      mark.className = 'find-hl'
-      mark.textContent = n.data.slice(s, e)
-      frag.appendChild(mark)
-      last = e
-    })
-    if (last < n.data.length) frag.appendChild(document.createTextNode(n.data.slice(last)))
-    n.parentNode?.replaceChild(frag, n)
-  })
-  restoreSelectionSilent(pos)
-}
-let findHlTimer = 0
-function scheduleHighlightFind() {
-  window.clearTimeout(findHlTimer)
-  findHlTimer = window.setTimeout(() => highlightFind(), 250)
-}
-// Tô vàng NGAY khi từ tìm đổi, không debounce: tô vàng luôn khớp đúng ô tìm,
-// không còn vết tô vàng cũ của từ khóa dở dang (vd. chỉ còn "Tiếng" khi đang
-// gõ "Tiếng Việt") và xóa ô tìm là hết tô vàng ngay. Trước đây debounce
-// 250ms nên tô vàng chậm hơn ô tìm tới 250ms — quan sát trong khoảng đó
-// sẽ thấy tô vàng thiếu chữ hoặc xóa ô tìm rồi mà vàng vẫn còn.
-watch([findText, findCase, findWhole], () => highlightFind())
 const thumbSheetStyle = computed(() => ({ aspectRatio: `${paperSize.value[0]} / ${paperSize.value[1]}` }))
 function thumbInnerStyle(n: number) {
   const scale = 82 / (paperSize.value[0] * MM)
@@ -777,7 +588,7 @@ const paperSize = computed(() => {
   return orientation.value === 'portrait' ? base : [base[1], base[0]]
 })
 const pageW = computed(() => paperSize.value[0])
-const margins = computed(() => docxMargins.value || ({
+const margins = computed(() => ({
   admin: { top: 20, right: 18, bottom: 20, left: 32 },
   normal: { top: 20, right: 20, bottom: 20, left: 25 },
   narrow: { top: 12, right: 12, bottom: 12, left: 15 },
@@ -835,95 +646,7 @@ function refreshFootnotes() {
   }).filter(f => f.text)
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
-const rulerMarksV = computed(() => Array.from({ length: Math.max(0, Math.floor((paperSize.value[1] - 1) / 10)) }, (_, i) => i + 1))
-// --- Thước kẻ ngang kiểu MS Word: nền xám, số cm tính từ lề trái (0 ở mép lề), vạch chia 1mm/5mm/1cm,
-// vùng lề xám đậm hơn 2 đầu, dấu thụt dạng đồng hồ cát (tam giác trên + tam giác dưới chụm tại 1 điểm, chữ nhật thụt trái nằm dưới) kéo được, nút L chọn kiểu tab ở góc trái ---
-const rulerNums = computed(() => {
-  const start = margins.value.left
-  const end = pageW.value - margins.value.right
-  const arr: { mm: number; label: number }[] = []
-  for (let k = 1; start + k * 10 <= end; k++) arr.push({ mm: start + k * 10, label: k })
-  return arr
-})
-// Gốc lưới vạch (mm) để vạch cm thẳng hàng với số: lưới bắt đầu ở mép lề trái
-const ticksPos = computed(() => {
-  const o = margins.value.left + 'mm 100%'
-  return `${o}, ${o}, ${o}`
-})
-const tabTypes = [
-  { key: 'left', title: 'Tab trái — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2v11h8" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
-  { key: 'center', title: 'Tab giữa — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v8" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
-  { key: 'right', title: 'Tab phải — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M12 2v11H4" fill="none" stroke="#333" stroke-width="1.6"/></svg>' },
-  { key: 'decimal', title: 'Tab thập phân — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v7" fill="none" stroke="#333" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.4" fill="#333"/></svg>' },
-]
-const tabType = ref(0)
-const tabTypeSvg = computed(() => tabTypes[tabType.value].svg)
-const tabTypeTitle = computed(() => tabTypes[tabType.value].title)
-function cycleTabType() { tabType.value = (tabType.value + 1) % tabTypes.length }
-// Thụt đoạn hiện tại (cm) — đọc từ block đang đặt con trỏ, để dấu thụt trên thước chạy theo đoạn
-const paraTextIndentCm = ref(0)
-const paraPadLeftCm = ref(0)
-const firstLineMm = computed(() => margins.value.left + (paraPadLeftCm.value + paraTextIndentCm.value) * 10)
-const hangMm = computed(() => margins.value.left + paraPadLeftCm.value * 10)
-const leftMm = computed(() => margins.value.left + paraPadLeftCm.value * 10)
-function refreshParaIndent() {
-  const block = currentBlock()
-  if (!block) return
-  const cs = getComputedStyle(block)
-  paraTextIndentCm.value = Math.round(((parseFloat(cs.textIndent) || 0) / MM / 10) * 100) / 100
-  paraPadLeftCm.value = Math.round(((parseFloat(cs.paddingLeft) || 0) / MM / 10) * 100) / 100
-}
-let markerDrag: { kind: 'first' | 'hang' | 'left'; block: HTMLElement; startX: number; startPad: number; startTi: number; rectLeft: number; rectWidth: number } | null = null
-function startMarkerDrag(kind: 'first' | 'hang' | 'left', ev: MouseEvent) {
-  const block = currentBlock()
-  if (!block) { flash('Đặt con trỏ vào đoạn cần chỉnh thụt dòng.'); return }
-  saveRange()
-  const rulerEl = (ev.currentTarget as HTMLElement).closest('.ruler') as HTMLElement | null
-  if (!rulerEl) return
-  const rect = rulerEl.getBoundingClientRect()
-  markerDrag = { kind, block, startX: ev.clientX, startPad: paraPadLeftCm.value, startTi: paraTextIndentCm.value, rectLeft: rect.left, rectWidth: rect.width }
-  window.addEventListener('pointermove', onMarkerDragMove)
-  window.addEventListener('pointerup', onMarkerDragEnd, { once: true })
-}
-function onMarkerDragMove(ev: PointerEvent) {
-  if (!markerDrag) return
-  const { kind, block, startX, startPad, startTi, rectLeft, rectWidth } = markerDrag
-  const xMm = (ev.clientX - rectLeft) / rectWidth * pageW.value
-  const mL = margins.value.left
-  const r1 = (v: number) => Math.round(v * 10) / 10
-  if (kind === 'first') {
-    // Thụt đầu dòng: không kéo qua trái quá mép lề (first line không ra ngoài lề như Word)
-    const ti = Math.max(-startPad, Math.min(5, r1((xMm - mL) / 10 - startPad)))
-    block.style.textIndent = ti ? ti + 'cm' : ''
-    block.style.paddingLeft = startPad ? startPad + 'cm' : ''
-    paraTextIndentCm.value = ti; paraPadLeftCm.value = startPad
-  } else if (kind === 'hang') {
-    // Thụt treo: đổi mép thân đoạn, giữ nguyên vị trí dòng đầu
-    const p = Math.max(0, Math.min(5, r1((xMm - mL) / 10)))
-    const ti = r1(startPad + startTi - p)
-    block.style.paddingLeft = p ? p + 'cm' : ''
-    block.style.textIndent = ti ? ti + 'cm' : ''
-    paraPadLeftCm.value = p; paraTextIndentCm.value = ti
-  } else {
-    // Thụt trái: dời cả thân đoạn + dòng đầu cùng lúc, giữ nguyên khoảng thụt đầu dòng
-    const dxCm = (ev.clientX - startX) / rectWidth * pageW.value / 10
-    const p = Math.max(0, Math.min(5, r1(startPad + dxCm)))
-    block.style.paddingLeft = p ? p + 'cm' : ''
-    block.style.textIndent = startTi ? startTi + 'cm' : ''
-    paraPadLeftCm.value = p; paraTextIndentCm.value = startTi
-  }
-}
-function onMarkerDragEnd() {
-  window.removeEventListener('pointermove', onMarkerDragMove)
-  if (!markerDrag) return
-  markerDrag = null
-  // Đồng bộ ô chọn thụt đầu dòng ở ribbon khi kết quả khớp đúng mẫu của nó
-  const ti = paraTextIndentCm.value, pad = paraPadLeftCm.value
-  if (pad === 0 && ti >= 0) firstLineIndent.value = ti
-  else if (ti < 0 && pad === -ti) firstLineIndent.value = ti
-  refreshParaIndent()
-  onInput()
-}
+const rulerMarks = computed(() => Array.from({ length: Math.max(0, Math.floor((pageW.value - 1) / 10)) }, (_, i) => i + 1))
 
 function flash(msg: string) {
   notice.value = msg
@@ -936,7 +659,12 @@ function focusEditor() { editor()?.focus() }
 let savedRange: Range | null = null
 function saveRange() {
   const el = editor(), sel = window.getSelection()
-  if (el && sel?.rangeCount && el.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange()
+  if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return
+  const r = sel.getRangeAt(0)
+  // Bấm chuột lên ribbon/select có thể thu vùng chọn về con trỏ trước khi
+  // change chạy: không để vùng rỗng ghi đè vùng bôi đen đang cần dùng.
+  if (r.collapsed && savedRange && !savedRange.collapsed && el.contains(savedRange.startContainer) && document.activeElement !== el) return
+  savedRange = r.cloneRange()
 }
 function restoreRange(): boolean {
   const el = editor(); if (!el) return false
@@ -1079,7 +807,6 @@ function syncSelection() {
       if (ff) fontName.value = ff
     }
   }
-  refreshParaIndent()
 }
 
 // --- Chèn ---
@@ -1172,18 +899,6 @@ function submitDialog(extra = false) {
   restoreRange()
   cb?.(values, extra)
 }
-// --- Bảng liệt kê phím tắt (nút "?" ở thanh trạng thái) ---
-function openShortcuts() {
-  const rows: [string, string][] = [
-    ['Ctrl+S', 'Lưu văn bản'], ['Ctrl+F', 'Tìm trong văn bản'], ['Ctrl+H', 'Tìm & thay'],
-    ['Ctrl+K', 'Chèn liên kết'], ['Ctrl+Enter', 'Ngắt trang'], ['Ctrl+Home', 'Về đầu văn bản'],
-    ['Ctrl+B / I / U', 'Đậm / Nghiêng / Gạch chân'],
-    ['Ctrl+E / L / R / J', 'Căn giữa / Căn trái / Căn phải / Căn đều'],
-    ['Ctrl+Z / Y', 'Hoàn tác / Làm lại'], ['Ctrl+A', 'Chọn hết văn bản'],
-  ]
-  const html = '<div class="shortcut-list">' + rows.map(([k, d]) => `<div class="shortcut-row"><kbd>${k}</kbd><span>${d}</span></div>`).join('') + '</div>'
-  openDialog({ title: 'Phím tắt', note: 'Các phím tắt dùng trong trình soạn Word.', html, fields: [], submitLabel: 'Đóng' }, {}, () => {})
-}
 function insertTable(rows = 3, cols = 3) {
   tablePicker.value = false; pickerHover.value = { r: 0, c: 0 }
   rows = Math.min(30, Math.max(1, rows)); cols = Math.min(12, Math.max(1, cols))
@@ -1251,7 +966,6 @@ function applyParaSpacing() {
   block.style.textIndent = firstLineIndent.value ? firstLineIndent.value + 'cm' : ''
   if (firstLineIndent.value < 0) block.style.paddingLeft = Math.abs(firstLineIndent.value) + 'cm'
   else block.style.paddingLeft = ''
-  refreshParaIndent()
   onInput()
 }
 function applyListStyle() {
@@ -1275,12 +989,8 @@ function onEditorKeydown(ev: KeyboardEvent) {
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
     const k = ev.key.toLowerCase()
     if (k === 's') { ev.preventDefault(); save(true); return }
-    if (k === 'f' || k === 'h') { ev.preventDefault(); openFindPanel(); return }
+    if (k === 'f' || k === 'h') { ev.preventDefault(); ribbonTab.value='home'; nextTick(()=>{ const input=k==='h'?replaceInputRef.value:findInputRef.value; input?.focus(); input?.select() }); return }
     if (k === 'k') { ev.preventDefault(); saveRange(); insertLink(); return }
-    if (k === 'e') { ev.preventDefault(); exec('justifyCenter'); return }
-    if (k === 'l') { ev.preventDefault(); exec('justifyLeft'); return }
-    if (k === 'r') { ev.preventDefault(); exec('justifyRight'); return }
-    if (k === 'j') { ev.preventDefault(); exec('justifyFull'); return }
     if (ev.key === 'Enter') { ev.preventDefault(); insertPageBreak(); return }
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Home') {
@@ -1496,7 +1206,7 @@ function addComment() {
   const text = v.text.trim(); if (!text) return
   const id = uid()
   const sel2 = window.getSelection(); sel2?.removeAllRanges(); sel2?.addRange(range)
-  const sel = sel2; if (!sel) return
+  const sel = sel2
   const mark = document.createElement('span')
   mark.className = 'comment-mark'; mark.dataset.cid = id; mark.title = 'Bình luận: ' + text.trim()
   try { sel.getRangeAt(0).surroundContents(mark) }
@@ -1522,7 +1232,7 @@ function deleteComment(id: string) {
 // --- Bảng ---
 function cellAtCaret(): HTMLTableCellElement | null {
   const sel = window.getSelection()
-  let n: Node | null = sel?.anchorNode || null
+  let n: Node | null = (sel?.rangeCount && editor()?.contains(sel.anchorNode) ? sel.anchorNode : savedRange?.startContainer) || null
   while (n) { if (n instanceof HTMLTableCellElement) return n; n = n.parentNode }
   return null
 }
@@ -1582,12 +1292,15 @@ function tableOp(op: string) {
     table.dataset.headerRow = '1'; flash('Đã đánh dấu hàng đầu là tiêu đề bảng.')
   } else if (op === 'sortAsc' || op === 'sortDesc') {
     const rows = Array.from(table.rows)
-    const head = table.dataset.headerRow === '1' ? rows.shift() : undefined
+    const first = rows[0]
+    const looksHeader = !!first && (table.dataset.headerRow === '1' || Array.from(first.cells).every(c => c.tagName === 'TH') || Array.from(first.cells).some(c => { const cs=getComputedStyle(c); return parseInt(cs.fontWeight)>=600 || (cs.backgroundColor && cs.backgroundColor!=='rgba(0, 0, 0, 0)' && cs.backgroundColor!=='transparent') }))
+    const head = looksHeader ? rows.shift() : undefined
+    if (head) table.dataset.headerRow = '1'
     const val = (r: HTMLTableRowElement) => (r.cells[Math.min(ci, r.cells.length-1)]?.innerText || '').trim()
     const num = (t:string) => Number(t.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))
     rows.sort((a,b)=>{ const x=val(a),y=val(b),nx=num(x),ny=num(y); const c=(!Number.isNaN(nx)&&!Number.isNaN(ny)&&/\d/.test(x)&&/\d/.test(y))?nx-ny:x.localeCompare(y,'vi'); return op==='sortAsc'?c:-c })
     const parent = head?.parentElement || table.tBodies[0] || table
-    rows.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
+    rows.forEach(r=>parent.appendChild(r)); placeCaretIn(cell,false); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
   }
   onInput(); requestAnimationFrame(() => paginate())
 }
@@ -1631,18 +1344,7 @@ function applyImgWrap() {
 function onEditorMousedown(ev: MouseEvent) {
   ctxMenu.value = null
   const t = ev.target as HTMLElement
-  if (ev.shiftKey) {
-    ev.preventDefault()
-    const anch = anchorAtPoint(ev.clientX, ev.clientY)
-    const block = t.closest('p,h1,h2,h3,li,td') as HTMLElement | null
-    const el = anch && (!block || anch.contains(block) || block.contains(anch)) ? anch : (anch || block)
-    // Ưu tiên đối tượng neo nhỏ; không có thì lấy đoạn text chứa điểm bấm
-    const pick = anch && anch.getBoundingClientRect().width < 500 ? anch : (block && editor()?.contains(block) ? block : anch)
-    if (pick && editor()?.contains(pick)) toggleMultiSel(pick)
-    return
-  }
   if (t === editor()) {
-    clearMultiSel()
     // Bấm vùng trống của tờ (lề trên/dưới, khoảng giữa các tờ): đặt con trỏ
     // vào khối gần nhất theo chiều dọc để gõ được ngay tại đó.
     ev.preventDefault(); focusEditor()
@@ -1655,47 +1357,6 @@ function onEditorMousedown(ev: MouseEvent) {
       target = b; atEnd = true
     }
     if (target) placeCaretIn(target, atEnd)
-    return
-  }
-  const handle = t.closest('.anchor-handle') as HTMLElement | null
-  if (handle && selectedAnchor.value) { startAnchorResize(ev, selectedAnchor.value, handle.dataset.handle || 'se'); return }
-  const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
-  const anchRect = anch?.getBoundingClientRect()
-  // Hộp text: kéo ở giữa hộp là quét chọn text; kéo sát viền mới dời hộp
-  if (anch && anch.tagName !== 'IMG' && anchRect && t.closest('.docx-anchor')) {
-    const edge = Math.min(ev.clientX - anchRect.left, anchRect.right - ev.clientX, ev.clientY - anchRect.top, anchRect.bottom - ev.clientY)
-    if (edge > 12) {
-      if (!multiSel.value.includes(anch)) { clearMultiSel(); selectAnchor(anch) }
-      return
-    }
-  }
-  const isFrame = !!anchRect && anchRect.width > 500 && anchRect.height > 500
-  const nearFrameEdge = !!anchRect && (ev.clientX - anchRect.left < 28 || anchRect.right - ev.clientX < 28 || ev.clientY - anchRect.top < 28 || anchRect.bottom - ev.clientY < 28)
-  if (anch && (!isFrame || nearFrameEdge || t.closest('.docx-anchor'))) {
-    const members = groupMembers(anch)
-    if (members.length > 1) setMultiSel(members)
-    else if (!multiSel.value.includes(anch)) { clearMultiSel(); selectAnchor(anch) }
-    else selectAnchor(anch)
-    const dragItems = multiSel.value.length > 1 && multiSel.value.includes(anch) ? [...multiSel.value] : [anch]
-    const origins = dragItems.map(n => ({ n, l: Number.parseFloat(n.style.left || '0') || 0, t: Number.parseFloat(n.style.top || '0') || 0 }))
-    const startX = ev.clientX, startY = ev.clientY
-    let moved = false
-    const move = (e: PointerEvent) => {
-      const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
-      if (!moved && Math.hypot(dx, dy) < 4) return
-      moved = true
-      origins.forEach(o => {
-        if (!o.n.classList.contains('docx-anchor') && getComputedStyle(o.n).position === 'static') o.n.style.position = 'relative'
-        o.n.style.left = Math.round(o.l + dx) + 'px'
-        o.n.style.top = Math.round(o.t + dy) + 'px'
-      })
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
-      if (moved) { onInput(); flash(dragItems.length > 1 ? 'Đã dời cả nhóm ' + dragItems.length + ' đối tượng.' : 'Đã dời vị trí.') }
-    }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-    if (anch.tagName === 'IMG') ev.preventDefault()
     return
   }
   if (t.tagName !== 'IMG') return
@@ -1713,230 +1374,8 @@ function onEditorMousedown(ev: MouseEvent) {
   const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); onInput(); requestAnimationFrame(() => paginate()) }
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
 }
-function anchorAtPoint(clientX: number, clientY: number): HTMLElement | null {
-  const all = Array.from(editor()?.querySelectorAll('.docx-anchor') || []) as HTMLElement[]
-  const hits = all.filter(a => {
-    const r = a.getBoundingClientRect()
-    return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
-  })
-  if (!hits.length) return null
-  // Ưu tiên đối tượng nhỏ nhất (chữ ký/hộp tên) thay vì khung nền to phủ cả trang;
-  // cùng cỡ thì lớp trên thắng.
-  hits.sort((a, b) => {
-    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
-    const d = ra.width * ra.height - rb.width * rb.height
-    if (Math.abs(d) > 4000) return d
-    return (Number.parseInt(b.style.zIndex || '0', 10) || 0) - (Number.parseInt(a.style.zIndex || '0', 10) || 0)
-  })
-  return hits[0]
-}
-function groupMembers(el: HTMLElement): HTMLElement[] {
-  const gid = el.dataset.group
-  if (!gid) return [el]
-  return Array.from(editor()?.querySelectorAll('[data-group="' + gid + '"]') || []) as HTMLElement[]
-}
-function groupSelected() {
-  if (multiSel.value.length < 2) { flash('Shift+bấm chọn từ 2 đối tượng/đoạn rồi Ctrl+G để nhóm.'); return }
-  const gid = 'g' + Date.now().toString(36)
-  multiSel.value.forEach(n => { n.dataset.group = gid })
-  onInput()
-  flash('Đã nhóm ' + multiSel.value.length + ' đối tượng. Kéo một đối tượng là cả nhóm đi cùng. Ctrl+Shift+G để rã nhóm.')
-}
-function ungroupSelected() {
-  const targets = multiSel.value.length ? multiSel.value : selectedAnchor.value ? [selectedAnchor.value] : []
-  let n = 0
-  targets.forEach(el => groupMembers(el).forEach(m => { delete m.dataset.group; n++ }))
-  onInput()
-  flash(n ? 'Đã rã nhóm.' : 'Đối tượng đang chọn chưa thuộc nhóm nào.')
-}
-function onWordAppKeydown(ev: KeyboardEvent) {
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'g' && (multiSel.value.length > 1 || selectedAnchor.value?.dataset.group)) {
-    ev.preventDefault(); ev.stopPropagation()
-    if (ev.shiftKey) ungroupSelected(); else groupSelected()
-  }
-}
-function setMultiSel(items: HTMLElement[]) {
-  multiSel.value.forEach(n => n.classList.remove('sel-anchor', 'sel-multi'))
-  multiSel.value = items
-  items.forEach(n => n.classList.add('sel-anchor', 'sel-multi'))
-  if (items.length) {
-    selectedAnchor.value = items[items.length - 1]
-    anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0
-    anchorLabel.value = selectedAnchor.value.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (selectedAnchor.value.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40)
-  }
-}
-function clearMultiSel() {
-  multiSel.value.forEach(n => n.classList.remove('sel-anchor', 'sel-multi'))
-  multiSel.value = []
-  selectAnchor(null)
-}
-function toggleMultiSel(el: HTMLElement) {
-  const i = multiSel.value.indexOf(el)
-  if (i >= 0) { multiSel.value.splice(i, 1); el.classList.remove('sel-anchor', 'sel-multi') }
-  else { multiSel.value.push(el); el.classList.add('sel-anchor', 'sel-multi') }
-  if (multiSel.value.length === 1 && multiSel.value[0].classList.contains('docx-anchor')) selectAnchor(multiSel.value[0])
-  else if (multiSel.value.length) { selectedAnchor.value = multiSel.value[multiSel.value.length - 1]; anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0 }
-  flash('Đã chọn ' + multiSel.value.length + ' đối tượng/đoạn. Bấm icon canh trên thanh công cụ.')
-}
-function moveSelectedEl(el: HTMLElement, dx: number, dy: number) {
-  if (!dx && !dy) return
-  if (!el.classList.contains('docx-anchor') && getComputedStyle(el).position === 'static') el.style.position = 'relative'
-  el.style.left = Math.round((Number.parseFloat(el.style.left || '0') || 0) + dx) + 'px'
-  el.style.top = Math.round((Number.parseFloat(el.style.top || '0') || 0) + dy) + 'px'
-}
-function alignSelected(mode: string) {
-  const items = multiSel.value.length ? [...multiSel.value] : selectedAnchor.value ? [selectedAnchor.value] : []
-  if (items.length < 2) { flash('Giữ Shift + bấm để chọn thêm đối tượng/đoạn rồi mới canh.'); return }
-  const rects = items.map(el => ({ el, r: el.getBoundingClientRect() }))
-  const minL = Math.min(...rects.map(x => x.r.left)), maxR = Math.max(...rects.map(x => x.r.right))
-  const minT = Math.min(...rects.map(x => x.r.top)), maxB = Math.max(...rects.map(x => x.r.bottom))
-  const z = zoom.value || 1
-  if (mode === 'distH' || mode === 'distV') {
-    if (items.length < 3) { flash('Cách đều cần chọn từ 3 đối tượng/đoạn.'); return }
-    const horiz = mode === 'distH'
-    const sorted = [...rects].sort((a, b) => horiz ? a.r.left - b.r.left : a.r.top - b.r.top)
-    const start = horiz ? sorted[0].r.left : sorted[0].r.top
-    const end = horiz ? sorted[sorted.length - 1].r.right : sorted[sorted.length - 1].r.bottom
-    const totalSize = sorted.reduce((n, x) => n + (horiz ? x.r.width : x.r.height), 0)
-    const gap = (end - start - totalSize) / (sorted.length - 1)
-    let cursor = start
-    sorted.forEach(x => {
-      const cur = horiz ? x.r.left : x.r.top
-      moveSelectedEl(x.el, horiz ? (cursor - cur) / z : 0, horiz ? 0 : (cursor - cur) / z)
-      cursor += (horiz ? x.r.width : x.r.height) + gap
-    })
-  } else {
-    rects.forEach(({ el, r }) => {
-      let dx = 0, dy = 0
-      if (mode === 'left') dx = minL - r.left
-      else if (mode === 'right') dx = maxR - r.right
-      else if (mode === 'centerH') dx = (minL + maxR) / 2 - (r.left + r.right) / 2
-      else if (mode === 'top') dy = minT - r.top
-      else if (mode === 'bottom') dy = maxB - r.bottom
-      else if (mode === 'middleV') dy = (minT + maxB) / 2 - (r.top + r.bottom) / 2
-      moveSelectedEl(el, dx / z, dy / z)
-    })
-  }
-  onInput()
-  const names: Record<string, string> = { left: 'canh trái', centerH: 'canh giữa ngang', right: 'canh phải', top: 'canh trên', middleV: 'canh giữa dọc', bottom: 'canh dưới', distH: 'cách đều theo ngang', distV: 'cách đều theo dọc' }
-  flash('Đã ' + (names[mode] || 'canh') + ' cho ' + items.length + ' đối tượng/đoạn.')
-}
-function refreshAnchorHandles(a: HTMLElement | null) {
-  editor()?.querySelectorAll('.anchor-handle').forEach(n => n.remove())
-  if (!a || a.tagName === 'IMG') return
-  for (const hd of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
-    const h = document.createElement('span')
-    h.className = 'anchor-handle handle-' + hd
-    h.dataset.handle = hd
-    h.title = 'Kéo để thu hẹp/mở rộng hộp'
-    a.appendChild(h)
-  }
-}
-function selectAnchor(a: HTMLElement | null) {
-  editor()?.querySelectorAll('.sel-anchor').forEach(n => { if (!multiSel.value.includes(n as HTMLElement)) n.classList.remove('sel-anchor') })
-  selectedAnchor.value = a
-  refreshAnchorHandles(multiSel.value.length > 1 ? null : a)
-  if (a) {
-    a.classList.add('sel-anchor')
-    anchorZ.value = Number.parseInt(a.style.zIndex || '0', 10) || 0
-    anchorLabel.value = a.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (a.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Hộp chữ'
-  }
-}
-function moveAnchorLayer(dir: number) {
-  const targets = multiSel.value.filter(n => n.classList.contains('docx-anchor'))
-  if (targets.length > 1) {
-    targets.forEach(a => {
-      const cur = Number.parseInt(a.style.zIndex || '0', 10) || 0
-      a.style.zIndex = String(dir === 99 ? cur + 10 : dir === -99 ? cur - 10 : cur + dir)
-    })
-    onInput(); flash('Đã đổi lớp cho ' + targets.length + ' đối tượng.'); return
-  }
-  const a = selectedAnchor.value; if (!a) return
-  const all = Array.from(editor()?.querySelectorAll('.docx-anchor') || []) as HTMLElement[]
-  const zs = all.map(n => Number.parseInt(n.style.zIndex || '0', 10) || 0)
-  const cur = Number.parseInt(a.style.zIndex || '0', 10) || 0
-  const next = dir === 99 ? Math.max(...zs, cur) + 1 : dir === -99 ? Math.min(...zs, cur) - 1 : cur + dir
-  a.style.zIndex = String(next); anchorZ.value = next
-  onInput()
-  flash(dir > 0 ? 'Đã đưa lên lớp trên (lớp ' + next + ').' : 'Đã đưa xuống lớp dưới (lớp ' + next + ').')
-}
-function onEditorDblclick(ev: MouseEvent) {
-  const t = ev.target as HTMLElement
-  const anch = t.closest('.docx-anchor') as HTMLElement | null
-  if (!anch || anch.tagName === 'IMG') return
-  selectAnchor(anch)
-  anch.contentEditable = 'true'
-  anch.classList.add('editing-anchor')
-  anch.focus()
-  flash('Đang sửa chữ trong hộp: quét chọn text, sửa trực tiếp. Bấm ra ngoài để xong.')
-}
-function startAnchorResize(ev: MouseEvent, a: HTMLElement, hd: string) {
-  ev.preventDefault(); ev.stopPropagation()
-  const startX = ev.clientX, startY = ev.clientY
-  const ow = a.offsetWidth, oh = a.offsetHeight
-  const ol = Number.parseFloat(a.style.left || '0') || 0
-  const ot = Number.parseFloat(a.style.top || '0') || 0
-  const move = (e: PointerEvent) => {
-    const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
-    let w = ow, h = oh, l = ol, t = ot
-    if (hd.includes('e')) w = ow + dx
-    if (hd.includes('w')) { w = ow - dx; l = ol + dx }
-    if (hd.includes('s')) h = oh + dy
-    if (hd.includes('n')) { h = oh - dy; t = ot + dy }
-    w = Math.max(40, w); h = Math.max(24, h)
-    if (hd.includes('w')) l = ol + (ow - w)
-    if (hd.includes('n')) t = ot + (oh - h)
-    a.style.width = Math.round(w) + 'px'; a.style.height = Math.round(h) + 'px'
-    a.style.left = Math.round(l) + 'px'; a.style.top = Math.round(t) + 'px'
-  }
-  const up = () => {
-    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
-    onInput(); flash('Đã đổi cỡ hộp: ' + Math.round(a.offsetWidth / 37.8 * 10) / 10 + ' × ' + Math.round(a.offsetHeight / 37.8 * 10) / 10 + ' cm.')
-  }
-  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-}
-async function removeBgSelected() {
-  const img = (selectedAnchor.value?.tagName === 'IMG' ? selectedAnchor.value : selectedImg.value) as HTMLImageElement | null
-  if (!img) { flash('Bấm chọn ảnh/khung/chữ ký trước rồi bấm Xóa nền.'); return }
-  try {
-    if (!img.dataset.origSrc) img.dataset.origSrc = img.src
-    const bmp = await createImageBitmap(await (await fetch(img.src)).blob())
-    const cap = 2000, k = Math.min(1, cap / Math.max(bmp.width, bmp.height))
-    const cw = Math.max(1, Math.round(bmp.width * k)), ch = Math.max(1, Math.round(bmp.height * k))
-    const c = document.createElement('canvas'); c.width = cw; c.height = ch
-    const ctx = c.getContext('2d')!
-    ctx.drawImage(bmp, 0, 0, cw, ch)
-    const data = ctx.getImageData(0, 0, cw, ch), d = data.data
-    // Tách nền kiểu PPT/PDF: nền trắng/sáng -> trong suốt, nét màu/đậm giữ nguyên
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i], g = d[i + 1], b = d[i + 2]
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b
-      const sat = Math.max(r, g, b) - Math.min(r, g, b)
-      if (sat < 42) d[i + 3] = Math.round(d[i + 3] * Math.min(1, Math.max(0, (246 - lum) / 42)))
-    }
-    ctx.putImageData(data, 0, 0)
-    img.src = c.toDataURL('image/png')
-    onInput()
-    flash('Đã xóa nền ảnh. Bấm Khôi phục nền nếu muốn trả lại ảnh gốc.')
-  } catch { flash('Không xóa nền được ảnh này.') }
-}
-function restoreBgSelected() {
-  const img = (selectedAnchor.value?.tagName === 'IMG' ? selectedAnchor.value : selectedImg.value) as HTMLImageElement | null
-  if (img?.dataset.origSrc) { img.src = img.dataset.origSrc; delete img.dataset.origSrc; onInput(); flash('Đã khôi phục nền gốc.') }
-}
 function onEditorClick(ev: MouseEvent) {
   const t = ev.target as HTMLElement
-  const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
-  const aRect = anch?.getBoundingClientRect()
-  const frameOnly = !!aRect && aRect.width > 500 && aRect.height > 500 && !t.closest('.docx-anchor')
-  editor()?.querySelectorAll('.editing-anchor').forEach(n => {
-    const a = n as HTMLElement
-    if (a !== anch) { a.contentEditable = 'false'; a.classList.remove('editing-anchor'); onInput() }
-  })
-  if (frameOnly) clearMultiSel()
-  else if (anch && multiSel.value.length > 1 && multiSel.value.includes(anch)) { /* giu nhom dang chon */ }
-  else if (anch) selectAnchor(anch)
-  else clearMultiSel()
   if (t.tagName !== 'IMG') selectImage(null)
   const tocRow = t.closest('.toc-row') as HTMLElement | null
   if (tocRow?.dataset.target) {
@@ -2029,20 +1468,7 @@ const templates = [
   { name: 'Báo cáo công việc', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>BÁO CÁO CÔNG VIỆC</b></p><p>Kính gửi: ……………………</p><p><b>1. Kết quả đã thực hiện</b></p><p>……………………</p><p><b>2. Khó khăn, vướng mắc</b></p><p>……………………</p><p><b>3. Kế hoạch thời gian tới</b></p><p>……………………</p><p>Kính đề nghị …………………… xem xét, chỉ đạo.</p>${kyTen}` },
   { name: 'Hợp đồng lao động', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>HỢP ĐỒNG LAO ĐỘNG</b></p><p><b>Bên A (Người sử dụng lao động):</b> ……………………</p><p>Đại diện: …………………… Chức vụ: ……………………</p><p><b>Bên B (Người lao động):</b> …………………… Sinh năm: …………</p><p>Địa chỉ: ……………………</p><p>Hai bên thỏa thuận ký hợp đồng lao động với các điều khoản sau:</p><p><b>Điều 1.</b> Công việc: …………………… Địa điểm làm việc: ……………………</p><p><b>Điều 2.</b> Thời hạn hợp đồng: từ ngày …… đến ngày ……</p><p><b>Điều 3.</b> Mức lương: …………………… đồng/tháng.</p><p><b>Điều 4.</b> Quyền và nghĩa vụ của hai bên theo quy định của pháp luật lao động.</p><table class="sign-table"><tbody><tr><td style="text-align:center"><b>BÊN B</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td><td style="text-align:center"><b>BÊN A</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
   { name: 'Công văn', body: `<table class="sign-table"><tbody><tr><td style="text-align:center;width:45%"><b>CƠ QUAN ………………</b><br/>Số: ……/CV-……</td><td style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br/><b>Độc lập - Tự do - Hạnh phúc</b><br/>───────────────</td></tr></tbody></table>${diaDanh}<p style="text-align:center"><b>CÔNG VĂN</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p>……………………</p><p>Trân trọng./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
-  { name: 'Đơn xin nghỉ việc', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN XIN NGHỈ VIỆC</b></p><p>Kính gửi: Ban Giám đốc Công ty ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>Chức vụ: …………………… Phòng/Ban: ……………………</p><p>Nay tôi làm đơn này kính xin được nghỉ việc kể từ ngày …… tháng …… năm …… với lý do: ……………………</p><p>Trong thời gian làm việc, tôi đã bàn giao đầy đủ công việc cho ……………………</p><p>Kính mong Ban Giám đốc xem xét, chấp thuận. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Đơn đề nghị', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN ĐỀ NGHỊ</b></p><p>Kính gửi: ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>Địa chỉ: …………………… Điện thoại: ……………………</p><p>Nay tôi làm đơn này đề nghị …………………… xem xét, giải quyết việc: ……………………</p><p>Lý do: ……………………</p><p>Kính mong được xem xét, giải quyết. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Giấy ủy quyền', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>GIẤY ỦY QUYỀN</b></p><p><b>BÊN ỦY QUYỀN:</b></p><p>Họ tên: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: ……………………</p><p><b>BÊN ĐƯỢC ỦY QUYỀN:</b></p><p>Họ tên: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: ……………………</p><p><b>Nội dung ủy quyền:</b> ……………………</p><p><b>Thời hạn ủy quyền:</b> từ ngày ……/……/…… đến ngày ……/……/……</p><p>Giấy ủy quyền này được lập thành 02 bản có giá trị như nhau, mỗi bên giữ 01 bản.</p><table class="sign-table"><tbody><tr><td style="text-align:center"><b>BÊN ĐƯỢC ỦY QUYỀN</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td><td style="text-align:center"><b>BÊN ỦY QUYỀN</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
-  { name: 'Đơn xác nhận', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>ĐƠN XÁC NHẬN</b></p><p>Kính gửi: ……………………</p><p>Tôi tên là: …………………… Sinh năm: …………</p><p>CMND/CCCD số: …………………… Cấp ngày: ……/……/…… Nơi cấp: ……………………</p><p>Địa chỉ: …………………… Điện thoại: ……………………</p><p>Nay tôi làm đơn này kính đề nghị …………………… xác nhận: ……………………</p><p>Lý do xin xác nhận: ……………………</p><p>Kính mong được xem xét, xác nhận. Tôi xin chân thành cảm ơn!</p>${kyTen}` },
-  { name: 'Tờ trình', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>TỜ TRÌNH</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p>Kính gửi: ……………………</p><p><b>1. Căn cứ:</b> ……………………</p><p><b>2. Nội dung trình:</b> ……………………</p><p><b>3. Đề xuất:</b> ……………………</p><p>Kính trình …………………… xem xét, phê duyệt.</p>${kyTen}` },
-  { name: 'Quyết định', body: `${quocHieu}${diaDanh}<p style="text-align:center"><b>QUYẾT ĐỊNH</b></p><p style="text-align:center"><i>V/v ……………………</i></p><p style="text-align:center"><b>THỦ TRƯỞNG ……………………</b></p><p>Căn cứ ……………………;</p><p>Căn cứ ……………………;</p><p>Xét đề nghị của ……………………,</p><p style="text-align:center"><b>QUYẾT ĐỊNH:</b></p><p><b>Điều 1.</b> ……………………</p><p><b>Điều 2.</b> Quyết định này có hiệu lực kể từ ngày ký.</p><p><b>Điều 3.</b> …………………… chịu trách nhiệm thi hành Quyết định này./.</p><table class="sign-table"><tbody><tr><td style="width:55%"><i>Nơi nhận:</i><br/>- Như trên;<br/>- Lưu: VT.</td><td style="text-align:center"><b>THỦ TRƯỞNG ĐƠN VỊ</b><br/><i>(Ký, đóng dấu)</i><br/><br/><br/>……………………</td></tr></tbody></table>` },
 ]
-// --- Tìm mẫu: gõ không dấu vẫn ra (vd. "don xin nghi viec") ---
-const tplSearch = ref('')
-const normVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
-const filteredTemplates = computed(() => {
-  const q = normVi(tplSearch.value.trim())
-  return q ? templates.filter(t => normVi(t.name).includes(q)) : templates
-})
 function insertTemplate(t: { name: string; body: string }) {
   const el = editor()
   if (!el) return
@@ -2079,12 +1505,9 @@ function insertTemplate(t: { name: string; body: string }) {
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Sửa các chỗ … trực tiếp trên trang.')
 }
 // --- Tìm & thay nâng cao: hoa/thường, từ nguyên vẹn, đếm chỗ ---
-function findNextMatchRange(): Range | null {
-  // Tìm chỗ khớp tiếp theo từ vị trí con trỏ (nếu con trỏ đang trong editor),
-  // trả về Range của chỗ khớp mà KHÔNG chọn/di chuyển gì — để findNext() chọn
-  // và replaceOne() thay trực tiếp được, kể cả khi focus đang trong ô "Thay bằng".
-  if (!findText.value) return null
-  const el = editor(); if (!el) return null
+function findNext() {
+  if (!findText.value) return
+  const el = editor(); if (!el) return
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
@@ -2103,21 +1526,14 @@ function findNextMatchRange(): Range | null {
       if (m) {
         const r = document.createRange()
         r.setStart(nodes[i], from + m.index); r.setEnd(nodes[i], from + m.index + m[0].length)
-        return r
+        focusEditor(); sel?.removeAllRanges(); sel?.addRange(r); saveRange()
+        const host = nodes[i].parentElement
+        if (host) goPage(Math.floor(host.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
+        return
       }
     }
   }
-  return null
-}
-function findNext() {
-  if (!findText.value) return
-  const el = editor(); if (!el) return
-  const r = findNextMatchRange()
-  if (!r) { flash('Không tìm thấy "' + findText.value + '".'); return }
-  const sel = window.getSelection()
-  focusEditor(); sel?.removeAllRanges(); sel?.addRange(r); saveRange()
-  const host = r.startContainer.parentElement
-  if (host) goPage(Math.floor(host.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
+  flash('Không tìm thấy "' + findText.value + '".')
 }
 function replaceAll() {
   const el = editor()
@@ -2130,38 +1546,19 @@ function replaceAll() {
     const matches = findMatches(n.data)
     if (matches.length) { count += matches.length; n.data = n.data.replace(findRegex(true), replaceText.value) }
   })
-  if (count) { onInput(); updateFindCount(); flash('Đã thay ' + count + ' chỗ.') }
+  if (count) { onInput(); flash('Đã thay ' + count + ' chỗ.') }
   else flash('Không tìm thấy "' + findText.value + '" để thay.')
 }
 
 function replaceOne() {
   if (!findText.value) return
+  restoreRange()
   const sel = window.getSelection()
-  const selectedIsMatch = (s: string) => !!s && findRegex(false).test(s) && s.length === (s.match(findRegex(false))?.[0].length || 0)
-  // 1) Vùng chọn hiện tại đúng là 1 chỗ khớp thì thay nó.
-  let range: Range | null = null
   const selected = sel?.toString() || ''
-  if (selectedIsMatch(selected) && sel?.rangeCount && editor()?.contains(sel.anchorNode)) {
-    range = sel.getRangeAt(0).cloneRange()
-  } else {
-    // 2) Nếu không (vd. focus đang trong ô "Thay bằng" nên vùng chọn trong
-    // editor rỗng) thì tự tìm chỗ khớp tiếp theo từ vị trí con trỏ và thay
-    // LUÔN — không bắt bấm 2 lần. Trước đây rơi vào nhánh này là gọi findNext()
-    // chỉ để chọn, nên bấm lần 1 không thay gì.
-    range = findNextMatchRange()
+  if (selected && findRegex(false).test(selected) && selected.length === (selected.match(findRegex(false))?.[0].length || 0)) {
+    document.execCommand('insertText', false, replaceText.value); onInput(); flash('Đã thay 1 chỗ.'); findNext(); return
   }
-  if (!range) { flash('Không tìm thấy "' + findText.value + '".'); return }
-  // Thay đúng vùng khớp bằng DOM, không dùng execCommand('insertText'):
-  // insertText trên vùng chọn nằm trong <mark> tô vàng làm Chrome bọc chữ mới
-  // trong <span> nền vàng (kẹt vĩnh viễn trong văn bản) và từng làm mất dấu
-  // cách sau từ thay. deleteContents + insertNode chỉ chạm đúng ký tự đã chọn.
-  range.deleteContents()
-  const node = document.createTextNode(replaceText.value)
-  range.insertNode(node)
-  const caret = document.createRange()
-  caret.setStartAfter(node); caret.collapse(true)
-  sel?.removeAllRanges(); sel?.addRange(caret)
-  saveRange(); onInput(); updateFindCount(); flash('Đã thay 1 chỗ.')
+  findNext(); flash('Đã chọn chỗ khớp tiếp theo, bấm Thay 1 chỗ để thay.')
 }
 function transformSelection(fn:(t:string)=>string): boolean {
   const el=editor(); if(!el||!restoreRange()) return false
@@ -2169,6 +1566,7 @@ function transformSelection(fn:(t:string)=>string): boolean {
   const range=sel.getRangeAt(0), walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), targets:{node:Text,start:number,end:number}[]=[]
   while(walker.nextNode()){const node=walker.currentNode as Text;if(!range.intersectsNode(node)||node.parentElement?.closest('.auto-gap'))continue;const start=node===range.startContainer?range.startOffset:0;const end=node===range.endContainer?range.endOffset:node.data.length;if(end>start)targets.push({node,start,end})}
   targets.forEach(t=>{t.node.data=t.node.data.slice(0,t.start)+fn(t.node.data.slice(t.start,t.end))+t.node.data.slice(t.end)})
+  if(targets.length){const r=document.createRange();r.setStart(targets[0].node,targets[0].start);r.setEnd(targets[targets.length-1].node,targets[targets.length-1].end);sel.removeAllRanges();sel.addRange(r)}
   saveRange(); onInput(); return targets.length>0
 }
 function changeCase() {
@@ -2189,51 +1587,16 @@ function toggleFormatPainter() {
 }
 function applyFormatPainter() {
   if(!formatPainterArmed.value||!copiedFormat) return
-  const sel=window.getSelection(); if(!sel||sel.isCollapsed) return
-  Object.entries(copiedFormat).forEach(([p,v])=>applyInlineStyle(p,v))
+  const sel=window.getSelection(); if(!sel?.rangeCount||sel.isCollapsed||!editor()?.contains(sel.anchorNode)) return
+  const target=sel.getRangeAt(0).cloneRange()
+  Object.entries(copiedFormat).forEach(([p,v])=>{ savedRange=target.cloneRange(); applyInlineStyle(p,v); const cur=window.getSelection(); if(cur?.rangeCount) target.setStart(cur.getRangeAt(0).startContainer,cur.getRangeAt(0).startOffset),target.setEnd(cur.getRangeAt(0).endContainer,cur.getRangeAt(0).endOffset) })
   formatPainterArmed.value=false; copiedFormat=null; flash('Đã áp định dạng đã sao chép.')
 }
 function openSpecialChars() {
-  openDialog({title:'Ký tự đặc biệt',note:'Bấm ký tự để chèn tại con trỏ.',kind:'math',fields:[],submitLabel:'Đóng'},{},()=>{})
+  openDialog({title:'Ký tự đặc biệt',note:'Bấm ký tự để chèn tại con trỏ.',kind:'math',fields:[],submitLabel:'Đóng',hideCancel:true},{},()=>{})
 }
 function backupCurrent() {
   try{localStorage.setItem('office-word-backup-v1',JSON.stringify({title:docTitle.value,html:cleanHtml(),comments:comments.value,footnotes:footnotes.value,at:Date.now()}))}catch{}
-}
-function snapshotWordTab() {
-  const t = wordTabs.value.find(x => x.id === activeWordTab.value)
-  if (t) { t.title = docTitle.value || t.title; t.html = cleanHtml() }
-}
-function loadWordTab(t: WordTab) {
-  const el = editor(); if (!el) return
-  activeWordTab.value = t.id
-  docTitle.value = t.title
-  el.innerHTML = t.html || '<p></p>'
-  onInput(); nextTick(() => { decorateBoxes(); paginate(); focusEditor() })
-}
-function newWordTab() {
-  snapshotWordTab()
-  const t: WordTab = { id: nextWordTabId++, title: 'Văn bản ' + nextWordTabId, html: '<p></p>' }
-  t.title = 'Văn bản ' + t.id
-  wordTabs.value.push(t)
-  loadWordTab(t)
-  flash('Đã mở thêm file Word mới ở tab bên cạnh.')
-}
-function activateWordTab(id: number) {
-  if (id === activeWordTab.value) return
-  snapshotWordTab()
-  const t = wordTabs.value.find(x => x.id === id)
-  if (t) loadWordTab(t)
-}
-function closeWordTab(id: number) {
-  const idx = wordTabs.value.findIndex(x => x.id === id)
-  if (idx < 0) return
-  if (wordTabs.value.length === 1) {
-    wordTabs.value[0].html = '<p></p>'; wordTabs.value[0].title = 'Văn bản 1'
-    loadWordTab(wordTabs.value[0]); return
-  }
-  const wasActive = id === activeWordTab.value
-  wordTabs.value.splice(idx, 1)
-  if (wasActive) loadWordTab(wordTabs.value[Math.min(idx, wordTabs.value.length - 1)])
 }
 function newDocument() {
   openDialog({title:'Tạo văn bản mới?',note:'Văn bản hiện tại sẽ được sao lưu trên trình duyệt trước khi tạo mới.',fields:[],submitLabel:'Tạo mới'}, {}, ()=>{
@@ -2302,9 +1665,8 @@ let countTimer = 0
 let paginateTimer = 0
 const composing = ref(false)
 function onInput() {
+  docVersion.value++
   schedulePaginate()
-  // Đang tô vàng kết quả tìm thì tô lại sau khi sửa văn bản
-  if (editor()?.querySelector('mark.find-hl')) scheduleHighlightFind()
   // Đếm từ/đo trang tối đa ~5 lần/giây thay vì mỗi phím gõ (tránh ép layout liên tục)
   window.clearTimeout(countTimer)
   countTimer = window.setTimeout(() => {
@@ -2313,7 +1675,6 @@ function onInput() {
     charCount.value = text.length
     charNoSpace.value = text.replace(/\s/g, '').length
     paraCount.value = editor()?.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length || 0
-    updateFindCount()
   }, 200)
   window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => save(), 700)
@@ -2329,37 +1690,8 @@ function save(manual = false) {
       comments: comments.value, footnotes: footnotes.value,
     }))
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-    // Chụp phiên bản: mỗi lần bấm Lưu, hoặc tối đa 5 phút/lần khi tự lưu
-    if (manual || Date.now() - lastVersionAt > 5 * 60 * 1000) saveVersion()
     if (manual) flash('Đã lưu văn bản trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy tải DOCX để giữ bản sao.') }
-}
-// --- Lịch sử phiên bản: snapshot tối đa 20 bản (copy mẫu của Slide) ---
-const versions = ref<{ at: string; title: string; html: string }[]>([])
-try { versions.value = JSON.parse(localStorage.getItem('office-word-versions') || '[]') } catch { versions.value = [] }
-const versionsOpen = ref(false)
-let lastVersionAt = 0
-function saveVersion() {
-  const html = cleanHtml().slice(0, 200000)
-  if (!html.trim()) return
-  if (versions.value[0]?.html === html) return // trùng bản mới nhất thì bỏ qua
-  versions.value.unshift({ at: new Date().toLocaleString('vi-VN'), title: docTitle.value, html })
-  versions.value = versions.value.slice(0, 20)
-  try { localStorage.setItem('office-word-versions', JSON.stringify(versions.value)) }
-  catch {
-    versions.value = versions.value.slice(0, 10)
-    try { localStorage.setItem('office-word-versions', JSON.stringify(versions.value)) } catch { /* hết bộ nhớ: bỏ qua */ }
-  }
-  lastVersionAt = Date.now()
-}
-function restoreVersion(i: number) {
-  const v = versions.value[i]; if (!v) return
-  saveVersion() // giữ lại trạng thái hiện tại để còn quay lại được
-  const el = editor(); if (!el) return
-  el.innerHTML = v.html || '<p></p>'
-  onInput(); nextTick(() => { paginate(); focusEditor() })
-  versionsOpen.value = false
-  flash('Đã khôi phục phiên bản lúc ' + v.at + '.')
 }
 watch([docTitle, paper, orientation, marginPreset, headerText, footerText, fontName, lineHeight, columns, watermarkOn, watermarkText, watermarkOpacity, pageNumOn, pageNumPos, firstPageDifferent], () => { save(); nextTick(() => paginate()) })
 // --- Phân trang thật: mỗi trang 1 tờ giấy, nội dung tự chảy sang trang sau ---
@@ -2377,8 +1709,7 @@ function refreshThumb() {
   const el = editor(); if (!el) { thumbHtml.value = ''; return }
   const clone = el.cloneNode(true) as HTMLElement
   clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
-  unwrapMarks(clone)
-  clone.querySelectorAll('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
+  clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   thumbHtml.value = clone.innerHTML
 }
 function cleanHtml(): string {
@@ -2393,10 +1724,7 @@ function cleanHtml(): string {
     else copy.setAttribute('value', live.value)
     copy.removeAttribute('disabled'); copy.removeAttribute('readonly')
   })
-  clone.querySelectorAll('.auto-gap,.box-handle,.box-resize,.anchor-handle').forEach(n => n.remove())
-  clone.querySelectorAll('[data-orig-src]').forEach(n => n.removeAttribute('data-orig-src'))
-  clone.querySelectorAll('.sel-anchor,.sel-multi,.editing-anchor').forEach(n => { n.classList.remove('sel-anchor', 'sel-multi', 'editing-anchor'); n.removeAttribute('contenteditable') })
-  unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
+  clone.querySelectorAll('.auto-gap,.box-handle,.box-resize').forEach(n => n.remove())
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
     const prev = n.previousElementSibling
@@ -2680,36 +2008,13 @@ async function importDocx(file: File) {
         if (node.localName === 't' || node.localName === 'instrText') inner += escHtml(node.textContent || '')
         else if (node.localName === 'tab') inner += '&emsp;'
         else if (node.localName === 'br') inner += attr(node, 'type') === 'page' ? '<span class="page-break"></span>' : '<br/>'
-        else if (node.localName === 'drawing' || node.localName === 'pict' || node.localName === 'AlternateContent') {
-          // Textbox/hình neo thường nằm trong mc:AlternateContent>mc:Choice>w:drawing;
-          // bỏ qua mc:Fallback để không nhân đôi.
-          const drawNode = node.localName === 'AlternateContent' ? (descendants(node, 'drawing')[0] || node) : node
-          const blip = descendants(drawNode, 'blip')[0]
+        else if (node.localName === 'drawing' || node.localName === 'pict') {
+          const blip = descendants(node, 'blip')[0]
           const embed = blip?.getAttribute('r:embed') || blip?.getAttribute('embed') || ''
-          const extent = descendants(drawNode, 'extent')[0]
+          const extent = descendants(node, 'extent')[0]
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
-          const anchor=descendants(drawNode,'anchor')[0]
-          if (anchor) {
-            const posH=descendants(anchor,'positionH')[0], posV=descendants(anchor,'positionV')[0]
-            const off=(n:any)=>Number(descendants(n,'posOffset')[0]?.textContent||0)
-            const x=Math.round(off(posH)/9525), y=Math.round(off(posV)/9525)
-            const relH=posH?.getAttribute('relativeFrom')||'column', relV=posV?.getAttribute('relativeFrom')||'paragraph'
-            const behind=anchor.getAttribute('behindDoc')==='1'
-            const base=`position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;max-width:none;z-index:${behind?-1:2}`
-            const data=`class="docx-anchor" data-rel-h="${relH}" data-rel-v="${relV}" data-off-x="${x}" data-off-y="${y}"`
-            const txbx=descendants(anchor,'txbxContent')[0]
-            if (txbx) {
-              let box=''
-              for (const tp of Array.from(txbx.children).filter(c=>c.localName==='p')) {
-                // Đoạn trong hộp chữ -> span block: <p>/<div> lồng trong <p> neo sẽ bị
-                // trình duyệt tự đóng đoạn neo và đẩy hộp lên đầu trang (lỗi chứng chỉ).
-                const ph = await paraHtml(tp)
-                box += ph.replace(/^<(p|h1|h2|h3)(\s[^>]*)?>/, (_m, _t, attrs) => `<span${attrs || ''} style="display:block;${(attrs || '').match(/style="([^"]*)"/)?.[1] || ''}">`).replace(/<\/(p|h1|h2|h3)>$/, '</span>')
-              }
-              inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
-            } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base}"/>`
-          } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+          if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
       if (!inner) return ''
@@ -2752,13 +2057,7 @@ async function importDocx(file: File) {
       }
       const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
       const prefix = isList ? '• ' : ''
-      const pStyles:string[]=[]; if(align)pStyles.push('text-align:'+align)
-      const sp=pPr?child(pPr,'spacing'):undefined
-      if(sp){const b=Number(attr(sp,'before')||0),a=Number(attr(sp,'after')||0),ln=Number(attr(sp,'line')||0),rule=attr(sp,'lineRule'); pStyles.push('margin-top:'+(b/20)+'pt'); pStyles.push('margin-bottom:'+(a/20)+'pt'); if(ln)pStyles.push('line-height:'+((rule==='exact'||rule==='atLeast')?(ln/20)+'pt':(ln/240)))}
-      else pStyles.push('margin-top:0pt','margin-bottom:0pt')
-      const ind=pPr?child(pPr,'ind'):undefined
-      if(ind){const l=Number(attr(ind,'left')||0),r=Number(attr(ind,'right')||0),f=Number(attr(ind,'firstLine')||0); if(l)pStyles.push('margin-left:'+(l/20)+'pt'); if(r)pStyles.push('margin-right:'+(r/20)+'pt'); if(f)pStyles.push('text-indent:'+(f/20)+'pt')}
-      return `<${tag}${pStyles.length?` style="${pStyles.join(';')}"`:''}>${prefix}${inner || '&nbsp;'}</${tag}>`
+      return `<${tag}${align ? ` style="text-align:${align}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
     }
     async function tableHtml(tbl: Element): Promise<string> {
       let rows = ''
@@ -2776,17 +2075,6 @@ async function importDocx(file: File) {
       }
       return `<table class="doc-table"><tbody>${rows}</tbody></table><p></p>`
     }
-    // Style mặc định tài liệu (docDefaults) như ONLYOFFICE: font/cỡ gốc khi run không ghi riêng
-    const stylesFile = zip.file('word/styles.xml')
-    if (stylesFile) {
-      const sXml = new DOMParser().parseFromString(await stylesFile.async('string'), 'application/xml')
-      const def = descendants(sXml.documentElement, 'docDefaults')[0]
-      const rPrDef = def ? descendants(def, 'rPr')[0] : undefined
-      const fDef = rPrDef ? child(rPrDef, 'rFonts') : undefined
-      const fnameDef = fDef ? (attr(fDef, 'ascii') || attr(fDef, 'hAnsi')) : ''
-      if (fnameDef) fontName.value = fnameDef
-    }
-    let marginPx = { top: 66, right: 66, bottom: 60, left: 66 }
     const body = descendants(xml.documentElement, 'body')[0]
     if (!body) throw new Error('DOCX thiếu phần body')
     let html = '', imgCount = 0, tblCount = 0
@@ -2798,58 +2086,11 @@ async function importDocx(file: File) {
         if (pgSz) {
           const w = Number(attr(pgSz, 'w')), h = Number(attr(pgSz, 'h'))
           orientation.value = attr(pgSz, 'orient') === 'landscape' || w > h ? 'landscape' : 'portrait'
-          const shortSide = Math.min(w, h)
-          paper.value = ([['A5', 8391], ['A4', 11906], ['Letter', 12240]] as const).reduce((best, c) => Math.abs(shortSide - c[1]) < Math.abs(shortSide - best[1]) ? c : best)[0]
-        }
-        const pgMar = child(node, 'pgMar')
-        if (pgMar) {
-          const mm = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 56.7 * 10) / 10
-          const m = { top: mm('top'), right: mm('right'), bottom: mm('bottom'), left: mm('left') }
-          if (m.top && m.left) docxMargins.value = m
-          const px = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 15)
-          marginPx = { top: px('top'), right: px('right'), bottom: px('bottom'), left: px('left') }
-        }
-        // Đầu/cuối trang thật từ word/header*.xml, footer*.xml qua quan hệ sectPr
-        for (const refName of ['headerReference', 'footerReference']) {
-          const ref = child(node, refName)
-          const rid = ref ? (Array.from(ref.attributes).find(a => a.localName === 'id')?.value || '') : ''
-          const target = rid ? rels.get(rid) : ''
-          if (!target) continue
-          const hf = zip.file('word/' + target.replace(/^\//, '').replace(/^word\//, ''))
-          if (!hf) continue
-          const hfXml = new DOMParser().parseFromString(await hf.async('string'), 'application/xml')
-          const txt = descendants(hfXml.documentElement, 't').map(n => n.textContent || '').join(' ').trim()
-          if (txt) { if (refName === 'headerReference') headerText.value = txt; else footerText.value = txt }
+          paper.value = Math.abs(Math.min(w, h) - 8391) < 400 ? 'A5' : Math.abs(Math.min(w, h) - 12240) < 400 ? 'Letter' : 'A4'
         }
       }
     }
     el.innerHTML = html || '<p></p>'
-    // Tọa độ neo DOCX tính theo mốc riêng (page/margin/column/paragraph):
-    // posOffset thô chưa phải tọa độ trang, phải cộng mốc tương ứng.
-    el.querySelectorAll('.docx-anchor').forEach(n => {
-      const a = n as HTMLElement
-      const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
-      const offX = Number(a.dataset.offX || 0), offY = Number(a.dataset.offY || 0)
-      if (para) {
-        // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
-        // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
-        para.style.position = 'relative'
-        const pageWpx = (orientation.value === 'landscape' ? Math.max(...paperSize.value) : Math.min(...paperSize.value)) * 96 / 25.4
-        const aw = Number.parseFloat(a.style.width || '0') || 0
-        const x = a.dataset.relH === 'page' && aw > pageWpx * 0.8 ? (pageWpx - aw) / 2 - para.offsetLeft
-          : a.dataset.relH === 'page' ? offX - para.offsetLeft
-          : a.dataset.relH === 'character' ? offX
-          : marginPx.left + offX - para.offsetLeft
-        const y = a.dataset.relV === 'page' ? offY - para.offsetTop
-          : a.dataset.relV === 'margin' ? marginPx.top + offY - para.offsetTop
-          : offY
-        a.style.left = x + 'px'; a.style.top = y + 'px'
-      } else {
-        const x = a.dataset.relH === 'page' ? offX : marginPx.left + offX
-        const y = a.dataset.relV === 'page' ? offY : marginPx.top + offY
-        a.style.left = x + 'px'; a.style.top = y + 'px'
-      }
-    })
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
     flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
@@ -3180,7 +2421,6 @@ function tableXml(table: HTMLElement): string {
 async function exportDocx() {
   const el = editor()
   if (!el || docxBusy.value) return
-  clearFindHighlight() // không để thẻ tô vàng khi tìm lọt vào file DOCX
   docxBusy.value = true
   try {
     const { default: JSZip } = await import('jszip')
@@ -3727,7 +2967,6 @@ function diffWordsHtml(a: string[], b: string[]): string {
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', onWordAppKeydown, true)
   const el = editor()
   if (!el) return
   try {
@@ -3779,37 +3018,6 @@ onMounted(() => {
 .btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.65;cursor:not-allowed}
 .btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
-/* Tab nhiều file Word: + mở thêm, × đóng (giống PDF/PPT) */
-.word-tabs{height:36px;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 8px;gap:4px;overflow-x:auto;overflow-y:hidden}
-.word-tab{display:flex;align-items:center;gap:8px;height:35px;padding:0 10px;border-bottom:2px solid #4182e0;font-size:13px;color:#333;max-width:260px;flex:none;cursor:pointer;opacity:.65}
-.word-tab.active{opacity:1}
-.word-tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab-close{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1;background:none;border:none;cursor:pointer;color:#888;font-size:16px}
-.tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border:none;background:none;border-radius:6px;flex:none;cursor:pointer;color:#888;font-size:16px}
-.tab-add:hover{background:#eef3fb;color:#4182e0}
-/* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
-.ribbon-wrap{position:relative;flex:none}
-.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:transparent;border:none;border-left:1px solid #d7dde8;box-shadow:none;padding:6px 2px 6px 14px;font-size:13px;color:#7c2d12}
-.layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
-.layer-bar button:hover{background:#ffedd5;border-color:#f97316}
-.align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
-.align-tools button{border:none;padding:4px 6px;display:grid;place-items:center}
-.align-tools button:disabled{opacity:.35;cursor:not-allowed}
-.align-tools svg{width:18px;height:18px;fill:none;stroke:#0037b0;stroke-width:1.7;stroke-linecap:round}
-.sheet :deep(.sel-multi){outline:2px dashed #f97316;outline-offset:2px}
-.sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15;cursor:move}
-.sheet :deep(.docx-anchor.sel-anchor){outline:2px dashed #0037b0;outline-offset:2px}
-.sheet :deep(.docx-anchor.editing-anchor){outline:2px solid #f97316;cursor:text}
-.sheet :deep(.anchor-handle){position:absolute;width:10px;height:10px;background:#fff;border:2px solid #0037b0;border-radius:2px;z-index:60;box-sizing:border-box}
-.sheet :deep(.handle-nw){left:-6px;top:-6px;cursor:nwse-resize}
-.sheet :deep(.handle-n){left:calc(50% - 5px);top:-6px;cursor:ns-resize}
-.sheet :deep(.handle-ne){right:-6px;top:-6px;cursor:nesw-resize}
-.sheet :deep(.handle-e){right:-6px;top:calc(50% - 5px);cursor:ew-resize}
-.sheet :deep(.handle-se){right:-6px;bottom:-6px;cursor:nwse-resize}
-.sheet :deep(.handle-s){left:calc(50% - 5px);bottom:-6px;cursor:ns-resize}
-.sheet :deep(.handle-sw){left:-6px;bottom:-6px;cursor:nesw-resize}
-.sheet :deep(.handle-w){left:-6px;top:calc(50% - 5px);cursor:ew-resize}
-.sheet :deep(.docx-anchor span){line-height:1.15}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
@@ -3824,8 +3032,8 @@ onMounted(() => {
 .ribbon-row select{padding:3px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px;font-size:12px}
 .ribbon-row.big b{font-size:17px;line-height:1.15}
-.ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#64748b;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
-.b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}.sz{color:#2b579a;font-weight:700}
+.ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#94a3b8;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
+.b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}
 .color-btn{position:relative;padding:4px 8px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
 .color-btn.hl{border-bottom-color:#facc15}
 .color-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
@@ -3833,8 +3041,7 @@ onMounted(() => {
 .inline + .inline{margin-left:6px}
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
-.notice-slot{height:32px;flex:none;background:transparent}
-.notice{margin:0;padding:0 14px;height:32px;line-height:32px;display:block;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice{margin:0;padding:8px 14px;background:#fef9c3;color:#713f12;font-size:14px}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
@@ -3857,31 +3064,12 @@ onMounted(() => {
 .thumb-inner :deep(.col-gap){column-span:all}
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
-.word-stage{flex:1;min-width:0;display:flex;flex-direction:column}
-.word-scroll{flex:1;min-height:0;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
-/* top:-22px để thước dính sát mép trên khung cuộn (bù padding-top 22px của .word-scroll — sticky top:0 dính ở mép content-box, cách mép trên 22px) */
-.ruler-bar{position:sticky;top:-22px;z-index:30;height:26px;flex:none}
-.ruler-scale{position:relative;transform-origin:top left;height:26px}
-/* Thước kiểu MS Word: nền xám, số + vạch tối, dấu thụt dạng đồng hồ cát (tam giác trên + tam giác dưới chụm tại 1 điểm, chữ nhật thụt trái nằm ngay dưới) */
-.ruler-tab{position:absolute;left:-20px;top:0;width:18px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #b8b8b8;border-radius:2px;cursor:pointer;box-sizing:border-box}
-.ruler-tab:hover{background:#eef3fb;border-color:#93c5fd}
-.ruler-tab span{display:flex}
-.ruler{position:relative;width:100%;height:26px;background:linear-gradient(#ededed,#e2e2e2);border:1px solid #b8b8b8;border-bottom:1px solid #9a9a9a;font-size:10px;color:#333;box-sizing:border-box;overflow:hidden}
-.ruler-margin{position:absolute;top:0;bottom:0;background:#d2d2d2;z-index:1}
-.ruler-margin.lm{left:0;border-right:1px solid #a3a3a3}
-.ruler-margin.rm{right:0;border-left:1px solid #a3a3a3}
-.ruler-ticks{position:absolute;left:0;right:0;top:17px;bottom:0;pointer-events:none;z-index:2;background-image:repeating-linear-gradient(90deg,#4d4d4d 0 1px,transparent 1px 10mm),repeating-linear-gradient(90deg,#8a8a8a 0 1px,transparent 1px 5mm),repeating-linear-gradient(90deg,#c2c2c2 0 1px,transparent 1px 1mm);background-size:10mm 9px,5mm 6px,1mm 3px;background-repeat:repeat-x}
-.ruler-num{position:absolute;top:3px;transform:translateX(-50%);z-index:3;line-height:1;pointer-events:none}
-.ruler-marker{position:absolute;transform:translateX(-50%);cursor:ew-resize;z-index:5}
-.ruler-marker.first{top:0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid #3f3f3f}
-.ruler-marker.hang{top:9px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #3f3f3f}
-.ruler-marker.left{top:18px;width:10px;height:8px;background:#3f3f3f;border-radius:1px}
-.ruler-v{position:absolute;left:-20px;top:0;width:18px;height:100%;background:#ececec;border:1px solid #b8b8b8;font-size:9px;color:#555;box-sizing:border-box;overflow:hidden}
-.ruler-v span{position:absolute;left:2px;transform:translateY(-50%)}
-.ruler-v::after{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;pointer-events:none;background-image:repeating-linear-gradient(0deg,#666 0 1px,transparent 1px 10mm),repeating-linear-gradient(0deg,#999 0 1px,transparent 1px 5mm),repeating-linear-gradient(0deg,#c4c4c4 0 1px,transparent 1px 1mm);background-size:100% 10mm,100% 5mm,100% 1mm;background-repeat:repeat-y}
+.word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
+.ruler{position:relative;width:100%;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
+.ruler span{position:absolute;top:2px;transform:translateX(-50%)}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
-.sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
+.sheet :deep(p){margin:0 0 6pt}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:8pt 0}
 .sheet :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt;vertical-align:top}
@@ -3898,12 +3086,6 @@ onMounted(() => {
 .panel-btn:disabled{opacity:1;background:#1e293b;color:#bae6fd;cursor:not-allowed}
 .spell-result{margin-top:9px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;font-size:13px;white-space:pre-wrap;line-height:1.5}
 .tpl{display:block;width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;border:1px solid #d7dde8;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:14px}
-.find.wide.tpl-search{width:100%;margin-bottom:7px;box-sizing:border-box}
-.sheet :deep(mark.find-hl){background:#fde047;color:inherit;border-radius:2px}
-.status-btn{border:1px solid #d7dde8;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:13px;color:#475569}
-.version-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
-.shortcut-row{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:14px}
-.shortcut-row kbd{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:12px;min-width:140px;text-align:center;font-family:inherit}
 .tpl:hover{border-color:#0037b0;color:#0037b0}
 .panel-note{font-size:12px;color:#64748b;line-height:1.55}
 .word-status{min-height:32px;background:#fff;border-top:1px solid #e2e8f0;display:flex;gap:22px;align-items:center;padding:4px 14px;font-size:13px;color:#475569;flex-wrap:wrap}
@@ -3958,16 +3140,6 @@ onMounted(() => {
 .para-pop{position:fixed;z-index:80;width:280px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:12px 14px}
 .para-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px;color:#0037b0}
 .para-pop-head button{border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;padding:0 4px}
-.find-panel{position:fixed;right:24px;z-index:80;width:340px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:12px 14px}
-.find-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#0037b0}
-.find-panel-head button{border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;padding:0 4px}
-.find-field{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:#334155}
-.find-field .find{flex:1;width:auto;min-width:0}
-.find-actions{display:flex;gap:6px;align-items:center;margin:10px 0 8px;flex-wrap:wrap}
-.find-actions button{padding:5px 9px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.25;white-space:nowrap}
-.find-actions button:hover{background:#eef2ff;border-color:#c7d2fe}
-.find-opts{display:flex;gap:14px}
-@media print{.find-panel{display:none!important}}
 .para-field{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#334155;margin:8px 0;white-space:nowrap}
 .para-field select{padding:4px 6px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .para-hint{margin:10px 0 0;font-size:12px;color:#94a3b8}
@@ -4008,12 +3180,11 @@ onMounted(() => {
 }
 @media print{
   .word-app{position:static;background:#fff}
-  .word-bar,.ribbon-tabs,.ribbon,.notice,.word-pages,.word-panel,.word-status,.ruler-bar,.ruler{display:none!important}
+  .word-bar,.ribbon-tabs,.ribbon,.notice,.word-pages,.word-panel,.word-status,.ruler{display:none!important}
   .word-main,.word-scroll{display:block;overflow:visible;padding:0}
   .sheet-wrap{transform:none!important}
   .sheet{filter:none;background:none!important;width:auto!important;min-height:auto!important;padding:0!important}
   .sheet :deep(.auto-gap){height:0!important;page-break-after:always;break-after:page}
-  .sheet :deep(mark.find-hl){background:transparent!important}
   .sheet :deep(.page-break){page-break-after:always;break-after:page}
   .print-head{display:block;text-align:center;font-size:11pt;color:#555}
   .print-foot{display:block;text-align:center;font-size:11pt;color:#555}
