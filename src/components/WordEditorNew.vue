@@ -2905,11 +2905,15 @@ async function importDocx(file: File) {
     el.querySelectorAll('.docx-anchor').forEach(n => {
       const a = n as HTMLElement
       const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
-      const offX = Number(a.dataset.emuX || 0) * 96 / 914400, offY = Number(a.dataset.emuY || 0) * 96 / 914400
+      // Trang giấy bề rộng tính theo mm, tọa độ DOCX theo EMU: quy về cùng
+      // đơn vị px thật của trang (mm trên trình duyệt không luôn bằng 96dpi).
+      const pageWpx = el.offsetWidth || paperSize.value[0] * 96 / 25.4
+      const unit = pageWpx / (paperSize.value[0] * 96 / 25.4)
+      const offX = Number(a.dataset.emuX || 0) * 96 / 914400 * unit, offY = Number(a.dataset.emuY || 0) * 96 / 914400 * unit
+      const aw = Number(a.dataset.emuCx || 0) * 96 / 914400 * unit
+      if (aw) { a.style.width = aw + 'px'; a.style.height = Number(a.dataset.emuCy || 0) * 96 / 914400 * unit + 'px' }
       if (para) {
         para.style.position = 'relative'
-        const pageWpx = paperSize.value[0] * 96 / 25.4
-        const aw = Number.parseFloat(a.style.width || '0') || 0
         const pageRect = el.getBoundingClientRect(), paraRect = para.getBoundingClientRect()
         const scale = pageRect.width / pageWpx || 1
         const paraPageX = (paraRect.left - pageRect.left) / scale
@@ -2917,14 +2921,14 @@ async function importDocx(file: File) {
         const x = a.dataset.relH === 'page' && aw > pageWpx * 0.8 ? (pageWpx - aw) / 2 - paraPageX
           : a.dataset.relH === 'page' ? offX - paraPageX
           : a.dataset.relH === 'character' ? offX
-          : marginPx.left + offX - paraPageX
+          : marginPx.left * unit + offX - paraPageX
         const y = a.dataset.relV === 'page' ? offY - paraPageY
-          : a.dataset.relV === 'margin' ? marginPx.top + offY - paraPageY
+          : a.dataset.relV === 'margin' ? marginPx.top * unit + offY - paraPageY
           : offY
         a.style.left = x + 'px'; a.style.top = y + 'px'
       } else {
-        const x = a.dataset.relH === 'page' ? offX : marginPx.left + offX
-        const y = a.dataset.relV === 'page' ? offY : marginPx.top + offY
+        const x = a.dataset.relH === 'page' ? offX : marginPx.left * unit + offX
+        const y = a.dataset.relV === 'page' ? offY : marginPx.top * unit + offY
         a.style.left = x + 'px'; a.style.top = y + 'px'
       }
     })
