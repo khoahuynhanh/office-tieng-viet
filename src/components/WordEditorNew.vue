@@ -962,8 +962,8 @@ function exec(cmd: string, value?: string) {
     const targets = (multiSel.value.length ? [...multiSel.value] : selectedAnchor.value ? [selectedAnchor.value] : [])
       .filter(n => n.tagName !== 'IMG')
     const sel = window.getSelection()
-    const caretInTarget = targets.some(n => sel?.anchorNode && n.contains(sel.anchorNode))
-    if (targets.length && !caretInTarget) {
+    const editing = targets.some(n => n.classList.contains('editing-anchor'))
+    if (targets.length && !editing) {
       targets.forEach(n => {
         n.style.textAlign = alignMap[cmd]
         n.querySelectorAll('span,p,div,li,td').forEach(c => { (c as HTMLElement).style.textAlign = alignMap[cmd] })
