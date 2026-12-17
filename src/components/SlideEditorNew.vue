@@ -673,7 +673,7 @@ interface Master { id: string; name: string; els: El[]; layouts: MasterLayout[] 
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
-const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Courier New']
+const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Be Vietnam Pro', 'Noto Sans', 'Noto Serif', 'Roboto', 'Open Sans', 'Montserrat', 'Georgia', 'Verdana', 'Tahoma', 'Courier New']
 const palette = ['#091540', '#0037b0', '#38bdf8', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#ec4899', '#ffffff', '#f8fafc', '#1a1b23', '#64748b']
 const themes = [
   { name: 'Cobalt', bg: '#091540', text: '#ffffff', accent: '#38bdf8' },
