@@ -3971,6 +3971,7 @@ onMounted(() => {
 .sheet :deep(.page-break){height:0;margin:0;page-break-after:always}
 .sheet :deep(.auto-gap){margin:0;padding:0;user-select:none}
 .sheet :deep(img){max-width:100%}
+.sheet :deep(img.docx-anchor){max-width:none}
 .word-panel{width:264px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto;overflow-wrap:break-word;word-break:normal}
 .word-panel h4{margin:18px 0 9px;font-size:13px;color:#0037b0;letter-spacing:.03em}
 .word-panel h4:first-child{margin-top:0}
