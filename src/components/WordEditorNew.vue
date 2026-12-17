@@ -19,6 +19,14 @@
       <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
     </header>
 
+    <div class="word-tabs" role="tablist" aria-label="Các file Word đang mở">
+      <div v-for="t in wordTabs" :key="t.id" class="word-tab" :class="{ active: t.id === activeWordTab }" role="tab" :aria-selected="t.id === activeWordTab" @click="activateWordTab(t.id)">
+        <span class="word-tab-title">{{ t.id === activeWordTab ? (docTitle || t.title) : t.title }}</span>
+        <button class="tab-close" title="Đóng file này" aria-label="Đóng file này" @click.stop="closeWordTab(t.id)">×</button>
+      </div>
+      <button class="tab-add" title="Mở thêm file Word mới" aria-label="Mở thêm file Word mới" @click="newWordTab">+</button>
+    </div>
+
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
       <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
@@ -478,6 +486,10 @@ const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
+interface WordTab { id: number; title: string; html: string }
+const wordTabs = ref<WordTab[]>([{ id: 1, title: 'Văn bản 1', html: '' }])
+const activeWordTab = ref(1)
+let nextWordTabId = 2
 const savedAt = ref('')
 const notice = ref('')
 const fontName = ref('Times New Roman')
@@ -1854,6 +1866,42 @@ function openSpecialChars() {
 function backupCurrent() {
   try{localStorage.setItem('office-word-backup-v1',JSON.stringify({title:docTitle.value,html:cleanHtml(),comments:comments.value,footnotes:footnotes.value,at:Date.now()}))}catch{}
 }
+function snapshotWordTab() {
+  const t = wordTabs.value.find(x => x.id === activeWordTab.value)
+  if (t) { t.title = docTitle.value || t.title; t.html = cleanHtml() }
+}
+function loadWordTab(t: WordTab) {
+  const el = editor(); if (!el) return
+  activeWordTab.value = t.id
+  docTitle.value = t.title
+  el.innerHTML = t.html || '<p></p>'
+  onInput(); nextTick(() => { decorateBoxes(); paginate(); focusEditor() })
+}
+function newWordTab() {
+  snapshotWordTab()
+  const t: WordTab = { id: nextWordTabId++, title: 'Văn bản ' + nextWordTabId, html: '<p></p>' }
+  t.title = 'Văn bản ' + t.id
+  wordTabs.value.push(t)
+  loadWordTab(t)
+  flash('Đã mở thêm file Word mới ở tab bên cạnh.')
+}
+function activateWordTab(id: number) {
+  if (id === activeWordTab.value) return
+  snapshotWordTab()
+  const t = wordTabs.value.find(x => x.id === id)
+  if (t) loadWordTab(t)
+}
+function closeWordTab(id: number) {
+  const idx = wordTabs.value.findIndex(x => x.id === id)
+  if (idx < 0) return
+  if (wordTabs.value.length === 1) {
+    wordTabs.value[0].html = '<p></p>'; wordTabs.value[0].title = 'Văn bản 1'
+    loadWordTab(wordTabs.value[0]); return
+  }
+  const wasActive = id === activeWordTab.value
+  wordTabs.value.splice(idx, 1)
+  if (wasActive) loadWordTab(wordTabs.value[Math.min(idx, wordTabs.value.length - 1)])
+}
 function newDocument() {
   openDialog({title:'Tạo văn bản mới?',note:'Văn bản hiện tại sẽ được sao lưu trên trình duyệt trước khi tạo mới.',fields:[],submitLabel:'Tạo mới'}, {}, ()=>{
     backupCurrent(); const el=editor(); if(!el)return
@@ -2318,8 +2366,13 @@ async function importDocx(file: File) {
             const txbx=descendants(anchor,'txbxContent')[0]
             if (txbx) {
               let box=''
-              for (const tp of Array.from(txbx.children).filter(c=>c.localName==='p')) box += await paraHtml(tp)
-              inner += `<div ${data} style="${base};overflow:hidden">${box}</div>`
+              for (const tp of Array.from(txbx.children).filter(c=>c.localName==='p')) {
+                // Đoạn trong hộp chữ -> span block: <p>/<div> lồng trong <p> neo sẽ bị
+                // trình duyệt tự đóng đoạn neo và đẩy hộp lên đầu trang (lỗi chứng chỉ).
+                const ph = await paraHtml(tp)
+                box += ph.replace(/^<(p|h1|h2|h3)(\s[^>]*)?>/, (_m, _t, attrs) => `<span${attrs || ''} style="display:block;${(attrs || '').match(/style="([^"]*)"/)?.[1] || ''}">`).replace(/<\/(p|h1|h2|h3)>$/, '</span>')
+              }
+              inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
             } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base};pointer-events:none"/>`
           } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
@@ -2442,9 +2495,22 @@ async function importDocx(file: File) {
       const a = n as HTMLElement
       const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
       const offX = Number(a.dataset.offX || 0), offY = Number(a.dataset.offY || 0)
-      const x = a.dataset.relH === 'page' ? offX : a.dataset.relH === 'character' ? (para?.offsetLeft || marginPx.left) + offX : marginPx.left + offX
-      const y = a.dataset.relV === 'page' ? offY : a.dataset.relV === 'margin' ? marginPx.top + offY : (para?.offsetTop || marginPx.top) + offY
-      a.style.left = x + 'px'; a.style.top = y + 'px'
+      if (para) {
+        // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
+        // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
+        para.style.position = 'relative'
+        const x = a.dataset.relH === 'page' ? offX - para.offsetLeft
+          : a.dataset.relH === 'character' ? offX
+          : marginPx.left + offX - para.offsetLeft
+        const y = a.dataset.relV === 'page' ? offY - para.offsetTop
+          : a.dataset.relV === 'margin' ? marginPx.top + offY - para.offsetTop
+          : offY
+        a.style.left = x + 'px'; a.style.top = y + 'px'
+      } else {
+        const x = a.dataset.relH === 'page' ? offX : marginPx.left + offX
+        const y = a.dataset.relV === 'page' ? offY : marginPx.top + offY
+        a.style.left = x + 'px'; a.style.top = y + 'px'
+      }
     })
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
@@ -3374,6 +3440,16 @@ onMounted(() => {
 .btn:hover:not(:disabled){border-color:#0037b0;color:#0037b0}.btn:disabled{opacity:.65;cursor:not-allowed}
 .btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
+/* Tab nhiều file Word: + mở thêm, × đóng (giống PDF/PPT) */
+.word-tabs{display:flex;gap:4px;align-items:flex-end;background:#dbe3ef;padding:5px 10px 0;overflow-x:auto;scrollbar-width:thin}
+.word-tab{display:flex;align-items:center;gap:6px;max-width:220px;padding:6px 8px 6px 12px;background:#eef2f7;border:1px solid #cbd5e1;border-bottom:none;border-radius:9px 9px 0 0;cursor:pointer;font-size:13px;color:#475569;white-space:nowrap}
+.word-tab.active{background:#fff;color:#0037b0;font-weight:700}
+.word-tab-title{overflow:hidden;text-overflow:ellipsis}
+.tab-close{border:none;background:none;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:6px;color:#64748b}
+.tab-close:hover{background:#fee2e2;color:#b91c1c}
+.tab-add{border:1px solid #cbd5e1;border-bottom:none;background:#eef2f7;cursor:pointer;font-size:17px;line-height:1;padding:5px 12px;border-radius:9px 9px 0 0;color:#0037b0;font-weight:700}
+.tab-add:hover{background:#fff}
+.sheet :deep(.docx-anchor){box-sizing:border-box}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
