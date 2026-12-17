@@ -14,6 +14,7 @@
       <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn" @click="versionsOpen = true">🕘 Lịch sử</button>
+      <button class="btn" @mousedown="saveRange" @click="toggleFindPanel" title="Tìm & thay (Ctrl+F / Ctrl+H)">🔍 Tìm &amp; thay</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
       <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
@@ -27,25 +28,14 @@
       <button class="tab-add" title="Mở thêm file Word mới" aria-label="Mở thêm file Word mới" @click="newWordTab">+</button>
     </div>
 
-    <div v-if="selectedAnchor || multiSel.length" class="layer-bar">
-      <span v-if="multiSel.length > 1">Đang chọn <b>{{ multiSel.length }} đối tượng/đoạn</b></span>
-      <span v-else>Đang chọn: <b>{{ anchorLabel }}</b> · Lớp {{ anchorZ }}</span>
-      <span class="align-tools" role="toolbar" aria-label="Căn chỉnh đối tượng">
-        <button title="Canh trái" aria-label="Canh trái" @click="alignSelected('left')"><svg viewBox="0 0 20 20"><path d="M3 2v16M6 5h9M6 10h6M6 15h11" /></svg></button>
-        <button title="Canh giữa ngang" aria-label="Canh giữa ngang" @click="alignSelected('centerH')"><svg viewBox="0 0 20 20"><path d="M10 2v16M4 5h12M6 10h8M3 15h14" /></svg></button>
-        <button title="Canh phải" aria-label="Canh phải" @click="alignSelected('right')"><svg viewBox="0 0 20 20"><path d="M17 2v16M5 5h9M8 10h6M3 15h11" /></svg></button>
-        <button title="Canh trên" aria-label="Canh trên" @click="alignSelected('top')"><svg viewBox="0 0 20 20"><path d="M2 3h16M5 6v9M10 6v6M15 6v11" /></svg></button>
-        <button title="Canh giữa dọc" aria-label="Canh giữa dọc" @click="alignSelected('middleV')"><svg viewBox="0 0 20 20"><path d="M2 10h16M5 4v12M10 6v8M15 3v14" /></svg></button>
-        <button title="Canh dưới" aria-label="Canh dưới" @click="alignSelected('bottom')"><svg viewBox="0 0 20 20"><path d="M2 17h16M5 5v9M10 8v6M15 3v11" /></svg></button>
-        <button title="Cách đều theo ngang (chọn từ 3 đối tượng)" aria-label="Cách đều theo ngang" :disabled="multiSel.length < 3" @click="alignSelected('distH')"><svg viewBox="0 0 20 20"><path d="M3 4v12M10 4v12M17 4v12M3 10h14" /></svg></button>
-        <button title="Cách đều theo dọc (chọn từ 3 đối tượng)" aria-label="Cách đều theo dọc" :disabled="multiSel.length < 3" @click="alignSelected('distV')"><svg viewBox="0 0 20 20"><path d="M4 3h12M4 10h12M4 17h12M10 3v14" /></svg></button>
-      </span>
+    <div v-if="selectedAnchor" class="layer-bar">
+      <span>Đang chọn: <b>{{ anchorLabel }}</b> · Lớp {{ anchorZ }}</span>
       <button @click="moveAnchorLayer(1)">⬆ Lên lớp trên</button>
       <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
       <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
       <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
-      <span class="hint">Shift+bấm để chọn thêm · Kéo để dời</span>
-      <button @click="clearMultiSel()">Bỏ chọn</button>
+      <span class="hint">Kéo đối tượng để dời vị trí</span>
+      <button @click="selectAnchor(null)">Bỏ chọn</button>
     </div>
 
     <div class="ribbon-tabs">
@@ -118,20 +108,25 @@
         </div>
         <div class="ribbon-label">Đoạn văn</div>
       </div>
-      <div class="ribbon-group">
-        <div class="ribbon-row">
-          <input ref="findInputRef" class="find" v-model="findText" placeholder="Tìm… (Ctrl+F)" aria-label="Tìm" @keydown.enter.prevent="findNext" />
-          <input class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" />
-        </div>
-        <div class="ribbon-row find-row">
-          <button @click="findNext">Tìm tiếp</button>
-          <button @mousedown.prevent @click="replaceOne">Thay 1 chỗ</button>
-          <button @click="replaceAll">Thay tất cả</button>
-          <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
-          <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
-          <label class="inline" title="Từ nguyên vẹn"><input type="checkbox" v-model="findWhole" /> Từ nguyên</label>
-        </div>
-        <div class="ribbon-label">Tìm &amp; thay</div>
+    </div>
+
+    <div v-if="findPanelOpen" class="find-panel" :style="findPanelStyle" @keydown.escape="closeFindPanel">
+      <div class="find-panel-head"><b>Tìm &amp; thay</b><button title="Đóng (Esc)" @click="closeFindPanel">×</button></div>
+      <label class="find-field">Tìm:
+        <input ref="findInputRef" class="find" v-model="findText" placeholder="Tìm…" aria-label="Tìm" @keydown.enter.prevent="findNext" />
+      </label>
+      <label class="find-field">Thay bằng:
+        <input class="find" v-model="replaceText" placeholder="Thay bằng…" aria-label="Thay bằng" @keydown.enter.prevent="replaceOne" />
+      </label>
+      <div class="find-actions">
+        <button @click="findNext">Tìm tiếp</button>
+        <button @mousedown.prevent @click="replaceOne">Thay 1 chỗ</button>
+        <button @click="replaceAll">Thay tất cả</button>
+        <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
+      </div>
+      <div class="find-opts">
+        <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
+        <label class="inline" title="Từ nguyên vẹn"><input type="checkbox" v-model="findWhole" /> Từ nguyên</label>
       </div>
     </div>
 
@@ -563,7 +558,6 @@ const selectedImg = ref<HTMLImageElement | null>(null)
 const selectedAnchor = ref<HTMLElement | null>(null)
 const anchorZ = ref(0)
 const anchorLabel = ref('')
-const multiSel = ref<HTMLElement[]>([])
 const imgWidth = ref(480)
 const imgWrap = ref<'block' | 'left' | 'right'>('block')
 interface CommentItem { id: string; quote: string; text: string }
@@ -577,6 +571,27 @@ const fnPlacements = ref<{ id: string; num: number; text: string; page: number }
 const fmt = ref({ bold: false, italic: false, underline: false, align: 'left' })
 const findCase = ref(false)
 const findInputRef = ref<HTMLInputElement | null>(null)
+// --- Panel Tìm & thay riêng (không nằm trong ribbon): ô tìm/thay vẫn gắn
+// cùng ref findText/replaceText/findCase/findWhole nên mọi hành vi tô vàng,
+// đếm, thay thế giữ nguyên — chỉ đổi chỗ hiển thị.
+const findPanelOpen = ref(false)
+const findPanelStyle = ref<Record<string, string>>({})
+function openFindPanel() {
+  saveRange()
+  findPanelOpen.value = true
+  const r = scrollRef.value?.getBoundingClientRect()
+  findPanelStyle.value = { top: ((r ? r.top : 220) + 8) + 'px' }
+  nextTick(() => { findInputRef.value?.focus(); findInputRef.value?.select() })
+}
+function closeFindPanel() {
+  findPanelOpen.value = false
+  restoreRange()
+  focusEditor()
+}
+function toggleFindPanel() {
+  if (findPanelOpen.value) closeFindPanel()
+  else openFindPanel()
+}
 const caseMode = ref('')
 const formatPainterArmed = ref(false)
 let copiedFormat: Record<string,string> | null = null
@@ -1241,7 +1256,7 @@ function onEditorKeydown(ev: KeyboardEvent) {
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
     const k = ev.key.toLowerCase()
     if (k === 's') { ev.preventDefault(); save(true); return }
-    if (k === 'f' || k === 'h') { ev.preventDefault(); ribbonTab.value='home'; nextTick(()=>{ findInputRef.value?.focus(); findInputRef.value?.select() }); return }
+    if (k === 'f' || k === 'h') { ev.preventDefault(); openFindPanel(); return }
     if (k === 'k') { ev.preventDefault(); saveRange(); insertLink(); return }
     if (k === 'e') { ev.preventDefault(); exec('justifyCenter'); return }
     if (k === 'l') { ev.preventDefault(); exec('justifyLeft'); return }
@@ -1597,16 +1612,6 @@ function applyImgWrap() {
 function onEditorMousedown(ev: MouseEvent) {
   ctxMenu.value = null
   const t = ev.target as HTMLElement
-  if (ev.shiftKey) {
-    ev.preventDefault()
-    const anch = anchorAtPoint(ev.clientX, ev.clientY)
-    const block = t.closest('p,h1,h2,h3,li,td') as HTMLElement | null
-    const el = anch && (!block || anch.contains(block) || block.contains(anch)) ? anch : (anch || block)
-    // Ưu tiên đối tượng neo nhỏ; không có thì lấy đoạn text chứa điểm bấm
-    const pick = anch && anch.getBoundingClientRect().width < 500 ? anch : (block && editor()?.contains(block) ? block : anch)
-    if (pick && editor()?.contains(pick)) toggleMultiSel(pick)
-    return
-  }
   if (t === editor()) {
     // Bấm vùng trống của tờ (lề trên/dưới, khoảng giữa các tờ): đặt con trỏ
     // vào khối gần nhất theo chiều dọc để gõ được ngay tại đó.
@@ -1679,62 +1684,6 @@ function anchorAtPoint(clientX: number, clientY: number): HTMLElement | null {
   })
   return hits[0]
 }
-function clearMultiSel() {
-  multiSel.value.forEach(n => n.classList.remove('sel-anchor', 'sel-multi'))
-  multiSel.value = []
-  selectAnchor(null)
-}
-function toggleMultiSel(el: HTMLElement) {
-  const i = multiSel.value.indexOf(el)
-  if (i >= 0) { multiSel.value.splice(i, 1); el.classList.remove('sel-anchor', 'sel-multi') }
-  else { multiSel.value.push(el); el.classList.add('sel-anchor', 'sel-multi') }
-  if (multiSel.value.length === 1 && multiSel.value[0].classList.contains('docx-anchor')) selectAnchor(multiSel.value[0])
-  else if (multiSel.value.length) { selectedAnchor.value = multiSel.value[multiSel.value.length - 1]; anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0 }
-  flash('Đã chọn ' + multiSel.value.length + ' đối tượng/đoạn. Bấm icon canh trên thanh công cụ.')
-}
-function moveSelectedEl(el: HTMLElement, dx: number, dy: number) {
-  if (!dx && !dy) return
-  if (!el.classList.contains('docx-anchor') && getComputedStyle(el).position === 'static') el.style.position = 'relative'
-  el.style.left = Math.round((Number.parseFloat(el.style.left || '0') || 0) + dx) + 'px'
-  el.style.top = Math.round((Number.parseFloat(el.style.top || '0') || 0) + dy) + 'px'
-}
-function alignSelected(mode: string) {
-  const items = multiSel.value.length ? [...multiSel.value] : selectedAnchor.value ? [selectedAnchor.value] : []
-  if (items.length < 2) { flash('Giữ Shift + bấm để chọn thêm đối tượng/đoạn rồi mới canh.'); return }
-  const rects = items.map(el => ({ el, r: el.getBoundingClientRect() }))
-  const minL = Math.min(...rects.map(x => x.r.left)), maxR = Math.max(...rects.map(x => x.r.right))
-  const minT = Math.min(...rects.map(x => x.r.top)), maxB = Math.max(...rects.map(x => x.r.bottom))
-  const z = zoom.value || 1
-  if (mode === 'distH' || mode === 'distV') {
-    if (items.length < 3) { flash('Cách đều cần chọn từ 3 đối tượng/đoạn.'); return }
-    const horiz = mode === 'distH'
-    const sorted = [...rects].sort((a, b) => horiz ? a.r.left - b.r.left : a.r.top - b.r.top)
-    const start = horiz ? sorted[0].r.left : sorted[0].r.top
-    const end = horiz ? sorted[sorted.length - 1].r.right : sorted[sorted.length - 1].r.bottom
-    const totalSize = sorted.reduce((n, x) => n + (horiz ? x.r.width : x.r.height), 0)
-    const gap = (end - start - totalSize) / (sorted.length - 1)
-    let cursor = start
-    sorted.forEach(x => {
-      const cur = horiz ? x.r.left : x.r.top
-      moveSelectedEl(x.el, horiz ? (cursor - cur) / z : 0, horiz ? 0 : (cursor - cur) / z)
-      cursor += (horiz ? x.r.width : x.r.height) + gap
-    })
-  } else {
-    rects.forEach(({ el, r }) => {
-      let dx = 0, dy = 0
-      if (mode === 'left') dx = minL - r.left
-      else if (mode === 'right') dx = maxR - r.right
-      else if (mode === 'centerH') dx = (minL + maxR) / 2 - (r.left + r.right) / 2
-      else if (mode === 'top') dy = minT - r.top
-      else if (mode === 'bottom') dy = maxB - r.bottom
-      else if (mode === 'middleV') dy = (minT + maxB) / 2 - (r.top + r.bottom) / 2
-      moveSelectedEl(el, dx / z, dy / z)
-    })
-  }
-  onInput()
-  const names: Record<string, string> = { left: 'canh trái', centerH: 'canh giữa ngang', right: 'canh phải', top: 'canh trên', middleV: 'canh giữa dọc', bottom: 'canh dưới', distH: 'cách đều theo ngang', distV: 'cách đều theo dọc' }
-  flash('Đã ' + (names[mode] || 'canh') + ' cho ' + items.length + ' đối tượng/đoạn.')
-}
 function selectAnchor(a: HTMLElement | null) {
   editor()?.querySelectorAll('.sel-anchor').forEach(n => n.classList.remove('sel-anchor'))
   selectedAnchor.value = a
@@ -1745,14 +1694,6 @@ function selectAnchor(a: HTMLElement | null) {
   }
 }
 function moveAnchorLayer(dir: number) {
-  const targets = multiSel.value.filter(n => n.classList.contains('docx-anchor'))
-  if (targets.length > 1) {
-    targets.forEach(a => {
-      const cur = Number.parseInt(a.style.zIndex || '0', 10) || 0
-      a.style.zIndex = String(dir === 99 ? cur + 10 : dir === -99 ? cur - 10 : cur + dir)
-    })
-    onInput(); flash('Đã đổi lớp cho ' + targets.length + ' đối tượng.'); return
-  }
   const a = selectedAnchor.value; if (!a) return
   const all = Array.from(editor()?.querySelectorAll('.docx-anchor') || []) as HTMLElement[]
   const zs = all.map(n => Number.parseInt(n.style.zIndex || '0', 10) || 0)
@@ -2209,7 +2150,7 @@ function refreshThumb() {
   const clone = el.cloneNode(true) as HTMLElement
   clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
   unwrapMarks(clone)
-  clone.querySelectorAll('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
+  clone.querySelectorAll('.sel-img,.sel-anchor,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   thumbHtml.value = clone.innerHTML
 }
 function cleanHtml(): string {
@@ -3619,11 +3560,6 @@ onMounted(() => {
 .layer-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7ed;border-bottom:1px solid #fed7aa;padding:6px 12px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .layer-bar button:hover{background:#ffedd5;border-color:#f97316}
-.align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
-.align-tools button{border:none;padding:4px 6px;display:grid;place-items:center}
-.align-tools button:disabled{opacity:.35;cursor:not-allowed}
-.align-tools svg{width:18px;height:18px;fill:none;stroke:#0037b0;stroke-width:1.7;stroke-linecap:round}
-.sheet :deep(.sel-multi){outline:2px dashed #f97316;outline-offset:2px}
 .sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15;cursor:move}
 .sheet :deep(.docx-anchor.sel-anchor){outline:2px dashed #0037b0;outline-offset:2px}
 .sheet :deep(.docx-anchor span){line-height:1.15}
@@ -3773,6 +3709,16 @@ onMounted(() => {
 .para-pop{position:fixed;z-index:80;width:280px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:12px 14px}
 .para-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px;color:#0037b0}
 .para-pop-head button{border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;padding:0 4px}
+.find-panel{position:fixed;right:24px;z-index:80;width:340px;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 16px 40px #0f172a33;padding:12px 14px}
+.find-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#0037b0}
+.find-panel-head button{border:none;background:none;font-size:18px;cursor:pointer;color:#64748b;padding:0 4px}
+.find-field{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:#334155}
+.find-field .find{flex:1;width:auto;min-width:0}
+.find-actions{display:flex;gap:6px;align-items:center;margin:10px 0 8px;flex-wrap:wrap}
+.find-actions button{padding:5px 9px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.25;white-space:nowrap}
+.find-actions button:hover{background:#eef2ff;border-color:#c7d2fe}
+.find-opts{display:flex;gap:14px}
+@media print{.find-panel{display:none!important}}
 .para-field{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#334155;margin:8px 0;white-space:nowrap}
 .para-field select{padding:4px 6px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .para-hint{margin:10px 0 0;font-size:12px;color:#94a3b8}
