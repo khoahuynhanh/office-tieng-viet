@@ -662,7 +662,22 @@ const THEMES=[
  {id:'than',name:'Than Tối giản',bg:['1C1917','44403C'],ink:'FAFAF9',muted:'D6D3D1',accent:'FBBF24',font:'Arial'},
  {id:'do',name:'Đỏ Sự kiện',bg:['450A0A','B91C1C'],ink:'FEF2F2',muted:'FECACA',accent:'FDE68A',font:'Arial'},
  {id:'kem',name:'Kem Thanh lịch',bg:['FFFBEB','FDE68A'],ink:'451A03',muted:'92400E',accent:'B45309',font:'Georgia'},
- {id:'trang',name:'Trắng Hiện đại',bg:['FFFFFF','EFF6FF'],ink:'1E293B',muted:'64748B',accent:'3062DC',font:'Inter'}];
+ {id:'trang',name:'Trắng Hiện đại',bg:['FFFFFF','EFF6FF'],ink:'1E293B',muted:'64748B',accent:'3062DC',font:'Inter'},
+ {id:'ngoc',name:'Ngọc Bích',bg:['022C22','0F766E'],ink:'ECFDF5',muted:'A7F3D0',accent:'FDE68A',font:'Arial'},
+ {id:'vangdong',name:'Vàng Đồng Sang',bg:['292524','92400E'],ink:'FFFBEB',muted:'FDE68A',accent:'F59E0B',font:'Georgia'},
+ {id:'xanhla',name:'Xanh Lá Tươi',bg:['14532D','65A30D'],ink:'F7FEE7',muted:'D9F99D',accent:'FEF08A',font:'Arial'},
+ {id:'cham',name:'Chàm Đêm',bg:['1E1B4B','4338CA'],ink:'EEF2FF',muted:'C7D2FE',accent:'67E8F9',font:'Arial'},
+ {id:'camdat',name:'Cam Đất',bg:['7C2D12','C2410C'],ink:'FFF7ED',muted:'FED7AA',accent:'FDE68A',font:'Georgia'},
+ {id:'xanhduong',name:'Xanh Dương Sáng',bg:['0C4A6E','0284C7'],ink:'F0F9FF',muted:'BAE6FD',accent:'FDE68A',font:'Arial'},
+ {id:'timthan',name:'Tím Than',bg:['3B0764','86198F'],ink:'FAE8FF',muted:'F5D0FE',accent:'FDE68A',font:'Arial'},
+ {id:'xamxanh',name:'Xám Xanh Doanh nghiệp',bg:['0F172A','334155'],ink:'F8FAFC',muted:'CBD5E1',accent:'38BDF8',font:'Inter'},
+ {id:'naucafe',name:'Nâu Cà phê',bg:['2A1503','78350F'],ink:'FFFBEB',muted:'FDE68A',accent:'FDBA74',font:'Georgia'},
+ {id:'xanhreu',name:'Xanh Rêu Cổ điển',bg:['1A2E05','3F6212'],ink:'F7FEE7',muted:'D9F99D',accent:'FDE68A',font:'Georgia'},
+ {id:'hongdao',name:'Hồng Đào Nhẹ',bg:['FFF1F2','FECDD3'],ink:'881337',muted:'9F1239',accent:'E11D48',font:'Arial'},
+ {id:'xanhbac',name:'Xanh Bạc hà',bg:['ECFDF5','A7F3D0'],ink:'064E3B',muted:'065F46',accent:'059669',font:'Inter'},
+ {id:'vangchanh',name:'Vàng Chanh Năng động',bg:['FEFCE8','FDE047'],ink:'422006',muted:'713F12',accent:'CA8A04',font:'Arial'},
+ {id:'xanhpastel',name:'Xanh Pastel',bg:['EFF6FF','BFDBFE'],ink:'1E3A8A',muted:'1D4ED8',accent:'2563EB',font:'Inter'}];
+
 function curTheme(){const id=($('cfgTheme')||{}).value;return THEMES.find(t=>t.id==id)||THEMES[0]}
 function initThemes(){const sel=$('cfgTheme');if(!sel||sel.options.length)return;sel.innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');sel.onchange=()=>render()}
 function render(){
