@@ -167,6 +167,7 @@
       <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')"><span class="ms">translate</span>Việt → Nhật</button>
       <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')"><span class="ms">translate</span>Nhật → Việt</button>
       <button class="menu-col-btn" @click="openMenu='';imageToLayout()"><span class="ms">image</span>Ảnh → Layout</button>
+      <button class="menu-col-btn" @click="addTextPreset('lorem')"><span class="ms">article</span>Đoạn văn giả</button>
       <hr>
       <button class="menu-col-btn" @click="openMenu='';resetSlide()"><span class="ms">restart_alt</span>Đặt lại slide</button>
       <button class="menu-col-btn" @click="openMasterEdit()"><span class="ms">dashboard</span>Slide Master</button>
@@ -1612,6 +1613,7 @@ function addTextPreset(kind: string) {
     bullet:{text:'• Ý chính thứ nhất\n• Ý chính thứ hai\n• Ý chính thứ ba',x:90,y:190,w:700,h:180,fontSize:28,color},
     caption:{text:'Chú thích nhỏ',x:90,y:460,w:500,h:40,fontSize:18,color},
     quote:{text:'“Trích dẫn nổi bật”',x:110,y:220,w:740,h:100,fontSize:40,bold:true,italic:true,color,align:'center'},
+    lorem:{text:'Đây là đoạn văn giả dùng để xem trước bố cục. Nội dung thật sẽ được thay vào sau khi hoàn thiện bản trình bày, giữ nguyên vị trí, cỡ chữ và khoảng cách như thiết kế ban đầu.',x:90,y:200,w:760,h:180,fontSize:24,color},
   }
   addEl(mkEl(presets[kind] || presets.body))
 }
