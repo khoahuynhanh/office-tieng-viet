@@ -45,6 +45,8 @@
       <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
       <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
       <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
+      <button v-if="selectedAnchor?.tagName === 'IMG' || selectedImg" title="Xóa nền trắng/sáng của ảnh đang chọn, giữ lại nét/khung/chữ ký" @click="removeBgSelected()">🪄 Xóa nền</button>
+      <button v-if="(selectedAnchor as any)?.dataset?.origSrc || (selectedImg as any)?.dataset?.origSrc" title="Khôi phục ảnh gốc trước khi xóa nền" @click="restoreBgSelected()">Khôi phục nền</button>
       <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()">⛓ Nhóm (Ctrl+G)</button>
       <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
       <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
@@ -1890,6 +1892,35 @@ function startAnchorResize(ev: MouseEvent, a: HTMLElement, hd: string) {
   }
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
 }
+async function removeBgSelected() {
+  const img = (selectedAnchor.value?.tagName === 'IMG' ? selectedAnchor.value : selectedImg.value) as HTMLImageElement | null
+  if (!img) { flash('Bấm chọn ảnh/khung/chữ ký trước rồi bấm Xóa nền.'); return }
+  try {
+    if (!img.dataset.origSrc) img.dataset.origSrc = img.src
+    const bmp = await createImageBitmap(await (await fetch(img.src)).blob())
+    const cap = 2000, k = Math.min(1, cap / Math.max(bmp.width, bmp.height))
+    const cw = Math.max(1, Math.round(bmp.width * k)), ch = Math.max(1, Math.round(bmp.height * k))
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch
+    const ctx = c.getContext('2d')!
+    ctx.drawImage(bmp, 0, 0, cw, ch)
+    const data = ctx.getImageData(0, 0, cw, ch), d = data.data
+    // Tách nền kiểu PPT/PDF: nền trắng/sáng -> trong suốt, nét màu/đậm giữ nguyên
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2]
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b
+      const sat = Math.max(r, g, b) - Math.min(r, g, b)
+      if (sat < 42) d[i + 3] = Math.round(d[i + 3] * Math.min(1, Math.max(0, (246 - lum) / 42)))
+    }
+    ctx.putImageData(data, 0, 0)
+    img.src = c.toDataURL('image/png')
+    onInput()
+    flash('Đã xóa nền ảnh. Bấm Khôi phục nền nếu muốn trả lại ảnh gốc.')
+  } catch { flash('Không xóa nền được ảnh này.') }
+}
+function restoreBgSelected() {
+  const img = (selectedAnchor.value?.tagName === 'IMG' ? selectedAnchor.value : selectedImg.value) as HTMLImageElement | null
+  if (img?.dataset.origSrc) { img.src = img.dataset.origSrc; delete img.dataset.origSrc; onInput(); flash('Đã khôi phục nền gốc.') }
+}
 function onEditorClick(ev: MouseEvent) {
   const t = ev.target as HTMLElement
   const anch = (t.closest('.docx-anchor') as HTMLElement | null) || anchorAtPoint(ev.clientX, ev.clientY)
@@ -2360,6 +2391,7 @@ function cleanHtml(): string {
     copy.removeAttribute('disabled'); copy.removeAttribute('readonly')
   })
   clone.querySelectorAll('.auto-gap,.box-handle,.box-resize,.anchor-handle').forEach(n => n.remove())
+  clone.querySelectorAll('[data-orig-src]').forEach(n => n.removeAttribute('data-orig-src'))
   clone.querySelectorAll('.sel-anchor,.sel-multi,.editing-anchor').forEach(n => { n.classList.remove('sel-anchor', 'sel-multi', 'editing-anchor'); n.removeAttribute('contenteditable') })
   unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
