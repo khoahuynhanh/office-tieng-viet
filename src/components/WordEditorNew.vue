@@ -7,8 +7,6 @@
   <div class="word-app">
     <header class="word-bar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
-      <span v-for="tb in wordTabs" :key="tb.id" class="word-tab" :class="{active:tb.id===activeWordTab}" @click="activateWordTab(tb.id)">{{ tb.title }}<button class="tab-close" @click.stop="closeWordTab(tb.id)">×</button></span>
-      <button class="btn" title="Mở tab mới" @click="newWordTab">+</button>
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
@@ -98,7 +96,7 @@
         </div>
         <div class="ribbon-row find-row">
           <button @click="findNext">Tìm tiếp</button>
-          <button @click="replaceOne">Thay 1 chỗ</button>
+          <button @mousedown.prevent @click="replaceOne">Thay 1 chỗ</button>
           <button @click="replaceAll">Thay tất cả</button>
           <span class="hint" v-if="findText">{{ findCount }} chỗ</span>
           <label class="inline" title="Phân biệt hoa/thường"><input type="checkbox" v-model="findCase" /> Hoa/thường</label>
@@ -467,11 +465,6 @@ const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
-const wordTabs=ref<{id:number;title:string;html:string}[]>([{id:1,title:'Văn bản',html:''}]);const activeWordTab=ref(1);let wordTabSeq=1
-function snapshotWordTab(){const tb=wordTabs.value.find(x=>x.id===activeWordTab.value);if(tb){tb.title=docTitle.value;tb.html=editor()?.innerHTML||''}}
-function newWordTab(){snapshotWordTab();const tb={id:++wordTabSeq,title:'Văn bản mới',html:'<p></p>'};wordTabs.value.push(tb);activeWordTab.value=tb.id;docTitle.value=tb.title;if(editor())editor()!.innerHTML=tb.html;onInput();paginate()}
-function activateWordTab(id:number){if(id===activeWordTab.value)return;snapshotWordTab();const tb=wordTabs.value.find(x=>x.id===id);if(!tb)return;activeWordTab.value=id;docTitle.value=tb.title;if(editor())editor()!.innerHTML=tb.html||'<p></p>';onInput();paginate()}
-function closeWordTab(id:number){const i=wordTabs.value.findIndex(x=>x.id===id);if(i<0||wordTabs.value.length<2)return;wordTabs.value.splice(i,1);if(activeWordTab.value===id)activateWordTab(wordTabs.value[0].id)}
 const savedAt = ref('')
 const notice = ref('')
 const fontName = ref('Times New Roman')
@@ -1617,9 +1610,12 @@ function insertTemplate(t: { name: string; body: string }) {
   flash('Đã chèn mẫu ' + t.name + ' ở trang mới. Sửa các chỗ … trực tiếp trên trang.')
 }
 // --- Tìm & thay nâng cao: hoa/thường, từ nguyên vẹn, đếm chỗ ---
-function findNext() {
-  if (!findText.value) return
-  const el = editor(); if (!el) return
+function findNextMatchRange(): Range | null {
+  // Tìm chỗ khớp tiếp theo từ vị trí con trỏ (nếu con trỏ đang trong editor),
+  // trả về Range của chỗ khớp mà KHÔNG chọn/di chuyển gì — để findNext() chọn
+  // và replaceOne() thay trực tiếp được, kể cả khi focus đang trong ô "Thay bằng".
+  if (!findText.value) return null
+  const el = editor(); if (!el) return null
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   while (walker.nextNode()) { const n = walker.currentNode as Text; if (!n.parentElement?.closest('.auto-gap')) nodes.push(n) }
@@ -1638,14 +1634,21 @@ function findNext() {
       if (m) {
         const r = document.createRange()
         r.setStart(nodes[i], from + m.index); r.setEnd(nodes[i], from + m.index + m[0].length)
-        focusEditor(); sel?.removeAllRanges(); sel?.addRange(r); saveRange()
-        const host = nodes[i].parentElement
-        if (host) goPage(Math.floor(host.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
-        return
+        return r
       }
     }
   }
-  flash('Không tìm thấy "' + findText.value + '".')
+  return null
+}
+function findNext() {
+  if (!findText.value) return
+  const el = editor(); if (!el) return
+  const r = findNextMatchRange()
+  if (!r) { flash('Không tìm thấy "' + findText.value + '".'); return }
+  const sel = window.getSelection()
+  focusEditor(); sel?.removeAllRanges(); sel?.addRange(r); saveRange()
+  const host = r.startContainer.parentElement
+  if (host) goPage(Math.floor(host.offsetTop / (pageHpx.value + PAGE_GAP)) + 1)
 }
 function replaceAll() {
   const el = editor()
@@ -1666,27 +1669,30 @@ function replaceOne() {
   if (!findText.value) return
   const sel = window.getSelection()
   const selectedIsMatch = (s: string) => !!s && findRegex(false).test(s) && s.length === (s.match(findRegex(false))?.[0].length || 0)
-  let selected = sel?.toString() || ''
-  if (!selectedIsMatch(selected)) {
-    // Bấm vào ô "Thay bằng" làm mất vùng chọn trong editor -> khôi phục vùng chọn
-    // đã lưu (findNext đã saveRange), để bấm lần đầu là thay luôn, không phải bấm 2 lần
-    if (restoreRange()) selected = window.getSelection()?.toString() || ''
+  // 1) Vùng chọn hiện tại đúng là 1 chỗ khớp thì thay nó.
+  let range: Range | null = null
+  const selected = sel?.toString() || ''
+  if (selectedIsMatch(selected) && sel?.rangeCount && editor()?.contains(sel.anchorNode)) {
+    range = sel.getRangeAt(0).cloneRange()
+  } else {
+    // 2) Nếu không (vd. focus đang trong ô "Thay bằng" nên vùng chọn trong
+    // editor rỗng) thì tự tìm chỗ khớp tiếp theo từ vị trí con trỏ và thay
+    // LUÔN — không bắt bấm 2 lần. Trước đây rơi vào nhánh này là gọi findNext()
+    // chỉ để chọn, nên bấm lần 1 không thay gì.
+    range = findNextMatchRange()
   }
-  if (selectedIsMatch(selected) && sel?.rangeCount) {
-    // Thay đúng vùng chọn bằng DOM, không dùng execCommand('insertText'):
-    // insertText trên vùng chọn nằm trong <mark> tô vàng làm Chrome bọc chữ mới
-    // trong <span> nền vàng (kẹt vĩnh viễn trong văn bản) và từng làm mất dấu
-    // cách sau từ thay. deleteContents + insertNode chỉ chạm đúng ký tự đã chọn.
-    const range = sel.getRangeAt(0).cloneRange()
-    range.deleteContents()
-    const node = document.createTextNode(replaceText.value)
-    range.insertNode(node)
-    const caret = document.createRange()
-    caret.setStartAfter(node); caret.collapse(true)
-    sel.removeAllRanges(); sel.addRange(caret)
-    saveRange(); onInput(); updateFindCount(); flash('Đã thay 1 chỗ.'); findNext(); return
-  }
-  findNext(); flash('Đã chọn chỗ khớp tiếp theo, bấm Thay 1 chỗ để thay.')
+  if (!range) { flash('Không tìm thấy "' + findText.value + '".'); return }
+  // Thay đúng vùng khớp bằng DOM, không dùng execCommand('insertText'):
+  // insertText trên vùng chọn nằm trong <mark> tô vàng làm Chrome bọc chữ mới
+  // trong <span> nền vàng (kẹt vĩnh viễn trong văn bản) và từng làm mất dấu
+  // cách sau từ thay. deleteContents + insertNode chỉ chạm đúng ký tự đã chọn.
+  range.deleteContents()
+  const node = document.createTextNode(replaceText.value)
+  range.insertNode(node)
+  const caret = document.createRange()
+  caret.setStartAfter(node); caret.collapse(true)
+  sel?.removeAllRanges(); sel?.addRange(caret)
+  saveRange(); onInput(); updateFindCount(); flash('Đã thay 1 chỗ.')
 }
 function transformSelection(fn:(t:string)=>string): boolean {
   const el=editor(); if(!el||!restoreRange()) return false
@@ -3235,7 +3241,6 @@ onMounted(() => {
 
 <style scoped>
 .word-app{position:fixed;inset:0;z-index:9000;background:#e8ebf1;font-family:'Segoe UI',Arial,sans-serif;color:#1a1b23;display:flex;flex-direction:column}
-.word-tab{padding:4px 8px;border:1px solid #d7dde8;border-radius:8px 8px 0 0;cursor:pointer;white-space:nowrap}.word-tab.active{background:#e8f0fe;font-weight:600}.tab-close{border:none;background:none;cursor:pointer}
 .word-bar{height:48px;min-height:48px;box-sizing:border-box;background:#fff;display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap;box-shadow:0 1px 6px #0001}
 .icon-btn{width:38px;height:38px;border-radius:9px;border:1px solid #d7dde8;background:#fff;cursor:pointer;font-size:18px}
 .word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333;border:1px solid transparent;border-radius:8px;padding:7px 10px;min-width:200px}
