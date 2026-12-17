@@ -13,8 +13,8 @@
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
-      <div v-for="d in deckTabs" :key="d.id" class="deck-tab" :class="{on:d.id===activeDeckId}" @click="switchDeck(d.id)"><span>{{ d.id===activeDeckId ? deckTitle : d.title }}</span><button title="Đóng bài này" @click.stop="closeDeck(d.id)">×</button></div>
-      <button class="tab-add" title="Bài mới" @click="newDeck">+</button>
+      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng tab" @click="$emit('home')">×</button></div>
+      <button class="tab-add" title="Bài mới" @click="addSlide()">+</button>
     </div>
     <div class="toolbar">
       <div class="tb-left">
@@ -49,6 +49,9 @@
       </div>
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
+    <!-- Thông báo vàng nằm dưới thanh công cụ (navi thứ 2), trên banner master/canvas.
+         Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
+    <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
 
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
@@ -74,38 +77,38 @@
     </div>
     <div v-else-if="openMenu==='text'" class="text-ribbon" @click.stop>
       <span class="tr-label">Chèn chữ</span>
-      <button class="tr-btn" :class="{on:fmtTarget?.dir==='vertical'}" title="Hướng chữ dọc/ngang" @click="toggleTextDir"><svg viewBox="0 0 24 24"><path d="M5 4h14M12 4v13M8 13l4 4 4-4"/></svg></button>
-      <button class="tr-btn" :class="{on:fmtTarget?.list==='bullet'}" title="Danh sách dấu đầu dòng" @click="toggleTextList('bullet')"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
-      <button class="tr-btn" :class="{on:fmtTarget?.list==='number'}" title="Danh sách đánh số" @click="toggleTextList('number')"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 6h2M3 11h2l-2 3h2M3 17h2l-2 3h2"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtView.dir==='vertical'}" title="Hướng chữ dọc/ngang" @click="toggleTextDir"><svg viewBox="0 0 24 24"><path d="M5 4h14M12 4v13M8 13l4 4 4-4"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtView.list==='bullet'}" title="Danh sách dấu đầu dòng" @click="toggleTextList('bullet')"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
+      <button class="tr-btn" :class="{on:fmtView.list==='number'}" title="Danh sách đánh số" @click="toggleTextList('number')"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 6h2M3 11h2l-2 3h2M3 17h2l-2 3h2"/></svg></button>
       <span class="tr-sep"></span>
-      <select class="tr-font" :value="fmtTarget?.fontFamily||'Segoe UI'" @change="setTextFont(($event.target as HTMLSelectElement).value)" title="Font chữ">
-        <option value="Segoe UI">Font mặc định</option><option>Arial</option><option>Times New Roman</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Calibri</option>
+      <select class="tr-font" :value="fmtView.fontFamily" @change="setTextFont(($event.target as HTMLSelectElement).value)" title="Font chữ">
+        <option v-for="f in ribbonFonts" :key="f" :value="f">{{ f }}</option>
       </select>
-      <select class="tr-size" :value="fmtTarget?.fontSize||16" @change="setTextSize(Number(($event.target as HTMLSelectElement).value))" title="Cỡ chữ">
-        <option v-for="n in [12,14,16,18,20,24,28,32,36,40,48,60,72]" :key="n" :value="n">{{ n }}px</option>
+      <select class="tr-size" :value="fmtView.fontSize" @change="setTextSize(Number(($event.target as HTMLSelectElement).value))" title="Cỡ chữ">
+        <option v-for="n in ribbonSizes" :key="n" :value="n">{{ n }}px</option>
       </select>
       <span class="tr-sep"></span>
-      <button class="tr-btn tr-b" :class="{on:fmtTarget?.bold}" title="Đậm" @click="toggleTextFmt('bold')">B</button>
-      <button class="tr-btn tr-i" :class="{on:fmtTarget?.italic}" title="Nghiêng" @click="toggleTextFmt('italic')">I</button>
-      <button class="tr-btn tr-u" :class="{on:fmtTarget?.underline}" title="Gạch chân" @click="toggleTextFmt('underline')">U</button>
-      <button class="tr-btn tr-s" :class="{on:fmtTarget?.strike}" title="Gạch ngang" @click="toggleTextFmt('strike')">S</button>
+      <button class="tr-btn tr-b" :class="{on:fmtView.bold}" title="Đậm" @click="toggleTextFmt('bold')">B</button>
+      <button class="tr-btn tr-i" :class="{on:fmtView.italic}" title="Nghiêng" @click="toggleTextFmt('italic')">I</button>
+      <button class="tr-btn tr-u" :class="{on:fmtView.underline}" title="Gạch chân" @click="toggleTextFmt('underline')">U</button>
+      <button class="tr-btn tr-s" :class="{on:fmtView.strike}" title="Gạch ngang" @click="toggleTextFmt('strike')">S</button>
       <span class="tr-sep"></span>
       <button class="tr-btn tr-case" title="CHỮ HOA" @click="setTextCase(true)">AA</button>
       <button class="tr-btn tr-case small" title="chữ thường" @click="setTextCase(false)">aa</button>
       <span class="tr-sep"></span>
-      <label class="tr-color" title="Màu chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.color||'#1a1b23'" @input="setTextColor(($event.target as HTMLInputElement).value)" /></label>
-      <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtTarget?.highlight||'#fff59d'" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
+      <label class="tr-color" title="Màu chữ"><span class="tr-a">A</span><input type="color" :value="fmtColor" @input="setTextColor(($event.target as HTMLInputElement).value)" /></label>
+      <label class="tr-color hl" title="Tô sáng chữ"><span class="tr-a">A</span><input type="color" :value="fmtHighlight" @input="setTextHighlight(($event.target as HTMLInputElement).value)" /></label>
       <span class="tr-sep"></span>
-      <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:(fmtTarget?.align||'left')===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
+      <button v-for="a in (['left','center','right','justify'] as const)" :key="a" class="tr-btn" :class="{on:fmtView.align===a}" :title="{left:'Căn trái',center:'Căn giữa',right:'Căn phải',justify:'Căn đều'}[a]" @click="setTextAlign(a)"><svg viewBox="0 0 24 24"><path :d="a==='left'?'M4 6h16M4 12h10M4 18h14':a==='center'?'M4 6h16M7 12h10M5 18h14':a==='right'?'M4 6h16M10 12h10M6 18h14':'M4 6h16M4 12h16M4 18h16'"/></svg></button>
       <span class="tr-sep"></span>
       <button class="tr-insert" @click="insertFormattedText">+ Chèn hộp chữ</button>
       <button class="tr-btn tr-close" title="Đóng thanh Chèn chữ" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Ảnh</div>
-      <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile($event);openMenu=''" /></label>
+      <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
       <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
-      <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage($event);openMenu=''" /></label>
+      <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
     </div>
     <div v-else-if="openMenu==='line'" class="tool-menu list-menu sub-menu-left" @click.stop>
       <div class="menu-head">Đường kẻ</div>
@@ -152,27 +155,27 @@
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
       <div class="import-grid">
-        <label class="import-card"><span class="file-ic ppt">P</span><b>PPTX</b><input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
-        <label class="import-card"><span class="file-ic json">J</span><b>JSON</b><small>(Chỉ để thử nghiệm)</small><input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card"><span class="file-ic pptist">≡</span><b>PPTIST</b><small>(Định dạng riêng)</small><input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card"><span class="file-ic word">W</span><b>Word</b><small>(.docx)</small><input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
+        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx;openMenu=''" /></label>
+        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson;openMenu=''" /></label>
+        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson;openMenu=''" /></label>
+        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord;openMenu=''" /></label>
       </div>
-      <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')"><span class="ms">download</span>Xuất file</button>
-      <button class="menu-col-btn" @click="openMenu='';checkDeck()"><span class="ms">check_circle</span>Kiểm tra lỗi</button>
-      <button class="menu-col-btn" @click="openMenu='';grayImages()"><span class="ms">grid_view</span>Đổi hình → khối xám</button>
-      <button class="menu-col-btn" :class="{on:driveAuto}" @click="driveToggleAuto"><span class="ms">{{ driveAuto ? 'check' : 'cloud_upload' }}</span>Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
-      <button class="menu-col-btn" @click="openMenu='';driveSave()"><span class="ms">upload</span>Lưu lên Drive ngay</button>
-      <button class="menu-col-btn" @click="openMenu='';driveOpen()"><span class="ms">folder_open</span>Mở từ Drive</button>
+      <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
+      <button class="menu-col-btn" @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
+      <button class="menu-col-btn" @click="openMenu='';grayImages()">▦ Đổi hình → khối xám</button>
+      <button class="menu-col-btn" @click="driveToggleAuto">{{ driveAuto ? "✓" : "○" }} Tự lưu lên Drive{{ driveEmail ? " ("+driveEmail+")" : "" }}</button>
+      <button class="menu-col-btn" @click="openMenu='';driveSave()">⬆ Lưu lên Drive ngay</button>
+      <button class="menu-col-btn" @click="openMenu='';driveOpen()">📂 Mở từ Drive</button>
       <hr>
-      <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')"><span class="ms">translate</span>Việt → Nhật</button>
-      <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')"><span class="ms">translate</span>Nhật → Việt</button>
-      <button class="menu-col-btn" @click="openMenu='';imageToLayout()"><span class="ms">image</span>Ảnh → Layout</button>
+      <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')">文 Việt → Nhật</button>
+      <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')">文 Nhật → Việt</button>
+      <button class="menu-col-btn" @click="openMenu='';imageToLayout()">🖼 Ảnh → Layout</button>
       <hr>
-      <button class="menu-col-btn" @click="openMenu='';resetSlide()"><span class="ms">restart_alt</span>Đặt lại slide</button>
-      <button class="menu-col-btn" @click="openMasterEdit()"><span class="ms">dashboard</span>Slide Master</button>
-      <button class="menu-col-btn" @click="openMenu='';newDeck()"><span class="ms">add</span>Bài mới</button>
-      <button class="menu-col-btn" @click="openMenu='';dialog='tag'"><span class="ms">flag</span>Gắn nhãn loại slide</button>
-      <button class="menu-col-btn" @click="openMenu='';dialog='shortcuts'"><span class="ms">keyboard_command_key</span>Thao tác nhanh</button>
+      <button class="menu-col-btn" @click="openMenu='';resetSlide()">↺ Đặt lại slide</button>
+      <button class="menu-col-btn" @click="openMasterEdit()">▦ Slide Master</button>
+      <button class="menu-col-btn" @click="openMenu='';newDeck()">+ Bài mới</button>
+      <button class="menu-col-btn" @click="openMenu='';dialog='tag'">⚑ Gắn nhãn loại slide</button>
+      <button class="menu-col-btn" @click="openMenu='';dialog='shortcuts'">⌘ Thao tác nhanh / phím tắt</button>
     </div>
     <div v-else-if="openMenu==='export'" class="tool-menu list-menu export-menu" @click.stop>
       <div class="menu-head">Xuất file</div>
@@ -188,6 +191,13 @@
       <label class="menu-item">Chèn video từ máy<input type="file" accept="video/*" hidden @change="addMediaFile($event,'video');openMenu=''" /></label>
       <label class="menu-item">Chèn âm thanh từ máy<input type="file" accept="audio/*" hidden @change="addMediaFile($event,'audio');openMenu=''" /></label>
       <button @click="openMenu='';addMediaUrl()">Video/âm thanh từ link…</button>
+    </div>
+    <div v-if="showAi" class="ai-bar">
+      <span class="ms ai-spark">auto_awesome</span>
+      <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
+      <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
+      <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
+      <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
     </div>
 
     <main>
@@ -257,17 +267,6 @@
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
-        <!-- Thông báo vàng nằm trong khung canvas: giữa cột slide trái và panel phải,
-             ngay dưới thanh công cụ, trên slide. Luôn giữ sẵn chiều cao để layout không nhảy. -->
-    <div v-if="showAi" class="ai-bar">
-          <span class="ms ai-spark">auto_awesome</span>
-          <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
-          <select v-model="aiStyle" title="Phong cách bài AI"><option value="xanh">Phong cách Xanh dương</option><option value="sang">Sáng tối giản</option><option value="cam">Cam năng lượng</option><option value="tim">Tím sáng tạo</option><option value="la">Xanh lá</option><option value="vang">Tối sang vàng</option></select><select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
-          <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
-          <button class="btn primary" :disabled="aiBusy || pptxBusy" title="Nhập chủ đề, một cú nhấp: AI tạo slide rồi xuất file PowerPoint luôn" @click="aiOneClickPptx">✨ Tạo PowerPoint 1 cú nhấp</button>
-          <small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để bạn sửa tiếp.</small>
-        </div>
-        <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
         <div v-if="masterMode" class="master-banner">
           <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
           <button class="master-pill" @click="insertMasterField('page')">+ Số trang</button>
@@ -289,7 +288,7 @@
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
-              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :data-el-id="e.id" :src="e.src" controls @play="applyMediaVolume(e, $event)"></video><audio v-else-if="e.type==='media'" class="img-el" :data-el-id="e.id" :src="e.src" controls @play="applyMediaVolume(e, $event)"></audio>
+              <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
@@ -313,16 +312,6 @@
           <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
           <span class="status-sel">{{ selIds.length > 1 ? 'Đang chọn ' + selIds.length + ' phần tử (Shift+click chọn thêm)' : selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
-          <span class="align-tools" role="toolbar" aria-label="Căn chỉnh phần tử">
-            <button title="Canh trái" aria-label="Canh trái" :disabled="!selIds.length" @click="alignElement('left')"><svg viewBox="0 0 20 20"><path d="M3 2v16M6 5h9M6 10h6M6 15h11" /></svg></button>
-            <button title="Canh giữa ngang" aria-label="Canh giữa ngang" :disabled="!selIds.length" @click="alignElement('centerH')"><svg viewBox="0 0 20 20"><path d="M10 2v16M4 5h12M6 10h8M3 15h14" /></svg></button>
-            <button title="Canh phải" aria-label="Canh phải" :disabled="!selIds.length" @click="alignElement('right')"><svg viewBox="0 0 20 20"><path d="M17 2v16M5 5h9M8 10h6M3 15h11" /></svg></button>
-            <button title="Canh trên" aria-label="Canh trên" :disabled="!selIds.length" @click="alignElement('top')"><svg viewBox="0 0 20 20"><path d="M2 3h16M5 6v9M10 6v6M15 6v11" /></svg></button>
-            <button title="Canh giữa dọc" aria-label="Canh giữa dọc" :disabled="!selIds.length" @click="alignElement('middle')"><svg viewBox="0 0 20 20"><path d="M2 10h16M5 4v12M10 6v8M15 3v14" /></svg></button>
-            <button title="Canh dưới" aria-label="Canh dưới" :disabled="!selIds.length" @click="alignElement('bottom')"><svg viewBox="0 0 20 20"><path d="M2 17h16M5 5v9M10 8v6M15 3v11" /></svg></button>
-            <button title="Cách đều theo ngang (Shift+chọn từ 3 phần tử)" aria-label="Cách đều theo ngang" :disabled="selIds.length < 3" @click="alignElement('distH')"><svg viewBox="0 0 20 20"><path d="M3 4v12M10 4v12M17 4v12M3 10h14" /></svg></button>
-            <button title="Cách đều theo dọc (Shift+chọn từ 3 phần tử)" aria-label="Cách đều theo dọc" :disabled="selIds.length < 3" @click="alignElement('distV')"><svg viewBox="0 0 20 20"><path d="M4 3h12M4 10h12M4 17h12M10 3v14" /></svg></button>
-          </span>
           <span class="spacer"></span>
           <span class="status-hint">Kéo node để đổi cỡ · ↻ xoay · chuột phải mở menu · bấm đúp sửa chữ</span>
           <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
@@ -351,9 +340,6 @@
         <p class="master-note">{{ currentLayoutNote }}</p>
         <h3 class="sec">Bố cục slide</h3>
         <label><select @change="applyLayout(($event.target as HTMLSelectElement).value)"><option value="">Gợi ý bố cục</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option><option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option></select></label>
-        <h3 class="sec">Đoạn văn giả</h3>
-        <div class="row"><select v-model="loremLang"><option value="vi">Tiếng Việt</option><option value="ja">Tiếng Nhật</option></select><select v-model.number="loremCount"><option :value="1">1 đoạn</option><option :value="2">2 đoạn</option><option :value="3">3 đoạn</option><option :value="5">5 đoạn</option></select></div>
-        <button class="btn wide" @click="addLorem(loremLang,loremCount)">＋ Chèn đoạn văn giả</button>
         <h3 class="sec">Tô nền</h3>
         <div class="bg-row"><select v-model="bgMode"><option value="color">Màu</option><option value="image">Ảnh</option></select><input type="color" v-model="slide.bg" /></div>
         <label v-if="bgMode==='image'" class="btn wide file-btn">Nền ảnh từ máy<input type="file" accept="image/*" hidden @change="setBgImage" /></label>
@@ -387,7 +373,7 @@
         <label>Hiệu ứng chuyển slide<select v-model="slide.transition"><option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option></select></label>
         <button class="btn wide" @click="applyTransitionAll">Áp hiệu ứng cho toàn bài</button>
         <label>Hiệu ứng phần tử<select :disabled="!selected" :value="selected?.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
-        <button class="btn wide" @click="checkDeck()">Kiểm tra lỗi slide</button>
+        <button class="btn wide" @click="checkDeck">Kiểm tra lỗi slide</button>
         <div v-if="issues.length" class="issues"><b>{{ issues.length }} điểm cần xem:</b><ul><li v-for="(it,i) in issues" :key="i" @click="cur=it.slide">{{ it.text }}</li></ul></div>
         <p v-else-if="checked" class="hint">Không phát hiện lỗi rõ ràng.</p>
         </div>
@@ -408,21 +394,9 @@
             <label>Cắt phải {{ Math.round(selected.cropRight || 0) }}%<input type="range" min="0" max="90" :value="selected.cropRight || 0" @input="setCrop('cropRight', $event)" /></label>
             <button class="btn wide" @click="resetCrop">Đặt lại cắt ảnh (0%)</button>
           </template>
-          <template v-if="selected.type === 'media'">
-            <h3>Âm lượng clip</h3>
-            <label>Âm lượng {{ selected.volume ?? 100 }}%<input type="range" min="0" max="300" step="5" :value="selected.volume ?? 100" @input="setMediaVolume(Number(($event.target as HTMLInputElement).value))" /></label>
-            <div class="row">
-              <button class="btn" @click="setMediaVolume(100)">100%</button>
-              <button class="btn" @click="setMediaVolume(150)">150%</button>
-              <button class="btn" @click="setMediaVolume(200)">200%</button>
-              <button class="btn" @click="setMediaVolume(300)">300%</button>
-            </div>
-            <p class="hint">Trên 100% là khuếch đại như CapCut. Chuột phải vào clip → Lưu clip về PC sẽ xuất clip với âm lượng này (xuất chạy theo thời lượng clip).</p>
-            <button v-if="selected.shape === 'video'" class="btn wide" @click="saveElementClip">Lưu clip về PC (âm lượng {{ selected.volume ?? 100 }}%)</button>
-          </template>
           <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
-            <select v-model="selected.fontFamily"><option v-for="f in fonts" :key="f" :value="f">{{ f }}</option></select>
+            <select v-model="selected.fontFamily"><option v-for="f in panelFonts" :key="f" :value="f">{{ f }}</option></select>
           </label>
           <label>Cỡ chữ {{ selected.fontSize }}px<input type="range" min="12" max="96" v-model.number="selected.fontSize" /></label>
           <div class="row">
@@ -485,7 +459,7 @@
 
     <div v-if="dialog" class="dialog-backdrop" @click.self="dialog=''"><div class="dialog">
       <button class="dialog-x" @click="dialog=''">×</button>
-      <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length" class="drive-empty">Chưa có file bài thuyết trình nào trên Drive.</p><div class="drive-list"><button v-for="f in driveFiles" :key="f.id" class="drive-row" @click="driveLoad(f)"><span class="file-ic ppt">P</span><span class="drive-meta"><b>{{ f.name }}</b><small>{{ f.modifiedTime }}</small></span><span class="ms drive-open">open_in_new</span></button></div></template>
+      <template v-if="dialog==='drive'"><h3>Mở từ Google Drive</h3><p v-if="!driveFiles.length">Chưa có file bài thuyết trình nào trên Drive.</p><button v-for="f in driveFiles" :key="f.id" class="wide" @click="driveLoad(f)">{{ f.name }} · {{ f.modifiedTime }}</button></template>
       <template v-else-if="dialog==='history'"><h3>Lịch sử phiên bản</h3>
         <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
         <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
@@ -547,7 +521,6 @@
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán <small>Ctrl + V</small></button>
         <hr />
         <button @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
-        <button v-if="selected.type === 'media' && selected.shape === 'video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; addImageFile($event)" /></label>
         <hr />
         <div class="ctx-submenu-wrap">
@@ -659,7 +632,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { aiSettings, aiStatus, askAiText } from '@/utils/ai'
+import { aiSettings, askAiText } from '@/utils/ai'
 
 defineEmits<{ home: [] }>()
 
@@ -673,7 +646,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; points?: { x: number; y: number }[]; volume?: number
+  link?: string; smooth?: boolean; points?: { x: number; y: number }[]
   parts?: El[]
 }
 type Transition = string
@@ -683,7 +656,7 @@ interface Master { id: string; name: string; els: El[]; layouts: MasterLayout[] 
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
-const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Be Vietnam Pro', 'Noto Sans', 'Noto Serif', 'Roboto', 'Open Sans', 'Montserrat', 'Georgia', 'Verdana', 'Tahoma', 'Courier New']
+const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Calibri', 'Georgia', 'Verdana', 'Tahoma', 'Roboto', 'Be Vietnam Pro', 'Courier New']
 const palette = ['#091540', '#0037b0', '#38bdf8', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#ec4899', '#ffffff', '#f8fafc', '#1a1b23', '#64748b']
 const themes = [
   { name: 'Cobalt', bg: '#091540', text: '#ffffff', accent: '#38bdf8' },
@@ -702,7 +675,7 @@ function mkEl(partial: Partial<El>): El {
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [], volume: 100,
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [],
     ...partial,
   }
 }
@@ -719,8 +692,17 @@ function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
   return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '', layoutId: '', hideMaster: false }
 }
 function defaultDeck(): Slide[] {
-  // Bài mới: chỉ 1 slide trắng trống.
-  return [mkSlide('Slide 1', '#ffffff', [])]
+  return [
+    mkSlide('Trang bìa', '#091540', [
+      mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
+      mkEl({ text: 'Bài thuyết trình của chủ', x: 64, y: 110, w: 832, h: 130, fontSize: 56, bold: true, color: '#ffffff' }),
+      mkEl({ text: 'Bấm đúp để sửa chữ · kéo để di chuyển · AI tạo slide ở thanh trên', x: 64, y: 270, w: 800, h: 80, fontSize: 26, color: '#bae6fd' }),
+    ]),
+    mkSlide('Nội dung chính', '#ffffff', [
+      titleEl('Ý chính nổi bật, chữ phụ nhỏ hơn', '#091540'),
+      bodyEl(['Phần chính dùng chữ đậm và cỡ lớn', 'Phần phụ giải thích ngắn gọn, dễ đọc', 'Mỗi slide chỉ giữ một thông điệp'], '#334155'),
+    ]),
+  ]
 }
 function normalizeEls(raw: unknown): El[] {
   return (Array.isArray(raw) ? raw : []).map((e: any) => mkEl({
@@ -822,7 +804,6 @@ const present = ref(false)
 const showAi = ref(false)
 const aiPrompt = ref('')
 const aiCount = ref(8)
-const aiStyle = ref(localStorage.getItem('office-ai-style') || 'xanh')
 const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
@@ -895,8 +876,6 @@ const symbolItems = 'Ω π √ ∞ ∑ ∫ Δ α β γ θ λ μ σ φ ° ± × �
 const pptxBusy = ref(false)
 const showPanel = ref(false)
 const panelTab = ref('design')
-const loremLang = ref('vi')
-const loremCount = ref(1)
 const zoom = ref(84)
 const bgMode = ref('color')
 const bgAll = ref(false)
@@ -1164,7 +1143,7 @@ function textStyle(e: El) {
   return {
     fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
-    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl' as const:'horizontal-tb' as const,
+    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
 }
 function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
@@ -1277,9 +1256,9 @@ function chartSvg(e: El): string {
 function typeName(t: ElType) {
   return { text: 'Chữ', shape: 'Hình', image: 'Ảnh', table: 'Bảng', chart: 'Biểu đồ', media: 'Video/âm thanh' }[t]
 }
-function flash(msg: string, ms = 5000) {
+function flash(msg: string) {
   notice.value = msg
-  window.setTimeout(() => { if (notice.value === msg) notice.value = '' }, ms)
+  window.setTimeout(() => { if (notice.value === msg) notice.value = '' }, 5000)
 }
 
 // --- Lịch sử / lưu ---
@@ -1362,7 +1341,7 @@ function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
 function addSlide(after = cur.value) {
   if (masterMode.value) { addLayout(); return }
   pushHistory()
-  const s = mkSlide('Slide ' + (after + 2), '#ffffff', [
+  const s = mkSlide('Slide ' + (slides.value.length + 1), '#ffffff', [
     titleEl('Tiêu đề mới', '#091540'),
     bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
   ])
@@ -1602,9 +1581,49 @@ function addChart() {
 }
 
 const textDefaults = ref({ fontFamily:'Segoe UI', fontSize:16, bold:false, italic:false, underline:false, strike:false, color:'#1a1b23', highlight:'', align:'left' as El['align'], dir:'horizontal' as const, list:'none' as const })
-const fmtTarget = computed(() => selected.value && ['text','shape','table','chart'].includes(selected.value.type) ? selected.value : null)
+const fmtTarget = computed(() => {
+  const cur = selected.value || slide.value.els.find(e => e.id === editingId.value) || null
+  return cur && ['text','shape','table','chart'].includes(cur.type) ? cur : null
+})
+function cleanFontName(v?: string): string {
+  const first = String(v || '').split(',')[0].replace(/["']/g, '').trim()
+  if (!first || first.startsWith('+')) return 'Segoe UI'
+  return first
+}
+function toHexColor(v?: string, fallback = '#1a1b23'): string {
+  const c = String(v || '').trim().toLowerCase()
+  if (/^#[0-9a-f]{6}$/.test(c)) return c
+  if (/^#[0-9a-f]{3}$/.test(c)) return '#' + c.slice(1).split('').map(x => x + x).join('')
+  const m = c.match(/rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/)
+  if (m) return '#' + [m[1], m[2], m[3]].map(x => Math.min(255, Number(x)).toString(16).padStart(2, '0')).join('')
+  const named: Record<string,string> = { black:'#000000', white:'#ffffff', red:'#ff0000', blue:'#0000ff', green:'#008000', gray:'#808080', grey:'#808080' }
+  return named[c] || fallback
+}
+// Giá trị hiển thị trên thanh Chèn chữ: luôn có font/size/màu, không để ô trống
+const fmtView = computed(() => {
+  const e = fmtTarget.value
+  const d = textDefaults.value
+  return {
+    fontFamily: cleanFontName(e?.fontFamily || d.fontFamily),
+    fontSize: Math.round(Number(e?.fontSize || d.fontSize) || 16),
+    bold: e ? !!e.bold : d.bold, italic: e ? !!e.italic : d.italic,
+    underline: e ? !!e.underline : d.underline, strike: e ? !!e.strike : d.strike,
+    color: e?.color || d.color, highlight: e?.highlight || d.highlight,
+    align: e?.align || d.align, dir: e?.dir || d.dir, list: e?.list || d.list,
+  }
+})
+const ribbonFonts = computed(() => fonts.includes(fmtView.value.fontFamily) ? fonts : [fmtView.value.fontFamily, ...fonts])
+const panelFonts = computed(() => selected.value && !fonts.includes(cleanFontName(selected.value.fontFamily)) ? [cleanFontName(selected.value.fontFamily), ...fonts] : fonts)
+const ribbonSizes = computed(() => {
+  const base = [8,9,10,11,12,13,14,15,16,18,20,22,24,28,32,36,40,48,60,72]
+  return base.includes(fmtView.value.fontSize) ? base : [...base, fmtView.value.fontSize].sort((a,b)=>a-b)
+})
+const fmtColor = computed(() => toHexColor(fmtView.value.color))
+const fmtHighlight = computed(() => toHexColor(fmtView.value.highlight, '#fff59d'))
+// Chọn hộp chữ là đồng bộ ngay font/size/màu/đậm/nghiêng lên thanh Chèn chữ
+watch(fmtTarget, e => { if (e) { e.fontFamily = cleanFontName(e.fontFamily); syncDefaults(e) } })
 function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) }); addEl(e); return e }
-function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:e.fontFamily,fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
+function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:cleanFontName(e.fontFamily),fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
 function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ pushHistory(); const e=ensureTextTarget(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
 function setTextFont(v:string){ pushHistory(); const e=ensureTextTarget(); e.fontFamily=v; syncDefaults(e) }
 function setTextSize(v:number){ pushHistory(); const e=ensureTextTarget(); e.fontSize=v; syncDefaults(e) }
@@ -1618,7 +1637,6 @@ function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); 
 function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
-function addLorem(lang:string,n:number){openMenu.value='';const vi='Đây là đoạn văn giả dùng để xem trước bố cục. Nội dung thật sẽ được thay vào sau, giữ nguyên vị trí, cỡ chữ và khoảng cách như thiết kế ban đầu.';const ja='これはレイアウト確認用のダミーテキストです。実際の内容は後で差し替え、位置、文字サイズ、間隔は元のデザインのまま保持します。';const text=Array.from({length:n},()=>lang==='ja'?ja:vi).join('\n\n');addEl(mkEl({text,x:90,y:180,w:760,h:Math.min(360,120*n),fontSize:24,color:contrastTextColor()}))}
 function addTextPreset(kind: string) {
   openMenu.value=''
   if (kind==='title') return addText(true)
@@ -1629,7 +1647,6 @@ function addTextPreset(kind: string) {
     bullet:{text:'• Ý chính thứ nhất\n• Ý chính thứ hai\n• Ý chính thứ ba',x:90,y:190,w:700,h:180,fontSize:28,color},
     caption:{text:'Chú thích nhỏ',x:90,y:460,w:500,h:40,fontSize:18,color},
     quote:{text:'“Trích dẫn nổi bật”',x:110,y:220,w:740,h:100,fontSize:40,bold:true,italic:true,color,align:'center'},
-    lorem:{text:'Đây là đoạn văn giả dùng để xem trước bố cục. Nội dung thật sẽ được thay vào sau khi hoàn thiện bản trình bày, giữ nguyên vị trí, cỡ chữ và khoảng cách như thiết kế ban đầu.',x:90,y:200,w:760,h:180,fontSize:24,color},
   }
   addEl(mkEl(presets[kind] || presets.body))
 }
@@ -1872,41 +1889,10 @@ function pasteElement() {
   copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
   slide.value.els.push(copy); selId.value = copy.id
 }
-function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom' | 'distH' | 'distV') {
-  const group = slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)
-  if (group.length > 1) {
-    // Shift+chọn nhiều: canh các phần tử theo nhau (không theo mép slide)
-    if ((mode === 'distH' || mode === 'distV') && group.length < 3) { flash('Cách đều cần Shift+chọn từ 3 phần tử.'); return }
-    pushHistory()
-    const minL = Math.min(...group.map(e => e.x)), maxR = Math.max(...group.map(e => e.x + e.w))
-    const minT = Math.min(...group.map(e => e.y)), maxB = Math.max(...group.map(e => e.y + e.h))
-    if (mode === 'distH' || mode === 'distV') {
-      const horiz = mode === 'distH'
-      const sorted = [...group].sort((a, b) => horiz ? a.x - b.x : a.y - b.y)
-      const start = horiz ? sorted[0].x : sorted[0].y
-      const end = horiz ? sorted[sorted.length - 1].x + sorted[sorted.length - 1].w : sorted[sorted.length - 1].y + sorted[sorted.length - 1].h
-      const total = sorted.reduce((n, e) => n + (horiz ? e.w : e.h), 0)
-      const gap = (end - start - total) / (sorted.length - 1)
-      let cursor = start
-      sorted.forEach(e => { if (horiz) e.x = Math.round(cursor); else e.y = Math.round(cursor); cursor += (horiz ? e.w : e.h) + gap })
-    } else {
-      group.forEach(e => {
-        if (mode === 'left') e.x = minL
-        else if (mode === 'right') e.x = maxR - e.w
-        else if (mode === 'centerH') e.x = Math.round((minL + maxR) / 2 - e.w / 2)
-        else if (mode === 'top') e.y = minT
-        else if (mode === 'bottom') e.y = maxB - e.h
-        else if (mode === 'middle') e.y = Math.round((minT + maxB) / 2 - e.h / 2)
-      })
-    }
-    const names: Record<string, string> = { left: 'canh trái', centerH: 'canh giữa ngang', right: 'canh phải', top: 'canh trên', middle: 'canh giữa dọc', bottom: 'canh dưới', distH: 'cách đều theo ngang', distV: 'cách đều theo dọc' }
-    flash('Đã ' + names[mode] + ' cho ' + group.length + ' phần tử.')
-    return
-  }
+function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom') {
   const e = selected.value
-  if (!e) { flash('Bấm chọn phần tử trước, Shift+bấm để chọn thêm.'); return }
+  if (!e) return
   if (e.locked) { flash('Phần tử đang khóa, không căn hàng được.'); return }
-  if (mode === 'distH' || mode === 'distV') { flash('Cách đều cần Shift+chọn từ 3 phần tử.'); return }
   pushHistory()
   if (mode === 'left') e.x = 0
   else if (mode === 'centerH') e.x = Math.round((W - e.w) / 2)
@@ -2087,151 +2073,6 @@ async function saveElementImage() {
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
 }
-
-// Âm lượng clip kiểu CapCut: 0–300%. Phát thử dùng WebAudio GainNode để
-// nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
-// chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
-const mediaGainNodes = new WeakMap<HTMLMediaElement, GainNode>()
-function applyVolumeToEl(e: El, el: HTMLMediaElement) {
-  const vol = Math.min(300, Math.max(0, e.volume ?? 100)) / 100
-  el.volume = Math.min(1, vol)
-  if (!/^(data:|blob:)/i.test(e.src)) return
-  try {
-    let gain = mediaGainNodes.get(el)
-    if (!gain) {
-      const AC = window.AudioContext || (window as any).webkitAudioContext
-      if (!AC) return
-      const ac = new AC()
-      const srcNode = ac.createMediaElementSource(el)
-      gain = ac.createGain()
-      const comp = ac.createDynamicsCompressor()
-      comp.threshold.value = -3; comp.ratio.value = 12
-      srcNode.connect(gain); gain.connect(comp); comp.connect(ac.destination)
-      mediaGainNodes.set(el, gain)
-      void ac.resume()
-    }
-    gain.gain.value = vol
-  } catch { /* trình duyệt không hỗ trợ: nghe ở 100% */ }
-}
-function applyMediaVolume(e: El, ev: Event) { applyVolumeToEl(e, ev.target as HTMLMediaElement) }
-// Kéo thanh âm lượng là nghe to/nhỏ ngay, kể cả clip đang phát.
-function setMediaVolume(pct: number) {
-  const e = selected.value; if (!e || e.type !== 'media') return
-  e.volume = pct
-  const el = document.querySelector<HTMLMediaElement>('[data-el-id="' + e.id + '"]')
-  if (el) applyVolumeToEl(e, el)
-}
-async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
-  const res = await fetch(e.src)
-  if (!res.ok) throw new Error('fetch ' + res.status)
-  const blob = await res.blob()
-  if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
-  const url = URL.createObjectURL(blob)
-  const video = document.createElement('video')
-  video.src = url; video.playsInline = true; video.preload = 'auto'
-  try {
-    await new Promise<void>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve()
-      video.onerror = () => reject(new Error('Không đọc được clip để chỉnh âm lượng.'))
-    })
-    const capture = (video as any).captureStream?.bind(video) || (video as any).mozCaptureStream?.bind(video)
-    const AC = window.AudioContext || (window as any).webkitAudioContext
-    if (!capture || !AC || typeof MediaRecorder === 'undefined') return false
-    const ac = new AC()
-    const srcNode = ac.createMediaElementSource(video)
-    const gain = ac.createGain(); gain.gain.value = volPct / 100
-    const comp = ac.createDynamicsCompressor()
-    comp.threshold.value = -3; comp.knee.value = 6; comp.ratio.value = 12
-    const dest = ac.createMediaStreamDestination()
-    srcNode.connect(gain); gain.connect(comp); comp.connect(dest)
-    // Vẽ qua canvas tối đa 1280px để giảm tải mã hóa, tránh sập tab với clip lớn.
-    const scale = 1 // giữ nguyên độ phân giải gốc của clip
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(2, Math.round((video.videoWidth || 1280) * scale / 2) * 2)
-    canvas.height = Math.max(2, Math.round((video.videoHeight || 720) * scale / 2) * 2)
-    const g = canvas.getContext('2d')
-    let raf = 0
-    const draw = () => { g?.drawImage(video, 0, 0, canvas.width, canvas.height); raf = requestAnimationFrame(draw) }
-    draw()
-    const canvasStream = (canvas as any).captureStream ? canvas.captureStream(30) : capture()
-    const stream = new MediaStream([
-      ...canvasStream.getVideoTracks(),
-      ...dest.stream.getAudioTracks(),
-    ])
-    const mime = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
-      .find(m => { try { return MediaRecorder.isTypeSupported(m) } catch { return false } }) || ''
-    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 })
-    const chunks: Blob[] = []
-    rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data) }
-    const done = new Promise<void>(resolve => { rec.onstop = () => resolve() })
-    const dur = Number.isFinite(video.duration) ? video.duration : 0
-    const timer = window.setInterval(() => {
-      const pct = dur ? Math.min(99, Math.round(video.currentTime / dur * 100)) : 0
-      flash('Đang xuất clip âm lượng ' + volPct + '%: ' + pct + '% (chạy theo thời lượng clip, đừng đóng tab).')
-    }, 1000)
-    flash('Đang xuất clip âm lượng ' + volPct + '%… (chạy theo thời lượng clip, đừng đóng tab).')
-    rec.start(500)
-    await video.play()
-    await new Promise<void>(resolve => { video.onended = () => resolve() })
-    window.clearInterval(timer)
-    cancelAnimationFrame(raf)
-    rec.stop(); await done
-    await ac.close().catch(() => {})
-    const outType = rec.mimeType || mime || 'video/webm'
-    const ext = outType.includes('mp4') ? 'mp4' : 'webm'
-    const out = new Blob(chunks, { type: outType })
-    if (!out.size) return false
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(out)
-    a.download = 'clip-slide-' + (cur.value + 1) + '-am-luong-' + volPct + '.' + ext
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-    flash('Đã lưu clip về PC với âm lượng ' + volPct + '%.')
-    return true
-  } finally {
-    video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url)
-  }
-}
-// Lưu clip về PC từ menu chuột phải (yêu cầu user 2026-12-16): clip chèn từ
-// máy là data URL nên tải trực tiếp; clip từ link fetch -> blob rồi tải,
-// trang khác chặn CORS thì mở tab mới để tự lưu, không báo lỗi câm.
-async function saveElementClip() {
-  const e = selected.value
-  if (!e || e.type !== 'media' || e.shape !== 'video' || !e.src) { flash('Chọn một clip trước rồi bấm lưu.'); return }
-  const volPct = Math.round(Math.min(300, Math.max(0, e.volume ?? 100)))
-  if (volPct !== 100) {
-    try { if (await exportClipWithVolume(e, volPct)) return }
-    catch { /* xuất chỉnh âm lượng lỗi: tải bản gốc bên dưới */ }
-    flash('Trình duyệt không xuất được clip chỉnh âm lượng, đang tải bản gốc ' + '100%.')
-  }
-  const src = e.src
-  let name = ''
-  if (/^https?:\/\//i.test(src)) {
-    try {
-      const n = decodeURIComponent(new URL(src).pathname.split('/').pop() || '')
-      if (/\.(mp4|webm|mov|avi|mkv|ogv|wmv|flv|mpeg|mpg|m4v|3gp)$/i.test(n)) name = n
-    } catch { /* dùng tên mặc định bên dưới */ }
-  }
-  try {
-    const res = await fetch(src)
-    if (!res.ok) throw new Error('fetch ' + res.status)
-    const blob = await res.blob()
-    if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
-    if (!name) {
-      const extMap: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-msvideo': 'avi', 'video/ogg': 'ogv', 'video/x-ms-wmv': 'wmv', 'video/mpeg': 'mpeg', 'video/3gpp': '3gp' }
-      const m = /^data:([^;,]+)/.exec(src)
-      const mime = blob.type || (m ? m[1].toLowerCase() : '')
-      name = 'clip-slide-' + (cur.value + 1) + '.' + (extMap[mime] || 'mp4')
-    }
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob); a.download = name; a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-    flash('Đã lưu clip về PC.')
-  } catch {
-    if (/^https?:\/\//i.test(src)) { window.open(src, '_blank', 'noopener'); flash('Clip ở trang khác nên đã mở tab mới — bấm chuột phải vào clip để lưu.') }
-    else flash('Không tải được clip này.')
-  }
-}
 function startDrag(ev: PointerEvent, e: El) {
   thumbFocus.value = false
   ctx.value = null
@@ -2309,75 +2150,30 @@ function startRotate(ev: PointerEvent, e: El) {
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
 
-// Kho bố cục + phong cách PPT AI (ý tưởng học từ Oh My PPT, code riêng của Office)
-const AI_STYLES: Record<string,{bg:string;card:string;text:string;muted:string;accent:string;accent2:string}> = {
-  xanh:{bg:'#091540',card:'#12266e',text:'#ffffff',muted:'#bae6fd',accent:'#38bdf8',accent2:'#f59e0b'},
-  sang:{bg:'#ffffff',card:'#eef4ff',text:'#172554',muted:'#475569',accent:'#2563eb',accent2:'#f97316'},
-  cam:{bg:'#fff7ed',card:'#ffedd5',text:'#431407',muted:'#7c2d12',accent:'#ea580c',accent2:'#0f766e'},
-  tim:{bg:'#2e1065',card:'#3b1478',text:'#ffffff',muted:'#ddd6fe',accent:'#a78bfa',accent2:'#f472b6'},
-  la:{bg:'#052e16',card:'#0a3d20',text:'#ffffff',muted:'#bbf7d0',accent:'#4ade80',accent2:'#facc15'},
-  vang:{bg:'#111827',card:'#1f2937',text:'#f9fafb',muted:'#d1d5db',accent:'#d4af37',accent2:'#38bdf8'},
-}
-function fitFont(text:string, base:number, perLine:number){ const lines=Math.max(1,Math.ceil(text.length/perLine)); return Math.max(20, Math.round(base/Math.sqrt(lines))) }
-function deckFromOutline(topic: string, items: { title: string; bullets: string[]; layout?: string }[]): Slide[] {
-  localStorage.setItem('office-ai-style', aiStyle.value)
-  const st = AI_STYLES[aiStyle.value] || AI_STYLES.xanh
-  const out: Slide[] = [mkSlide(topic, st.bg, [
-    mkEl({type:'shape',shape:'round',x:64,y:58,w:132,h:12,fill:st.accent}),
-    mkEl({text:topic,x:64,y:104,w:832,h:190,fontSize:fitFont(topic,58,24),bold:true,color:st.text}),
-    mkEl({text:'Bài thuyết trình tạo bằng AI — Office Tiếng Việt',x:64,y:330,w:800,h:56,fontSize:25,color:st.muted}),
-    mkEl({type:'shape',shape:'round',x:64,y:452,w:832,h:10,fill:st.accent2}),
+function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
+  const out: Slide[] = [mkSlide(topic, '#091540', [
+    mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
+    mkEl({ text: topic, x: 64, y: 110, w: 832, h: 160, fontSize: 54, bold: true, color: '#ffffff' }),
+    mkEl({ text: 'Bài thuyết trình tạo bằng AI miễn phí — Office Tiếng Việt', x: 64, y: 300, w: 800, h: 60, fontSize: 25, color: '#bae6fd' }),
   ])]
-  const layouts=['cards','steps','split','big','compare','quote']
-  items.forEach((item,i)=>{
-    const bullets=item.bullets.slice(0,4).filter(Boolean)
-    const layout=layouts.includes(item.layout||'')?item.layout!:layouts[i%layouts.length]
-    const els:El[]=[mkEl({type:'shape',shape:'round',x:64,y:42,w:72,h:9,fill:st.accent}),
-      mkEl({text:item.title,x:64,y:62,w:832,h:104,fontSize:fitFont(item.title,44,30),bold:true,color:st.text})]
-    if(layout==='cards'||layout==='compare'){
-      const cols=bullets.length>2?2:Math.max(1,bullets.length), cw=cols===2?400:832
-      bullets.forEach((b,j)=>{const x=64+(j%cols)*(cw+32),y=190+Math.floor(j/cols)*132
-        els.push(mkEl({type:'shape',shape:'round',x,y,w:cw,h:112,fill:st.card}))
-        els.push(mkEl({text:String(j+1),x:x+18,y:y+14,w:42,h:42,fontSize:28,bold:true,color:st.accent2}))
-        els.push(mkEl({text:b,x:x+66,y:y+16,w:cw-84,h:84,fontSize:fitFont(b,25,34),color:st.text}))})
-    } else if(layout==='steps'){
-      bullets.forEach((b,j)=>{const y=186+j*72
-        els.push(mkEl({type:'shape',shape:'ellipse',x:72,y,w:48,h:48,fill:j%2?st.accent2:st.accent}))
-        els.push(mkEl({text:String(j+1),x:72,y:y+7,w:48,h:34,fontSize:24,bold:true,color:'#ffffff',align:'center'}))
-        els.push(mkEl({text:b,x:146,y:y+4,w:740,h:58,fontSize:fitFont(b,27,52),color:st.text}))})
-    } else if(layout==='split'){
-      els.push(mkEl({type:'shape',shape:'round',x:64,y:190,w:300,h:272,fill:st.accent}))
-      els.push(mkEl({text:String(i+1).padStart(2,'0'),x:92,y:238,w:244,h:110,fontSize:76,bold:true,color:'#ffffff',align:'center'}))
-      els.push(mkEl({text:bullets.map(b=>'• '+b).join('\n'),x:404,y:196,w:492,h:266,fontSize:fitFont(bullets.join(' '),27,120),color:st.text}))
-    } else if(layout==='big'||layout==='quote'){
-      els.push(mkEl({text:'“',x:64,y:160,w:90,h:90,fontSize:76,bold:true,color:st.accent2}))
-      els.push(mkEl({text:bullets[0]||item.title,x:150,y:190,w:740,h:150,fontSize:fitFont(bullets[0]||'',38,42),bold:true,color:st.text}))
-      if(bullets.length>1) els.push(mkEl({text:bullets.slice(1).map(b=>'• '+b).join('   '),x:150,y:370,w:740,h:90,fontSize:23,color:st.muted}))
-    }
-    els.push(mkEl({text:String(i+2)+' / '+(items.length+1),x:796,y:492,w:100,h:28,fontSize:16,color:st.muted,align:'right'}))
-    out.push(mkSlide(item.title,st.bg,els))
+  items.forEach((item, i) => {
+    const dark = i % 3 === 2
+    out.push(mkSlide(item.title, dark ? '#091540' : '#ffffff', [
+      titleEl(item.title, dark ? '#ffffff' : '#091540'),
+      bodyEl(item.bullets.slice(0, 4), dark ? '#e2e8f0' : '#334155'),
+      mkEl({ type: 'shape', shape: 'round', x: 64, y: 478, w: 90, h: 8, fill: '#38bdf8' }),
+    ]))
   })
   return out
 }
-function confirmReplaceDeck(action: string): boolean {
-  const hasContent = slides.value.length > 1 || slides.value.some(s => s.els.some(e => (e.text || '').trim()))
-  return !hasContent || confirm(action + ' sẽ thay toàn bộ bài hiện tại (' + slides.value.length + ' slide). Bài hiện tại vẫn khôi phục được bằng Hoàn tác. Tiếp tục?')
-}
-async function aiOneClickPptx() {
-  if (!aiPrompt.value.trim()) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
-  if (!confirmReplaceDeck('Tạo PowerPoint bằng AI')) return
-  await aiCreate()
-  if (slides.value.length) await exportPptx()
-}
 async function aiCreate() {
   const topic = aiPrompt.value.trim()
-  if (aiBusy.value) return
-  if (!topic) { flash('Nhập chủ đề trước, ví dụ: Kế hoạch học tập hiệu quả.'); return }
+  if (!topic || aiBusy.value) return
   aiBusy.value = true
-  flash('AI đang tạo bài…',120000)
-  const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","layout":"cards|steps|split|big|compare|quote","bullets":["...","..."]}] — chọn layout hợp nội dung: cards ý song song, steps quy trình, split một ý lớn, big thông điệp, compare so sánh, quote trích dẫn`
+  flash('AI đang tạo bài…')
+  const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
   try {
-    const text = await askAiText(prompt, { onWait: m => flash(m,120000), timeoutMs: 20000 })
+    const text = await askAiText(prompt)
     const match = text.match(/\[[\s\S]*\]/)
     const items = match ? JSON.parse(match[0]) : null
     if (!Array.isArray(items) || !items.length) throw new Error('AI trả về không đúng định dạng')
@@ -2385,14 +2181,14 @@ async function aiCreate() {
     deckTitle.value = topic
     slides.value = deckFromOutline(topic, items.map((it: any) => ({
       title: String(it?.title || 'Nội dung'),
-      bullets: (Array.isArray(it?.bullets) ? it.bullets : []).map(String).filter(Boolean), layout: String(it?.layout || ''),
+      bullets: (Array.isArray(it?.bullets) ? it.bullets : []).map(String).filter(Boolean),
     })))
     resetMasters()
     cur.value = 0; selId.value = ''
-    flash('AI đã tạo xong ' + slides.value.length + ' slide. Bạn sửa chữ/hình trực tiếp trên slide.')
+    flash('AI đã tạo xong ' + slides.value.length + ' slide. Chủ sửa chữ/hình trực tiếp trên slide.')
   } catch (e: any) {
     if (aiSettings.provider !== 'free') {
-      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Bạn về trang chủ bấm icon bánh răng kiểm tra key.')
+      flash(e?.message || 'AI báo lỗi, chưa tạo được bài. Chủ về trang chủ bấm icon bánh răng kiểm tra key.')
       aiBusy.value = false
       return
     }
@@ -2404,15 +2200,10 @@ async function aiCreate() {
       { title: 'Lợi ích mang lại', bullets: ['Tiết kiệm thời gian', 'Giảm chi phí', 'Tăng chất lượng rõ rệt'] },
       { title: 'Kế hoạch hành động', bullets: ['Tuần 1: khởi động', 'Tuần 2–3: triển khai', 'Tuần 4: tổng kết, cải tiến'] },
       { title: 'Kết luận', bullets: ['Thông điệp chính cần nhớ', 'Hành động tiếp theo ngay hôm nay'] },
-      { title: 'Rủi ro và cách xử lý', bullets: ['Rủi ro chính khi triển khai ' + topic, 'Cách phòng ngừa từ đầu', 'Phương án dự phòng nếu chậm tiến độ'] },
-      { title: 'Đo lường kết quả', bullets: ['Chỉ số cần theo dõi mỗi tuần', 'Mốc kiểm tra và điều chỉnh', 'Bài học rút ra sau mỗi giai đoạn'] },
-      { title: 'Câu hỏi thảo luận', bullets: ['Điểm nào cần cả nhóm thống nhất?', 'Ai chịu trách nhiệm bước tiếp theo?', 'Hạn hoàn thành cụ thể là khi nào?'] },
-      { title: 'Tài nguyên cần chuẩn bị', bullets: ['Nhân sự và thời gian', 'Công cụ, dữ liệu, ngân sách', 'Người phê duyệt cuối cùng'] },
-      { title: 'Tổng kết', bullets: ['Ba ý quan trọng nhất của ' + topic, 'Hành động bắt đầu ngay hôm nay'] },
     ].slice(0, Math.max(2, aiCount.value - 1)))
     resetMasters()
     cur.value = 0; selId.value = ''
-    flash('AI miễn phí đang bận nên app dựng dàn ý mẫu đủ ' + slides.value.length + ' slide về “' + topic + '” — bạn sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
+    flash('AI miễn phí đang bận nên em dựng dàn ý mẫu trước — chủ sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
   } finally { aiBusy.value = false }
 }
 
@@ -2459,12 +2250,6 @@ function importJson(ev: Event) {
 }
 async function exportPptx() {
   if (pptxBusy.value) return
-  // Học PPTGyan checkLayout: kiểm tra chữ tràn/tràn khung trước khi xuất
-  const layoutIssues = checkDeck(true)
-  if (layoutIssues.length) {
-    const ok = window.confirm(`Có ${layoutIssues.length} điểm tràn chữ/khung:\n` + layoutIssues.slice(0, 5).map(i => '• ' + i.text).join('\n') + '\n\nBấm OK để vẫn xuất PPTX, Hủy để sửa trước (xem cột phải).')
-    if (!ok) { flash('Đã hủy xuất — sửa các điểm tràn ở cột phải rồi xuất lại.'); return }
-  }
   pptxBusy.value = true
   flash('Đang xuất file PPTX…')
   try {
@@ -2602,36 +2387,19 @@ function fillOf(spPr: Element | null): string {
   const solid = kids(spPr, 'solidFill')[0]
   return solid ? colorOf(solid) : ''
 }
-type GroupTr = { ox: number; oy: number; sx: number; sy: number; chx: number; chy: number }
-function xfrmOf(node: Element, cx: number, cy: number, tr?: GroupTr) {
+function xfrmOf(node: Element, cx: number, cy: number) {
   const xfrm = firstDesc(node, 'xfrm')
   const off = xfrm ? kids(xfrm, 'off')[0] : null, ext = xfrm ? kids(xfrm, 'ext')[0] : null
   const num = (el: Element | null, attr: string, fallback: number) => { const v = Number(el?.getAttribute(attr)); return Number.isFinite(v) && v !== 0 ? v : fallback }
-  let ex = num(off, 'x', cx * 0.08), ey = num(off, 'y', cy * 0.1)
-  let ew = num(ext, 'cx', cx * 0.5), eh = num(ext, 'cy', cy * 0.15)
-  if (tr) { ex = tr.ox + (ex - tr.chx) * tr.sx; ey = tr.oy + (ey - tr.chy) * tr.sy; ew *= tr.sx; eh *= tr.sy }
   return {
-    x: Math.round(ex / cx * W), y: Math.round(ey / cy * H),
-    w: Math.max(30, Math.round(ew / cx * W)), h: Math.max(20, Math.round(eh / cy * H)),
+    x: Math.round(num(off, 'x', cx * 0.08) / cx * W), y: Math.round(num(off, 'y', cy * 0.1) / cy * H),
+    w: Math.max(30, Math.round(num(ext, 'cx', cx * 0.5) / cx * W)), h: Math.max(20, Math.round(num(ext, 'cy', cy * 0.15) / cy * H)),
     rotate: Math.round((Number(xfrm?.getAttribute('rot')) || 0) / 60000),
   }
 }
-function groupTrOf(node: Element, parent?: GroupTr): GroupTr | undefined {
-  const xfrm = firstDesc(node, 'xfrm')
-  if (!xfrm) return parent
-  const off = kids(xfrm, 'off')[0], ext = kids(xfrm, 'ext')[0]
-  const chOff = kids(xfrm, 'chOff')[0], chExt = kids(xfrm, 'chExt')[0]
-  const n = (el: Element | undefined, attr: string) => Number(el?.getAttribute(attr)) || 0
-  let ox = n(off, 'x'), oy = n(off, 'y')
-  let sx = n(chExt, 'cx') ? n(ext, 'cx') / n(chExt, 'cx') : 1
-  let sy = n(chExt, 'cy') ? n(ext, 'cy') / n(chExt, 'cy') : 1
-  const chx = n(chOff, 'x'), chy = n(chOff, 'y')
-  if (parent) { ox = parent.ox + (ox - parent.chx) * parent.sx; oy = parent.oy + (oy - parent.chy) * parent.sy; sx *= parent.sx; sy *= parent.sy }
-  return { ox, oy, sx, sy, chx, chy }
-}
 function textOfBody(txBody: Element | null) {
   if (!txBody) return { text: '', props: {} as Partial<El> }
-  const lines: string[] = []; let props: Partial<El> = {}
+  const lines: string[] = []; let props: Partial<El> = {}; let bestRunLen = 0
   for (const p of kids(txBody, 'p')) {
     const pPr = kids(p, 'pPr')[0]
     const algn = pPr?.getAttribute('algn')
@@ -2641,16 +2409,21 @@ function textOfBody(txBody: Element | null) {
       if (localName(r) !== 'r' && localName(r) !== 'fld') continue
       const t = kids(r, 't')[0]?.textContent || ''
       line += t
-      if (!props.fontSize && t.trim()) {
+      if (t.trim() && t.trim().length > bestRunLen) {
+        bestRunLen = t.trim().length
         const rPr = kids(r, 'rPr')[0]
-        const sz = Number(rPr?.getAttribute('sz'))
+        const defRPr = pPr ? kids(pPr, 'defRPr')[0] : null
+        const endRPr = kids(p, 'endParaRPr')[0]
+        const attr = (name: string) => rPr?.getAttribute(name) ?? defRPr?.getAttribute(name) ?? endRPr?.getAttribute(name)
+        const face = (tag: string) => (rPr ? kids(rPr, tag)[0]?.getAttribute('typeface') : '') || (defRPr ? kids(defRPr, tag)[0]?.getAttribute('typeface') : '') || (endRPr ? kids(endRPr, tag)[0]?.getAttribute('typeface') : '') || ''
+        const sz = Number(attr('sz'))
         props = {
-          fontSize: sz ? Math.min(96, Math.max(10, Math.round(sz / 100 * 1.333))) : 28,
-          bold: rPr?.getAttribute('b') === '1', italic: rPr?.getAttribute('i') === '1',
-          underline: !!rPr?.getAttribute('u') && rPr.getAttribute('u') !== 'none',
-          color: (rPr ? colorOf(kids(rPr, 'solidFill')[0] || null) : '') || '#1a1b23',
-          fontFamily: (rPr ? kids(rPr, 'latin')[0]?.getAttribute('typeface') : '') || 'Segoe UI',
-          align: algn === 'ctr' ? 'center' : algn === 'r' ? 'right' : 'left',
+          fontSize: sz ? Math.min(96, Math.max(8, Math.round(sz / 100 * 1.333))) : 28,
+          bold: attr('b') === '1', italic: attr('i') === '1',
+          underline: !!attr('u') && attr('u') !== 'none',
+          color: (rPr ? colorOf(kids(rPr, 'solidFill')[0] || null) : '') || (defRPr ? colorOf(kids(defRPr, 'solidFill')[0] || null) : '') || '#1a1b23',
+          fontFamily: cleanFontName(face('latin') || face('ea') || face('cs')),
+          align: algn === 'ctr' ? 'center' : algn === 'r' ? 'right' : algn === 'just' ? 'justify' : 'left',
         }
       }
     }
@@ -2660,149 +2433,11 @@ function textOfBody(txBody: Element | null) {
   }
   return { text: lines.join('\n'), props }
 }
-
-// Mở PPTX theo cách PPTist: dùng thư viện pptxtojson (cùng thư viện PPTist
-// dùng) để giữ đúng vị trí/kích thước/layout, rồi map sang phần tử Office.
-// Lỗi thì rơi về bộ đọc OOXML tự viết bên dưới.
-async function blobUrlToDataUrl(url: string): Promise<string> {
-  const blob = await (await fetch(url)).blob()
-  return await new Promise<string>((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result || ''))
-    r.onerror = () => reject(new Error('Không đọc được media trong PPTX.'))
-    r.readAsDataURL(blob)
-  })
-}
-function parseRichText(html: string) {
-  const doc = new DOMParser().parseFromString(html || '', 'text/html')
-  const lines: string[] = []
-  let props: Partial<El> = {}
-  for (const p of Array.from(doc.querySelectorAll('p'))) {
-    const text = (p.textContent || '').replace(/ /g, ' ')
-    if (text.trim()) lines.push(text)
-    if (!props.fontSize && text.trim()) {
-      const span = p.querySelector('span') as HTMLElement | null
-      const st = span?.style
-      const align = (p as HTMLElement).style.textAlign
-      props = {
-        fontSize: st?.fontSize ? parseFloat(st.fontSize) : undefined,
-        bold: st?.fontWeight === 'bold' || Number(st?.fontWeight) >= 600,
-        italic: st?.fontStyle === 'italic',
-        underline: (st?.textDecoration || '').includes('underline'),
-        color: st?.color || undefined,
-        fontFamily: (st?.fontFamily || '').replace(/['"]/g, '').split(',')[0] || undefined,
-        align: align === 'center' ? 'center' : align === 'right' ? 'right' : 'left',
-      }
-    }
-  }
-  if (!lines.length && doc.body.textContent?.trim()) lines.push(doc.body.textContent.trim())
-  return { text: lines.join('\n'), props }
-}
 async function openPptx(ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]; input.value = ''
   if (!file || pptxBusy.value) return
   pptxBusy.value = true; flash('Đang mở file PPTX…')
-  try {
-    const { parse } = await import('pptxtojson')
-    const json: any = await parse(await file.arrayBuffer(), { imageMode: 'base64', videoMode: 'blob', audioMode: 'blob' })
-    if (!json?.slides?.length) throw new Error('File PPTX không có slide nào đọc được.')
-    const sx = W / (json.size?.width || W), sy = H / (json.size?.height || H)
-    const box = (el: any) => ({
-      x: Math.round((el.left || 0) * sx), y: Math.round((el.top || 0) * sy),
-      w: Math.max(10, Math.round((el.width || 100) * sx)), h: Math.max(10, Math.round((el.height || 40) * sy)),
-      rotate: Math.round(el.rotate || 0),
-    })
-    const fillColor = (fill: any) => fill?.type === 'color' ? String(fill.value || '') : ''
-    let clipCount = 0, unsupported = 0
-    const out: Slide[] = []
-    for (const s of json.slides) {
-      const els: El[] = []
-      let title = ''
-      const addEl = async (el: any): Promise<void> => {
-        if (!el) return
-        if (el.type === 'group' || el.type === 'diagram') {
-          for (const child of el.elements || []) await addEl(child)
-          return
-        }
-        if (el.type === 'text' || el.type === 'shape') {
-          const { text, props } = parseRichText(el.content || '')
-          const fill = fillColor(el.fill)
-          const shapType = String(el.shapType || '')
-          if (fill && el.type === 'shape' && shapType !== 'rect' || fill && !text.trim()) {
-            const shapeMap2: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
-            els.push(mkEl({ type: 'shape', shape: shapeMap2[shapType] || 'rect', ...box(el), fill,
-              borderColor: el.borderColor || '#333333', borderWidth: el.borderWidth || 0 }))
-          }
-          if (text.trim()) {
-            if (!title) title = text.split('\n')[0].slice(0, 60)
-            els.push(mkEl({ type: 'text', text, ...box(el),
-              fontSize: props.fontSize ? Math.max(8, Math.round(props.fontSize * sy)) : 28,
-              bold: !!props.bold, italic: !!props.italic, underline: !!props.underline,
-              color: props.color || '#1a1b23', fontFamily: props.fontFamily || 'Segoe UI',
-              align: props.align || 'left', link: el.link || '' }))
-          }
-          return
-        }
-        if (el.type === 'image') {
-          const src = String(el.base64 || el.blob || '')
-          if (src) els.push(mkEl({ type: 'image', src: src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('http') ? src : 'data:image/png;base64,' + src, ...box(el) }))
-          else unsupported++
-          return
-        }
-        if (el.type === 'video' || el.type === 'audio') {
-          if (el.blob) {
-            els.push(mkEl({ type: 'media', shape: el.type, src: el.blob, ...box(el) }))
-            clipCount++
-          } else unsupported++
-          return
-        }
-        if (el.type === 'table') {
-          const rows = (el.data || []).map((row: any[]) => row.map((c: any) => String(c?.text || '')))
-          if (rows.length) els.push(mkEl({ type: 'table', rows, ...box(el), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
-          return
-        }
-        if (el.type === 'chart') {
-          const values = el.data?.[0]?.values || []
-          const data = values.map((v: any) => ({ label: String(v.x ?? ''), value: Number(v.y) || 0 }))
-          const kind = String(el.chartType || '').includes('line') ? 'line' : String(el.chartType || '').includes('pie') || String(el.chartType || '').includes('doughnut') ? 'pie' : 'bar'
-          if (data.length) els.push(mkEl({ type: 'chart', shape: kind, data, ...box(el) }))
-          else unsupported++
-          return
-        }
-        if (el.type === 'math' && (el.text || el.latex)) {
-          els.push(mkEl({ type: 'text', text: String(el.text || el.latex), ...box(el), fontSize: 28 }))
-          return
-        }
-        unsupported++
-      }
-      const ordered = [...(s.layoutElements || []), ...(s.elements || [])]
-        .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
-      for (const el of ordered) await addEl(el)
-      // Clip không đè lên chữ
-      els.sort((a, b) => (a.type === 'media' ? 0 : 1) - (b.type === 'media' ? 0 : 1))
-      const bg = fillColor(s.fill) || '#ffffff'
-      const slide = mkSlide(title || ('Slide ' + (out.length + 1)), bg, els)
-      slide.notes = String(s.note || '')
-      const transKind = String(s.transition?.type || '')
-      slide.transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind : 'none'
-      out.push(slide)
-    }
-    if (!out.length) throw new Error('Không đọc được slide nào trong file.')
-    pushHistory()
-    slides.value = out; cur.value = 0; selId.value = ''
-    resetMasters()
-    deckTitle.value = file.name.replace(/\.pptx$/i, '')
-    const r = (json.size?.width || W) / (json.size?.height || H)
-    deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
-    flash('Đã mở PPTX gồm ' + out.length + ' slide (chữ, hình, ảnh, bảng' + (clipCount ? ', ' + clipCount + ' clip/âm thanh' : '') + ').'
-      + (unsupported ? ' Có ' + unsupported + ' phần tử chưa đọc được nên layout có thể khác bản gốc.' : ''))
-  } catch (err) {
-    try { await openPptxManual(file) }
-    catch { flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
-  } finally { pptxBusy.value = false }
-}
-async function openPptxManual(file: File) {
   try {
     const { default: JSZip } = await import('jszip')
     const zip = await JSZip.loadAsync(file)
@@ -2823,8 +2458,8 @@ async function openPptxManual(file: File) {
         .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0])).forEach(n => slidePaths.push(n))
     }
     if (!slidePaths.length) throw new Error('File PPTX không có slide nào đọc được.')
-    let unsupported = 0, clipCount = 0
-    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv', mkv: 'video/x-matroska', ogv: 'video/ogg', mpg: 'video/mpeg', mpeg: 'video/mpeg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg' }
+    let unsupported = 0
+    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' }
     const shapeMap: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
     const out: Slide[] = []
     for (const path of slidePaths) {
@@ -2836,34 +2471,15 @@ async function openPptxManual(file: File) {
       const transNode = firstDesc(doc, 'transition')
       const transKind = transNode ? localName(kids(transNode)[0] || transNode) : ''
       const transition: Transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind as Transition : 'none'
-      // Chữ placeholder có thể nằm ở slide layout (slide chỉ giữ khung trống):
-      // đọc chữ layout theo loại placeholder để không mất text khi mở.
-      const layoutPhText = new Map<string, { text: string; props: Partial<El> }>()
-      for (const rel of rels.values()) {
-        if (!rel.type.endsWith('/slideLayout') || !zip.file(rel.target)) continue
-        const ldoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
-        for (const sp of desc(ldoc, 'sp')) {
-          const ph = firstDesc(sp, 'ph'); if (!ph) continue
-          const key = (ph.getAttribute('type') || 'body') + ':' + (ph.getAttribute('idx') || '')
-          const got = textOfBody(kids(sp, 'txBody')[0] || null)
-          if (got.text.trim()) layoutPhText.set(key, got)
-        }
-      }
       const els: El[] = []
       let title = ''
-      const walk = async (parent: Element, tr?: GroupTr, relsUse = rels, skipPh = false) => {
+      const walk = async (parent: Element) => {
         for (const node of kids(parent)) {
           const kind = localName(node)
-          if (kind === 'grpSp') { await walk(node, groupTrOf(node, tr), relsUse, skipPh); continue }
-          if (kind === 'AlternateContent') {
-            const branch = kids(node, 'Choice')[0] || kids(node, 'Fallback')[0]
-            if (branch) await walk(branch, tr, relsUse, skipPh)
-            continue
-          }
+          if (kind === 'grpSp') { await walk(node); continue }
           if (kind === 'sp' || kind === 'cxnSp') {
             const phType = firstDesc(node, 'ph')?.getAttribute('type') || ''
-            if (skipPh && firstDesc(node, 'ph')) continue
-            let box = xfrmOf(node, cx, cy, tr)
+            let box = xfrmOf(node, cx, cy)
             if (!firstDesc(node, 'xfrm')) { // placeholder kế thừa vị trí từ layout
               if (phType === 'title' || phType === 'ctrTitle') box = { x: 64, y: 44, w: 832, h: 110, rotate: 0 }
               else if (phType === 'subTitle') box = { x: 64, y: 180, w: 832, h: 80, rotate: 0 }
@@ -2872,13 +2488,7 @@ async function openPptxManual(file: File) {
             const spPr = kids(node, 'spPr')[0] || null
             const fill = fillOf(spPr)
             const prst = spPr ? firstDesc(spPr, 'prstGeom')?.getAttribute('prst') || 'rect' : 'rect'
-            let { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
-            if (!text.trim() && phType) {
-              const phEl = firstDesc(node, 'ph')
-              const inherited = layoutPhText.get(phType + ':' + (phEl?.getAttribute('idx') || ''))
-                || layoutPhText.get(phType + ':')
-              if (inherited) { text = inherited.text; props = inherited.props }
-            }
+            const { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
             const ph = firstDesc(node, 'ph')?.getAttribute('type') || ''
             if ((ph === 'title' || ph === 'ctrTitle') && text.trim()) title = text.split('\n')[0]
             if (fill && prst !== 'rect' || fill && !text) els.push(mkEl({ type: 'shape', shape: shapeMap[prst] || 'rect', ...box, fill }))
@@ -2891,57 +2501,24 @@ async function openPptxManual(file: File) {
             }
             else if (!fill) unsupported++
           } else if (kind === 'pic') {
-            // Clip/âm thanh trong PPTX nằm trong p:pic: nvPr chứa videoFile/audioFile
-            // (r:link) hoặc p14:media (r:embed), blip chỉ là ảnh bìa. Đọc file media
-            // thật thành phần tử media để phát + chuột phải 'Lưu clip về PC' được.
-            const mediaNode = firstDesc(node, 'videoFile') || firstDesc(node, 'audioFile') || firstDesc(node, 'media')
-            const mediaRid = mediaNode?.getAttribute('r:link') || mediaNode?.getAttribute('r:embed')
-              || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'link')
-              || mediaNode?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-            const mediaRel = mediaRid ? relsUse.get(mediaRid) : null
-            if (mediaNode && mediaRel) {
-              const isAudio = localName(mediaNode) === 'audioFile' || /\.(mp3|wav|m4a|ogg)(\?|$)/i.test(mediaRel.target)
-              if (/^https?:\/\//i.test(mediaRel.target)) {
-                els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: mediaRel.target, ...xfrmOf(node, cx, cy, tr) })); clipCount++
-              } else {
-                const mediaFile = zip.file(mediaRel.target)
-                if (mediaFile) {
-                  const ext = mediaRel.target.split('.').pop()?.toLowerCase() || 'mp4'
-                  els.push(mkEl({ type: 'media', shape: isAudio ? 'audio' : 'video', src: `data:${mime[ext] || (isAudio ? 'audio/mpeg' : 'video/mp4')};base64,` + await mediaFile.async('base64'), ...xfrmOf(node, cx, cy, tr) })); clipCount++
-                } else unsupported++
-              }
-            } else {
-              const blip = firstDesc(node, 'blip')
-              const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-              const rel = relsUse.get(rid); const media = rel ? zip.file(rel.target) : null
-              if (media && rel) {
-                const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
-                els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy, tr) }))
-              } else unsupported++
-            }
+            const blip = firstDesc(node, 'blip')
+            const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
+            const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
+            if (media && rel) {
+              const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
+              els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
+            } else unsupported++
           } else if (kind === 'graphicFrame') {
             const tbl = firstDesc(node, 'tbl')
             if (tbl) {
               const rows = desc(tbl, 'tr').map(tr => kids(tr, 'tc').map(tc => textOfBody(kids(tc, 'txBody')[0] || null).text.replace(/\n/g, ' ')))
-              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy, tr), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
+              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
             } else unsupported++ // biểu đồ/SmartArt: chưa đọc được
           }
         }
       }
-      // Hình/chữ trang trí nằm ở slide layout (không phải placeholder) cũng là
-      // layout của người ta: vẽ trước, slide vẽ đè lên sau.
-      for (const rel of rels.values()) {
-        if (!rel.type.endsWith('/slideLayout') || !zip.file(rel.target)) continue
-        const ldoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
-        const lrels = await relsMap(zip, rel.target.replace(/([^/]+)$/, '_rels/$1.rels'))
-        const ltree = firstDesc(ldoc, 'spTree')
-        if (ltree) await walk(ltree, undefined, lrels, true)
-      }
       const spTree = firstDesc(doc, 'spTree')
       if (spTree) await walk(spTree)
-      // Clip không được đè lên chữ: đưa media xuống dưới, chữ/hình giữ nguyên
-      // thứ tự tương đối và nằm trên clip như layout gốc.
-      els.sort((a, b) => (a.type === 'media' ? 0 : 1) - (b.type === 'media' ? 0 : 1))
       if (!title) title = els.find(e => e.type === 'text' && e.text.trim())?.text.split('\n')[0].slice(0, 60) || ('Slide ' + (out.length + 1))
       let notes = ''
       for (const rel of rels.values()) {
@@ -2960,10 +2537,10 @@ async function openPptxManual(file: File) {
     deckTitle.value = file.name.replace(/\.pptx$/i, '')
     const r = cx / cy
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
-    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng${clipCount ? `, ${clipCount} clip/âm thanh` : ''}).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
+    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
   } catch (err) {
-    throw err
-  }
+    flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
+  } finally { pptxBusy.value = false }
 }
 async function importWord(ev: Event) {
   const input = ev.target as HTMLInputElement
@@ -3046,7 +2623,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
     } else if (e.type === 'text') {
       ctx.fillStyle = e.color
       ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
-      ctx.textAlign = e.align === 'justify' ? 'left' : e.align
+      ctx.textAlign = e.align
       const tx = e.align === 'center' ? e.w * kx / 2 : e.align === 'right' ? e.w * kx : 0
       let y = e.fontSize * scale
       for (const raw of e.text.split('\n')) {
@@ -3135,49 +2712,10 @@ async function driveLoad(f:{id:string;name:string}){
 let driveTimer=0
 watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
 
-async function translateDeck(to:string){
-  const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean)
-  if(!texts.length)return
-  const t0=Date.now();flash('Đang dịch…',120000)
-  const tick=window.setInterval(()=>flash('Đang dịch… '+Math.round((Date.now()-t0)/1000)+' giây',120000),1000)
-  const done=(m:string)=>{window.clearInterval(tick);flash(m,10000)}
-  const apply=(lines:string[])=>{pushHistory();let i=0;const out:any[]=[];slides.value.forEach(s=>{out.push(s);const copy=cloneSlideForPaste(s,false);copy.title=lines[i++]||s.title;copy.els.forEach(e=>{if(e.type==='text'&&e.text){const oldLen=e.text.length;e.text=lines[i++]||e.text;if(e.text.length>oldLen){const ratio=Math.sqrt(oldLen/Math.max(1,e.text.length));e.fontSize=Math.max(10,Math.floor((e.fontSize||28)*ratio))}}});out.push(copy)});slides.value=out}
-  try{
-    const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m,120000),timeoutMs:20000})
-    apply(text.split('\n'));done('Đã thêm slide dịch ngay dưới mỗi slide gốc bằng '+(aiStatus.state==='fallback'&&aiStatus.provider===aiSettings.provider?'AI miễn phí ('+(aiSettings.provider==='gemini'?'Gemini':'Muse')+' đang bận)':aiSettings.provider==='gemini'?'Gemini':aiSettings.provider==='muse'?'Muse':'AI miễn phí')+'.')
-  }catch(e:any){
-    // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
-    try{
-      flash('AI đang bận, chuyển dịch dự phòng…',120000)
-      const lines:string[]=[];const srcNames=new Set<string>()
-      for(const line of texts){
-        let out=''
-        try{
-          const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(line.slice(0,480))+'&langpair='+(to==='ja'?'vi|ja':'ja|vi'))
-          const d=await r.json();const tt=String(d?.responseData?.translatedText||'')
-          if(tt&&!/MYMEMORY WARNING/i.test(tt)){out=tt;srcNames.add('MyMemory')}
-        }catch{/* thử nguồn kế */}
-        if(!out){
-          const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+to+'&dt=t&q='+encodeURIComponent(line))
-          if(!r.ok)throw new Error('gtx '+r.status)
-          const d=await r.json();out=(d?.[0]||[]).map((x:any)=>x?.[0]||'').join('');srcNames.add('Google Dịch')
-        }
-        lines.push(out||line)
-      }
-      apply(lines);done('Đã dịch toàn bài bằng '+([...srcNames].join(' + ')||'dịch dự phòng')+' (AI đang bận).')
-    }catch{done(e?.message||'Dịch thất bại, thử lại sau.')}
-  }
-}
+async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-type DeckTab={id:number;title:string;snap:string}
-const deckTabs=ref<DeckTab[]>([{id:1,title:deckTitle.value,snap:''}])
-const activeDeckId=ref(1)
-function syncTab(){const d=deckTabs.value.find(x=>x.id===activeDeckId.value);if(d){d.title=deckTitle.value;d.snap=snapshot()}}
-function loadSnap(snap:string){try{const data=JSON.parse(snap);slides.value=data.slides;deckTitle.value=data.title;cur.value=Math.min(data.cur||0,slides.value.length-1);if(data.ratio)deckRatio.value=data.ratio;if(data.masters)masters.value=data.masters;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[cur.value].id]}catch{}}
-function switchDeck(id:number){if(id===activeDeckId.value)return;syncTab();const d=deckTabs.value.find(x=>x.id===id);if(!d)return;activeDeckId.value=id;if(d.snap)loadSnap(d.snap);save()}
-function closeDeck(id:number){const i=deckTabs.value.findIndex(x=>x.id===id);if(i<0)return;deckTabs.value.splice(i,1);if(!deckTabs.value.length){activeDeckId.value=Date.now();deckTabs.value=[{id:activeDeckId.value,title:'Bài thuyết trình chưa đặt tên',snap:''}];slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selectedSlideIds.value=[slides.value[0].id]}else if(id===activeDeckId.value){const d=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=d.id;if(d.snap)loadSnap(d.snap)}save();flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
-function newDeck(){syncTab();const id=Date.now();deckTabs.value.push({id,title:'Bài thuyết trình chưa đặt tên',snap:''});activeDeckId.value=id;slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';selIds.value=[];selectedSlideIds.value=[slides.value[0].id];resetMasters();openMenu.value='';dialog.value='';save();flash('Đã tạo bài mới: 1 slide trống. Bài cũ vẫn ở tab bên cạnh.')}
+function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
@@ -3224,7 +2762,7 @@ function unmergeShapes() {
   flash('Đã tách khối hợp nhất thành ' + restored.length + ' hình riêng.')
 }
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
-function checkDeck(silent = false) {
+function checkDeck() {
   const found: { slide: number; text: string }[] = []
   slides.value.forEach((s, i) => {
     const label = `Slide ${i + 1} (${s.title}): `
@@ -3234,36 +2772,18 @@ function checkDeck(silent = false) {
       if (e.x < 0 || e.y < 0 || e.x + e.w > W + 4 || e.y + e.h > H + 4) found.push({ slide: i, text: label + typeName(e.type) + ' nằm ngoài khung slide.' })
       if (e.type === 'text') {
         if (e.fontSize < 16) found.push({ slide: i, text: label + 'có chữ quá nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.' })
-        // Đo chữ thật bằng canvas theo font/cỡ/đậm, chính xác hơn ước lượng ký tự
-        const lines = measureTextLines(e)
-        if (lines * e.fontSize * 1.28 > e.h + 4) found.push({ slide: i, text: label + 'chữ tràn hộp (' + lines + ' dòng): “' + e.text.slice(0, 36) + '…”' })
+        const charsPerLine = Math.max(8, e.w / (e.fontSize * 0.52))
+        const lines = e.text.split('\n').reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
+        if (lines * e.fontSize * 1.28 > e.h + 12) found.push({ slide: i, text: label + 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”' })
         if (e.color.toLowerCase() === s.bg.toLowerCase()) found.push({ slide: i, text: label + 'màu chữ trùng màu nền, sẽ không đọc được.' })
       }
       if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
     }
   })
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
-  if (!silent) flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
-  return found
+  flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
-let measureCtx: CanvasRenderingContext2D | null = null
-function measureTextLines(e: any) {
-  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')
-  const ctx = measureCtx!
-  ctx.font = `${e.bold ? '700' : '400'} ${e.fontSize}px ${e.fontFamily || "'Segoe UI',Arial,sans-serif"}`
-  let lines = 0
-  for (const para of String(e.text || '').split('\n')) {
-    if (!para) { lines++; continue }
-    let line = ''
-    for (const word of para.split(/\s+/)) {
-      const trial = line ? line + ' ' + word : word
-      if (ctx.measureText(trial).width > e.w && line) { lines++; line = word } else line = trial
-    }
-    lines++
-  }
-  return lines
-}
-function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn Lưu dưới dạng PDF.'); window.setTimeout(() => window.print(), 150) }
+function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { closeMasterEdit(); present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
@@ -3354,7 +2874,7 @@ button{font:inherit}
 .ai-bar .ai-spark{color:#38bdf8}
 .ai-bar input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid #253d8f;font-size:14.5px}
 .ai-bar select{padding:8px;border-radius:8px}.ai-bar small{color:#93c5fd}
-.notice-slot{height:32px;flex:none;background:transparent}
+.notice-slot{height:32px;flex:none;background:#fff}
 .notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* --- Ribbon kiểu PowerPoint --- */
 .themes-row{align-items:center;padding-top:8px;gap:6px}
@@ -3913,48 +3433,4 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .topbar .home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .topbar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
-
-/* Menu chính kiểu PPTist */
-.main-menu{width:min(420px,calc(100vw - 16px));padding:10px 0 12px;border-radius:12px;box-shadow:0 10px 36px rgba(15,35,75,.18)}
-.main-menu .menu-head{background:transparent;color:#666;font-size:13px;font-weight:400;padding:2px 18px 8px}
-.main-menu .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 14px 12px}
-.main-menu .import-card{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid #e3e8f0;border-radius:10px;padding:14px 2px 12px;cursor:pointer;background:#fff}
-.main-menu .import-card:hover{border-color:#4182e0;background:#f5f9ff}
-.main-menu .import-card b{font-size:13px;font-weight:600;color:#222}
-.main-menu .import-card small{font-size:10.5px;color:#9aa3b2;text-align:center;line-height:1.25}
-.file-ic{display:grid;place-items:center;width:30px;height:36px;border-radius:4px 10px 4px 4px;color:#fff;font-weight:700;font-size:16px;margin-bottom:5px;box-shadow:inset 0 -8px 0 rgba(0,0,0,.12)}
-.file-ic.ppt{background:#d24726}.file-ic.json{background:#e8a13a}.file-ic.pptist{background:#e07a4a}.file-ic.word{background:#2b579a}
-.main-menu .menu-col-btn{display:flex;align-items:center;gap:14px;width:calc(100% - 16px);margin:1px 8px;border:none;background:transparent;border-radius:8px;padding:9px 12px;font-size:14px;color:#222;cursor:pointer;text-align:left}
-.main-menu .menu-col-btn .ms{font-size:20px;color:#333}
-.main-menu .menu-col-btn:hover{background:#f2f4f8;color:#111}
-.main-menu .menu-col-btn.on{background:#eef1f6;font-weight:600}
-.main-menu hr{border:none;border-top:1px solid #eceff4;margin:8px 18px}
-
-/* Hộp mở từ Drive */
-.drive-list{display:flex;flex-direction:column;gap:6px;max-height:min(56vh,520px);overflow:auto;padding:2px}
-.drive-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #e3e8f0;border-radius:10px;background:#fff;padding:10px 12px;cursor:pointer}
-.drive-row:hover{border-color:#4182e0;background:#f5f9ff}
-.drive-row .file-ic{width:26px;height:32px;font-size:14px;margin:0;flex:none}
-.drive-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.drive-meta b{font-size:13.5px;font-weight:600;color:#1c2733;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.drive-meta small{font-size:11.5px;color:#8a94a6}
-.drive-open{font-size:17px;color:#b6bfce;flex:none}
-.drive-row:hover .drive-open{color:#4182e0}
-.drive-empty{color:#8a94a6;font-size:13px;text-align:center;padding:18px 0}
-
-.tabrow{align-items:center}
-.tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border-radius:6px}
-.tab-add:hover{background:#eef3fb;color:#4182e0}
-.deck-tab button{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1}
-
-.text-el{white-space:pre-wrap;word-break:break-word;overflow:visible}
-.theme-colors{flex-wrap:wrap}
-.theme-colors>span{white-space:nowrap}
-.deck-tab{cursor:pointer;opacity:.65}.deck-tab.on{opacity:1}
-.tabrow{overflow-x:auto;overflow-y:hidden}.deck-tab{flex:none}.tab-add{flex:none}
-.align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:2px;margin-left:8px;vertical-align:middle}
-.align-tools button{border:none;background:none;padding:4px 6px;display:grid;place-items:center;cursor:pointer;border-radius:6px}
-.align-tools button:hover:not(:disabled){background:#eef3fb}
-.align-tools button:disabled{opacity:.35;cursor:not-allowed}
-.align-tools svg{width:18px;height:18px;fill:none;stroke:#0037b0;stroke-width:1.7;stroke-linecap:round}
 </style>
