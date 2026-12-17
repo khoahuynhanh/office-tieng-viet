@@ -2577,7 +2577,10 @@ async function importDocx(file: File) {
         // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
         // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
         para.style.position = 'relative'
-        const x = a.dataset.relH === 'page' ? offX - para.offsetLeft
+        const pageWpx = (orientation.value === 'landscape' ? Math.max(...paperSize.value) : Math.min(...paperSize.value)) * 96 / 25.4
+        const aw = Number.parseFloat(a.style.width || '0') || 0
+        const x = a.dataset.relH === 'page' && aw > pageWpx * 0.8 ? (pageWpx - aw) / 2 - para.offsetLeft
+          : a.dataset.relH === 'page' ? offX - para.offsetLeft
           : a.dataset.relH === 'character' ? offX
           : marginPx.left + offX - para.offsetLeft
         const y = a.dataset.relV === 'page' ? offY - para.offsetTop
