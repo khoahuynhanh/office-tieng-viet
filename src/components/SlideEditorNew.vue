@@ -3058,10 +3058,10 @@ async function translateDeck(to:string){
   const t0=Date.now();flash('Đang dịch…',120000)
   const tick=window.setInterval(()=>flash('Đang dịch… '+Math.round((Date.now()-t0)/1000)+' giây',120000),1000)
   const done=(m:string)=>{window.clearInterval(tick);flash(m,10000)}
-  const apply=(lines:string[])=>{pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})})}
+  const apply=(lines:string[])=>{pushHistory();let i=0;const out:any[]=[];slides.value.forEach(s=>{out.push(s);const copy=cloneSlideForPaste(s,false);copy.title=lines[i++]||s.title;copy.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text});out.push(copy)});slides.value=out}
   try{
     const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m,120000),timeoutMs:20000})
-    apply(text.split('\n'));done('Đã dịch toàn bài bằng '+(aiStatus.state==='fallback'&&aiStatus.provider===aiSettings.provider?'AI miễn phí ('+(aiSettings.provider==='gemini'?'Gemini':'Muse')+' đang bận)':aiSettings.provider==='gemini'?'Gemini':aiSettings.provider==='muse'?'Muse':'AI miễn phí')+'.')
+    apply(text.split('\n'));done('Đã thêm slide dịch ngay dưới mỗi slide gốc bằng '+(aiStatus.state==='fallback'&&aiStatus.provider===aiSettings.provider?'AI miễn phí ('+(aiSettings.provider==='gemini'?'Gemini':'Muse')+' đang bận)':aiSettings.provider==='gemini'?'Gemini':aiSettings.provider==='muse'?'Muse':'AI miễn phí')+'.')
   }catch(e:any){
     // AI bận/hết lượt: dịch dự phòng bằng Google Dịch miễn phí từng dòng.
     try{
