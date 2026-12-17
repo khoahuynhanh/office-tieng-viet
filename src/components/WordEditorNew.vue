@@ -2902,6 +2902,7 @@ async function importDocx(file: File) {
     el.innerHTML = html || '<p></p>'
     // Tọa độ neo DOCX tính theo mốc riêng (page/margin/column/paragraph):
     // posOffset thô chưa phải tọa độ trang, phải cộng mốc tương ứng.
+    await nextTick() // chờ trang đổi khổ/lề xong mới đo vị trí đoạn neo
     el.querySelectorAll('.docx-anchor').forEach(n => {
       const a = n as HTMLElement
       const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
