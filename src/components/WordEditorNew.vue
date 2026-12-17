@@ -27,6 +27,16 @@
       <button class="tab-add" title="Mở thêm file Word mới" aria-label="Mở thêm file Word mới" @click="newWordTab">+</button>
     </div>
 
+    <div v-if="selectedAnchor" class="layer-bar">
+      <span>Đang chọn: <b>{{ anchorLabel }}</b> · Lớp {{ anchorZ }}</span>
+      <button @click="moveAnchorLayer(1)">⬆ Lên lớp trên</button>
+      <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
+      <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
+      <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
+      <span class="hint">Kéo đối tượng để dời vị trí</span>
+      <button @click="selectAnchor(null)">Bỏ chọn</button>
+    </div>
+
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @click="ribbonTab = 'home'">Trang chủ</span>
       <span :class="{ active: ribbonTab === 'insert' }" @click="ribbonTab = 'insert'">Chèn</span>
@@ -539,6 +549,9 @@ const paraCount = ref(0)
 const charNoSpace = ref(0)
 const speaking = ref(false)
 const selectedImg = ref<HTMLImageElement | null>(null)
+const selectedAnchor = ref<HTMLElement | null>(null)
+const anchorZ = ref(0)
+const anchorLabel = ref('')
 const imgWidth = ref(480)
 const imgWrap = ref<'block' | 'left' | 'right'>('block')
 interface CommentItem { id: string; quote: string; text: string }
@@ -1587,6 +1600,28 @@ function onEditorMousedown(ev: MouseEvent) {
     if (target) placeCaretIn(target, atEnd)
     return
   }
+  const anch = t.closest('.docx-anchor') as HTMLElement | null
+  if (anch) {
+    selectAnchor(anch)
+    const startX = ev.clientX, startY = ev.clientY
+    const startL = Number.parseFloat(anch.style.left || '0') || 0
+    const startT = Number.parseFloat(anch.style.top || '0') || 0
+    let moved = false
+    const move = (e: PointerEvent) => {
+      const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
+      if (!moved && Math.hypot(dx, dy) < 4) return
+      moved = true
+      anch.style.left = Math.round(startL + dx) + 'px'
+      anch.style.top = Math.round(startT + dy) + 'px'
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      if (moved) { onInput(); flash('Đã dời vị trí. Bấm nút lớp ở thanh phía trên để đưa lên/xuống lớp.') }
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+    if (anch.tagName === 'IMG') ev.preventDefault()
+    return
+  }
   if (t.tagName !== 'IMG') return
   const img = t as HTMLImageElement
   selectImage(img)
@@ -1602,8 +1637,29 @@ function onEditorMousedown(ev: MouseEvent) {
   const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); onInput(); requestAnimationFrame(() => paginate()) }
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
 }
+function selectAnchor(a: HTMLElement | null) {
+  editor()?.querySelectorAll('.sel-anchor').forEach(n => n.classList.remove('sel-anchor'))
+  selectedAnchor.value = a
+  if (a) {
+    a.classList.add('sel-anchor')
+    anchorZ.value = Number.parseInt(a.style.zIndex || '0', 10) || 0
+    anchorLabel.value = a.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (a.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Hộp chữ'
+  }
+}
+function moveAnchorLayer(dir: number) {
+  const a = selectedAnchor.value; if (!a) return
+  const all = Array.from(editor()?.querySelectorAll('.docx-anchor') || []) as HTMLElement[]
+  const zs = all.map(n => Number.parseInt(n.style.zIndex || '0', 10) || 0)
+  const cur = Number.parseInt(a.style.zIndex || '0', 10) || 0
+  const next = dir === 99 ? Math.max(...zs, cur) + 1 : dir === -99 ? Math.min(...zs, cur) - 1 : cur + dir
+  a.style.zIndex = String(next); anchorZ.value = next
+  onInput()
+  flash(dir > 0 ? 'Đã đưa lên lớp trên (lớp ' + next + ').' : 'Đã đưa xuống lớp dưới (lớp ' + next + ').')
+}
 function onEditorClick(ev: MouseEvent) {
   const t = ev.target as HTMLElement
+  const anch = t.closest('.docx-anchor') as HTMLElement | null
+  selectAnchor(anch)
   if (t.tagName !== 'IMG') selectImage(null)
   const tocRow = t.closest('.toc-row') as HTMLElement | null
   if (tocRow?.dataset.target) {
@@ -2045,7 +2101,7 @@ function refreshThumb() {
   const clone = el.cloneNode(true) as HTMLElement
   clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
   unwrapMarks(clone)
-  clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
+  clone.querySelectorAll('.sel-img,.sel-anchor,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   thumbHtml.value = clone.innerHTML
 }
 function cleanHtml(): string {
@@ -2373,7 +2429,7 @@ async function importDocx(file: File) {
                 box += ph.replace(/^<(p|h1|h2|h3)(\s[^>]*)?>/, (_m, _t, attrs) => `<span${attrs || ''} style="display:block;${(attrs || '').match(/style="([^"]*)"/)?.[1] || ''}">`).replace(/<\/(p|h1|h2|h3)>$/, '</span>')
               }
               inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
-            } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base};pointer-events:none"/>`
+            } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base}"/>`
           } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
@@ -2499,11 +2555,13 @@ async function importDocx(file: File) {
         // Neo vào chính đoạn chứa nó (kiểu ONLYOFFICE): đoạn là mốc relative,
         // hộp/ảnh đi theo đoạn khi phân trang/chỉnh sửa, không rơi về đầu trang.
         para.style.position = 'relative'
-        const x = a.dataset.relH === 'page' ? offX - para.offsetLeft
+        // offsetLeft/offsetTop của đoạn tính từ mép trong vùng đệm (padding) của tờ giấy,
+        // nên tọa độ trang của đoạn = lề + offset. Cộng lề thêm lần nữa là lệch (khung/hộp dời phải-xuống).
+        const x = a.dataset.relH === 'page' ? offX - marginPx.left - para.offsetLeft
           : a.dataset.relH === 'character' ? offX
-          : marginPx.left + offX - para.offsetLeft
-        const y = a.dataset.relV === 'page' ? offY - para.offsetTop
-          : a.dataset.relV === 'margin' ? marginPx.top + offY - para.offsetTop
+          : offX - para.offsetLeft
+        const y = a.dataset.relV === 'page' ? offY - marginPx.top - para.offsetTop
+          : a.dataset.relV === 'margin' ? offY - para.offsetTop
           : offY
         a.style.left = x + 'px'; a.style.top = y + 'px'
       } else {
@@ -3441,14 +3499,20 @@ onMounted(() => {
 .btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
 /* Tab nhiều file Word: + mở thêm, × đóng (giống PDF/PPT) */
-.word-tabs{height:36px;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 8px;gap:4px;overflow-x:auto;overflow-y:hidden}
-.word-tab{display:flex;align-items:center;gap:8px;height:35px;padding:0 10px;border-bottom:2px solid #4182e0;font-size:13px;color:#333;max-width:260px;flex:none;cursor:pointer;opacity:.65}
-.word-tab.active{opacity:1}
-.word-tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab-close{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1;background:none;border:none;cursor:pointer;color:#888;font-size:16px}
-.tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border:none;background:none;border-radius:6px;flex:none;cursor:pointer;color:#888;font-size:16px}
-.tab-add:hover{background:#eef3fb;color:#4182e0}
-.sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15}
+.word-tabs{display:flex;gap:4px;align-items:flex-end;background:#dbe3ef;padding:5px 10px 0;overflow-x:auto;scrollbar-width:thin}
+.word-tab{display:flex;align-items:center;gap:6px;max-width:220px;padding:6px 8px 6px 12px;background:#eef2f7;border:1px solid #cbd5e1;border-bottom:none;border-radius:9px 9px 0 0;cursor:pointer;font-size:13px;color:#475569;white-space:nowrap}
+.word-tab.active{background:#fff;color:#0037b0;font-weight:700}
+.word-tab-title{overflow:hidden;text-overflow:ellipsis}
+.tab-close{border:none;background:none;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:6px;color:#64748b}
+.tab-close:hover{background:#fee2e2;color:#b91c1c}
+.tab-add{border:1px solid #cbd5e1;border-bottom:none;background:#eef2f7;cursor:pointer;font-size:17px;line-height:1;padding:5px 12px;border-radius:9px 9px 0 0;color:#0037b0;font-weight:700}
+.tab-add:hover{background:#fff}
+/* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
+.layer-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7ed;border-bottom:1px solid #fed7aa;padding:6px 12px;font-size:13px;color:#7c2d12}
+.layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
+.layer-bar button:hover{background:#ffedd5;border-color:#f97316}
+.sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15;cursor:move}
+.sheet :deep(.docx-anchor.sel-anchor){outline:2px dashed #0037b0;outline-offset:2px}
 .sheet :deep(.docx-anchor span){line-height:1.15}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
