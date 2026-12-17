@@ -331,8 +331,21 @@
       </aside>
 
       <div ref="scrollRef" class="word-scroll" @scroll="onScroll">
+        <div v-if="showRuler" class="ruler-bar" :style="{ width: (pageW * zoom) + 'mm', height: (26 * zoom) + 'px' }">
+          <div class="ruler-scale" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
+            <button class="ruler-tab" @click="cycleTabType" :title="tabTypeTitle" :aria-label="tabTypeTitle"><span v-html="tabTypeSvg"></span></button>
+            <div class="ruler">
+              <div class="ruler-margin lm" :style="{ width: margins.left + 'mm' }"></div>
+              <div class="ruler-margin rm" :style="{ width: margins.right + 'mm' }"></div>
+              <div class="ruler-ticks" :style="{ backgroundPosition: ticksPos }"></div>
+              <span class="ruler-num" v-for="n in rulerNums" :key="n.mm" :style="{ left: n.mm + 'mm' }">{{ n.label }}</span>
+              <div class="ruler-marker first" :style="{ left: firstLineMm + 'mm' }" title="Thụt đầu dòng — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('first', $event)"></div>
+              <div class="ruler-marker hang" :style="{ left: hangMm + 'mm' }" title="Thụt treo — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('hang', $event)"></div>
+              <div class="ruler-marker left" :style="{ left: leftMm + 'mm' }" title="Thụt trái — kéo để đổi" @mousedown.prevent.stop="startMarkerDrag('left', $event)"></div>
+            </div>
+          </div>
+        </div>
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
-          <div v-if="showRuler" class="ruler"><span v-for="cm in rulerMarks" :key="cm" :style="{ left: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div v-if="showRuler" class="ruler-v"><span v-for="cm in rulerMarksV" :key="cm" :style="{ top: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="true"
             :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
@@ -751,8 +764,95 @@ function refreshFootnotes() {
   }).filter(f => f.text)
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
-const rulerMarks = computed(() => Array.from({ length: Math.max(0, Math.floor((pageW.value - 1) / 10)) }, (_, i) => i + 1))
 const rulerMarksV = computed(() => Array.from({ length: Math.max(0, Math.floor((paperSize.value[1] - 1) / 10)) }, (_, i) => i + 1))
+// --- Thước kẻ ngang kiểu MS Word: số cm tính từ lề trái (0 ở mép lề), vạch chia 1mm/5mm/1cm,
+// vùng lề xám 2 đầu, dấu thụt đầu dòng / thụt treo / thụt trái kéo được, nút chọn kiểu tab ở góc trái ---
+const rulerNums = computed(() => {
+  const start = margins.value.left
+  const end = pageW.value - margins.value.right
+  const arr: { mm: number; label: number }[] = []
+  for (let k = 1; start + k * 10 <= end; k++) arr.push({ mm: start + k * 10, label: k })
+  return arr
+})
+// Gốc lưới vạch (mm) để vạch cm thẳng hàng với số: lưới bắt đầu ở mép lề trái
+const ticksPos = computed(() => {
+  const o = margins.value.left + 'mm 100%'
+  return `${o}, ${o}, ${o}`
+})
+const tabTypes = [
+  { key: 'left', title: 'Tab trái — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2v11h8" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
+  { key: 'center', title: 'Tab giữa — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v8" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
+  { key: 'right', title: 'Tab phải — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M12 2v11H4" fill="none" stroke="#475569" stroke-width="1.6"/></svg>' },
+  { key: 'decimal', title: 'Tab thập phân — bấm để đổi kiểu tab', svg: '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 5h12M8 5v7" fill="none" stroke="#475569" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.4" fill="#475569"/></svg>' },
+]
+const tabType = ref(0)
+const tabTypeSvg = computed(() => tabTypes[tabType.value].svg)
+const tabTypeTitle = computed(() => tabTypes[tabType.value].title)
+function cycleTabType() { tabType.value = (tabType.value + 1) % tabTypes.length }
+// Thụt đoạn hiện tại (cm) — đọc từ block đang đặt con trỏ, để dấu thụt trên thước chạy theo đoạn
+const paraTextIndentCm = ref(0)
+const paraPadLeftCm = ref(0)
+const firstLineMm = computed(() => margins.value.left + (paraPadLeftCm.value + paraTextIndentCm.value) * 10)
+const hangMm = computed(() => margins.value.left + paraPadLeftCm.value * 10)
+const leftMm = computed(() => margins.value.left + paraPadLeftCm.value * 10)
+function refreshParaIndent() {
+  const block = currentBlock()
+  if (!block) return
+  const cs = getComputedStyle(block)
+  paraTextIndentCm.value = Math.round(((parseFloat(cs.textIndent) || 0) / MM / 10) * 100) / 100
+  paraPadLeftCm.value = Math.round(((parseFloat(cs.paddingLeft) || 0) / MM / 10) * 100) / 100
+}
+let markerDrag: { kind: 'first' | 'hang' | 'left'; block: HTMLElement; startX: number; startPad: number; startTi: number; rectLeft: number; rectWidth: number } | null = null
+function startMarkerDrag(kind: 'first' | 'hang' | 'left', ev: MouseEvent) {
+  const block = currentBlock()
+  if (!block) { flash('Đặt con trỏ vào đoạn cần chỉnh thụt dòng.'); return }
+  saveRange()
+  const rulerEl = (ev.currentTarget as HTMLElement).closest('.ruler') as HTMLElement | null
+  if (!rulerEl) return
+  const rect = rulerEl.getBoundingClientRect()
+  markerDrag = { kind, block, startX: ev.clientX, startPad: paraPadLeftCm.value, startTi: paraTextIndentCm.value, rectLeft: rect.left, rectWidth: rect.width }
+  window.addEventListener('pointermove', onMarkerDragMove)
+  window.addEventListener('pointerup', onMarkerDragEnd, { once: true })
+}
+function onMarkerDragMove(ev: PointerEvent) {
+  if (!markerDrag) return
+  const { kind, block, startX, startPad, startTi, rectLeft, rectWidth } = markerDrag
+  const xMm = (ev.clientX - rectLeft) / rectWidth * pageW.value
+  const mL = margins.value.left
+  const r1 = (v: number) => Math.round(v * 10) / 10
+  if (kind === 'first') {
+    // Thụt đầu dòng: không kéo qua trái quá mép lề (first line không ra ngoài lề như Word)
+    const ti = Math.max(-startPad, Math.min(5, r1((xMm - mL) / 10 - startPad)))
+    block.style.textIndent = ti ? ti + 'cm' : ''
+    block.style.paddingLeft = startPad ? startPad + 'cm' : ''
+    paraTextIndentCm.value = ti; paraPadLeftCm.value = startPad
+  } else if (kind === 'hang') {
+    // Thụt treo: đổi mép thân đoạn, giữ nguyên vị trí dòng đầu
+    const p = Math.max(0, Math.min(5, r1((xMm - mL) / 10)))
+    const ti = r1(startPad + startTi - p)
+    block.style.paddingLeft = p ? p + 'cm' : ''
+    block.style.textIndent = ti ? ti + 'cm' : ''
+    paraPadLeftCm.value = p; paraTextIndentCm.value = ti
+  } else {
+    // Thụt trái: dời cả thân đoạn + dòng đầu cùng lúc, giữ nguyên khoảng thụt đầu dòng
+    const dxCm = (ev.clientX - startX) / rectWidth * pageW.value / 10
+    const p = Math.max(0, Math.min(5, r1(startPad + dxCm)))
+    block.style.paddingLeft = p ? p + 'cm' : ''
+    block.style.textIndent = startTi ? startTi + 'cm' : ''
+    paraPadLeftCm.value = p; paraTextIndentCm.value = startTi
+  }
+}
+function onMarkerDragEnd() {
+  window.removeEventListener('pointermove', onMarkerDragMove)
+  if (!markerDrag) return
+  markerDrag = null
+  // Đồng bộ ô chọn thụt đầu dòng ở ribbon khi kết quả khớp đúng mẫu của nó
+  const ti = paraTextIndentCm.value, pad = paraPadLeftCm.value
+  if (pad === 0 && ti >= 0) firstLineIndent.value = ti
+  else if (ti < 0 && pad === -ti) firstLineIndent.value = ti
+  refreshParaIndent()
+  onInput()
+}
 
 function flash(msg: string) {
   notice.value = msg
@@ -908,6 +1008,7 @@ function syncSelection() {
       if (ff) fontName.value = ff
     }
   }
+  refreshParaIndent()
 }
 
 // --- Chèn ---
@@ -1079,6 +1180,7 @@ function applyParaSpacing() {
   block.style.textIndent = firstLineIndent.value ? firstLineIndent.value + 'cm' : ''
   if (firstLineIndent.value < 0) block.style.paddingLeft = Math.abs(firstLineIndent.value) + 'cm'
   else block.style.paddingLeft = ''
+  refreshParaIndent()
   onInput()
 }
 function applyListStyle() {
@@ -3319,9 +3421,23 @@ onMounted(() => {
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
 .word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
-.ruler{position:relative;width:100%;height:18px;background:#fff;border:1px solid #d7dde8;border-bottom:none;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
-.ruler span{position:absolute;top:2px;transform:translateX(-50%)}
-.ruler-v{position:absolute;left:-20px;top:18px;width:18px;height:100%;background:#fff;border:1px solid #d7dde8;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
+/* top:-22px để thước dính sát mép trên khung cuộn (bù padding-top 22px của .word-scroll — sticky top:0 dính ở mép content-box, cách mép trên 22px) */
+.ruler-bar{position:sticky;top:-22px;z-index:30;height:26px;flex:none}
+.ruler-scale{position:relative;transform-origin:top left;height:26px}
+.ruler-tab{position:absolute;left:-20px;top:0;width:18px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:2px;cursor:pointer;box-sizing:border-box}
+.ruler-tab:hover{background:#eef2ff;border-color:#93c5fd}
+.ruler-tab span{display:flex}
+.ruler{position:relative;width:100%;height:26px;background:linear-gradient(#ffffff,#f8fafc);border:1px solid #cbd5e1;border-bottom:1px solid #94a3b8;font-size:10px;color:#334155;box-sizing:border-box;overflow:hidden;box-shadow:0 2px 6px #0f172a1f}
+.ruler-margin{position:absolute;top:0;bottom:0;background:#e5e7eb;z-index:1}
+.ruler-margin.lm{left:0;border-right:1px solid #94a3b8}
+.ruler-margin.rm{right:0;border-left:1px solid #94a3b8}
+.ruler-ticks{position:absolute;left:0;right:0;top:17px;bottom:0;pointer-events:none;z-index:2;background-image:repeating-linear-gradient(90deg,#475569 0 1px,transparent 1px 10mm),repeating-linear-gradient(90deg,#94a3b8 0 1px,transparent 1px 5mm),repeating-linear-gradient(90deg,#cbd5e1 0 1px,transparent 1px 1mm);background-size:10mm 9px,5mm 6px,1mm 3px;background-repeat:repeat-x}
+.ruler-num{position:absolute;top:3px;transform:translateX(-50%);z-index:3;line-height:1;pointer-events:none}
+.ruler-marker{position:absolute;transform:translateX(-50%);cursor:ew-resize;z-index:5}
+.ruler-marker.first{top:0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #475569}
+.ruler-marker.hang{bottom:6px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:7px solid #475569}
+.ruler-marker.left{bottom:0;width:10px;height:6px;background:#475569;border-radius:1px 1px 0 0}
+.ruler-v{position:absolute;left:-20px;top:0;width:18px;height:100%;background:#fff;border:1px solid #d7dde8;font-size:9px;color:#94a3b8;box-sizing:border-box;overflow:hidden}
 .ruler-v span{position:absolute;right:2px;transform:translateY(-50%)}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
@@ -3442,7 +3558,7 @@ onMounted(() => {
 }
 @media print{
   .word-app{position:static;background:#fff}
-  .word-bar,.ribbon-tabs,.ribbon,.notice,.word-pages,.word-panel,.word-status,.ruler{display:none!important}
+  .word-bar,.ribbon-tabs,.ribbon,.notice,.word-pages,.word-panel,.word-status,.ruler-bar,.ruler{display:none!important}
   .word-main,.word-scroll{display:block;overflow:visible;padding:0}
   .sheet-wrap{transform:none!important}
   .sheet{filter:none;background:none!important;width:auto!important;min-height:auto!important;padding:0!important}
