@@ -167,10 +167,6 @@
       <button class="menu-col-btn" @click="openMenu='';translateDeck('ja')"><span class="ms">translate</span>Việt → Nhật</button>
       <button class="menu-col-btn" @click="openMenu='';translateDeck('vi')"><span class="ms">translate</span>Nhật → Việt</button>
       <button class="menu-col-btn" @click="openMenu='';imageToLayout()"><span class="ms">image</span>Ảnh → Layout</button>
-      <button class="menu-col-btn" @click="addLorem('vi',1)"><span class="ms">article</span>Đoạn văn giả Việt · 1 đoạn</button>
-      <button class="menu-col-btn" @click="addLorem('vi',3)"><span class="ms">article</span>Đoạn văn giả Việt · 3 đoạn</button>
-      <button class="menu-col-btn" @click="addLorem('ja',1)"><span class="ms">article</span>Đoạn văn giả Nhật · 1 đoạn</button>
-      <button class="menu-col-btn" @click="addLorem('ja',3)"><span class="ms">article</span>Đoạn văn giả Nhật · 3 đoạn</button>
       <hr>
       <button class="menu-col-btn" @click="openMenu='';resetSlide()"><span class="ms">restart_alt</span>Đặt lại slide</button>
       <button class="menu-col-btn" @click="openMasterEdit()"><span class="ms">dashboard</span>Slide Master</button>
@@ -345,6 +341,9 @@
         <p class="master-note">{{ currentLayoutNote }}</p>
         <h3 class="sec">Bố cục slide</h3>
         <label><select @change="applyLayout(($event.target as HTMLSelectElement).value)"><option value="">Gợi ý bố cục</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option><option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option></select></label>
+        <h3 class="sec">Đoạn văn giả</h3>
+        <div class="row"><select v-model="loremLang"><option value="vi">Tiếng Việt</option><option value="ja">Tiếng Nhật</option></select><select v-model.number="loremCount"><option :value="1">1 đoạn</option><option :value="2">2 đoạn</option><option :value="3">3 đoạn</option><option :value="5">5 đoạn</option></select></div>
+        <button class="btn wide" @click="addLorem(loremLang,loremCount)">＋ Chèn đoạn văn giả</button>
         <h3 class="sec">Tô nền</h3>
         <div class="bg-row"><select v-model="bgMode"><option value="color">Màu</option><option value="image">Ảnh</option></select><input type="color" v-model="slide.bg" /></div>
         <label v-if="bgMode==='image'" class="btn wide file-btn">Nền ảnh từ máy<input type="file" accept="image/*" hidden @change="setBgImage" /></label>
@@ -885,6 +884,8 @@ const symbolItems = 'Ω π √ ∞ ∑ ∫ Δ α β γ θ λ μ σ φ ° ± × �
 const pptxBusy = ref(false)
 const showPanel = ref(false)
 const panelTab = ref('design')
+const loremLang = ref('vi')
+const loremCount = ref(1)
 const zoom = ref(84)
 const bgMode = ref('color')
 const bgAll = ref(false)
