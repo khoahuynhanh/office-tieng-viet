@@ -284,7 +284,7 @@
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
-              <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: selIds.includes(e.id) || allSel, locked: e.locked }"
+              <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: selIds.includes(e.id) || allSel, locked: e.locked, grouped: !!e.groupId }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
@@ -295,7 +295,7 @@
               <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               <input v-if="e.type === 'chart' && editingId === e.id" class="chart-title-editor" :data-el-id="e.id" :value="e.text" :style="{ color: e.color, fontFamily: e.fontFamily }" aria-label="Tiêu đề biểu đồ" @pointerdown.stop @dblclick.stop @keydown="onChartTitleKeydown($event, e)" @blur="commitChartTitle(e, $event)" />
               <template v-if="e.id === selId">
-                <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span>
+                <span v-if="e.locked" class="lock-badge" title="Phần tử đang khóa">🔒</span><span v-else-if="e.groupId" class="group-badge" title="Phần tử thuộc nhóm">⛓</span>
                 <template v-else>
                   <span class="rotate-stem"></span>
                   <span class="rotate-handle" title="Kéo để xoay (giữ Shift: từng 15°)" @pointerdown.stop="startRotate($event, e)">↻</span>
@@ -311,7 +311,7 @@
           <span>{{ masterMode ? 'Slide Master · ' + masterTargetName : 'Slide ' + (cur + 1) + ' / ' + slides.length }}</span>
           <span class="status-sep">·</span><span>{{ deckRatio }}</span>
           <span class="status-sep">·</span>
-          <span class="status-sel">{{ selIds.length > 1 ? 'Đang chọn ' + selIds.length + ' phần tử (Shift+click chọn thêm)' : selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
+          <span class="status-sel">{{ selected?.groupId ? 'Đang chọn nhóm ' + selIds.length + ' phần tử' : selIds.length > 1 ? 'Đang chọn ' + selIds.length + ' phần tử (Shift+click chọn thêm)' : selected ? 'Đang chọn: ' + typeName(selected.type) : 'Chưa chọn phần tử' }}</span>
           <span class="spacer"></span>
           <span class="status-hint">Kéo node để đổi cỡ · ↻ xoay · chuột phải mở menu · bấm đúp sửa chữ</span>
           <button class="btn panel-toggle" @click="showPanel = !showPanel"><span class="ms">tune</span> Định dạng</button>
@@ -325,11 +325,11 @@
           <h3 class="sec">Danh sách lớp</h3>
           <p class="hint">Lớp trên cùng nằm đầu danh sách. Cầm kéo lớp lên/xuống để đổi thứ tự.</p>
           <div v-if="slide.els.length" class="layer-list">
-            <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="layer-row" :class="{on:e.id===selId,dragging:dragLayerId===e.id,'drop-before':dropLayerId===e.id&&dropLayerBefore,'drop-after':dropLayerId===e.id&&!dropLayerBefore}" :data-layer-id="e.id" title="Cầm cả hàng kéo lên/xuống để đổi thứ tự lớp" @click="selId=e.id" @pointerdown="layerPointerDown(e.id,$event)">
+            <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="layer-row" :class="{on:e.id===selId,dragging:dragLayerId===e.id,'drop-before':dropLayerId===e.id&&dropLayerBefore,'drop-after':dropLayerId===e.id&&!dropLayerBefore}" :data-layer-id="e.id" title="Cầm cả hàng kéo lên/xuống để đổi thứ tự lớp" @click="selectElement(e)" @pointerdown="layerPointerDown(e.id,$event)">
               <span class="layer-grip" aria-hidden="true">⋮⋮</span>
               <span class="layer-index">{{ slide.els.length-i }}</span>
               <span class="layer-main"><b>{{ typeName(e.type) }}</b><small>{{ e.text ? e.text.slice(0,36) : (e.type==='shape' ? e.shape : e.type==='image' ? 'Ảnh' : '') }}</small></span>
-              <span v-if="e.locked" class="layer-lock" title="Đang khóa">🔒</span>
+              <span v-if="e.locked" class="layer-lock" title="Đang khóa">🔒</span><span v-else-if="e.groupId" class="layer-lock" title="Thuộc nhóm">⛓</span>
               <button class="layer-btn" title="Đưa lớp lên" :disabled="i===0" @click.stop="selId=e.id;layer(1)">↑</button>
               <button class="layer-btn" title="Đưa lớp xuống" :disabled="i===slide.els.length-1" @click.stop="selId=e.id;layer(-1)">↓</button>
             </div>
@@ -379,7 +379,7 @@
         </div>
         <template v-if="selected && (panelTab==='style' || panelTab==='position')">
           <h3>{{ panelTab==='style' ? 'Kiểu' : 'Vị trí' }} — {{ typeName(selected.type) }}</h3>
-          <div v-if="panelTab==='position'" class="row"><button class="btn" :class="{ on: selected.locked }" @click="toggleLock">{{ selected.locked ? '🔓 Mở khóa phần tử' : '🔒 Khóa phần tử' }}</button></div>
+          <div v-if="panelTab==='position'" class="row group-row"><button class="btn" :class="{ on: selected.locked }" @click="toggleLock">{{ selected.locked ? '🔓 Mở khóa' : '🔒 Khóa' }}{{ selIds.length > 1 ? ' nhóm' : ' phần tử' }}</button><button class="btn" :disabled="!canGroup" @click="groupElements">⛓ Nhóm</button><button class="btn" :disabled="!canUngroup" @click="ungroupElements">Bỏ nhóm</button></div>
           <div :class="{ 'locked-panel': selected.locked }">
           <template v-if="panelTab==='style'">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
@@ -560,6 +560,8 @@
         <button @click="ctx = null; smoothElement()">{{ selected.smooth ? 'Bỏ làm mượt' : 'Làm mượt' }}</button>
         <button v-if="selected.shape === 'merged' && selected.parts?.length" @click="ctx = null; unmergeShapes()">Tách hình đã hợp nhất</button>
         <button @click="ctx = null; selectAllElements()">Chọn tất cả <small>Ctrl + A</small></button>
+        <button :disabled="!canGroup" @click="ctx = null; groupElements()">Nhóm <small>Ctrl + G</small></button>
+        <button :disabled="!canUngroup" @click="ctx = null; ungroupElements()">Bỏ nhóm <small>Ctrl + Shift + G</small></button>
         <button @click="ctx = null; toggleLock()">{{ selected.locked ? 'Mở khóa' : 'Khóa' }} <small>Ctrl + L</small></button>
         <button class="ctx-danger" @click="ctx = null; deleteElement()">Xóa <small>Delete</small></button>
       </template>
@@ -647,7 +649,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; points?: { x: number; y: number }[]
-  parts?: El[]
+  parts?: El[]; groupId?: string
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -675,7 +677,7 @@ function mkEl(partial: Partial<El>): El {
     fill: '#0037b0', color: '#1a1b23', fontSize: 28, fontFamily: 'Segoe UI', bold: false,
     italic: false, underline: false, strike: false, highlight: '', dir: 'horizontal', list: 'none', align: 'left', rows: [], data: [], opacity: 1, rotate: 0, anim: 'none',
     borderColor: '#333333', borderWidth: 0, borderStyle: 'solid', shadow: false, locked: false,
-    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [],
+    cropTop: 0, cropRight: 0, cropBottom: 0, cropLeft: 0, link: '', smooth: false, points: [], parts: [], groupId: '',
     ...partial,
   }
 }
@@ -711,7 +713,8 @@ function normalizeEls(raw: unknown): El[] {
         cropTop: clampCrop(e?.cropTop), cropRight: clampCrop(e?.cropRight), cropBottom: clampCrop(e?.cropBottom), cropLeft: clampCrop(e?.cropLeft),
         rows: Array.isArray(e?.rows) ? e.rows.map((r: any) => (Array.isArray(r) ? r.map(String) : [String(r)])) : [],
         data: Array.isArray(e?.data) ? e.data.map((d: any) => ({ label: String(d?.label || ''), value: Number(d?.value) || 0 })) : [],
-        parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [] })) : [],
+        parts: Array.isArray(e?.parts) ? e.parts.map((part: any) => mkEl({ ...part, id: String(part?.id || uid()), type: 'shape', parts: [], groupId: '' })) : [],
+        groupId: String(e?.groupId || ''), locked: !!e?.locked,
       }))
 }
 function normalize(raw: unknown): Slide[] | null {
@@ -1096,6 +1099,25 @@ function resetMasters() {
   slides.value.forEach(s => { s.layoutId = defaultLayoutId.value; s.hideMaster = false })
 }
 const selected = computed(() => slide.value.els.find(e => e.id === selId.value) || null)
+const selectedEls = computed(() => slide.value.els.filter(e => selIds.value.includes(e.id)))
+const canGroup = computed(() => selectedEls.value.length > 1 && !selectedEls.value.every(e => e.groupId && e.groupId === selectedEls.value[0].groupId))
+const canUngroup = computed(() => selectedEls.value.some(e => !!e.groupId))
+function groupMemberIds(e: El): string[] { return e.groupId ? slide.value.els.filter(x => x.groupId === e.groupId).map(x => x.id) : [e.id] }
+function selectElement(e: El) { selIds.value = groupMemberIds(e); selId.value = e.id }
+function groupElements() {
+  const targets = selectedEls.value
+  if (targets.length < 2) { flash('Chọn ít nhất 2 phần tử bằng Shift+click rồi mới nhóm được.'); return }
+  if (!canGroup.value) { flash('Các phần tử này đã cùng một nhóm.'); return }
+  pushHistory(); const gid = uid(); targets.forEach(e => { e.groupId = gid })
+  selIds.value = targets.map(e => e.id); flash('Đã nhóm ' + targets.length + ' phần tử. Kéo một phần tử sẽ kéo cả nhóm.')
+}
+function ungroupElements() {
+  const targets = selectedEls.value.filter(e => e.groupId)
+  if (!targets.length) { flash('Phần tử đang chọn chưa thuộc nhóm nào.'); return }
+  pushHistory(); const gids = new Set(targets.map(e => e.groupId))
+  slide.value.els.forEach(e => { if (e.groupId && gids.has(e.groupId)) e.groupId = '' })
+  flash('Đã bỏ nhóm, các phần tử tách riêng.')
+}
 const tableText = computed(() => selected.value?.rows.map(r => r.join(' | ')).join('\n') || '')
 const chartText = computed(() => selected.value?.data.map(d => `${d.label}: ${d.value}`).join('\n') || '')
 
@@ -1801,7 +1823,7 @@ function duplicateElement() {
   const targets = slide.value.els.filter(e => selIds.value.includes(e.id))
   if (!targets.length) return
   pushHistory()
-  const copies = targets.map(t => { const c: El = JSON.parse(JSON.stringify(t)); c.id = uid(); c.x += 28; c.y += 28; c.locked = false; return c })
+  const groupMap = new Map<string,string>(); const copies = targets.map(t => { const c: El = JSON.parse(JSON.stringify(t)); c.id = uid(); c.x += 28; c.y += 28; c.locked = false; if (c.groupId) { if (!groupMap.has(c.groupId)) groupMap.set(c.groupId, uid()); c.groupId = targets.filter(x => x.groupId === t.groupId).length > 1 ? groupMap.get(t.groupId) : '' } return c })
   slide.value.els.push(...copies); selIds.value = copies.map(c => c.id); selId.value = copies[copies.length - 1].id
 }
 
@@ -1866,9 +1888,11 @@ function layerTo(dir: number) {
 }
 function toggleLock() {
   if (!selected.value) return
+  const targets = selectedEls.value.length ? selectedEls.value : [selected.value]
   pushHistory()
-  selected.value.locked = !selected.value.locked
-  flash(selected.value.locked ? 'Đã khóa phần tử: không kéo, đổi cỡ, xoay hay xóa được.' : 'Đã mở khóa phần tử.')
+  const lock = targets.some(e => !e.locked)
+  targets.forEach(e => { e.locked = lock })
+  flash(lock ? 'Đã khóa ' + (targets.length > 1 ? 'nhóm ' + targets.length + ' phần tử' : 'phần tử') + ': không kéo, đổi cỡ, xoay hay xóa được.' : 'Đã mở khóa ' + (targets.length > 1 ? 'nhóm.' : 'phần tử.'))
 }
 function copyElement(cut = false) {
   if (!selected.value) return
@@ -1886,8 +1910,8 @@ function pasteElement() {
   if (!clipboard.value) return
   pushHistory()
   const copy: El = JSON.parse(JSON.stringify(clipboard.value))
-  copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false
-  slide.value.els.push(copy); selId.value = copy.id
+  copy.id = uid(); copy.x += 28; copy.y += 28; copy.locked = false; copy.groupId = ''
+  slide.value.els.push(copy); selIds.value = [copy.id]; selId.value = copy.id
 }
 function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'bottom') {
   const e = selected.value
@@ -1902,7 +1926,7 @@ function alignElement(mode: 'left' | 'centerH' | 'right' | 'top' | 'middle' | 'b
   else e.y = H - e.h
 }
 function openCtx(ev: MouseEvent, e: El | null) {
-  if (e) { selId.value = e.id; thumbFocus.value = false }
+  if (e) { if (!selIds.value.includes(e.id)) selectElement(e); else selId.value = e.id; thumbFocus.value = false }
   ctx.value = {
     x: Math.max(4, Math.min(ev.clientX, window.innerWidth - 236)),
     y: Math.max(4, Math.min(ev.clientY, window.innerHeight - (e ? 590 : 440))),
@@ -2078,17 +2102,18 @@ function startDrag(ev: PointerEvent, e: El) {
   ctx.value = null
   allSel.value = false
   if (ev.shiftKey && ev.button === 0 && editingId.value !== e.id) {
-    // Shift+click: thêm/bỏ đối tượng khỏi nhóm chọn, không kéo
-    if (selIds.value.includes(e.id)) {
-      selIds.value = selIds.value.filter(id => id !== e.id)
+    // Shift+click: thêm/bỏ đối tượng (hoặc cả nhóm) khỏi vùng chọn, không kéo
+    const ids = groupMemberIds(e)
+    if (ids.every(id => selIds.value.includes(id))) {
+      selIds.value = selIds.value.filter(id => !ids.includes(id))
       selId.value = selIds.value[selIds.value.length - 1] || ''
     } else {
-      selIds.value = [...selIds.value, e.id]
+      selIds.value = [...new Set([...selIds.value, ...ids])]
       selId.value = e.id
     }
     return
   }
-  if (!selIds.value.includes(e.id)) selIds.value = [e.id]
+  if (!selIds.value.includes(e.id)) selIds.value = groupMemberIds(e)
   selId.value = e.id
   if (e.locked || ev.button === 2 || editingId.value === e.id) return
   const group = slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)
@@ -2816,6 +2841,8 @@ function onKey(e: KeyboardEvent) {
   else if (mod && k === 'f') { e.preventDefault(); dialog.value='find' }
   else if (mod && k === 'a') { e.preventDefault(); if (thumbFocus.value) selectAllSlides(); else selectAllElements() }
   else if (mod && k === 'l' && selected.value) { e.preventDefault(); toggleLock() }
+  else if (mod && k === 'g' && e.shiftKey) { e.preventDefault(); ungroupElements() }
+  else if (mod && k === 'g') { e.preventDefault(); groupElements() }
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
   else if (e.key === 'Enter' && thumbFocus.value && !selected.value) { e.preventDefault(); addSlide() }
@@ -3086,7 +3113,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .rotate-stem{position:absolute;left:50%;top:-26px;width:1.5px;height:26px;background:#4182e0;transform:translateX(-50%);z-index:4;pointer-events:none}
 .rotate-handle{position:absolute;left:50%;top:-38px;width:20px;height:20px;border-radius:50%;background:#fff;border:1.5px solid #4182e0;color:#4182e0;font-size:14px;line-height:18px;text-align:center;transform:translate(-50%,-50%);cursor:grab;z-index:5;touch-action:none;user-select:none}
 .rotate-handle:active{cursor:grabbing;background:#eaf2fd}
-.lock-badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-size:15px;z-index:5;pointer-events:none}
+.lock-badge,.group-badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-size:15px;z-index:5;pointer-events:none}.el.selected.grouped{outline:1.5px dashed #7c3aed}.group-row{flex-wrap:wrap;gap:6px}.group-row .btn:disabled{opacity:.45;cursor:not-allowed}
 .ctx-backdrop{position:fixed;inset:0;z-index:9990}
 .ctx-menu{position:fixed;z-index:9991;width:228px;max-height:calc(100dvh - 8px);overflow-y:auto;background:#fff;border:1px solid #d9d9d9;border-radius:6px;box-shadow:0 10px 32px #0003;padding:5px 0;font-size:13.5px;color:#333}
 .ctx-menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;padding:8px 14px;cursor:pointer;font:inherit}
