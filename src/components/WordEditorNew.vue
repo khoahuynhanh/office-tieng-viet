@@ -52,6 +52,7 @@
       <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()">⛓ Nhóm (Ctrl+G)</button>
       <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
       <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
+      <button v-if="selectedAnchor" @click="toggleLock(selectedAnchor)">{{ selectedAnchor.dataset.locked ? '🔓 Mở khóa' : '🔒 Khóa' }}</button>
       <button @click="clearMultiSel()">Bỏ chọn</button>
     </div>
     <div class="ribbon-tabs">
@@ -446,7 +447,8 @@
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
     <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
-      <button v-for="item in ctxItems" :key="item.op" @click="ctxAction(item.op)">{{ item.label }}</button>
+      <button v-if="ctxTarget" @click="toggleLock(ctxTarget)">{{ ctxTarget.dataset.locked ? '🔓 Mở khóa đối tượng' : '🔒 Khóa đối tượng (khỏi di chuyển)' }}</button>
+      <button v-for="item in ctxItems" :key="item.op" v-show="ctxInTable" @click="ctxAction(item.op)">{{ item.label }}</button>
     </div>
     <div v-if="dialog" class="dialog-backdrop" @click.self="closeDialog">
       <div class="dialog-card" role="dialog" aria-modal="true">
@@ -636,6 +638,8 @@ const aiHasSelection = ref(false)
 const dictating = ref(false)
 const formLocked = ref(false)
 const ctxMenu = ref<{ x: number; y: number } | null>(null)
+const ctxTarget = ref<HTMLElement | null>(null)
+const ctxInTable = ref(false)
 const ctxItems = [
   { op: 'rowAbove', label: 'Chèn hàng phía trên' }, { op: 'rowBelow', label: 'Chèn hàng phía dưới' },
   { op: 'colLeft', label: 'Chèn cột bên trái' }, { op: 'colRight', label: 'Chèn cột bên phải' },
@@ -1337,12 +1341,31 @@ function placeCaretIn(el: HTMLElement, atEnd: boolean) {
   const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r)
   saveRange()
 }
+function isLocked(el: HTMLElement | null | undefined) { return !!el?.dataset.locked }
+function toggleLock(el: HTMLElement) {
+  ctxMenu.value = null
+  const targets = multiSel.value.length > 1 && multiSel.value.includes(el) ? [...multiSel.value] : [el]
+  const lock = !el.dataset.locked
+  targets.forEach(n => {
+    if (lock) { n.dataset.locked = '1'; n.classList.add('locked-obj') }
+    else { delete n.dataset.locked; n.classList.remove('locked-obj') }
+  })
+  onInput()
+  flash(lock ? 'Đã khóa ' + targets.length + ' đối tượng, không di chuyển được. Chuột phải để mở khóa.' : 'Đã mở khóa đối tượng.')
+}
 function onEditorContextMenu(ev: MouseEvent) {
-  const cell = (ev.target as HTMLElement).closest('td,th')
-  if (!cell || (cell as HTMLElement).closest('.sign-table')) return
+  const t = ev.target as HTMLElement
+  const cell = t.closest('td,th') as HTMLElement | null
+  const img = t.closest('img') as HTMLElement | null
+  const anch = t.closest('.docx-anchor') as HTMLElement | null
+  const block = t.closest('p,h1,h2,h3,li') as HTMLElement | null
+  const target = (img && editor()?.contains(img) ? img : anch || block || cell) as HTMLElement | null
+  if (!target) return
   ev.preventDefault()
-  placeCaretIn(cell as HTMLElement, false)
-  ctxMenu.value = { x: Math.min(ev.clientX, window.innerWidth - 230), y: Math.min(ev.clientY, window.innerHeight - 360) }
+  ctxTarget.value = target
+  ctxInTable.value = !!cell && !cell.closest('.sign-table')
+  if (ctxInTable.value && cell) placeCaretIn(cell, false)
+  ctxMenu.value = { x: Math.min(ev.clientX, window.innerWidth - 260), y: Math.min(ev.clientY, window.innerHeight - 360) }
 }
 function ctxAction(op: string) { ctxMenu.value = null; tableOp(op) }
 
@@ -1681,7 +1704,8 @@ function onEditorMousedown(ev: MouseEvent) {
     if (members.length > 1) setMultiSel(members)
     else if (!multiSel.value.includes(anch)) { clearMultiSel(); selectAnchor(anch) }
     else selectAnchor(anch)
-    const dragItems = multiSel.value.length > 1 && multiSel.value.includes(anch) ? [...multiSel.value] : [anch]
+    if (isLocked(anch)) { flash('Đối tượng đang khóa 🔒 Chuột phải chọn Mở khóa để di chuyển.'); return }
+    const dragItems = (multiSel.value.length > 1 && multiSel.value.includes(anch) ? [...multiSel.value] : [anch]).filter(n => !isLocked(n))
     const origins = dragItems.map(n => ({ n, l: Number.parseFloat(n.style.left || '0') || 0, t: Number.parseFloat(n.style.top || '0') || 0 }))
     const startX = ev.clientX, startY = ev.clientY
     let moved = false
@@ -1713,7 +1737,8 @@ function onEditorMousedown(ev: MouseEvent) {
   const nearCorner = ev.clientX > rect.right - 18 && ev.clientY > rect.bottom - 18
   if (!nearCorner) {
     // Kéo logo/ảnh: dời cả nhóm đang chọn
-    const dragItems = multiSel.value.length ? [...multiSel.value] : [img]
+    if (isLocked(img)) { flash('Ảnh/logo đang khóa 🔒 Chuột phải chọn Mở khóa để di chuyển.'); ev.preventDefault(); return }
+    const dragItems = (multiSel.value.length ? [...multiSel.value] : [img]).filter(n => !isLocked(n))
     const origins = dragItems.map(n => ({ n, l: Number.parseFloat(n.style.left || '0') || 0, t: Number.parseFloat(n.style.top || '0') || 0 }))
     const sx = ev.clientX, sy = ev.clientY
     let moved = false
@@ -1813,7 +1838,7 @@ function moveSelectedEl(el: HTMLElement, dx: number, dy: number) {
   el.style.top = Math.round((Number.parseFloat(el.style.top || '0') || 0) + dy) + 'px'
 }
 function alignSelected(mode: string) {
-  const items = multiSel.value.length ? [...multiSel.value] : selectedAnchor.value ? [selectedAnchor.value] : []
+  const items = (multiSel.value.length ? [...multiSel.value] : selectedAnchor.value ? [selectedAnchor.value] : []).filter(n => !isLocked(n))
   if (items.length < 2) { flash('Giữ Shift + bấm để chọn thêm đối tượng/đoạn rồi mới canh.'); return }
   const rects = items.map(el => ({ el, r: el.getBoundingClientRect() }))
   const minL = Math.min(...rects.map(x => x.r.left)), maxR = Math.max(...rects.map(x => x.r.right))
@@ -1900,6 +1925,7 @@ function onEditorDblclick(ev: MouseEvent) {
 }
 function startAnchorResize(ev: MouseEvent, a: HTMLElement, hd: string) {
   ev.preventDefault(); ev.stopPropagation()
+  if (isLocked(a)) { flash('Đối tượng đang khóa 🔒 Chuột phải chọn Mở khóa.'); return }
   const startX = ev.clientX, startY = ev.clientY
   const ow = a.offsetWidth, oh = a.offsetHeight
   const ol = Number.parseFloat(a.style.left || '0') || 0
@@ -3829,6 +3855,8 @@ onMounted(() => {
 .sheet :deep(.docx-anchor){box-sizing:border-box;line-height:1.15;cursor:move}
 .sheet :deep(.docx-anchor.sel-anchor){outline:2px dashed #0037b0;outline-offset:2px}
 .sheet :deep(img.sel-multi){outline:2px dashed #0037b0;outline-offset:2px}
+.sheet :deep(.locked-obj){outline:1.5px dotted #94a3b8;outline-offset:2px}
+.sheet :deep(span.locked-obj)::after,.sheet :deep(p.locked-obj)::after{content:'🔒';font-size:11px;margin-left:4px;vertical-align:top}
 .sheet :deep(.docx-anchor.editing-anchor){outline:2px solid #f97316;cursor:text}
 .sheet :deep(.anchor-handle){position:absolute;width:10px;height:10px;background:#fff;border:2px solid #0037b0;border-radius:2px;z-index:60;box-sizing:border-box}
 .sheet :deep(.handle-nw){left:-6px;top:-6px;cursor:nwse-resize}
