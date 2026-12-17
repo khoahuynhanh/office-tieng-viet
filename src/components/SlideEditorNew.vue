@@ -3058,7 +3058,7 @@ async function translateDeck(to:string){
   const t0=Date.now();flash('Đang dịch…',120000)
   const tick=window.setInterval(()=>flash('Đang dịch… '+Math.round((Date.now()-t0)/1000)+' giây',120000),1000)
   const done=(m:string)=>{window.clearInterval(tick);flash(m,10000)}
-  const apply=(lines:string[])=>{pushHistory();let i=0;const out:any[]=[];slides.value.forEach(s=>{out.push(s);const copy=cloneSlideForPaste(s,false);copy.title=lines[i++]||s.title;copy.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text});out.push(copy)});slides.value=out}
+  const apply=(lines:string[])=>{pushHistory();let i=0;const out:any[]=[];slides.value.forEach(s=>{out.push(s);const copy=cloneSlideForPaste(s,false);copy.title=lines[i++]||s.title;copy.els.forEach(e=>{if(e.type==='text'&&e.text){const oldLen=e.text.length;e.text=lines[i++]||e.text;if(e.text.length>oldLen){const ratio=Math.sqrt(oldLen/Math.max(1,e.text.length));e.fontSize=Math.max(10,Math.floor((e.fontSize||28)*ratio))}}});out.push(copy)});slides.value=out}
   try{
     const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'),{onWait:m=>flash(m,120000),timeoutMs:20000})
     apply(text.split('\n'));done('Đã thêm slide dịch ngay dưới mỗi slide gốc bằng '+(aiStatus.state==='fallback'&&aiStatus.provider===aiSettings.provider?'AI miễn phí ('+(aiSettings.provider==='gemini'?'Gemini':'Muse')+' đang bận)':aiSettings.provider==='gemini'?'Gemini':aiSettings.provider==='muse'?'Muse':'AI miễn phí')+'.')
