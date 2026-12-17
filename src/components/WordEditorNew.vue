@@ -3499,14 +3499,13 @@ onMounted(() => {
 .btn.primary:disabled{opacity:1;background:#1e3a8a;border-color:#1e3a8a;color:#fff;cursor:wait}
 .btn.primary{background:#0037b0;color:#fff;border-color:#0037b0}.btn.primary:hover:not(:disabled){color:#fff;background:#1d4ed8}
 /* Tab nhiều file Word: + mở thêm, × đóng (giống PDF/PPT) */
-.word-tabs{display:flex;gap:4px;align-items:flex-end;background:#dbe3ef;padding:5px 10px 0;overflow-x:auto;scrollbar-width:thin}
-.word-tab{display:flex;align-items:center;gap:6px;max-width:220px;padding:6px 8px 6px 12px;background:#eef2f7;border:1px solid #cbd5e1;border-bottom:none;border-radius:9px 9px 0 0;cursor:pointer;font-size:13px;color:#475569;white-space:nowrap}
-.word-tab.active{background:#fff;color:#0037b0;font-weight:700}
-.word-tab-title{overflow:hidden;text-overflow:ellipsis}
-.tab-close{border:none;background:none;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:6px;color:#64748b}
-.tab-close:hover{background:#fee2e2;color:#b91c1c}
-.tab-add{border:1px solid #cbd5e1;border-bottom:none;background:#eef2f7;cursor:pointer;font-size:17px;line-height:1;padding:5px 12px;border-radius:9px 9px 0 0;color:#0037b0;font-weight:700}
-.tab-add:hover{background:#fff}
+.word-tabs{height:36px;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;align-items:center;padding:0 8px;gap:4px;overflow-x:auto;overflow-y:hidden}
+.word-tab{display:flex;align-items:center;gap:8px;height:35px;padding:0 10px;border-bottom:2px solid #4182e0;font-size:13px;color:#333;max-width:260px;flex:none;cursor:pointer;opacity:.65}
+.word-tab.active{opacity:1}
+.word-tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-close{display:grid;place-items:center;width:22px;height:22px;padding:0;line-height:1;background:none;border:none;cursor:pointer;color:#888;font-size:16px}
+.tab-add{display:grid;place-items:center;width:28px;height:28px;padding:0;line-height:1;border:none;background:none;border-radius:6px;flex:none;cursor:pointer;color:#888;font-size:16px}
+.tab-add:hover{background:#eef3fb;color:#4182e0}
 /* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
 .layer-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7ed;border-bottom:1px solid #fed7aa;padding:6px 12px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
