@@ -354,8 +354,6 @@
         </div>
       </div>
 
-    <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
-
     <div class="word-main">
       <aside class="word-pages">
         <div class="pages-head">Trang</div>
@@ -369,7 +367,9 @@
         </div>
       </aside>
 
-      <div ref="scrollRef" class="word-scroll" @scroll="onScroll" @mousedown.self="clearMultiSel()">
+      <section class="word-stage">
+        <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
+        <div ref="scrollRef" class="word-scroll" @scroll="onScroll" @mousedown.self="clearMultiSel()">
         <div v-if="showRuler" class="ruler-bar" :style="{ width: (pageW * zoom) + 'mm', height: (26 * zoom) + 'px' }">
           <div class="ruler-scale" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
             <button class="ruler-tab" @click="cycleTabType" :title="tabTypeTitle" :aria-label="tabTypeTitle"><span v-html="tabTypeSvg"></span></button>
@@ -400,7 +400,8 @@
             </template>
           </div>
         </div>
-      </div>
+        </div>
+      </section>
 
       <aside class="word-panel">
         <h4>AI VIẾT VĂN BẢN</h4>
@@ -3829,7 +3830,7 @@ onMounted(() => {
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
 .notice-slot{height:32px;flex:none;background:transparent}
-.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;justify-content:center;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;justify-content:center;text-align:center;justify-content:center;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
@@ -3852,7 +3853,8 @@ onMounted(() => {
 .thumb-inner :deep(.col-gap){column-span:all}
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
-.word-scroll{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
+.word-stage{flex:1;min-width:0;display:flex;flex-direction:column}
+.word-scroll{flex:1;min-height:0;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center}
 /* top:-22px để thước dính sát mép trên khung cuộn (bù padding-top 22px của .word-scroll — sticky top:0 dính ở mép content-box, cách mép trên 22px) */
 .ruler-bar{position:sticky;top:-22px;z-index:30;height:26px;flex:none}
 .ruler-scale{position:relative;transform-origin:top left;height:26px}
