@@ -1994,19 +1994,30 @@ async function importDocx(file: File) {
         if (node.localName === 't' || node.localName === 'instrText') inner += escHtml(node.textContent || '')
         else if (node.localName === 'tab') inner += '&emsp;'
         else if (node.localName === 'br') inner += attr(node, 'type') === 'page' ? '<span class="page-break"></span>' : '<br/>'
-        else if (node.localName === 'drawing' || node.localName === 'pict') {
-          const blip = descendants(node, 'blip')[0]
+        else if (node.localName === 'drawing' || node.localName === 'pict' || node.localName === 'AlternateContent') {
+          // Textbox/hình neo thường nằm trong mc:AlternateContent>mc:Choice>w:drawing;
+          // bỏ qua mc:Fallback để không nhân đôi.
+          const drawNode = node.localName === 'AlternateContent' ? (descendants(node, 'drawing')[0] || node) : node
+          const blip = descendants(drawNode, 'blip')[0]
           const embed = blip?.getAttribute('r:embed') || blip?.getAttribute('embed') || ''
-          const extent = descendants(node, 'extent')[0]
+          const extent = descendants(drawNode, 'extent')[0]
           const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
           const src = embed ? await imageDataUrl(embed) : ''
-          const anchor=descendants(node,'anchor')[0]
-          if (src && anchor) {
+          const anchor=descendants(drawNode,'anchor')[0]
+          if (anchor) {
             const posH=descendants(anchor,'positionH')[0], posV=descendants(anchor,'positionV')[0]
             const off=(n:any)=>Number(descendants(n,'posOffset')[0]?.textContent||0)
             const x=Math.round(off(posH)/9525), y=Math.round(off(posV)/9525)
+            const relH=posH?.getAttribute('relativeFrom')||'column', relV=posV?.getAttribute('relativeFrom')||'paragraph'
             const behind=anchor.getAttribute('behindDoc')==='1'
-            inner += `<img src="${src}" alt="Ảnh neo DOCX" style="position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;z-index:${behind?-1:2};pointer-events:none"/>`
+            const base=`position:absolute;left:${x}px;top:${y}px;width:${Math.round(cx/9525)}px;height:${Math.round(cy/9525)}px;max-width:none;z-index:${behind?-1:2}`
+            const data=`class="docx-anchor" data-rel-h="${relH}" data-rel-v="${relV}" data-off-x="${x}" data-off-y="${y}"`
+            const txbx=descendants(anchor,'txbxContent')[0]
+            if (txbx) {
+              let box=''
+              for (const tp of Array.from(txbx.children).filter(c=>c.localName==='p')) box += await paraHtml(tp)
+              inner += `<div ${data} style="${base};overflow:hidden">${box}</div>`
+            } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base};pointer-events:none"/>`
           } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
         }
       }
@@ -2052,7 +2063,8 @@ async function importDocx(file: File) {
       const prefix = isList ? '• ' : ''
       const pStyles:string[]=[]; if(align)pStyles.push('text-align:'+align)
       const sp=pPr?child(pPr,'spacing'):undefined
-      if(sp){const b=Number(attr(sp,'before')||0),a=Number(attr(sp,'after')||0),ln=Number(attr(sp,'line')||0); if(b)pStyles.push('margin-top:'+(b/20)+'pt'); if(a)pStyles.push('margin-bottom:'+(a/20)+'pt'); if(ln)pStyles.push('line-height:'+(ln/240))}
+      if(sp){const b=Number(attr(sp,'before')||0),a=Number(attr(sp,'after')||0),ln=Number(attr(sp,'line')||0),rule=attr(sp,'lineRule'); pStyles.push('margin-top:'+(b/20)+'pt'); pStyles.push('margin-bottom:'+(a/20)+'pt'); if(ln)pStyles.push('line-height:'+((rule==='exact'||rule==='atLeast')?(ln/20)+'pt':(ln/240)))}
+      else pStyles.push('margin-top:0pt','margin-bottom:0pt')
       const ind=pPr?child(pPr,'ind'):undefined
       if(ind){const l=Number(attr(ind,'left')||0),r=Number(attr(ind,'right')||0),f=Number(attr(ind,'firstLine')||0); if(l)pStyles.push('margin-left:'+(l/20)+'pt'); if(r)pStyles.push('margin-right:'+(r/20)+'pt'); if(f)pStyles.push('text-indent:'+(f/20)+'pt')}
       return `<${tag}${pStyles.length?` style="${pStyles.join(';')}"`:''}>${prefix}${inner || '&nbsp;'}</${tag}>`
@@ -2083,6 +2095,7 @@ async function importDocx(file: File) {
       const fnameDef = fDef ? (attr(fDef, 'ascii') || attr(fDef, 'hAnsi')) : ''
       if (fnameDef) fontName.value = fnameDef
     }
+    let marginPx = { top: 66, right: 66, bottom: 60, left: 66 }
     const body = descendants(xml.documentElement, 'body')[0]
     if (!body) throw new Error('DOCX thiếu phần body')
     let html = '', imgCount = 0, tblCount = 0
@@ -2094,13 +2107,16 @@ async function importDocx(file: File) {
         if (pgSz) {
           const w = Number(attr(pgSz, 'w')), h = Number(attr(pgSz, 'h'))
           orientation.value = attr(pgSz, 'orient') === 'landscape' || w > h ? 'landscape' : 'portrait'
-          paper.value = Math.abs(Math.min(w, h) - 8391) < 400 ? 'A5' : Math.abs(Math.min(w, h) - 12240) < 400 ? 'Letter' : 'A4'
+          const shortSide = Math.min(w, h)
+          paper.value = ([['A5', 8391], ['A4', 11906], ['Letter', 12240]] as const).reduce((best, c) => Math.abs(shortSide - c[1]) < Math.abs(shortSide - best[1]) ? c : best)[0]
         }
         const pgMar = child(node, 'pgMar')
         if (pgMar) {
           const mm = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 56.7 * 10) / 10
           const m = { top: mm('top'), right: mm('right'), bottom: mm('bottom'), left: mm('left') }
           if (m.top && m.left) docxMargins.value = m
+          const px = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 15)
+          marginPx = { top: px('top'), right: px('right'), bottom: px('bottom'), left: px('left') }
         }
         // Đầu/cuối trang thật từ word/header*.xml, footer*.xml qua quan hệ sectPr
         for (const refName of ['headerReference', 'footerReference']) {
@@ -2117,6 +2133,16 @@ async function importDocx(file: File) {
       }
     }
     el.innerHTML = html || '<p></p>'
+    // Tọa độ neo DOCX tính theo mốc riêng (page/margin/column/paragraph):
+    // posOffset thô chưa phải tọa độ trang, phải cộng mốc tương ứng.
+    el.querySelectorAll('.docx-anchor').forEach(n => {
+      const a = n as HTMLElement
+      const para = a.closest('p,h1,h2,h3,li,td') as HTMLElement | null
+      const offX = Number(a.dataset.offX || 0), offY = Number(a.dataset.offY || 0)
+      const x = a.dataset.relH === 'page' ? offX : a.dataset.relH === 'character' ? (para?.offsetLeft || marginPx.left) + offX : marginPx.left + offX
+      const y = a.dataset.relV === 'page' ? offY : a.dataset.relV === 'margin' ? marginPx.top + offY : (para?.offsetTop || marginPx.top) + offY
+      a.style.left = x + 'px'; a.style.top = y + 'px'
+    })
     docTitle.value = file.name.replace(/\.docx$/i, '')
     decorateBoxes(); onInput(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes(); save() })
     flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
@@ -3095,7 +3121,7 @@ onMounted(() => {
 .ruler span{position:absolute;top:2px;transform:translateX(-50%)}
 .sheet-wrap{transform-origin:top center}
 .sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
-.sheet :deep(p){margin:0 0 6pt}
+.sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:8pt 0}
 .sheet :deep(.doc-table td){border:1px solid #94a3b8;padding:5pt 7pt;vertical-align:top}
