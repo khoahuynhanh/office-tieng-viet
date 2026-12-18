@@ -624,7 +624,7 @@
         <button @click="presentPrev">‹ Trước</button><span>{{ cur + 1 }} / {{ slides.length }}</span>
         <button @click="presentNext">Tiếp ›</button><button @click="present = false">✕ Thoát (Esc)</button>
       </div>
-      <p v-if="realSlide.notes" class="present-notes">{{ realSlide.notes }}</p>
+      
     </div>
 
     <div class="print-area">
@@ -1616,7 +1616,7 @@ function applyTheme(t: typeof themes[number]) {
 }
 
 // --- Phần tử ---
-function addEl(e: El) { pushHistory(); slide.value.els.push(e); selId.value = e.id }
+function addEl(e: El) { pushHistory(); slide.value.els.push(e); selId.value = e.id; showPanel.value = true; panelTab.value = 'style' }
 function isDarkBg(bg: string) {
   const m = /^#([0-9a-f]{6})$/i.exec(String(bg || '').trim())
   if (!m) return false
@@ -3834,4 +3834,5 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .main-menu hr{border:0;border-top:1px solid #eef0f3;margin:8px 0}
 
 .main-menu{width:min(460px,calc(100vw - 16px));overflow-x:hidden}.main-menu .menu-col-btn{white-space:normal;word-break:break-word}
+.ctx-menu{max-height:calc(100vh - 12px);overflow-y:auto}
 </style>
