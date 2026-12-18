@@ -900,7 +900,7 @@ function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRad
 // Hình không chỉnh node được: tròn/bo góc/đường/vẽ tay/gộp (không phải đa giác) và hình có lỗ (donut/frame...).
 const noNodeShapes = ['circle','ellipse','oval','smiley','round','round1','round2','calloutRound','line','arrowLine','dashed','double','elbow','freehand','merged','donut','donut2','frame','frame2','corner2','plaque2','teardrop2','diagCross']
 function clipPts(shape: string): { x: number, y: number }[] { const c = shapeClips[shape] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return []; return m[1].split(',').map(s => { const p = s.trim().replace(/%/g, '').split(/\s+/).map(Number); return { x: p[0] || 0, y: p[1] || 0 } }) }
-function canEditNodes(e: El): boolean { return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || (clipPts(e.shape).length > 0 && !noNodeShapes.includes(e.shape)) }
+function canEditNodes(e: El): boolean { return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || e.shape === 'merged' || (clipPts(e.shape).length > 0 && !noNodeShapes.includes(e.shape)) }
 function shapeIconPoints(k: string) { const c = shapeClips[k] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return '8,8 92,8 92,92 8,92'; return m[1].split(',').map(pt => pt.trim().replace(/%/g,'').split(/\s+/).join(',')).join(' ') }
 const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
@@ -952,7 +952,7 @@ const slideClipboard = ref<Slide[]>([])
 const clipboardKind = ref<'element' | 'slide' | ''>('')
 const selectedSlideIds = ref<string[]>([])
 const thumbFocus = ref(false)
-const undoStack = ref<string[]>([])
+const undoStack = ref<string[]>(JSON.parse(localStorage.getItem('office-slides-undo')||'[]'))
 const redoStack = ref<string[]>([])
 
 // --- Slide Master cha-con (giống PPTist): phần tử cha hiện dưới mọi slide,
@@ -1359,7 +1359,7 @@ function flash(msg: string) {
 function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }) }
 function pushHistory() {
   undoStack.value.push(snapshot())
-  if (undoStack.value.length > 50) undoStack.value.shift()
+  if (undoStack.value.length > 20) undoStack.value.shift(); try{localStorage.setItem('office-slides-undo',JSON.stringify(undoStack.value))}catch{}
   redoStack.value = []
 }
 function restore(json: string) {
@@ -2079,7 +2079,10 @@ function canvasPoint(ev: PointerEvent) {
 }
 function onCanvasPointerDown(ev: PointerEvent) {
   if (!drawKind.value) {
-    if (ev.target === canvasRef.value) { selId.value = ''; allSel.value = false; thumbFocus.value = false; const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.type === 'shape') editingId.value = '' }
+    if (ev.target === canvasRef.value && ev.button === 0) { selId.value = ''; selIds.value = []; allSel.value = false; thumbFocus.value = false; const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.type === 'shape') editingId.value = ''
+      const p0 = canvasPoint(ev); const move = (e2: PointerEvent) => { const p = canvasPoint(e2); const x1=Math.min(p0.x,p.x),x2=Math.max(p0.x,p.x),y1=Math.min(p0.y,p.y),y2=Math.max(p0.y,p.y); selIds.value = slide.value.els.filter(el=>el.x<x2&&el.x+el.w>x1&&el.y<y2&&el.y+el.h>y1).map(el=>el.id); selId.value = selIds.value[selIds.value.length-1]||'' }
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); if (selIds.value.length) flash('Đã chọn '+selIds.value.length+' phần tử bằng khung kéo.') }
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up) }
     return
   }
   if (ev.button !== 0) return
