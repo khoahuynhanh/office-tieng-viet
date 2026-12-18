@@ -2539,7 +2539,8 @@ function deckFromOutline(topic: string, items: { title: string; bullets: string[
 }
 async function aiCreate() {
   const topic = aiPrompt.value.trim()
-  if (!topic || aiBusy.value) return
+  if (!topic) { flash('Nhập chủ đề trước rồi bấm Tạo bài mới.'); return }
+  if (aiBusy.value) return
   aiBusy.value = true
   flash('AI đang tạo bài…')
   const prompt = `Tạo dàn ý bài thuyết trình tiếng Việt về: "${topic}". Đúng ${aiCount.value - 1} mục nội dung (không tính trang bìa). Mỗi slide một thông điệp, tiêu đề là khẳng định mạnh, tối đa 4 ý, mỗi ý dưới 16 từ, ý chính rõ ràng. Chỉ trả về JSON array, không giải thích, dạng: [{"title":"...","bullets":["...","..."]}]`
@@ -3445,7 +3446,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 @media print{.toolrail{display:none!important}}
 
 /* --- Khung node 8 điểm + xoay + menu chuột phải kiểu PPTist --- */
-.stage .canvas{overflow:visible}
+.stage .canvas{overflow:hidden}
 .el{box-sizing:border-box}
 .el.selected.locked{outline:1.5px dashed #f59e0b}
 .node{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #4182e0;border-radius:2px;transform:translate(-50%,-50%);z-index:5;touch-action:none;box-sizing:border-box}
