@@ -1,4 +1,5 @@
 <template>
+  <div v-if="appError" style="padding:24px;font:14px Arial;color:#b91c1c;white-space:pre-wrap">Lỗi mở ứng dụng: {{ appError }}</div>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
   <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
   <SlideEditorNew v-else-if="appMode === 'slideapp'" @home="appMode = 'home'" />
@@ -12,7 +13,7 @@
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, h, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, h, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import BrandIntro from '@/components/BrandIntro.vue'
 
 // Chỉ trang chủ nạp ngay; landing/editor tải khi người dùng bấm vào
@@ -22,6 +23,8 @@ const Loading = {
     style: 'position:fixed;inset:0;display:grid;place-items:center;background:#faf8ff;color:#0037b0;font:600 16px "Segoe UI",Arial,sans-serif',
   }, 'Đang mở…'),
 }
+const appError = ref('')
+onErrorCaptured(e => { appError.value = String((e as Error)?.stack || e); return false })
 const lazy = (loader: () => Promise<any>) =>
   defineAsyncComponent({ loader, loadingComponent: Loading, delay: 120 })
 
