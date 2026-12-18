@@ -391,7 +391,7 @@ button,a[class*=btn]{border-radius:999px}
     savedEl.textContent='● Chưa lưu thay đổi — bạn bấm Lưu cài đặt để áp dụng cho toàn Office.';
     keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
   function updateSavedStatus(){if(hasSaved&&savedSnapshot&&JSON.stringify(current())===savedSnapshot)showSaved();else showUnsaved();}
-  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;if(s.provider==='free')s.model=DEFAULTS.free;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp',autoFallback:true};}
+  function load(){try{var s=JSON.parse(localStorage.getItem('office-ai-settings')||'null');if(s&&s.provider){if(s.provider==='gemini'&&s.model==='gemini-2.0-flash')s.model=DEFAULTS.gemini;return s;}}catch(e){}return{provider:'free',model:DEFAULTS.free,key:'',tone:'chuyên nghiệp',autoFallback:true};}
   function refreshDot(){var s=load();dot.style.display=(s.provider!=='free'&&s.key&&s.key.trim())?'block':'none';}
   function refresh(){
     var p=provider.value;model.disabled=(p==='free');keywrap.style.display=(p==='free')?'none':'block';
@@ -401,7 +401,6 @@ button,a[class*=btn]{border-radius:999px}
   }
   function open(){var s=load();provider.value=s.provider;model.value=s.model||DEFAULTS[s.provider];key.value=s.key||'';tone.value=s.tone||'chuyên nghiệp';fallback.checked=s.autoFallback!==false;
     if(!model.value||(model.value===DEFAULTS.free&&provider.value!=='free'))model.value=DEFAULTS[provider.value];
-    if(provider.value==='free')model.value=DEFAULTS.free;
     msg.style.display='none';refresh();showAiStatus();
     try{hasSaved=!!localStorage.getItem('office-ai-settings');}catch(e){hasSaved=false;}
     savedSnapshot=hasSaved?JSON.stringify(current()):null;
@@ -410,19 +409,19 @@ button,a[class*=btn]{border-radius:999px}
       savedEl.textContent='Chưa lưu cài đặt nào trên máy này.';keyDot.style.display='none';saveBtn.textContent='Lưu cài đặt';}
     lastProvider=provider.value;rememberProvider();box.style.display='flex';}
   function close(){box.style.display='none';}
-  function current(){return{provider:provider.value,model:provider.value==='free'?DEFAULTS.free:(model.value.trim()||DEFAULTS[provider.value]),key:key.value,tone:tone.value,autoFallback:fallback.checked};}
+  function current(){return{provider:provider.value,model:model.value.trim()||DEFAULTS[provider.value],key:key.value,tone:tone.value,autoFallback:fallback.checked};}
   gear.addEventListener('click',open);
   document.getElementById('office-ai-x').addEventListener('click',close);
   box.addEventListener('click',function(e){if(e.target===box)close();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   // Nhớ riêng từng nhà cung cấp: chuyển qua lại không mất key/mô hình, không báo chưa lưu oan.
   function byProvider(){try{return JSON.parse(localStorage.getItem('office-ai-by-provider')||'{}');}catch(e){return{};}}
-  function rememberProvider(){var map=byProvider();map[provider.value]={model:provider.value==='free'?DEFAULTS.free:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
+  function rememberProvider(){var map=byProvider();map[provider.value]={model:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
   var lastProvider=null;
   provider.addEventListener('change',function(){
-    if(lastProvider){var map=byProvider();map[lastProvider]={model:lastProvider==='free'?DEFAULTS.free:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
+    if(lastProvider){var map=byProvider();map[lastProvider]={model:model.value,key:key.value};try{localStorage.setItem('office-ai-by-provider',JSON.stringify(map));}catch(e){}}
     var saved=byProvider()[provider.value]||{};
-    model.value=provider.value==='free'?DEFAULTS.free:(saved.model||DEFAULTS[provider.value]);
+    model.value=saved.model||DEFAULTS[provider.value];
     if(saved.key)key.value=saved.key;
     lastProvider=provider.value;
     msg.style.display='none';refresh();updateSavedStatus();
