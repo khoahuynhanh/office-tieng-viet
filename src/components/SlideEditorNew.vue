@@ -1781,7 +1781,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
+  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
