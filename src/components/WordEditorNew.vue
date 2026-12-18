@@ -3281,7 +3281,7 @@ async function exportDocx() {
           const paras0 = body0 ? Array.from(body0.children).filter(c => c.localName === 'p') : []
           const parasNow = Array.from(el.children).filter(c => ['P','H1','H2','H3','H4','LI','BLOCKQUOTE'].includes(c.tagName)) as HTMLElement[]
           if (paras0.length && parasNow.length) {
-            const nowTexts = parasNow.map(n => { const c = n.cloneNode(true) as HTMLElement; c.querySelectorAll('.docx-anchor,.auto-gap,.anchor-handle').forEach(x => x.remove()); return (c.innerText || '').replace(/\u00a0/g, ' ').trim() })
+            const nowTexts = parasNow.map(n => { const c = n.cloneNode(true) as HTMLElement; c.querySelectorAll('.docx-anchor,.auto-gap,.anchor-handle').forEach(x => x.remove()); return (c.innerText || '').replace(/\u00a0/g, ' ').trim() }).filter(t => t)
             let changed = 0, j = 0, ok = true
             for (const p0 of paras0) {
               const ts = Array.from(p0.getElementsByTagName('*')).filter(n => n.localName === 't' && !(n as Element).closest?.('txbxContent'))
