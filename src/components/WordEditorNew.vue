@@ -2781,7 +2781,7 @@ async function importDocx(file: File) {
                 // Đoạn trong hộp chữ -> span block: <p>/<div> lồng trong <p> neo sẽ bị
                 // trình duyệt tự đóng đoạn neo và đẩy hộp lên đầu trang (lỗi chứng chỉ).
                 const ph = await paraHtml(tp)
-                box += ph.replace(/^<(p|h1|h2|h3)(\s[^>]*)?>/, (_m, _t, attrs) => `<span${attrs || ''} style="display:block;${(attrs || '').match(/style="([^"]*)"/)?.[1] || ''}">`).replace(/<\/(p|h1|h2|h3)>$/, '</span>')
+                box += ph.replace(/^<(p|h1|h2|h3)(\s[^>]*)?>/, (_m, _t, attrs) => `<span class="txbx-line" style="display:block;${(attrs || '').match(/style="([^"]*)"/)?.[1] || ''}">`).replace(/<\/(p|h1|h2|h3)>$/, '</span>')
               }
               inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
             } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base}"/>`
@@ -3895,7 +3895,7 @@ onMounted(() => {
 .sheet :deep(.handle-sw){left:-6px;bottom:-6px;cursor:nesw-resize}
 .sheet :deep(.handle-w){left:-6px;top:calc(50% - 5px);cursor:ew-resize}
 .sheet :deep(.docx-anchor span){line-height:1.15}
-.sheet :deep(.docx-anchor>span){display:block;line-height:1.25;margin:0}
+.sheet :deep(.txbx-line){display:block;line-height:1.25;margin:0}
 .ribbon-tabs{display:flex;gap:2px;background:#f1f5f9;padding:3px 10px 0}
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
