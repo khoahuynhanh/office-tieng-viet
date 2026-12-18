@@ -687,6 +687,7 @@ const THEMES=[
  const styles=[['Đậm',78,16,34,'FFFFFF','E2E8F0','FDE68A'],['Sâu',70,10,24,'FFFFFF','CBD5E1','FDE68A'],['Tươi',82,32,52,'FFFFFF','F1F5F9','FEF08A'],['Pastel',70,88,72,'1E293B','475569','B45309'],['Sáng',60,94,82,'1E293B','64748B','1D4ED8'],['Sang',45,18,30,'FFFBEB','FDE68A','F59E0B']];
  hues.forEach(([hn,h])=>styles.forEach(([sn,sat,l1,l2,ink,muted,accent],i)=>{
   THEMES.push({id:'g'+h+'-'+i,name:hn+' '+sn,bg:[hsl(h,sat,l1),hsl((h+24)%360,sat,l2)],ink,muted,accent,font:i==5?'Georgia':'Arial'})}))})();
+function pickThemeForTopic(topic){initThemes();const pool=THEMES.filter(t=>!/xanh|cobalt|bien|cham|ngoc/i.test(t.name));let h=0;for(const c of String(topic||''))h=(h*31+c.charCodeAt(0))>>>0;const t=pool[h%pool.length];if($('cfgTheme'))$('cfgTheme').value=t.id;return t}
 function curTheme(){const id=($('cfgTheme')||{}).value;return THEMES.find(t=>t.id==id)||THEMES[0]}
 function initThemes(){const sel=$('cfgTheme');if(!sel||sel.options.length)return;sel.innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');sel.onchange=()=>render()}
 function render(){
@@ -696,7 +697,7 @@ function render(){
   const s=slides[active];if(!s)return;
   const bw=isBlueWhite();const bwBtn=$('applyBlueWhite');if(bwBtn){bwBtn.innerHTML='<span class="inline-block w-3 h-3 rounded-sm bg-[#3062DC] align-[-1px] mr-1"></span>'+(bw?'✓ Đang dùng Báo cáo Xanh–Trắng':'Áp dụng Báo cáo Xanh–Trắng');bwBtn.classList.toggle('bg-[#EAF0FE]',bw)}
   initThemes();const th=curTheme();
-$('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':`linear-gradient(135deg,#${th.bg[0]},#${th.bg[1]})`;$('stage').style.color='#'+th.ink;$('stage').style.fontFamily=th.font+',sans-serif';$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
+$('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':`linear-gradient(${120+active*35}deg,#${th.bg[0]},#${th.bg[1]} ${55+active*7}%,#${th.accent}33)`;$('stage').style.color='#'+th.ink;$('stage').style.fontFamily=th.font+',sans-serif';$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
   const {variant,index:vi,vars}=slideVariant(s);const z=slideZones(s);const n=z.n;
   const pct=v=>(v*100).toFixed(2)+'%';
   const head=`<div class="stage-head"><span class="${bw?'text-[#3062DC] font-semibold':''}" style="color:#${th.accent}" uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="${bw?'text-[#515151]':''}" style="color:#${th.muted}" ellipsis">${bw?esc($('cfgOrg').value):'Slide '+(active+1)+'/'+slides.length}</span></div>`;
@@ -1074,7 +1075,7 @@ $('topicBtn').onclick=async()=>{
  $('cfgTitle').value=topic;
  const parts=['01. Mở đầu','02. Vấn đề','03. Giải pháp','04. Lợi ích','05. Kế hoạch','06. Rủi ro','07. Đo lường','08. Kết luận','09. Thảo luận','10. Tổng kết'].slice(0,n);
  const g={};parts.forEach(x=>g[x]=[]);
- window.__topicMode=true;makeSlides(g,topic.toUpperCase());
+ window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());
  const bodies=[`**${topic}**\n• Mục tiêu rõ ràng, đo được\n• Đối tượng phục vụ chính\n• Kết quả mong đợi sau khi hoàn thành`,`Vấn đề hiện tại của **${topic}**\n• Điểm đau lớn nhất đang gặp\n• Nguyên nhân gốc rễ\n• Hậu quả nếu không xử lý sớm`,`Giải pháp cho **${topic}**\n• Cách làm chính, đơn giản dễ triển khai\n• Các bước thực hiện theo thứ tự\n• Nguồn lực: người, thời gian, ngân sách`,`Lợi ích của **${topic}**\n• Tiết kiệm thời gian và chi phí\n• Chất lượng ổn định hơn\n• Dễ nhân rộng cho đội nhóm`,`Kế hoạch **${topic}**\n• Tuần 1: khởi động, chốt phạm vi\n• Tuần 2–3: triển khai chính\n• Tuần 4: tổng kết, cải tiến`,`Rủi ro khi làm **${topic}**\n• Rủi ro chính và dấu hiệu sớm\n• Cách phòng ngừa\n• Phương án dự phòng khi sự cố`,`Đo lường **${topic}**\n• Chỉ số theo dõi mỗi tuần\n• Mốc kiểm tra giữa kỳ\n• Điều chỉnh dựa trên số liệu thật`,`Kết luận **${topic}**\n• Thông điệp chính cần nhớ\n• Hành động tiếp theo ngay hôm nay\n• Người chịu trách nhiệm và hạn chót`,`Thảo luận **${topic}**\n• Điểm cần thống nhất\n• Phân công người phụ trách\n• Hạn hoàn thành từng phần`,`Tổng kết **${topic}**\n• Ba ý quan trọng nhất\n• Bước bắt đầu ngay\n• Cách theo dõi tiến độ`];
  slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodies[i]||bodies[0]});
  render();
@@ -1100,7 +1101,7 @@ function renderOutline(){
  $('outlineGo').onclick=async()=>{
   const topic=$('topicInput').value.trim();$('cfgTitle').value=topic;
   const g={};outline.forEach((o,i)=>g[String(i+1).padStart(2,'0')+'. '+o.title]=[]);
-  window.__topicMode=true;makeSlides(g,topic.toUpperCase());
+  window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());
   const bodyByType=t=>({'Mở đầu':`**${topic}**\n• Mục tiêu rõ ràng, đo được\n• Đối tượng phục vụ chính\n• Kết quả mong đợi`,'3 cột lợi ích':`Ba điểm chính của **${topic}**\n▣ Tiết kiệm thời gian\n▣ Chất lượng ổn định\n▣ Dễ nhân rộng`,'Số liệu lớn':`Con số biết nói — **${topic}**\n⬢ 30% tiết kiệm chi phí\n⬢ 2× tốc độ triển khai\n⬢ 90% hài lòng`,'Dòng thời gian':`Lộ trình **${topic}**\n① Tuần 1: khởi động\n② Tuần 2–3: triển khai\n③ Tuần 4: tổng kết`,'So sánh 2 cột':`So sánh **${topic}**\n◐ Trước: thủ công, chậm, dễ sai\n◑ Sau: tự động, nhanh, đo được`,'Kết luận':`Kết luận **${topic}**\n• Thông điệp chính cần nhớ\n• Hành động ngay hôm nay\n• Người chịu trách nhiệm`}[t]||topic);
   slides.forEach((s,i)=>{s.title=outline[i].title.toUpperCase();s.layoutType=outline[i].type;s.body=bodyByType(outline[i].type)});
   render();await runPipeline();
