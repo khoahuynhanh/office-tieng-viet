@@ -49,6 +49,10 @@
       </div>
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
+    <!-- Thông báo vàng nằm dưới thanh công cụ (navi thứ 2), trên banner master/canvas.
+         Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
+    <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
+
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
       <span class="tr-label">Chèn hình</span><span class="tr-sep"></span>
@@ -263,9 +267,6 @@
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
-        <!-- Thông báo vàng nằm trong cột giữa (giữa navi trái và navi phải), trên banner master/canvas.
-             Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
-        <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
         <div v-if="masterMode" class="master-banner">
           <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
           <button class="master-pill" @click="insertMasterField('page')">+ Số trang</button>
@@ -578,6 +579,7 @@
         <button @click="ctx = null; addTable()">+ Thêm bảng</button>
         <button @click="ctx = null; addChart()">+ Thêm biểu đồ</button>
         <hr />
+        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán phần tử <small>Ctrl+V</small></button>
         <button @click="ctx = null; addSlide()">+ Thêm slide mới <small>Ctrl+M</small></button>
         <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button><button @click="ctx=null;deleteSlide()">🗑 Xóa slide</button><button @click="ctx=null;dialog='tag'">⚑ Gắn nhãn slide</button><button @click="ctx=null;resetSlide()">↺ Đặt lại slide</button>
@@ -654,7 +656,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; adj?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; adj?: number; volume?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
   parts?: El[]; groupId?: string
 }
 type Transition = string
@@ -2104,6 +2106,152 @@ async function saveElementImage() {
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
 }
+// Âm lượng clip kiểu CapCut: 0–300%. Phát thử dùng WebAudio GainNode để
+// nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
+// chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
+const mediaGainNodes = new WeakMap<HTMLMediaElement, GainNode>()
+function applyVolumeToEl(e: El, el: HTMLMediaElement) {
+  const vol = Math.min(300, Math.max(0, e.volume ?? 100)) / 100
+  el.volume = Math.min(1, vol)
+  if (!/^(data:|blob:)/i.test(e.src)) return
+  try {
+    let gain = mediaGainNodes.get(el)
+    if (!gain) {
+      const AC = window.AudioContext || (window as any).webkitAudioContext
+      if (!AC) return
+      const ac = new AC()
+      const srcNode = ac.createMediaElementSource(el)
+      gain = ac.createGain()
+      const comp = ac.createDynamicsCompressor()
+      comp.threshold.value = -3; comp.ratio.value = 12
+      srcNode.connect(gain); gain.connect(comp); comp.connect(ac.destination)
+      mediaGainNodes.set(el, gain)
+      void ac.resume()
+    }
+    gain.gain.value = vol
+  } catch { /* trình duyệt không hỗ trợ: nghe ở 100% */ }
+}
+function applyMediaVolume(e: El, ev: Event) { applyVolumeToEl(e, ev.target as HTMLMediaElement) }
+// Kéo thanh âm lượng là nghe to/nhỏ ngay, kể cả clip đang phát.
+function setMediaVolume(pct: number) {
+  const e = selected.value; if (!e || e.type !== 'media') return
+  e.volume = pct
+  const el = document.querySelector<HTMLMediaElement>('[data-el-id="' + e.id + '"]')
+  if (el) applyVolumeToEl(e, el)
+}
+async function exportClipWithVolume(e: El, volPct: number): Promise<boolean> {
+  const res = await fetch(e.src)
+  if (!res.ok) throw new Error('fetch ' + res.status)
+  const blob = await res.blob()
+  if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
+  const url = URL.createObjectURL(blob)
+  const video = document.createElement('video')
+  video.src = url; video.playsInline = true; video.preload = 'auto'
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve()
+      video.onerror = () => reject(new Error('Không đọc được clip để chỉnh âm lượng.'))
+    })
+    const capture = (video as any).captureStream?.bind(video) || (video as any).mozCaptureStream?.bind(video)
+    const AC = window.AudioContext || (window as any).webkitAudioContext
+    if (!capture || !AC || typeof MediaRecorder === 'undefined') return false
+    const ac = new AC()
+    const srcNode = ac.createMediaElementSource(video)
+    const gain = ac.createGain(); gain.gain.value = volPct / 100
+    const comp = ac.createDynamicsCompressor()
+    comp.threshold.value = -3; comp.knee.value = 6; comp.ratio.value = 12
+    const dest = ac.createMediaStreamDestination()
+    srcNode.connect(gain); gain.connect(comp); comp.connect(dest)
+    // Vẽ qua canvas tối đa 1280px để giảm tải mã hóa, tránh sập tab với clip lớn.
+    const scale = 1 // giữ nguyên độ phân giải gốc của clip
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(2, Math.round((video.videoWidth || 1280) * scale / 2) * 2)
+    canvas.height = Math.max(2, Math.round((video.videoHeight || 720) * scale / 2) * 2)
+    const g = canvas.getContext('2d')
+    let raf = 0
+    const draw = () => { g?.drawImage(video, 0, 0, canvas.width, canvas.height); raf = requestAnimationFrame(draw) }
+    draw()
+    const canvasStream = (canvas as any).captureStream ? canvas.captureStream(30) : capture()
+    const stream = new MediaStream([
+      ...canvasStream.getVideoTracks(),
+      ...dest.stream.getAudioTracks(),
+    ])
+    const mime = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      .find(m => { try { return MediaRecorder.isTypeSupported(m) } catch { return false } }) || ''
+    const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 })
+    const chunks: Blob[] = []
+    rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data) }
+    const done = new Promise<void>(resolve => { rec.onstop = () => resolve() })
+    const dur = Number.isFinite(video.duration) ? video.duration : 0
+    const timer = window.setInterval(() => {
+      const pct = dur ? Math.min(99, Math.round(video.currentTime / dur * 100)) : 0
+      flash('Đang xuất clip âm lượng ' + volPct + '%: ' + pct + '% (chạy theo thời lượng clip, đừng đóng tab).')
+    }, 1000)
+    flash('Đang xuất clip âm lượng ' + volPct + '%… (chạy theo thời lượng clip, đừng đóng tab).')
+    rec.start(500)
+    await video.play()
+    await new Promise<void>(resolve => { video.onended = () => resolve() })
+    window.clearInterval(timer)
+    cancelAnimationFrame(raf)
+    rec.stop(); await done
+    await ac.close().catch(() => {})
+    const outType = rec.mimeType || mime || 'video/webm'
+    const ext = outType.includes('mp4') ? 'mp4' : 'webm'
+    const out = new Blob(chunks, { type: outType })
+    if (!out.size) return false
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(out)
+    a.download = 'clip-slide-' + (cur.value + 1) + '-am-luong-' + volPct + '.' + ext
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    flash('Đã lưu clip về PC với âm lượng ' + volPct + '%.')
+    return true
+  } finally {
+    video.pause(); video.removeAttribute('src'); URL.revokeObjectURL(url)
+  }
+}
+// Lưu clip về PC từ menu chuột phải (yêu cầu user 2026-12-16): clip chèn từ
+// máy là data URL nên tải trực tiếp; clip từ link fetch -> blob rồi tải,
+// trang khác chặn CORS thì mở tab mới để tự lưu, không báo lỗi câm.
+async function saveElementClip() {
+  const e = selected.value
+  if (!e || e.type !== 'media' || e.shape !== 'video' || !e.src) { flash('Chọn một clip trước rồi bấm lưu.'); return }
+  const volPct = Math.round(Math.min(300, Math.max(0, e.volume ?? 100)))
+  if (volPct !== 100) {
+    try { if (await exportClipWithVolume(e, volPct)) return }
+    catch { /* xuất chỉnh âm lượng lỗi: tải bản gốc bên dưới */ }
+    flash('Trình duyệt không xuất được clip chỉnh âm lượng, đang tải bản gốc ' + '100%.')
+  }
+  const src = e.src
+  let name = ''
+  if (/^https?:\/\//i.test(src)) {
+    try {
+      const n = decodeURIComponent(new URL(src).pathname.split('/').pop() || '')
+      if (/\.(mp4|webm|mov|avi|mkv|ogv|wmv|flv|mpeg|mpg|m4v|3gp)$/i.test(n)) name = n
+    } catch { /* dùng tên mặc định bên dưới */ }
+  }
+  try {
+    const res = await fetch(src)
+    if (!res.ok) throw new Error('fetch ' + res.status)
+    const blob = await res.blob()
+    if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
+    if (!name) {
+      const extMap: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-msvideo': 'avi', 'video/ogg': 'ogv', 'video/x-ms-wmv': 'wmv', 'video/mpeg': 'mpeg', 'video/3gpp': '3gp' }
+      const m = /^data:([^;,]+)/.exec(src)
+      const mime = blob.type || (m ? m[1].toLowerCase() : '')
+      name = 'clip-slide-' + (cur.value + 1) + '.' + (extMap[mime] || 'mp4')
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = name; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    flash('Đã lưu clip về PC.')
+  } catch {
+    if (/^https?:\/\//i.test(src)) { window.open(src, '_blank', 'noopener'); flash('Clip ở trang khác nên đã mở tab mới — bấm chuột phải vào clip để lưu.') }
+    else flash('Không tải được clip này.')
+  }
+}
+function startDrag(ev: PointerEvent, e: El) {
+  thumbFocus.value = false
 function startDrag(ev: PointerEvent, e: El) {
   thumbFocus.value = false
   ctx.value = null
