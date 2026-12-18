@@ -151,10 +151,10 @@
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
       <div class="import-grid">
-        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
-        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
-        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
+        <label class="import-card"><span class="ic ic-p">P</span>PPTX<input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
+        <label class="import-card"><span class="ic ic-j">{ }</span>JSON<small>(Chỉ để thử nghiệm)</small><input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card"><span class="ic ic-t">▦</span>PPTIST<small>(Định dạng riêng)</small><input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card"><span class="ic ic-w">W</span>Word<small>(.docx)</small><input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
       </div>
       <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
       <button class="menu-col-btn" @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
@@ -3631,4 +3631,16 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .topbar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
 .adj-node{position:absolute;top:-7px;width:13px;height:13px;margin-left:-7px;background:#FFC400;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0006;cursor:ew-resize;z-index:8}
 .pt-node{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);background:#fff;border:2px solid #8E2DE8;border-radius:50%;cursor:move;z-index:9}.add-node{position:absolute;top:-34px;right:0;background:#8E2DE8;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;z-index:9}
+
+.main-menu{font-family:Inter,'Be Vietnam Pro',system-ui,sans-serif;background:#fff;border:1px solid #eef0f3;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.14);padding:14px 10px;width:min(420px,calc(100vw - 16px))}
+.main-menu .menu-head{background:none;border:0;color:#6b7280;font-size:13px;font-weight:600;padding:2px 12px 8px;margin:0}
+.main-menu .import-grid{gap:10px;padding:0 6px 14px}
+.main-menu .import-card{display:flex;flex-direction:column;align-items:center;gap:7px;background:#fff;border:1px solid #eef0f3;border-radius:12px;padding:16px 4px 12px;font-size:13px;font-weight:600;color:#1f2937;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.main-menu .import-card small{font-size:10.5px;font-weight:400;color:#9ca3af;line-height:1.25}
+.main-menu .import-card:hover{border-color:#dbeafe;background:#f8fbff;color:#1f2937}
+.main-menu .ic{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;font-size:17px;font-weight:800}
+.ic-p{background:#fff1f2;color:#e11d48}.ic-j{background:#fff7ed;color:#ea580c;font-size:13px!important}.ic-t{background:#fdf2f8;color:#db2777}.ic-w{background:#eff6ff;color:#2563eb}
+.main-menu .menu-col-btn{width:100%;margin:0;padding:10px 12px;font-size:14.5px;font-weight:500;color:#1f2937;border-radius:9px;gap:12px}
+.main-menu .menu-col-btn:hover{background:#f3f6fb;color:#111827}
+.main-menu hr{border-top:1px solid #eef0f3;margin:9px 6px}
 </style>
