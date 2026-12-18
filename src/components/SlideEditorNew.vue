@@ -655,7 +655,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; adj?: number; volume?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
   parts?: El[]; groupId?: string
 }
 type Transition = string
@@ -2105,7 +2105,6 @@ async function saveElementImage() {
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
 }
-
 // Âm lượng clip kiểu CapCut: 0–300%. Phát thử dùng WebAudio GainNode để
 // nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
 // chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
