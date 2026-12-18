@@ -397,9 +397,9 @@
           <div :class="{ 'locked-panel': selected.locked }">
           <template v-if="panelTab==='style'">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
-          <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @change="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @input="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <label v-if="selected.type === 'chart'">Loại biểu đồ<select :value="chartKind(selected)" @change="setChartKind(($event.target as HTMLSelectElement).value)"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
-          <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @change="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @input="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
           <template v-if="selected.type === 'image'">
             <h3>Cắt ảnh (%)</h3>
             <label>Cắt trên {{ Math.round(selected.cropTop || 0) }}%<input type="range" min="0" max="90" :value="selected.cropTop || 0" @input="setCrop('cropTop', $event)" /></label>
@@ -1376,12 +1376,12 @@ function restore(json: string) {
 function undo() {
   const prev = undoStack.value.pop()
   if (!prev) return
-  redoStack.value.push(snapshot()); restore(prev)
+  redoStack.value.push(snapshot()); restore(prev); flash('Đã hoàn tác.')
 }
 function redo() {
   const next = redoStack.value.pop()
   if (!next) return
-  undoStack.value.push(snapshot()); restore(next)
+  undoStack.value.push(snapshot()); restore(next); flash('Đã làm lại.')
 }
 function save(manual = false) {
   try {
@@ -3097,7 +3097,7 @@ async function driveLoad(f:{id:string;name:string}){
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
 
-async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}out.push(c)}pushHistory();slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}pushHistory();slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
