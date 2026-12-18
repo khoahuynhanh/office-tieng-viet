@@ -301,7 +301,7 @@
                     @pointerdown.stop="startAdj($event, e)"></span>
                   <template v-if="e.type==='shape' && editingId===e.id">
                     <span v-for="(pt,i) in editPts(e)" :key="'pt'+i" class="pt-node"
-                      :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node · Giữ Alt rồi kéo để tạo tay cầm cong" @pointerdown.stop="startPt($event,e,i)"></span>
+                      :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node · Giữ Alt rồi kéo để tạo tay cầm cong" @pointerdown.stop="selPt=i;startPt($event,e,i)"></span>
                     <svg class="hd-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                       <template v-for="(pt,i) in editPts(e)" :key="'hl'+i">
                         <line v-if="pt.cx1!=null && pt.cy1!=null && (pt.cx1!==pt.x||pt.cy1!==pt.y)" :x1="pt.x" :y1="pt.y" :x2="pt.cx1" :y2="pt.cy1" />
@@ -1782,7 +1782,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
+  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null||(pt.cx1===pt.x&&pt.cy1===pt.y)){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null||(pt.cx2===pt.x&&pt.cy2===pt.y)){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
