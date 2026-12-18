@@ -1384,11 +1384,17 @@ function save(manual = false) {
     if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
   } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.') }
 }
-let saveTimer = 0
-watch([slides, deckTitle, deckRatio, masters, defaultLayoutId], () => {
-  window.clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => save(), 700)
-}, { deep: true })
+// Tự lưu 30 giây/lần (chỉ lưu khi có thay đổi) để khỏi lag khi vẽ/kéo.
+let autoSaveDirty = false
+let autoSaveTimer = 0
+watch([slides, deckTitle, deckRatio, masters, defaultLayoutId], () => { autoSaveDirty = true }, { deep: true })
+function autoSaveTick() {
+  if (!autoSaveDirty) return
+  autoSaveDirty = false
+  save()
+  if (driveAuto.value) void driveSave(true)
+}
+function autoSaveNow() { if (autoSaveDirty) { autoSaveDirty = false; save() } }
 
 // --- Slide ---
 function selectSlide(i: number) {
@@ -3081,8 +3087,6 @@ async function driveLoad(f:{id:string;name:string}){
     driveStatus.value='Đã lưu Drive';flash('Đã mở từ Drive: '+f.name)
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
-let driveTimer=0
-watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
 
 async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}out.push(c)}pushHistory();slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
@@ -3208,8 +3212,8 @@ function onKey(e: KeyboardEvent) {
     }
   }
 }
-onMounted(() => addEventListener('keydown', onKey))
-onBeforeUnmount(() => removeEventListener('keydown', onKey))
+onMounted(() => { addEventListener('keydown', onKey); autoSaveTimer = window.setInterval(autoSaveTick, 30000); addEventListener('beforeunload', autoSaveNow) })
+onBeforeUnmount(() => { removeEventListener('keydown', onKey); window.clearInterval(autoSaveTimer); removeEventListener('beforeunload', autoSaveNow); autoSaveNow() })
 </script>
 
 <style scoped>
