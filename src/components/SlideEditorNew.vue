@@ -3826,4 +3826,6 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .main-menu .menu-col-btn{display:flex;align-items:center;gap:10px;width:100%;margin:0;min-height:36px;padding:7px 10px;font-size:14px;font-weight:400;line-height:20px;color:#1f2937;border:0;background:transparent;border-radius:6px;cursor:pointer;text-align:left;white-space:nowrap}
 .main-menu .menu-col-btn:hover{background:#f3f4f6;color:#1f2937}
 .main-menu hr{border:0;border-top:1px solid #eef0f3;margin:8px 0}
+
+.main-menu{width:min(460px,calc(100vw - 16px));overflow-x:hidden}.main-menu .menu-col-btn{white-space:normal;word-break:break-word}
 </style>
