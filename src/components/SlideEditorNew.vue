@@ -1,5 +1,6 @@
 <template>
   <div class="app">
+    <div v-if="notice" class="toast">{{ notice }}</div>
     <header class="topbar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
@@ -888,6 +889,11 @@ const shapeClips: Record<string,string> = {
   calloutLine:'polygon(0 0,100% 0,100% 70%,30% 70%,12% 100%,14% 70%,0 70%)', calloutDown:'polygon(0 0,100% 0,100% 72%,62% 72%,50% 100%,38% 72%,0 72%)', calloutRight:'polygon(0 0,76% 0,76% 38%,100% 50%,76% 62%,76% 100%,0 100%)', explosion:'polygon(50% 0,58% 26%,84% 8%,74% 34%,100% 38%,80% 54%,98% 76%,70% 68%,72% 98%,54% 76%,38% 100%,36% 70%,8% 84%,24% 58%,0 44%,28% 38%,14% 12%,40% 28%)', burst:'polygon(50% 0,57% 30%,80% 12%,70% 40%,100% 50%,70% 60%,80% 88%,57% 70%,50% 100%,43% 70%,20% 88%,30% 60%,0 50%,30% 40%,20% 12%,43% 30%)', ribbon2:'polygon(0 16%,20% 28%,20% 12%,80% 12%,80% 28%,100% 16%,90% 50%,100% 84%,80% 72%,80% 88%,20% 88%,20% 72%,0 84%,10% 50%)', wave2:'polygon(34% 0,52% 22%,34% 44%,16% 66%,34% 88%,44% 100%,78% 100%,62% 78%,78% 56%,94% 34%,78% 12%,66% 0)', scrollDiag:'polygon(16% 4%,92% 16%,84% 92%,8% 80%)', banner:'polygon(0 18%,100% 18%,88% 50%,100% 82%,0 82%,12% 50%)',
 }
 function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRadius: k==='round'||k==='round1'||k==='round2'||k==='calloutRound' ? '28%' : ['circle','ellipse','oval','smiley'].includes(k) ? '50%' : '2px' } }
+// Đỉnh thật của hình đa giác (đọc từ clip-path): node chỉnh phải nằm đúng đỉnh hình, không lấy 4 góc khung bao.
+// Hình không chỉnh node được: tròn/bo góc/đường/vẽ tay/gộp (không phải đa giác) và hình có lỗ (donut/frame...).
+const noNodeShapes = ['circle','ellipse','oval','smiley','round','round1','round2','calloutRound','line','arrowLine','dashed','double','elbow','freehand','merged','donut','donut2','frame','frame2','corner2','plaque2','teardrop2','diagCross']
+function clipPts(shape: string): { x: number, y: number }[] { const c = shapeClips[shape] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return []; return m[1].split(',').map(s => { const p = s.trim().replace(/%/g, '').split(/\s+/).map(Number); return { x: p[0] || 0, y: p[1] || 0 } }) }
+function canEditNodes(e: El): boolean { return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || (clipPts(e.shape).length > 0 && !noNodeShapes.includes(e.shape)) }
 function shapeIconPoints(k: string) { const c = shapeClips[k] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return '8,8 92,8 92,92 8,92'; return m[1].split(',').map(pt => pt.trim().replace(/%/g,'').split(/\s+/).join(',')).join(' ') }
 const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
@@ -1196,8 +1202,8 @@ function flattenShapePts(pts: ShapePt[], steps = 12): { x: number; y: number }[]
   }
   return out
 }
-// Danh sách điểm để vẽ node khi chỉnh (chưa có pts thì dùng 4 góc mặc định, khớp ensurePts).
-function editPts(e: El): ShapePt[] { return e.pts?.length ? e.pts : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
+// Danh sách điểm để vẽ node khi chỉnh (chưa có pts thì lấy đỉnh thật của hình, khớp ensurePts).
+function editPts(e: El): ShapePt[] { if (e.pts?.length) return e.pts; const c = clipPts(e.shape); return c.length ? c : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
 function shapeStyle(e: El) {
   if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
@@ -1769,7 +1775,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { editingId.value = e.id; flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
+  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
@@ -2041,12 +2047,12 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
     if (!raf) raf = requestAnimationFrame(flush)
   }
   const up = () => {
-    removeEventListener('pointermove', move); removeEventListener('pointerup', up)
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up)
     if (raf) cancelAnimationFrame(raf)
     flush()
     onEnd?.()
   }
-  addEventListener('pointermove', move); addEventListener('pointerup', up)
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
 }
 
 // --- Kéo vẽ hình: bấm chọn shape xong kéo chuột trên slide, lớn/nhỏ tùy ý ---
@@ -2346,7 +2352,7 @@ function startDrag(ev: PointerEvent, e: El) {
     }
   }, () => { if (!moved && editingShape && clickPt) addPtOnEdge(e, clickPt.x, clickPt.y) })
 }
-function ensurePts(e: El) { if (!e.pts?.length) e.pts = [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]; return e.pts }
+function ensurePts(e: El) { if (!e.pts?.length) { const c = clipPts(e.shape); e.pts = c.length ? c : [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}] } return e.pts }
 function addPt(e: El) { pushHistory(); const pts = ensurePts(e); const a = pts[pts.length-1], b = pts[0]; pts.push({x:Math.round((a.x+b.x)/2),y:Math.round((a.y+b.y)/2)}); flash('Đã thêm node, kéo node để chỉnh hình.') }
 // Chuẩn hóa lại khung shape cho chứa hết các điểm + tay cầm: node kéo ra ngoài khung thì khung nở theo (đổi e.x/e.y/e.w/e.h, co pts về 0..100).
 function normalizePtsFrame(e: El) {
@@ -3074,7 +3080,7 @@ async function driveLoad(f:{id:string;name:string}){
 let driveTimer=0
 watch([slides,deckTitle,deckRatio],()=>{if(!driveAuto.value)return;window.clearTimeout(driveTimer);driveTimer=window.setTimeout(()=>void driveSave(true),5000)},{deep:true})
 
-async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length)return;flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){const texts=slides.value.flatMap(s=>[s.title,...s.els.filter(e=>e.type==='text').map(e=>e.text)]).filter(Boolean);if(!texts.length){flash('Slide chưa có chữ để dịch.');return;}flash('Đang dịch…');try{const text=await askAiText('Dịch sang '+(to==='ja'?'tiếng Nhật':'tiếng Việt')+', giữ nguyên số dòng, chỉ trả các dòng đã dịch:\n'+texts.join('\n'));const lines=text.split('\n');pushHistory();let i=0;slides.value.forEach(s=>{s.title=lines[i++]||s.title;s.els.forEach(e=>{if(e.type==='text'&&e.text)e.text=lines[i++]||e.text})});flash('Đã dịch toàn bài.')}catch(e:any){flash(e?.message||'Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
@@ -3798,7 +3804,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .topbar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
 .adj-node{position:absolute;top:-7px;width:13px;height:13px;margin-left:-7px;background:#FFC400;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0006;cursor:ew-resize;z-index:8}
-.pt-node{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);background:#fff;border:2px solid #8E2DE8;border-radius:50%;cursor:move;z-index:9}.add-node{position:absolute;top:-34px;right:0;background:#8E2DE8;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;z-index:9}
+.pt-node{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);background:#fff;border:2px solid #8E2DE8;border-radius:50%;cursor:move;z-index:9}.add-node{position:absolute;top:-34px;right:0;background:#8E2DE8;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;z-index:9}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;max-width:90vw;text-align:center}
 
 .main-menu{font-family:Inter,'Be Vietnam Pro',system-ui,sans-serif;background:#fff;border:1px solid #eef0f3;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.14);padding:14px 10px;width:min(420px,calc(100vw - 16px))}
 .main-menu .menu-head{background:none;border:0;color:#6b7280;font-size:13px;font-weight:600;padding:2px 12px 8px;margin:0}

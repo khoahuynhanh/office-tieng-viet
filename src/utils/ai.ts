@@ -53,7 +53,8 @@ export function aiLabel(): string {
 
 function aiErrorMessage(provider: string, status: number, detail: string): string {
   const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
-  if (provider === 'free' && (status === 400 || status === 402 || status === 429)) return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.'
+  if (provider === 'free' && status === 400) return '✗ AI miễn phí lỗi model (Pollinations đổi model, không phải lỗi key). Bạn thử lại sau hoặc gắn key Gemini/Muse để ổn định hơn.'
+  if (provider === 'free' && (status === 402 || status === 429)) return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.'
   if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Bạn mở Cài đặt AI kiểm tra lại key rồi bấm Kiểm tra key.'
   if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Bạn mở Cài đặt AI kiểm tra lại key.'
   if (status === 404) return '✗ Mô hình "' + aiSettings.model + '" không tồn tại với key này. Bạn mở Cài đặt AI đổi mô hình khác rồi kiểm tra lại.'
@@ -150,7 +151,7 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
     // AI miễn phí Pollinations: gọi GET (nhanh), hết lượt 402 thì chờ đúng
     // số giây máy chủ báo rồi gọi lại một lần.
     for (let attempt = 0; ; attempt++) {
-      const url = 'https://text.pollinations.ai/' + encodeURIComponent(full) + '?model=openai'
+      const url = 'https://text.pollinations.ai/' + encodeURIComponent(full) + '?model=openai-fast'
       const res = await fetchT(url, { method: 'GET' }, opts.timeoutMs || 60000)
       const body = await res.text().catch(() => '')
       if (res.ok && body.trim() && !/Free limit reached/i.test(body)) return body.trim()
