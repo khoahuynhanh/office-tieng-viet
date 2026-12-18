@@ -13,8 +13,8 @@
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
-      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng tab" @click="$emit('home')">×</button></div>
-      <button class="tab-add" title="Bài mới" @click="addSlide()">+</button>
+      <div class="deck-tab"><span>{{ deckTitle }}</span><button title="Đóng tab" @click="newDeck()">×</button></div>
+      <button class="tab-add" title="Bài mới" @click="newDeck()">+</button>
     </div>
     <div class="toolbar">
       <div class="tb-left">
@@ -3153,6 +3153,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .deck-tab{display:flex;align-items:center;gap:8px;height:35px;padding:0 10px;border-bottom:2px solid #4182e0;font-size:13px;color:#333;max-width:260px}
 .deck-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .deck-tab button,.tab-add{background:none;border:none;cursor:pointer;color:#888;font-size:16px}
+.tab-add{align-self:center;display:grid;place-items:center;width:28px;height:28px;border-radius:6px}
+.tab-add:hover{background:#eef3fb;color:#4182e0}
 .toolbar{height:40px;flex:none;background:#fff;border-bottom:1px solid #e8e8e8;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .toolbar::-webkit-scrollbar{display:none}
 .tb-left,.tb-right{display:flex;align-items:center;flex:none}
