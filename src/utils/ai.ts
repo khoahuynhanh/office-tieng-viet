@@ -26,6 +26,7 @@ function loadSettings(): AiSettings {
       const s = { ...base, ...saved } as AiSettings
       if (s.provider === 'gemini' && s.model === 'gemini-2.0-flash') s.model = AI_DEFAULT_MODELS.gemini // tự nâng mô hình cũ
       if (!s.model || (s.model === AI_DEFAULT_MODELS.free && s.provider !== 'free')) s.model = AI_DEFAULT_MODELS[s.provider] || AI_DEFAULT_MODELS.free
+      if (s.provider === 'free') s.model = AI_DEFAULT_MODELS.free // free: mô hình cố định, không giữ chuỗi cũ/gõ nhầm
       if (typeof s.autoFallback !== 'boolean') s.autoFallback = true // cài đặt cũ chưa có ô này: mặc định bật
       return s
     }
@@ -319,7 +320,7 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
   }
   const applyToSettings = () => {
     aiSettings.provider = provider.value as AiProvider
-    aiSettings.model = model.value.trim() || AI_DEFAULT_MODELS[provider.value]
+    aiSettings.model = aiSettings.provider === 'free' ? AI_DEFAULT_MODELS.free : (model.value.trim() || AI_DEFAULT_MODELS[provider.value])
     aiSettings.key = key.value; aiSettings.tone = tone.value; aiSettings.autoFallback = fallback.checked
   }
   provider.onchange = () => { model.value = AI_DEFAULT_MODELS[provider.value]; msg.style.display = 'none'; refresh() }
