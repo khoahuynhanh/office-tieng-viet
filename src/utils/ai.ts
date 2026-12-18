@@ -1,8 +1,8 @@
 // AI dùng chung toàn Office Tiếng Việt — bản quyền Huỳnh Anh Khoa.
 // Gắn key 1 lần (Slide/Word/Bảng tính/PDF/Công cụ đều mở cùng hộp này),
 // lưu localStorage 'office-ai-settings' trên máy người dùng, dùng chung mọi phần.
-// Không key: AI miễn phí Pollinations. Có key Gemini/Muse: gọi thật bằng key.
-// Tự động dự phòng (mặc định bật): Gemini/Muse lỗi máy chủ 5xx, hết quota 429,
+// Không key: AI miễn phí Pollinations. Có key Gemini: gọi thật bằng key.
+// Tự động dự phòng (mặc định bật): Gemini lỗi máy chủ 5xx, hết quota 429,
 // mạng hoặc quá thời gian chờ thì tự chuyển AI miễn phí Pollinations làm tiếp
 // trong im lặng (không băng thông báo làm phiền). Mỗi lần dùng AI đều thử nhà
 // cung cấp chính trước nên có quota lại là tự dùng Gemini ngay; trạng thái chỉ
@@ -10,11 +10,10 @@
 // không tự chuyển để chủ biết mà sửa key.
 import { reactive } from 'vue'
 
-export type AiProvider = 'free' | 'gemini' | 'muse'
+export type AiProvider = 'free' | 'gemini'
 export const AI_DEFAULT_MODELS: Record<string, string> = {
   free: 'AI miễn phí (Pollinations)',
   gemini: 'gemini-3.8-flash',
-  muse: 'claude-3-5-haiku-latest',
 }
 export interface AiSettings { provider: AiProvider; model: string; key: string; tone: string; autoFallback: boolean }
 
@@ -24,6 +23,7 @@ function loadSettings(): AiSettings {
     const saved = JSON.parse(localStorage.getItem('office-ai-settings') || 'null')
     if (saved?.provider) {
       const s = { ...base, ...saved } as AiSettings
+      if ((s.provider as string) === 'muse') { s.provider = 'free'; s.model = AI_DEFAULT_MODELS.free; s.key = '' } // bỏ Muse: về free
       if (s.provider === 'gemini' && s.model === 'gemini-2.0-flash') s.model = AI_DEFAULT_MODELS.gemini // tự nâng mô hình cũ
       if (!s.model || (s.model === AI_DEFAULT_MODELS.free && s.provider !== 'free')) s.model = AI_DEFAULT_MODELS[s.provider] || AI_DEFAULT_MODELS.free
       if (s.provider === 'free') s.model = AI_DEFAULT_MODELS.free // free: mô hình cố định, không giữ chuỗi cũ/gõ nhầm
@@ -48,12 +48,12 @@ export function saveAiSettings() {
 export function aiLabel(): string {
   return aiSettings.provider === 'free'
     ? 'AI miễn phí (Pollinations)'
-    : (aiSettings.provider === 'gemini' ? 'Gemini' : 'Muse') + ' · mô hình ' + aiSettings.model
+    : 'Gemini · mô hình ' + aiSettings.model
 }
 
 function aiErrorMessage(provider: string, status: number, detail: string): string {
-  const name = provider === 'gemini' ? 'Gemini' : provider === 'muse' ? 'Muse' : 'AI miễn phí'
-  if (provider === 'free' && status === 400) return '✗ AI miễn phí lỗi model (Pollinations đổi model, không phải lỗi key). Bạn thử lại sau hoặc gắn key Gemini/Muse để ổn định hơn.'
+  const name = provider === 'gemini' ? 'Gemini' : 'AI miễn phí'
+  if (provider === 'free' && status === 400) return '✗ AI miễn phí lỗi model (Pollinations đổi model, không phải lỗi key). Bạn thử lại sau hoặc gắn key Gemini để ổn định hơn.'
   if (provider === 'free' && (status === 402 || status === 429)) return '✗ AI miễn phí hết lượt tạm thời (giới hạn 1 lượt/45 giây mỗi mạng, không phải lỗi key). Bạn chờ khoảng 1 phút rồi thử lại.'
   if (status === 400 && /api key|api_key|invalid/i.test(detail)) return '✗ Key ' + name + ' không đúng hoặc đã bị thu hồi. Bạn mở Cài đặt AI kiểm tra lại key rồi bấm Kiểm tra key.'
   if (status === 401 || status === 403) return '✗ Key ' + name + ' bị từ chối (sai key hoặc chưa bật quyền). Bạn mở Cài đặt AI kiểm tra lại key.'
@@ -80,7 +80,7 @@ function fallbackReason(e: any): string {
   return 'không gọi được qua mạng'
 }
 // Trạng thái AI hiện tại (chỉ hiện nhỏ trong hộp Cài đặt AI, không băng thông báo):
-// 'primary' = đang dùng Gemini/Muse, 'fallback' = đang dự phòng AI miễn phí.
+// 'primary' = đang dùng Gemini, 'fallback' = đang dự phòng AI miễn phí.
 export const aiStatus = reactive<{ state: 'primary' | 'fallback'; provider: string; reason: string; at: number }>(
   (() => {
     try {
@@ -96,7 +96,7 @@ function recordAiStatus(state: 'primary' | 'fallback', provider: string, reason 
 }
 export function aiStatusText(): string {
   if (aiSettings.provider === 'free') return 'Đang dùng AI miễn phí Pollinations'
-  const name = aiSettings.provider === 'gemini' ? 'Gemini' : 'Muse'
+  const name = 'Gemini'
   if (aiStatus.state === 'fallback' && aiStatus.provider === aiSettings.provider)
     return 'Đang dự phòng AI miễn phí (' + name + ' ' + (aiStatus.reason || 'đang lỗi') + ', sẽ tự thử lại ' + name + ' ở lần dùng sau)'
   return 'Đang dùng ' + name
@@ -134,20 +134,6 @@ async function callAiProvider(provider: AiProvider, prompt: string, opts: { syst
       }
       throw lastErr
     }
-    if (provider === 'muse') {
-      if (!key.trim()) throw new AiCallError('Chưa nhập key Muse. Bạn mở Cài đặt AI ở trang chủ, dán key rồi bấm Kiểm tra key.', 401)
-      const m = (model || AI_DEFAULT_MODELS.muse).trim()
-      const res = await fetchT('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: m, max_tokens: 4096, ...(opts.system ? { system: opts.system } : {}), messages: [{ role: 'user', content: prompt }] }),
-      }, opts.timeoutMs || 90000)
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new AiCallError(aiErrorMessage('muse', res.status, String(data?.error?.message || '')), res.status)
-      const text = (data?.content || []).map((x: any) => x?.text || '').join('').trim()
-      if (!text) throw new AiCallError('✗ Muse trả về trống. Bạn thử lại hoặc đổi mô hình.')
-      return text
-    }
     // AI miễn phí Pollinations: gọi GET (nhanh), hết lượt 402 thì chờ đúng
     // số giây máy chủ báo rồi gọi lại một lần.
     for (let attempt = 0; ; attempt++) {
@@ -182,7 +168,7 @@ export async function askAiText(
   } catch (e: any) {
     const canFallback = provider !== 'free' && aiSettings.autoFallback !== false && !opts.noFallback && isFallbackEligible(e)
     if (canFallback) {
-      const name = provider === 'gemini' ? 'Gemini' : 'Muse'
+      const name = 'Gemini'
       try {
         const text = await callAiProvider('free', prompt, opts)
         recordAiStatus('fallback', provider, fallbackReason(e)) // im lặng, không băng thông báo
@@ -253,7 +239,7 @@ export async function testAiKey(): Promise<string> {
     await askAiText('Trả lời đúng một từ: OK', { timeoutMs: 30000, noFallback: true })
   } catch (e: any) {
     if (aiSettings.provider === 'free')
-      throw new Error('✗ AI miễn phí Pollinations đang bận hoặc không trả lời được. Đây không phải lỗi key (bạn đang dùng bản không cần key); thử lại sau ít phút hoặc gắn key Gemini/Muse để ổn định hơn.')
+      throw new Error('✗ AI miễn phí Pollinations đang bận hoặc không trả lời được. Đây không phải lỗi key (bạn đang dùng bản không cần key); thử lại sau ít phút hoặc gắn key Gemini để ổn định hơn.')
     throw e
   }
   if (aiSettings.provider !== 'free') recordAiStatus('primary', aiSettings.provider)
@@ -276,7 +262,6 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
       <select data-provider style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
         <option value="free">AI miễn phí Pollinations (không cần key)</option>
         <option value="gemini">Gemini (key riêng)</option>
-        <option value="muse">Muse (key riêng)</option>
       </select></label>
     <label style="display:block;font-size:13px;font-weight:600;margin-bottom:12px">Mô hình
       <input data-model list="office-ai-models" placeholder="Tên mô hình" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box" />
@@ -289,7 +274,7 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
       </select></label>
     <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:600;margin-bottom:12px;cursor:pointer">
       <input data-fallback type="checkbox" checked style="margin-top:2px" />
-      <span>Tự động dự phòng <span style="font-weight:400;color:#475569">— Gemini/Muse lỗi máy chủ, hết quota hoặc mạng thì tự chuyển AI miễn phí Pollinations làm tiếp trong im lặng, có quota lại tự dùng Gemini. Key sai vẫn báo lỗi, không tự chuyển.</span></span></label>
+      <span>Tự động dự phòng <span style="font-weight:400;color:#475569">— Gemini lỗi máy chủ, hết quota hoặc mạng thì tự chuyển AI miễn phí Pollinations làm tiếp trong im lặng, có quota lại tự dùng Gemini. Key sai vẫn báo lỗi, không tự chuyển.</span></span></label>
     <p data-status style="font-size:12px;color:#64748b;margin:0 0 12px"></p>
     <p data-msg style="font-size:13px;margin:0 0 12px;display:none"></p>
     <div style="display:flex;gap:10px;justify-content:flex-end">
@@ -316,7 +301,7 @@ export function openAiSettings(onSaved?: (msg: string) => void) {
     ;($('[data-keywrap]') as HTMLElement).style.display = p === 'free' ? 'none' : 'block'
     models.innerHTML = (p === 'gemini'
       ? ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-2.0-flash']
-      : p === 'muse' ? ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest'] : [])
+      : [])
       .map(m => `<option value="${m}"></option>`).join('')
   }
   const applyToSettings = () => {
