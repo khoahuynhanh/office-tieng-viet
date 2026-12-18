@@ -424,6 +424,12 @@
           <label class="color-row">Màu chữ <input type="color" v-model="selected.color" /></label>
           <label class="color-row">Màu tô / nhấn <input type="color" v-model="selected.fill" /></label>
           <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="selected.fill = c"></button></div>
+          <template v-if="selected.type==='shape'"><label class="btn wide file-btn">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="fillShapeImage" /></label>
+          <template v-if="selected.fillSrc"><label>Phóng/thu hình {{ selected.fillZoom||100 }}%<input type="range" min="50" max="300" :value="selected.fillZoom||100" @input="selected.fillZoom=Number(($event.target as HTMLInputElement).value)" /></label>
+          <label>Dịch ngang {{ selected.fillX??50 }}%<input type="range" min="0" max="100" :value="selected.fillX??50" @input="selected.fillX=Number(($event.target as HTMLInputElement).value)" /></label>
+          <label>Dịch dọc {{ selected.fillY??50 }}%<input type="range" min="0" max="100" :value="selected.fillY??50" @input="selected.fillY=Number(($event.target as HTMLInputElement).value)" /></label>
+          <button class="btn wide" @click="selected.fillZoom=100;selected.fillX=50;selected.fillY=50">Vừa khung shape</button>
+          <button class="btn wide" @click="selected.fillSrc=''">Bỏ hình trong shape</button></template></template>
           <label>Độ mờ {{ Math.round(selected.opacity * 100) }}%<input type="range" min="10" max="100" :value="selected.opacity * 100" @input="selected.opacity = Number(($event.target as HTMLInputElement).value) / 100" /></label>
           </template>
           <template v-else>
@@ -668,7 +674,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
-  parts?: El[]; groupId?: string
+  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillX?: number; fillY?: number
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -929,7 +935,7 @@ const animations = [
 ].map(([value,label])=>({value,label}))
 const ratioNum = computed(() => ({ '16:9': 16/9, '4:3': 4/3, '16:10': 16/10, '1:1': 1 } as Record<string, number>)[deckRatio.value] || 16/9)
 function slideStyle(s: Slide) {
-  return { background: s.bg, backgroundImage: s.bgImage ? `url(${s.bgImage})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center', aspectRatio: String(ratioNum.value) }
+  return { background: s.bg, backgroundImage: s.bgImage ? `url(${s.bgImage})` : undefined, backgroundSize: (e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat', aspectRatio: String(ratioNum.value) }
 }
 function setAnim(v: string) { if (selected.value) { pushHistory(); selected.value.anim = v } }
 function setBgImage(ev: Event) {
