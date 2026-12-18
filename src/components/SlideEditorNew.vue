@@ -2323,6 +2323,7 @@ async function saveElementClip() {
   }
 }
 function startDrag(ev: PointerEvent, e: El) {
+  drawKind.value = ''
   thumbFocus.value = false
   ctx.value = null
   allSel.value = false
