@@ -49,10 +49,6 @@
       </div>
       <div class="panel-tabs tb-tabs"><button :class="{on:panelTab==='design'}" @click="panelTab='design';showPanel=true">Thiết kế</button><button :class="{on:panelTab==='style'}" @click="panelTab='style';showPanel=true">Kiểu</button><button :class="{on:panelTab==='position'}" @click="panelTab='position';showPanel=true">Vị trí</button><button :class="{on:panelTab==='layout'}" @click="panelTab='layout';showPanel=true">Layout</button></div>
     </div>
-    <!-- Thông báo vàng nằm dưới thanh công cụ (navi thứ 2), trên banner master/canvas.
-         Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
-    <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
-
     <div v-if="openMenu" class="menu-backdrop" @click="openMenu=''"></div>
     <div v-if="openMenu==='shapebar'" class="sub-ribbon" @click.stop>
       <span class="tr-label">Chèn hình</span><span class="tr-sep"></span>
@@ -267,6 +263,9 @@
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
+        <!-- Thông báo vàng nằm trong cột giữa (giữa navi trái và navi phải), trên banner master/canvas.
+             Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
+        <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
         <div v-if="masterMode" class="master-banner">
           <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
           <button class="master-pill" @click="insertMasterField('page')">+ Số trang</button>
@@ -656,7 +655,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; adj?: number; volume?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
   parts?: El[]; groupId?: string
 }
 type Transition = string
@@ -2106,6 +2105,7 @@ async function saveElementImage() {
   a.href = canvas.toDataURL('image/png'); a.download = 'hinh-slide-' + (cur.value + 1) + '.png'; a.click()
   flash('Đã lưu hình về PC (PNG).')
 }
+
 // Âm lượng clip kiểu CapCut: 0–300%. Phát thử dùng WebAudio GainNode để
 // nghe trên 100%; lưu về PC thì ghi lại clip với gain đó (kèm nén giới hạn
 // chống vỡ tiếng) bằng MediaRecorder, chạy theo thời lượng clip.
@@ -2250,8 +2250,6 @@ async function saveElementClip() {
     else flash('Không tải được clip này.')
   }
 }
-function startDrag(ev: PointerEvent, e: El) {
-  thumbFocus.value = false
 function startDrag(ev: PointerEvent, e: El) {
   thumbFocus.value = false
   ctx.value = null
