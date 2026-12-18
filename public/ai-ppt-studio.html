@@ -61,8 +61,10 @@
 <div class="rounded-xl border-2 border-[#0037B0] bg-[#E6F3FF] p-4 flex flex-col sm:flex-row gap-3 sm:items-center">
 <input id="topicInput" placeholder="Nhập chủ đề, ví dụ: Kế hoạch kinh doanh quán cà phê 2026" class="flex-1 rounded-full border bg-white px-5 py-3 min-w-0">
 <select id="topicCount" class="rounded-full border bg-white px-4 py-3"><option value="5">5 slide</option><option value="8" selected>8 slide</option><option value="10">10 slide</option></select>
+<button id="outlineBtn" class="rounded-full border-2 border-[#0037B0] text-[#0037B0] bg-white px-5 py-3 shrink-0 font-semibold">📋 Dàn ý trước</button>
 <button id="topicBtn" class="rounded-full bg-[#0037B0] text-white px-6 py-3 shrink-0 font-semibold">✨ 1 cú nhấp: tạo + tải PPTX</button>
 </div>
+<div id="outlinePanel" class="hidden rounded-xl border bg-white p-4"></div>
 <p class="text-sm text-gray-600 -mt-3">Không cần thư mục ảnh: nhập chủ đề, bấm 1 cú nhấp là AI dựng bài và tải file PowerPoint luôn. Muốn dùng ảnh thật thì chọn thư mục ở dưới.</p>
 
 <div class="grid xl:grid-cols-2 gap-6">
@@ -699,7 +701,7 @@ $('stage').classList.toggle('bw',bw);$('stage').style.background=bw?'#FFFFFF':`l
   const pct=v=>(v*100).toFixed(2)+'%';
   const head=`<div class="stage-head"><span class="${bw?'text-[#3062DC] font-semibold':''}" style="color:#${th.accent}" uppercase ellipsis" style="max-width:${logoData?'62%':'78%'}">${esc(s.folder)}</span><span class="${bw?'text-[#515151]':''}" style="color:#${th.muted}" ellipsis">${bw?esc($('cfgOrg').value):'Slide '+(active+1)+'/'+slides.length}</span></div>`;
   const foot=`<div class="stage-foot"><span class="${bw?'text-[#515151]':''}" style="color:#${th.muted}" ellipsis" style="max-width:72%">${esc($('cfgOrg').value)} · AI PowerPoint Studio</span><span class="${bw?'text-[#3062DC] font-semibold':''}" style="color:#${th.accent}" ellipsis">Office Tiếng Việt</span></div>`;
-  const textZone=`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}"><h4 class="stage-title" style="color:#${bw?'262626':th.ink}">${esc(s.title)}</h4><p class="stage-body" style="color:#${bw?'515151':th.muted}">${esc(s.body)}</p></div>`;
+  const textZone=`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}">${s.layoutType?`<span style="display:inline-block;background:#${th.accent};color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;margin-bottom:6px">${esc(s.layoutType)}</span>`:}<h4 class="stage-title" style="color:#${bw?'262626':th.ink}">${esc(s.title)}</h4><p class="stage-body" style="color:#${bw?'515151':th.muted}">${esc(s.body)}</p></div>`;
   const gallery=`<div class="stage-gallery" style="left:${pct(z.gallery.x)};top:${pct(z.gallery.y)};width:${pct(z.gallery.w)};height:${pct(z.gallery.h)}">${z.rects.map((r,i)=>`<div class="stage-cell" style="left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}">${imgTag(s,'',i)}</div>`).join('')}</div>`;
   $('stage').innerHTML=head+textZone+(bw?`<div class="bw-rule" style="left:${pct(z.text.x)};top:${pct(Math.min(.96,z.text.y+z.text.h+.012))};width:${pct(Math.min(.09,z.text.w))}"></div>`:'')+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
   $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${(getLayoutLearning().scores[n+'|'+rectSig(v)]?'★ ':'')}${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
@@ -1079,6 +1081,32 @@ $('topicBtn').onclick=async()=>{
  await runPipeline();
  setTimeout(()=>$('exportPptx').click(),2200);
 };
+
+const OUTLINE_TYPES=['Mở đầu','3 cột lợi ích','Số liệu lớn','Dòng thời gian','So sánh 2 cột','Kết luận'];
+let outline=[];
+$('outlineBtn').onclick=()=>{
+ const topic=$('topicInput').value.trim();if(!topic){$('topicInput').focus();$('pipeText').textContent='Nhập chủ đề trước rồi bấm Dàn ý.';return}
+ const n=+$('topicCount').value;
+ const seq=['Mở đầu','3 cột lợi ích','So sánh 2 cột','Số liệu lớn','Dòng thời gian','3 cột lợi ích','Số liệu lớn','Kết luận','So sánh 2 cột','Kết luận'];
+ const names=['Mở đầu','Vấn đề & lợi ích','Trước / Sau','Số liệu nổi bật','Kế hoạch theo mốc','Giải pháp','Đo lường','Kết luận','Thảo luận','Tổng kết'];
+ outline=Array.from({length:n},(_,i)=>({title:i==0?topic:names[i]+' — '+topic,type:seq[i]}));
+ renderOutline();
+};
+function renderOutline(){
+ const p=$('outlinePanel');p.classList.remove('hidden');
+ p.innerHTML='<div class="font-semibold mb-2">📋 Dàn ý — sửa tiêu đề, đổi bố cục từng slide rồi tạo</div>'+outline.map((o,i)=>`<div class="flex flex-col sm:flex-row gap-2 mb-2"><span class="text-sm text-gray-500 w-8 shrink-0 pt-2">${i+1}.</span><input data-oi="${i}" value="${o.title.replace(/"/g,'&quot;')}" class="flex-1 min-w-0 rounded-lg border bg-[#F3F2FE] px-3 py-2 text-sm"><select data-ot="${i}" class="rounded-lg border bg-[#F3F2FE] px-3 py-2 text-sm">${OUTLINE_TYPES.map(t=>`<option ${t==o.type?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')+'<button id="outlineGo" class="rounded-full bg-[#0037B0] text-white px-6 py-3 font-semibold mt-1">✨ Tạo slide theo dàn ý</button>';
+ p.querySelectorAll('[data-oi]').forEach(el=>el.oninput=()=>outline[+el.dataset.oi].title=el.value);
+ p.querySelectorAll('[data-ot]').forEach(el=>el.onchange=()=>outline[+el.dataset.ot].type=el.value);
+ $('outlineGo').onclick=async()=>{
+  const topic=$('topicInput').value.trim();$('cfgTitle').value=topic;
+  const g={};outline.forEach((o,i)=>g[String(i+1).padStart(2,'0')+'. '+o.title]=[]);
+  window.__topicMode=true;makeSlides(g,topic.toUpperCase());
+  const bodyByType=t=>({'Mở đầu':`**${topic}**\n• Mục tiêu rõ ràng, đo được\n• Đối tượng phục vụ chính\n• Kết quả mong đợi`,'3 cột lợi ích':`Ba điểm chính của **${topic}**\n▣ Tiết kiệm thời gian\n▣ Chất lượng ổn định\n▣ Dễ nhân rộng`,'Số liệu lớn':`Con số biết nói — **${topic}**\n⬢ 30% tiết kiệm chi phí\n⬢ 2× tốc độ triển khai\n⬢ 90% hài lòng`,'Dòng thời gian':`Lộ trình **${topic}**\n① Tuần 1: khởi động\n② Tuần 2–3: triển khai\n③ Tuần 4: tổng kết`,'So sánh 2 cột':`So sánh **${topic}**\n◐ Trước: thủ công, chậm, dễ sai\n◑ Sau: tự động, nhanh, đo được`,'Kết luận':`Kết luận **${topic}**\n• Thông điệp chính cần nhớ\n• Hành động ngay hôm nay\n• Người chịu trách nhiệm`}[t]||topic);
+  slides.forEach((s,i)=>{s.title=outline[i].title.toUpperCase();s.layoutType=outline[i].type;s.body=bodyByType(outline[i].type)});
+  render();await runPipeline();
+ };
+ p.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 $('topicInput').addEventListener('keydown',e=>{if(e.key=='Enter')$('topicBtn').click()});
 
 renderNav('create');
