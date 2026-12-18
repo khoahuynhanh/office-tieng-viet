@@ -835,7 +835,7 @@ const aiCount = ref(8)
 const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
-const driveStatus = ref(localStorage.getItem('office-drive-file-id') ? 'Drive: đã kết nối trước đó' : 'Drive chưa lưu')
+const driveStatus = ref(localStorage.getItem('office-drive-file-id') ? 'Drive: đã kết nối trước đó' : 'Drive: chưa kết nối')
 const driveAuto = ref(localStorage.getItem('office-drive-auto')==='1')
 const driveEmail = ref(localStorage.getItem('pptist_drive_account_hint')||'')
 const driveFiles = ref<{id:string;name:string;modifiedTime:string}[]>([])
@@ -1491,7 +1491,7 @@ function removeSlides(indexes: number[], message: string) {
 }
 function deleteSlideAt(i: number) {
   if (slides.value.length <= 1) { flash('Bài phải còn ít nhất 1 slide.'); return }
-  removeSlides([i], 'Đã xóa trang ' + (i + 1) + '.')
+  if (!confirm('Xóa slide ' + (i + 1) + '?')) return; removeSlides([i], 'Đã xóa trang ' + (i + 1) + '.')
 }
 function deleteSlide() { if (masterMode.value) { if (editingLayoutId.value) deleteLayout(editingMasterId.value, editingLayoutId.value); else deleteMaster(editingMasterId.value); return } deleteSlideAt(cur.value) }
 function deleteSelectedSlides() {
@@ -3073,7 +3073,7 @@ async function driveSave(silent=false){
     const d=await r.json();if(d.id)localStorage.setItem('office-drive-file-id',d.id)
     driveStatus.value='Đã lưu Drive '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
     if(!silent)flash('Đã lưu lên Google Drive'+(driveEmail.value?' ('+driveEmail.value+')':'')+'.')
-  }catch(e:any){driveStatus.value='Drive chưa lưu';if(!silent)flash(e?.message||'Lưu Drive thất bại.')}
+  }catch(e:any){driveStatus.value='Drive: chưa kết nối';if(!silent)flash(e?.message||'Lưu Drive thất bại.')}
 }
 async function driveToggleAuto(){
   driveAuto.value=!driveAuto.value;localStorage.setItem('office-drive-auto',driveAuto.value?'1':'0')
@@ -3175,7 +3175,7 @@ function checkDeck() {
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
 function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
-function startPresent() { closeMasterEdit(); present.value = true }
+function startPresent() { closeMasterEdit(); cur.value = 0; present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
 function presentPrev() { if (cur.value > 0) cur.value-- }
