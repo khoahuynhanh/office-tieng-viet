@@ -1076,7 +1076,7 @@ $('topicBtn').onclick=async()=>{
  $('cfgTitle').value=topic;
  const parts=['01. Mở đầu','02. Vấn đề','03. Giải pháp','04. Lợi ích','05. Kế hoạch','06. Rủi ro','07. Đo lường','08. Kết luận','09. Thảo luận','10. Tổng kết'].slice(0,n);
  const g={};parts.forEach(x=>g[x]=[]);
- window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());assignSlideThemes();
+ window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());slides.forEach(x=>delete x.themeId);
  const bodies=[`**${topic}**\n• Mục tiêu rõ ràng, đo được\n• Đối tượng phục vụ chính\n• Kết quả mong đợi sau khi hoàn thành`,`Vấn đề hiện tại của **${topic}**\n• Điểm đau lớn nhất đang gặp\n• Nguyên nhân gốc rễ\n• Hậu quả nếu không xử lý sớm`,`Giải pháp cho **${topic}**\n• Cách làm chính, đơn giản dễ triển khai\n• Các bước thực hiện theo thứ tự\n• Nguồn lực: người, thời gian, ngân sách`,`Lợi ích của **${topic}**\n• Tiết kiệm thời gian và chi phí\n• Chất lượng ổn định hơn\n• Dễ nhân rộng cho đội nhóm`,`Kế hoạch **${topic}**\n• Tuần 1: khởi động, chốt phạm vi\n• Tuần 2–3: triển khai chính\n• Tuần 4: tổng kết, cải tiến`,`Rủi ro khi làm **${topic}**\n• Rủi ro chính và dấu hiệu sớm\n• Cách phòng ngừa\n• Phương án dự phòng khi sự cố`,`Đo lường **${topic}**\n• Chỉ số theo dõi mỗi tuần\n• Mốc kiểm tra giữa kỳ\n• Điều chỉnh dựa trên số liệu thật`,`Kết luận **${topic}**\n• Thông điệp chính cần nhớ\n• Hành động tiếp theo ngay hôm nay\n• Người chịu trách nhiệm và hạn chót`,`Thảo luận **${topic}**\n• Điểm cần thống nhất\n• Phân công người phụ trách\n• Hạn hoàn thành từng phần`,`Tổng kết **${topic}**\n• Ba ý quan trọng nhất\n• Bước bắt đầu ngay\n• Cách theo dõi tiến độ`];
  slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodies[i]||bodies[0]});
  render();
@@ -1102,7 +1102,7 @@ function renderOutline(){
  $('outlineGo').onclick=async()=>{
   const topic=$('topicInput').value.trim();$('cfgTitle').value=topic;
   const g={};outline.forEach((o,i)=>g[String(i+1).padStart(2,'0')+'. '+o.title]=[]);
-  window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());assignSlideThemes();
+  window.__topicMode=true;pickThemeForTopic(topic);makeSlides(g,topic.toUpperCase());slides.forEach(x=>delete x.themeId);
   const bodyByType=t=>({'Mở đầu':`**${topic}**\n• Mục tiêu rõ ràng, đo được\n• Đối tượng phục vụ chính\n• Kết quả mong đợi`,'3 cột lợi ích':`Ba điểm chính của **${topic}**\n▣ Tiết kiệm thời gian\n▣ Chất lượng ổn định\n▣ Dễ nhân rộng`,'Số liệu lớn':`Con số biết nói — **${topic}**\n⬢ 30% tiết kiệm chi phí\n⬢ 2× tốc độ triển khai\n⬢ 90% hài lòng`,'Dòng thời gian':`Lộ trình **${topic}**\n① Tuần 1: khởi động\n② Tuần 2–3: triển khai\n③ Tuần 4: tổng kết`,'So sánh 2 cột':`So sánh **${topic}**\n◐ Trước: thủ công, chậm, dễ sai\n◑ Sau: tự động, nhanh, đo được`,'Kết luận':`Kết luận **${topic}**\n• Thông điệp chính cần nhớ\n• Hành động ngay hôm nay\n• Người chịu trách nhiệm`}[t]||topic);
   slides.forEach((s,i)=>{s.title=outline[i].title.toUpperCase();s.layoutType=outline[i].type;s.body=bodyByType(outline[i].type)});
   render();await runPipeline();
