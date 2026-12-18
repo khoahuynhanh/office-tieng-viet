@@ -2638,7 +2638,9 @@ function importJson(ev: Event) {
   }).catch(() => flash('Không đọc được file JSON này.'))
   ;(ev.target as HTMLInputElement).value = ''
 }
+let origPptxBuf: ArrayBuffer | null = null; let origPptxSnap = ''
 async function exportPptx() {
+  if (origPptxBuf && JSON.stringify(slides.value) === origPptxSnap) { download((deckTitle.value||'bai-thuyet-trinh')+'.pptx', new Blob([origPptxBuf],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'})); flash('Đã xuất PPTX nguyên gốc (chưa sửa, giữ nguyên mọi phần).'); return }
   if (pptxBusy.value) return
   pptxBusy.value = true
   flash('Đang xuất file PPTX…')
@@ -2924,7 +2926,7 @@ async function openPptx(ev: Event) {
     pushHistory()
     slides.value = out; cur.value = 0; selId.value = ''
     resetMasters()
-    deckTitle.value = file.name.replace(/\.pptx$/i, '')
+    deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = await file.arrayBuffer(); origPptxSnap = JSON.stringify(slides.value)
     const r = cx / cy
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
     flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
