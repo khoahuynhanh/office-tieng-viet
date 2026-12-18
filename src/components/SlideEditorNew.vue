@@ -534,7 +534,7 @@
         <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl + C</small></button>
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán <small>Ctrl + V</small></button>
         <hr />
-        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
+        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button><label v-if="selected && selected.type==='shape'" class="ctx-item">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="ctx = null; fillShapeImage($event)" /></label>
         <button v-else @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; addImageFile($event)" /></label>
         <hr />
@@ -587,7 +587,7 @@
         <button @click="ctx = null; addTable()">+ Thêm bảng</button>
         <button @click="ctx = null; addChart()">+ Thêm biểu đồ</button>
         <hr />
-        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
+        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button><label v-if="selected && selected.type==='shape'" class="ctx-item">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="ctx = null; fillShapeImage($event)" /></label>
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán phần tử <small>Ctrl+V</small></button>
         <button @click="ctx = null; addSlide()">+ Thêm slide mới <small>Ctrl+M</small></button>
         <button @click="ctx = null; duplicateSlide()">⧉ Nhân bản slide</button><button @click="ctx=null;deleteSlide()">🗑 Xóa slide</button><button @click="ctx=null;dialog='tag'">⚑ Gắn nhãn slide</button><button @click="ctx=null;resetSlide()">↺ Đặt lại slide</button>
@@ -1212,7 +1212,7 @@ function shapeStyle(e: El) {
   // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
-    background: e.fill,
+    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center',
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
@@ -3103,6 +3103,7 @@ function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
 function submitMediaUrl(){const u=urlInput.value.trim();if(!/^https?:\/\//.test(u)){flash('Link chưa đúng, cần bắt đầu bằng https://');return}dialog.value='';addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?70:338}))}
 function addLatex(){latexInput.value='';dialog.value='latex'}
 function submitLatex(){const f=latexInput.value.trim();if(!f){flash('Nhập công thức trước.');return}dialog.value='';addFormula(f.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g,'$1/$2').replace(/\\sqrt\{([^}]+)\}/g,'√$1').replace(/\\/g,''))}
+function fillShapeImage(ev: Event) { const f = (ev.target as HTMLInputElement).files?.[0]; const e = selected.value; if (!f || !e) return; const r = new FileReader(); r.onload = () => { pushHistory(); e.fillSrc = String(r.result); flash('Đã chèn hình vào shape.') }; r.readAsDataURL(f) }
 function mergeShapes() {
   const shapes = slide.value.els.filter(e => e.type === 'shape' && !e.locked && selIds.value.includes(e.id))
   if (shapes.length < 2) { flash('Cần ít nhất 2 hình chưa khóa trên slide để hợp nhất.'); return }
