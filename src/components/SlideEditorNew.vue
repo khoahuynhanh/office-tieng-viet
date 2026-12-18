@@ -194,9 +194,8 @@
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
       <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
-      <button class="btn" @click="undo()">↩ Gỡ lượt AI</button><button class="btn" @click="redo()">↪ Áp lại</button><small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
-    </div>
-
+      <button class="btn" @click="aiReview=!aiReview">Duyệt từng slide AI</button><button class="btn" @click="undo()">↩ Gỡ lượt AI</button><button class="btn" @click="redo()">↪ Áp lại</button><small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
+    </div><div v-if="showAi&&aiReview" class="ai-bar"><b>Duyệt sửa AI:</b><span v-for="(sl,i) in slides" :key="sl.id">{{ i+1 }}. {{ sl.title }} <button class="btn" @click="dropAiSlide(i)">Bỏ slide này</button></span></div>
     <main>
       <!-- Cột trái: thumbnail thật, thu nhỏ đúng nội dung từng slide -->
       <aside class="slides" :class="{ 'master-slides': masterMode }">
@@ -829,7 +828,8 @@ const dragSlideIdx = ref(-1)
 const dropSlideIdx = ref(-1)
 const dropSlideBefore = ref(true)
 const present = ref(false)
-const showAi = ref(false)
+const showAi = ref(false); const aiReview = ref(false)
+function dropAiSlide(i:number){ if(slides.value.length<=1){flash('Bài phải còn ít nhất 1 slide.');return} pushHistory(); slides.value.splice(i,1); cur.value=Math.min(cur.value,slides.value.length-1); flash('Đã bỏ slide AI số '+(i+1)+', giữ phần còn lại.') }
 const aiPrompt = ref('')
 const aiCount = ref(8)
 const aiBusy = ref(false)
