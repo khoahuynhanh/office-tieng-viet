@@ -239,14 +239,14 @@
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in masterElsFor(s, i)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                   <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
@@ -275,7 +275,7 @@
           <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
             <div v-for="e in masterMode ? parentLayerEls : masterElsFor(realSlide, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+                <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -283,7 +283,7 @@
               <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: selIds.includes(e.id) || allSel, locked: e.locked, grouped: !!e.groupId }"
               :style="elStyle(e)" @pointerdown.stop="startDrag($event, e)" @dblclick.stop="editElement(e, $event)" @contextmenu.prevent.stop="openCtx($event, e)">
               <div v-if="e.type === 'text'" class="text-el" :class="{ editing: editingId === e.id }" :data-el-id="e.id" :style="textStyle(e)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineKeydown($event, e)" @paste="onInlinePaste" @blur="commitInlineEdit(e, $event)">{{ e.text }}</div>
-              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+              <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
               <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
                 <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
@@ -299,8 +299,18 @@
                   <span v-if="e.type==='shape' && editingId===e.id" class="adj-node" title="Kéo chỉnh node: bo góc hình" :style="{left:(e.adj??18)+'%'}"
                     @pointerdown.stop="startAdj($event, e)"></span>
                   <template v-if="e.type==='shape' && editingId===e.id">
-                    <span v-for="(pt,i) in (e.pts?.length?e.pts:[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}])" :key="'pt'+i" class="pt-node"
-                      :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node" @pointerdown.stop="startPt($event,e,i)"></span>
+                    <span v-for="(pt,i) in editPts(e)" :key="'pt'+i" class="pt-node"
+                      :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node · Giữ Alt rồi kéo để tạo tay cầm cong" @pointerdown.stop="startPt($event,e,i)"></span>
+                    <svg class="hd-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                      <template v-for="(pt,i) in editPts(e)" :key="'hl'+i">
+                        <line v-if="pt.cx1!=null && pt.cy1!=null && (pt.cx1!==pt.x||pt.cy1!==pt.y)" :x1="pt.x" :y1="pt.y" :x2="pt.cx1" :y2="pt.cy1" />
+                        <line v-if="pt.cx2!=null && pt.cy2!=null && (pt.cx2!==pt.x||pt.cy2!==pt.y)" :x1="pt.x" :y1="pt.y" :x2="pt.cx2" :y2="pt.cy2" />
+                      </template>
+                    </svg>
+                    <template v-for="(pt,i) in editPts(e)" :key="'hd'+i">
+                      <span v-if="pt.cx1!=null && pt.cy1!=null && (pt.cx1!==pt.x||pt.cy1!==pt.y)" class="hd-node" :style="{left:pt.cx1+'%',top:pt.cy1+'%'}" title="Kéo tay cầm cong (vào)" @pointerdown.stop="startHandle($event,e,i,1)"></span>
+                      <span v-if="pt.cx2!=null && pt.cy2!=null && (pt.cx2!==pt.x||pt.cy2!==pt.y)" class="hd-node" :style="{left:pt.cx2+'%',top:pt.cy2+'%'}" title="Kéo tay cầm cong (ra)" @pointerdown.stop="startHandle($event,e,i,2)"></span>
+                    </template>
                     <button class="add-node" title="Thêm node" @pointerdown.stop @click.stop="addPt(e)">+ node</button>
                   </template>
                 </template>
@@ -596,14 +606,14 @@
       <div :key="cur + realSlide.transition" class="canvas present-canvas" :class="'trans-' + realSlide.transition" :style="slideStyle(realSlide)">
         <div v-for="e in masterElsFor(realSlide, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
         <div v-for="(e, ei) in realSlide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -620,14 +630,14 @@
       <div v-for="(s, si) in slides" :key="s.id" class="print-slide canvas" :style="slideStyle(s)">
         <div v-for="e in masterElsFor(s, si)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
-          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
+          <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="shapePathD(e)" :fill="e.fill" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
           <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
@@ -645,6 +655,9 @@ defineEmits<{ home: [] }>()
 
 type ElType = 'text' | 'shape' | 'image' | 'table' | 'chart' | 'media'
 interface ChartDatum { label: string; value: number }
+// Điểm của shape: x/y là đỉnh; cx1/cy1 là tay cầm cong ĐI VÀO node, cx2/cy2 là tay cầm cong ĐI RA khỏi node (cùng đơn vị % như x/y).
+// Không có tay cầm = góc thẳng (dữ liệu cũ {x,y} thuần vẽ y hệt như trước).
+interface ShapePt { x: number; y: number; cx1?: number; cy1?: number; cx2?: number; cy2?: number }
 interface El {
   id: string; type: ElType; x: number; y: number; w: number; h: number
   text: string; src: string; shape: string; fill: string; color: string
@@ -653,7 +666,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
   parts?: El[]; groupId?: string
 }
 type Transition = string
@@ -1147,9 +1160,50 @@ function partStyle(part: El) {
   }
 }
 function freehandPoints(e: El) { return (e.points || []).map(pt => (pt.x * 100).toFixed(1) + ',' + (pt.y * 100).toFixed(1)).join(' ') }
+// Tay cầm cong có thật = đã định nghĩa và không trùng node (trùng node = góc thẳng).
+function ptHasCurve(p: ShapePt) { return (p.cx1 != null && p.cy1 != null && (p.cx1 !== p.x || p.cy1 !== p.y)) || (p.cx2 != null && p.cy2 != null && (p.cx2 !== p.x || p.cy2 !== p.y)) }
+function shapeHasCurve(e: El) { return !!e.pts?.some(ptHasCurve) }
+// Đường SVG (viewBox 0 0 100 100) vẽ shape có tay cầm: đoạn cong dùng C, đoạn thẳng dùng L.
+function shapePathD(e: El): string {
+  const pts = e.pts?.length ? e.pts : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+  const n = pts.length
+  let d = `M${pts[0].x} ${pts[0].y}`
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n]
+    const c2x = p.cx2 ?? p.x, c2y = p.cy2 ?? p.y, c1x = q.cx1 ?? q.x, c1y = q.cy1 ?? q.y
+    const curved = (c2x !== p.x || c2y !== p.y) || (c1x !== q.x || c1y !== q.y)
+    d += curved ? ` C${c2x} ${c2y},${c1x} ${c1y},${q.x} ${q.y}` : ` L${q.x} ${q.y}`
+  }
+  return d + ' Z'
+}
+// Làm phẳng đường cong thành đoạn thẳng (dùng cho xuất ảnh PNG) — shape xuất ra vẫn giống trên màn hình.
+function flattenShapePts(pts: ShapePt[], steps = 12): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = []
+  const n = pts.length
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n]
+    const c2x = p.cx2 ?? p.x, c2y = p.cy2 ?? p.y, c1x = q.cx1 ?? q.x, c1y = q.cy1 ?? q.y
+    const curved = (c2x !== p.x || c2y !== p.y) || (c1x !== q.x || c1y !== q.y)
+    if (i === 0) out.push({ x: p.x, y: p.y })
+    if (!curved) { out.push({ x: q.x, y: q.y }); continue }
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps, mt = 1 - t
+      out.push({
+        x: mt * mt * mt * p.x + 3 * mt * mt * t * c2x + 3 * mt * t * t * c1x + t * t * t * q.x,
+        y: mt * mt * mt * p.y + 3 * mt * mt * t * c2y + 3 * mt * t * t * c1y + t * t * t * q.y,
+      })
+    }
+  }
+  return out
+}
+// Danh sách điểm để vẽ node khi chỉnh (chưa có pts thì dùng 4 góc mặc định, khớp ensurePts).
+function editPts(e: El): ShapePt[] { return e.pts?.length ? e.pts : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
 function shapeStyle(e: El) {
   if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
+  // Có tay cầm cong: vẽ bằng đường SVG path (xem template), nền + clip-path cũ bỏ để khỏi vẽ đè.
+  // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
+  if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fill,
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
@@ -1715,7 +1769,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { editingId.value = e.id; flash('Kéo node vàng trên cạnh để chỉnh bo góc hình. Bấm ra ngoài để xong.'); return }
+  if (e.type === 'shape') { editingId.value = e.id; flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
@@ -1977,7 +2031,7 @@ function scaleFactor() {
   const rect = canvasRef.value?.getBoundingClientRect()
   return rect ? W / rect.width : 1
 }
-function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void) {
+function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void, onEnd?: () => void) {
   const sx = ev.clientX, sy = ev.clientY, k = scaleFactor()
   // Gộp nhiều pointermove thành 1 lần cập nhật/khung hình: kéo mượt, ít render thừa
   let raf = 0, last: [number, number] | null = null
@@ -1990,6 +2044,7 @@ function pointerTrack(ev: PointerEvent, onMove: (dx: number, dy: number) => void
     removeEventListener('pointermove', move); removeEventListener('pointerup', up)
     if (raf) cancelAnimationFrame(raf)
     flush()
+    onEnd?.()
   }
   addEventListener('pointermove', move); addEventListener('pointerup', up)
 }
@@ -2005,7 +2060,7 @@ function canvasPoint(ev: PointerEvent) {
 }
 function onCanvasPointerDown(ev: PointerEvent) {
   if (!drawKind.value) {
-    if (ev.target === canvasRef.value) { selId.value = ''; allSel.value = false; thumbFocus.value = false }
+    if (ev.target === canvasRef.value) { selId.value = ''; allSel.value = false; thumbFocus.value = false; const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.type === 'shape') editingId.value = '' }
     return
   }
   if (ev.button !== 0) return
@@ -2089,7 +2144,11 @@ async function saveElementImage() {
   } else if (e.type === 'shape') {
     g.fillStyle = e.fill
     const clip = shapeClips[e.shape]
-    if (['circle','ellipse','oval','smiley'].includes(e.shape)) { g.beginPath(); g.ellipse(cw/2, ch/2, cw/2, ch/2, 0, 0, Math.PI*2); g.fill() }
+    if (e.pts?.length) {
+      // Shape đã chỉnh node: vẽ đúng hình đã chỉnh (cong làm phẳng thành đoạn thẳng), không vẽ lại hình gốc.
+      const flat = flattenShapePts(e.pts, 12)
+      g.beginPath(); flat.forEach((p, i) => i ? g.lineTo(p.x / 100 * cw, p.y / 100 * ch) : g.moveTo(p.x / 100 * cw, p.y / 100 * ch)); g.closePath(); g.fill()
+    } else if (['circle','ellipse','oval','smiley'].includes(e.shape)) { g.beginPath(); g.ellipse(cw/2, ch/2, cw/2, ch/2, 0, 0, Math.PI*2); g.fill() }
     else if (clip) {
       const pts = clip.replace(/^polygon\(|\)$/g, '').split(',').map(t => t.trim().split(/\s+/).map(v => parseFloat(v) / 100))
       g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px * cw, py * ch) : g.moveTo(px * cw, py * ch)); g.closePath(); g.fill()
@@ -2266,7 +2325,16 @@ function startDrag(ev: PointerEvent, e: El) {
   }
   if (!selIds.value.includes(e.id)) selIds.value = groupMemberIds(e)
   selId.value = e.id
-  if (e.locked || ev.button === 2 || editingId.value === e.id) return
+  if (e.locked || ev.button === 2) return
+  // Thoát chế độ chỉnh node của shape khác khi bấm sang shape này (chữ/bảng/chart tự commit qua blur nên không đụng).
+  if (editingId.value && editingId.value !== e.id) {
+    const ed = slide.value.els.find(x => x.id === editingId.value)
+    if (ed?.type === 'shape') editingId.value = ''
+  }
+  // Ở chế độ chỉnh node: kéo thân shape vẫn di chuyển (không thoát chế độ chỉnh);
+  // bấm (không kéo) gần một cạnh thì chêm node mới ngay tại đó.
+  const editingShape = e.type === 'shape' && editingId.value === e.id
+  const clickPt = editingShape ? canvasPoint(ev) : null
   const group = slide.value.els.filter(x => selIds.value.includes(x.id) && !x.locked)
   const origins = group.map(x => ({ el: x, ox: x.x, oy: x.y }))
   let moved = false
@@ -2276,15 +2344,115 @@ function startDrag(ev: PointerEvent, e: El) {
       o.el.x = Math.round(Math.max(-o.el.w + 40, Math.min(W - 40, o.ox + dx)))
       o.el.y = Math.round(Math.max(0, Math.min(H - 24, o.oy + dy)))
     }
-  })
+  }, () => { if (!moved && editingShape && clickPt) addPtOnEdge(e, clickPt.x, clickPt.y) })
 }
 function ensurePts(e: El) { if (!e.pts?.length) e.pts = [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]; return e.pts }
 function addPt(e: El) { pushHistory(); const pts = ensurePts(e); const a = pts[pts.length-1], b = pts[0]; pts.push({x:Math.round((a.x+b.x)/2),y:Math.round((a.y+b.y)/2)}); flash('Đã thêm node, kéo node để chỉnh hình.') }
+// Chuẩn hóa lại khung shape cho chứa hết các điểm + tay cầm: node kéo ra ngoài khung thì khung nở theo (đổi e.x/e.y/e.w/e.h, co pts về 0..100).
+function normalizePtsFrame(e: El) {
+  const pts = e.pts
+  if (!pts?.length) return
+  let minX = 0, maxX = 100, minY = 0, maxY = 100
+  const consider = (x: number, y: number) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y }
+  for (const p of pts) {
+    consider(p.x, p.y)
+    if (p.cx1 != null && p.cy1 != null) consider(p.cx1, p.cy1)
+    if (p.cx2 != null && p.cy2 != null) consider(p.cx2, p.cy2)
+  }
+  if (minX === 0 && maxX === 100 && minY === 0 && maxY === 100) return
+  const wSpan = maxX - minX, hSpan = maxY - minY
+  if (wSpan <= 0 || hSpan <= 0) return
+  const ox = e.x, oy = e.y, ow = e.w, oh = e.h
+  e.x = Math.round(ox + ow * minX / 100)
+  e.y = Math.round(oy + oh * minY / 100)
+  e.w = Math.max(8, Math.round(ow * wSpan / 100))
+  e.h = Math.max(8, Math.round(oh * hSpan / 100))
+  const sx = 100 / wSpan, sy = 100 / hSpan
+  const rs = (v: number, m: number, s: number) => Math.round((v - m) * s)
+  for (const p of pts) {
+    p.x = rs(p.x, minX, sx); p.y = rs(p.y, minY, sy)
+    if (p.cx1 != null) p.cx1 = rs(p.cx1, minX, sx)
+    if (p.cy1 != null) p.cy1 = rs(p.cy1, minY, sy)
+    if (p.cx2 != null) p.cx2 = rs(p.cx2, minX, sx)
+    if (p.cy2 != null) p.cy2 = rs(p.cy2, minY, sy)
+  }
+}
 function startPt(ev: PointerEvent, e: El, i: number) {
   if (e.locked) return
-  const pts = ensurePts(e); const start = {...pts[i]}; let moved=false
-  pointerTrack(ev,(dx,dy)=>{ if(!moved && Math.abs(dx)+Math.abs(dy)>2){pushHistory();moved=true}
-    pts[i] = {x:Math.max(-20,Math.min(120,Math.round(start.x+dx/Math.max(1,e.w)*100))), y:Math.max(-20,Math.min(120,Math.round(start.y+dy/Math.max(1,e.h)*100)))} })
+  const pts = ensurePts(e); const start = { ...pts[i] }
+  const h1 = start.cx1 != null && start.cy1 != null ? { x: start.cx1, y: start.cy1 } : null
+  const h2 = start.cx2 != null && start.cy2 != null ? { x: start.cx2, y: start.cy2 } : null
+  const alt = ev.altKey
+  let moved = false
+  pointerTrack(ev, (dx, dy) => {
+    if (!moved && Math.abs(dx) + Math.abs(dy) > 2) { pushHistory(); moved = true }
+    const px = dx / Math.max(1, e.w) * 100, py = dy / Math.max(1, e.h) * 100
+    if (alt && !h1 && !h2) {
+      // Giữ Alt rồi kéo node: node đứng yên, tạo cặp tay cầm đối xứng quanh node (kiểu Illustrator).
+      pts[i].cx2 = Math.round(start.x + px); pts[i].cy2 = Math.round(start.y + py)
+      pts[i].cx1 = Math.round(start.x - px); pts[i].cy1 = Math.round(start.y - py)
+      return
+    }
+    // Node kéo thoải mái ra ngoài khung (không kẹp); thả chuột mới chuẩn hóa khung cho chứa hết.
+    pts[i] = { ...pts[i], x: Math.round(start.x + px), y: Math.round(start.y + py) }
+    if (h1) { pts[i].cx1 = Math.round(h1.x + px); pts[i].cy1 = Math.round(h1.y + py) }
+    if (h2) { pts[i].cx2 = Math.round(h2.x + px); pts[i].cy2 = Math.round(h2.y + py) }
+  }, () => { if (moved) normalizePtsFrame(e) })
+}
+// Kéo 1 tay cầm cong của node (1 = vào, 2 = ra).
+function startHandle(ev: PointerEvent, e: El, i: number, which: 1 | 2) {
+  if (e.locked) return
+  const pts = ensurePts(e); const pt = pts[i]
+  const start = which === 1 ? { x: pt.cx1 ?? pt.x, y: pt.cy1 ?? pt.y } : { x: pt.cx2 ?? pt.x, y: pt.cy2 ?? pt.y }
+  let moved = false
+  pointerTrack(ev, (dx, dy) => {
+    if (!moved && Math.abs(dx) + Math.abs(dy) > 2) { pushHistory(); moved = true }
+    const nx = Math.round(start.x + dx / Math.max(1, e.w) * 100)
+    const ny = Math.round(start.y + dy / Math.max(1, e.h) * 100)
+    if (which === 1) { pt.cx1 = nx; pt.cy1 = ny } else { pt.cx2 = nx; pt.cy2 = ny }
+  }, () => { if (moved) normalizePtsFrame(e) })
+}
+// Bấm (không kéo) gần một cạnh của shape đang chỉnh: chêm node mới ngay tại điểm bấm trên cạnh gần nhất.
+function addPtOnEdge(e: El, sx: number, sy: number) {
+  if (e.type !== 'shape' || e.locked) return
+  const pts = ensurePts(e)
+  // Vị trí bấm theo % khung (chưa tính xoay — cùng cách tính như startPt).
+  const px = (sx - e.x) / Math.max(1, e.w) * 100
+  const py = (sy - e.y) / Math.max(1, e.h) * 100
+  const qx = px / 100 * e.w, qy = py / 100 * e.h
+  let best = -1, bestD = 12, bestT = 0
+  const n = pts.length
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n]
+    const ax = a.x / 100 * e.w, ay = a.y / 100 * e.h, bx = b.x / 100 * e.w, by = b.y / 100 * e.h
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy
+    let t = len2 ? ((qx - ax) * dx + (qy - ay) * dy) / len2 : 0
+    t = Math.max(0, Math.min(1, t))
+    const d = Math.hypot(qx - (ax + t * dx), qy - (ay + t * dy))
+    if (d < bestD) { bestD = d; best = i; bestT = t }
+  }
+  if (best < 0) return
+  pushHistory()
+  const a = pts[best], b = pts[(best + 1) % n]
+  const c2x = a.cx2 ?? a.x, c2y = a.cy2 ?? a.y, c1x = b.cx1 ?? b.x, c1y = b.cy1 ?? b.y
+  const curved = (c2x !== a.x || c2y !== a.y) || (c1x !== b.x || c1y !== b.y)
+  if (!curved) {
+    pts.splice(best + 1, 0, { x: Math.round(a.x + (b.x - a.x) * bestT), y: Math.round(a.y + (b.y - a.y) * bestT) })
+  } else {
+    // Đoạn cong: chia cubic tại t (de Casteljau) để đường cong không đổi hình.
+    const t = bestT, mt = 1 - t
+    const lp = (p: number, q: number) => p * mt + q * t
+    const l1 = { x: lp(a.x, c2x), y: lp(a.y, c2y) }
+    const l2 = { x: lp(c2x, c1x), y: lp(c2y, c1y) }
+    const l3 = { x: lp(c1x, b.x), y: lp(c1y, b.y) }
+    const m1 = { x: lp(l1.x, l2.x), y: lp(l1.y, l2.y) }
+    const m2 = { x: lp(l2.x, l3.x), y: lp(l2.y, l3.y) }
+    const m = { x: lp(m1.x, m2.x), y: lp(m1.y, m2.y) }
+    a.cx2 = Math.round(l1.x); a.cy2 = Math.round(l1.y)
+    b.cx1 = Math.round(l3.x); b.cy1 = Math.round(l3.y)
+    pts.splice(best + 1, 0, { x: Math.round(m.x), y: Math.round(m.y), cx1: Math.round(m1.x), cy1: Math.round(m1.y), cx2: Math.round(m2.x), cy2: Math.round(m2.y) })
+  }
+  flash('Đã thêm node, kéo node để chỉnh hình.')
 }
 function startAdj(ev: PointerEvent, e: El) {
   if (e.locked) return
@@ -2996,7 +3164,7 @@ function onKey(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
   if (e.key === 'Escape' && masterMode.value && !ctx.value && !drawKind.value) { closeMasterEdit() }
-  else if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
+  else if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.type === 'shape') editingId.value = ''; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
   else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
   else if (mod && k === 'z') { e.preventDefault(); undo() }
@@ -3643,14 +3811,19 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .main-menu .menu-col-btn{width:100%;margin:0;padding:10px 12px;font-size:14.5px;font-weight:500;color:#1f2937;border-radius:9px;gap:12px}
 .main-menu .menu-col-btn:hover{background:#f3f6fb;color:#111827}
 .main-menu hr{border-top:1px solid #eef0f3;margin:9px 6px}
+.bezier-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hd-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:8}
+.hd-lines line{stroke:#8E2DE8;stroke-width:1;vector-effect:non-scaling-stroke}
+.hd-node{position:absolute;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:#fff;border:2px solid #0ea5e9;cursor:move;z-index:8}
 
-.main-menu{width:min(360px,calc(100vw - 16px));border-radius:8px;padding:12px;box-shadow:0 8px 28px rgba(15,23,42,.14)}
-.main-menu .menu-head{font-size:13px;color:#6b7280;padding:0 2px 8px}
-.main-menu .import-grid{gap:8px;padding:0 0 12px}
-.main-menu .import-card{height:102px;justify-content:center;border-color:#e5e7eb;border-radius:8px;padding:10px 2px;font-size:13px;font-weight:500;box-shadow:none}
-.main-menu .ic{width:28px;height:34px;border-radius:4px;font-size:15px;color:#fff}
-.ic-p{background:#f0524f}.ic-j{background:#f6ad55}.ic-t{background:#f6ad55}.ic-w{background:#7c9cbf}
-.main-menu .menu-col-btn{min-height:36px;padding:7px 10px;font-size:14px;font-weight:400;line-height:20px;border-radius:6px}
+.main-menu{font-family:Inter,'Be Vietnam Pro',system-ui,sans-serif;background:#fff;border:1px solid #eef0f3;width:min(360px,calc(100vw - 16px));border-radius:8px;padding:12px;box-shadow:0 8px 28px rgba(15,23,42,.14)}
+.main-menu .menu-head{background:none;border:0;font-size:13px;color:#6b7280;padding:0 2px 8px;margin:0}
+.main-menu .import-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 0 12px}
+.main-menu .import-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:102px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px 2px;text-align:center;cursor:pointer;font-size:13px;font-weight:500;color:#1f2937}
+.main-menu .import-card small{font-size:10.5px;font-weight:400;color:#9ca3af;line-height:1.25}
+.main-menu .ic{width:28px;height:34px;display:grid;place-items:center;border-radius:4px;font-size:15px;font-weight:800;color:#fff}
+.ic-p{background:#f0524f}.ic-j{background:#f6ad55;font-size:12px!important}.ic-t{background:#f6ad55}.ic-w{background:#7c9cbf}
+.main-menu .menu-col-btn{display:flex;align-items:center;gap:10px;width:100%;margin:0;min-height:36px;padding:7px 10px;font-size:14px;font-weight:400;line-height:20px;color:#1f2937;border:0;background:transparent;border-radius:6px;cursor:pointer;text-align:left;white-space:nowrap}
 .main-menu .menu-col-btn:hover{background:#f3f4f6;color:#1f2937}
-.main-menu hr{margin:8px 0}
+.main-menu hr{border:0;border-top:1px solid #eef0f3;margin:8px 0}
 </style>
