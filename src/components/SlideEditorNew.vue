@@ -263,9 +263,6 @@
 
       <!-- Canvas giữa lớn -->
       <section class="stage" @pointerdown.self="selId = ''; thumbFocus = false">
-        <!-- Thông báo vàng nằm trong cột giữa (giữa navi trái và navi phải), trên banner master/canvas.
-             Trong chế độ Master giữ sẵn chiều cao ô thông báo để hết thông báo layout không nhảy. -->
-        <div v-if="masterMode || notice" class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
         <div v-if="masterMode" class="master-banner">
           <span class="master-banner-text">{{ editingLayout ? 'Đang sửa Layout: ' + editingLayout.name : 'Đang sửa Master: ' + (editingMaster?.name || 'Master') }}</span>
           <button class="master-pill" @click="insertMasterField('page')">+ Số trang</button>
@@ -3067,13 +3064,11 @@ button{font:inherit}
 .btn.on{background:#dbeafe;border-color:#0037b0;color:#0037b0}
 .btn.wide{width:100%;justify-content:center;margin-bottom:12px}
 .file-btn{cursor:pointer}
-/* --- AI bar / thông báo --- */
+/* --- AI bar --- */
 .ai-bar{display:flex;gap:10px;align-items:center;padding:9px 14px;background:#11225e;color:#e0f2fe;flex-wrap:wrap;flex:none}
 .ai-bar .ai-spark{color:#38bdf8}
 .ai-bar input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid #253d8f;font-size:14.5px}
 .ai-bar select{padding:8px;border-radius:8px}.ai-bar small{color:#93c5fd}
-.notice-slot{height:32px;flex:none;background:#fff}
-.notice{margin:0;padding:0 14px;height:32px;display:flex;align-items:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* --- Ribbon kiểu PowerPoint --- */
 .themes-row{align-items:center;padding-top:8px;gap:6px}
 /* --- Bố cục 3 cột --- */
