@@ -488,7 +488,7 @@
         <label>Tìm<input v-model="findText" /></label><label>Thay bằng<input v-model="replaceText" /></label>
         <button class="btn primary wide" @click="findReplace">Thay tất cả trong bài</button></template>
       <template v-else-if="dialog==='selection'"><h3>Ngăn chọn — phần tử slide {{ cur+1 }}</h3>
-        <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="version-row"><button class="btn wide" :class="{on:e.id===selId}" @click="selId=e.id">{{ slide.els.length-i }}. {{ typeName(e.type) }} {{ e.text.slice(0,28) }}</button></div></template>
+        <div v-for="(e,i) in [...slide.els].reverse()" :key="e.id" class="version-row"><button class="btn wide" :class="{on:e.id===selId}" @click="selId=e.id;showPanel=true;panelTab='style'">{{ slide.els.length-i }}. {{ typeName(e.type) }} {{ e.text.slice(0,28) }}</button></div></template>
       <template v-else-if="dialog==='tag'"><h3>Gắn nhãn loại slide</h3>
         <label>Nhãn<select v-model="slideTag"><option>Trang bìa</option><option>Nội dung</option><option>Biểu đồ</option><option>Bảng</option><option>Trích dẫn</option><option>Kết luận</option></select></label>
         <button class="btn primary wide" @click="tagSlide">Gắn nhãn</button></template>
@@ -722,7 +722,7 @@ function defaultDeck(): Slide[] {
   return [
     mkSlide('Trang bìa', '#091540', [
       mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
-      mkEl({ text: 'Bài thuyết trình của chủ', x: 64, y: 110, w: 832, h: 130, fontSize: 56, bold: true, color: '#ffffff' }),
+      mkEl({ text: 'Bài thuyết trình của bạn', x: 64, y: 110, w: 832, h: 130, fontSize: 56, bold: true, color: '#ffffff' }),
       mkEl({ text: 'Bấm đúp để sửa chữ · kéo để di chuyển · AI tạo slide ở thanh trên', x: 64, y: 270, w: 800, h: 80, fontSize: 26, color: '#bae6fd' }),
     ]),
     mkSlide('Nội dung chính', '#ffffff', [
@@ -3037,7 +3037,7 @@ function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist'
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
 function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
 function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
-function findReplace(){if(!findText.value)return;pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});dialog.value='';flash('Đã thay '+n+' chỗ.')}
+function findReplace(){if(!findText.value.trim()){flash('Nhập chữ cần tìm trước.');return}pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});if(n)dialog.value='';flash(n?'Đã thay '+n+' chỗ.':'Không tìm thấy chỗ nào để thay.')}
 function grayImages(){pushHistory();grayMode.value=!grayMode.value;slides.value.forEach(s=>s.els.forEach(e=>{if(e.type==='image')e.opacity=grayMode.value?0.35:1}));flash(grayMode.value?'Đã đổi hình thành khối xám nhạt.':'Đã hiện lại hình.')}
 
 // --- Google Drive thật (dùng lại Client ID cũ của PPTist) ---
@@ -3097,13 +3097,13 @@ async function driveLoad(f:{id:string;name:string}){
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
 
-async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}out.push(c)}pushHistory();slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}out.push(c)}pushHistory();slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
-function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:180,y:110,w:600,h:338}))}
+function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:300,y:160,w:360,h:203}))}
 function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
 function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
 function submitMediaUrl(){const u=urlInput.value.trim();if(!/^https?:\/\//.test(u)){flash('Link chưa đúng, cần bắt đầu bằng https://');return}dialog.value='';addEl(mkEl({type:'media',shape:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?'audio':'video',src:u,x:180,y:100,w:600,h:/\.(mp3|wav|ogg)(\?|$)/i.test(u)?70:338}))}
@@ -3112,7 +3112,7 @@ function submitLatex(){const f=latexInput.value.trim();if(!f){flash('Nhập côn
 function fillShapeImage(ev: Event) { const f = (ev.target as HTMLInputElement).files?.[0]; const e = selected.value; if (!f || !e) return; const r = new FileReader(); r.onload = () => { pushHistory(); e.fillSrc = String(r.result); flash('Đã chèn hình vào shape.') }; r.readAsDataURL(f) }
 function mergeShapes() {
   const shapes = slide.value.els.filter(e => e.type === 'shape' && !e.locked && selIds.value.includes(e.id))
-  if (shapes.length < 2) { flash('Cần ít nhất 2 hình chưa khóa trên slide để hợp nhất.'); return }
+  if (shapes.length < 2) { flash('Chọn ít nhất 2 hình chưa khóa (Shift+bấm) rồi hợp nhất.'); return }
   pushHistory()
   const ext = (e: El) => { const xs=[0,100], ys=[0,100]; (e.pts||[]).forEach(pt=>{xs.push(pt.x,pt.cx1??pt.x,pt.cx2??pt.x);ys.push(pt.y,pt.cy1??pt.y,pt.cy2??pt.y)}); return {x1:e.x+e.w*Math.min(...xs)/100,x2:e.x+e.w*Math.max(...xs)/100,y1:e.y+e.h*Math.min(...ys)/100,y2:e.y+e.h*Math.max(...ys)/100} }
   const bs = shapes.map(ext)
@@ -3190,6 +3190,7 @@ function onKey(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
   if (e.key === 'Escape' && masterMode.value && !ctx.value && !drawKind.value) { closeMasterEdit() }
+  else if (e.key === 'Escape' && (openMenu.value || dialog.value)) { openMenu.value=''; dialog.value='' }
   else if (e.key === 'Escape') { ctx.value = null; selId.value = ''; allSel.value = false; const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.type === 'shape') editingId.value = ''; if (drawKind.value) { drawKind.value = ''; flash('Đã hủy vẽ hình.') } }
   else if (e.key === 'F5') { e.preventDefault(); if (e.shiftKey) presentFrom(cur.value); else startPresent() }
   else if (mod && k === 'z' && e.shiftKey) { e.preventDefault(); redo() }
