@@ -155,10 +155,10 @@
     <div v-if="openMenu==='main'" class="tool-menu main-menu" @click.stop>
       <div class="menu-head">Nhập file</div>
       <div class="import-grid">
-        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx;openMenu=''" /></label>
-        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson;openMenu=''" /></label>
-        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson;openMenu=''" /></label>
-        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord;openMenu=''" /></label>
+        <label class="import-card">PPTX<input type="file" accept=".pptx" hidden @change="openPptx($event);openMenu=''" /></label>
+        <label class="import-card">JSON<input type="file" accept=".json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card">PPTIST<input type="file" accept=".pptist,.json" hidden @change="importJson($event);openMenu=''" /></label>
+        <label class="import-card">Word (.docx)<input type="file" accept=".docx" hidden @change="importWord($event);openMenu=''" /></label>
       </div>
       <button class="menu-col-btn" @click="openMenu='';toggleMenu('export')">⬇ Xuất file</button>
       <button class="menu-col-btn" @click="openMenu='';checkDeck()">✓ Kiểm tra lỗi</button>
