@@ -2111,10 +2111,13 @@ function onCanvasPointerDown(ev: PointerEvent) {
     apply()
     drawKind.value = ''
     const tooSmall = kind === 'freehand' ? raw.length < 3 : kind === 'line' ? e.w < 12 : (e.w < 12 || e.h < 12)
-    if (tooSmall) {
+    if (tooSmall && kind !== 'freehand') {
+      e.w = kind === 'line' ? 260 : 220; e.h = kind === 'line' ? e.h : 140
+      e.x = Math.max(0, Math.min(1060, e.x)); e.y = Math.max(0, Math.min(580, e.y))
+      flash('Đã thêm hình, kéo node để đổi cỡ.')
+    } else if (tooSmall) {
       slide.value.els = slide.value.els.filter(x => x.id !== e.id)
       selId.value = ''; undoStack.value.pop()
-      flash('Chưa vẽ được hình — chọn hình rồi kéo chuột trên slide để vẽ lớn/nhỏ tùy ý.')
     }
   }
   addEventListener('pointermove', move); addEventListener('pointerup', up)
