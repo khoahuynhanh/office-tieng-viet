@@ -2713,44 +2713,6 @@ async function importDocx(file: File) {
   docxBusy.value = true
   try {
     const { default: JSZip } = await import('jszip')
-    // Lưu giữ gốc (học F-Office): mở DOCX rồi sửa chữ thì vá đúng đoạn chữ
-    // trong document.xml gốc, giữ nguyên khung/logo/neo/style/media còn lại.
-    if (origDocxBuf) {
-      try {
-        const zip0 = await JSZip.loadAsync(origDocxBuf)
-        const doc0 = zip0.file('word/document.xml')
-        if (doc0) {
-          const xml0 = new DOMParser().parseFromString(await doc0.async('string'), 'application/xml')
-          const body0 = Array.from(xml0.getElementsByTagName('*')).find(n => n.localName === 'body')
-          const paras0 = body0 ? Array.from(body0.children).filter(c => c.localName === 'p') : []
-          const parasNow = Array.from(el.children).filter(c => ['P','H1','H2','H3','H4','LI','BLOCKQUOTE'].includes(c.tagName)) as HTMLElement[]
-          if (paras0.length && parasNow.length) {
-            const nowTexts = parasNow.map(n => { const c = n.cloneNode(true) as HTMLElement; c.querySelectorAll('.docx-anchor,.auto-gap,.anchor-handle').forEach(x => x.remove()); return (c.innerText || '').replace(/\u00a0/g, ' ').trim() })
-            let changed = 0, j = 0, ok = true
-            for (const p0 of paras0) {
-              const ts = Array.from(p0.getElementsByTagName('*')).filter(n => n.localName === 't' && !(n as Element).closest?.('txbxContent'))
-              const oldText = ts.map(t => t.textContent || '').join('').trim()
-              if (!oldText) continue
-              if (j >= nowTexts.length) { ok = false; break }
-              if (nowTexts[j] !== oldText) {
-                if (!ts.length) { ok = false; break }
-                ts[0].textContent = nowTexts[j]; ts.slice(1).forEach(t => t.textContent = ''); changed++
-              }
-              j++
-            }
-            if (ok && j === nowTexts.length) {
-              zip0.file('word/document.xml', new XMLSerializer().serializeToString(xml0))
-              const blob0 = await zip0.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
-              const a0 = document.createElement('a')
-              a0.href = URL.createObjectURL(blob0)
-              a0.download = origDocxName || ((docTitle.value || 'van-ban') + '.docx')
-              a0.click(); URL.revokeObjectURL(a0.href)
-              flash(changed ? `Đã tải DOCX giữ nguyên gốc, chỉ vá ${changed} đoạn chữ đã sửa.` : 'Đã tải DOCX nguyên gốc (chưa sửa chữ nào).')
-            return
-          }
-        }
-      } catch { /* vá không được thì dựng lại như cũ */ }
-    }
     origDocxBuf = await file.arrayBuffer(); origDocxName = file.name
     const zip = await JSZip.loadAsync(origDocxBuf)
     const docFile = zip.file('word/document.xml')
@@ -3307,6 +3269,45 @@ async function exportDocx() {
   docxBusy.value = true
   try {
     const { default: JSZip } = await import('jszip')
+    // Lưu giữ gốc (học F-Office): mở DOCX rồi sửa chữ thì vá đúng đoạn chữ
+    // trong document.xml gốc, giữ nguyên khung/logo/neo/style/media còn lại.
+    if (origDocxBuf) {
+      try {
+        const zip0 = await JSZip.loadAsync(origDocxBuf)
+        const doc0 = zip0.file('word/document.xml')
+        if (doc0) {
+          const xml0 = new DOMParser().parseFromString(await doc0.async('string'), 'application/xml')
+          const body0 = Array.from(xml0.getElementsByTagName('*')).find(n => n.localName === 'body')
+          const paras0 = body0 ? Array.from(body0.children).filter(c => c.localName === 'p') : []
+          const parasNow = Array.from(el.children).filter(c => ['P','H1','H2','H3','H4','LI','BLOCKQUOTE'].includes(c.tagName)) as HTMLElement[]
+          if (paras0.length && parasNow.length) {
+            const nowTexts = parasNow.map(n => { const c = n.cloneNode(true) as HTMLElement; c.querySelectorAll('.docx-anchor,.auto-gap,.anchor-handle').forEach(x => x.remove()); return (c.innerText || '').replace(/\u00a0/g, ' ').trim() })
+            let changed = 0, j = 0, ok = true
+            for (const p0 of paras0) {
+              const ts = Array.from(p0.getElementsByTagName('*')).filter(n => n.localName === 't' && !(n as Element).closest?.('txbxContent'))
+              const oldText = ts.map(t => t.textContent || '').join('').trim()
+              if (!oldText) continue
+              if (j >= nowTexts.length) { ok = false; break }
+              if (nowTexts[j] !== oldText) {
+                if (!ts.length) { ok = false; break }
+                ts[0].textContent = nowTexts[j]; ts.slice(1).forEach(t => t.textContent = ''); changed++
+              }
+              j++
+            }
+            if (ok && j === nowTexts.length) {
+              zip0.file('word/document.xml', new XMLSerializer().serializeToString(xml0))
+              const blob0 = await zip0.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+              const a0 = document.createElement('a')
+              a0.href = URL.createObjectURL(blob0)
+              a0.download = origDocxName || ((docTitle.value || 'van-ban') + '.docx')
+              a0.click(); URL.revokeObjectURL(a0.href)
+              flash(changed ? `Đã tải DOCX giữ nguyên gốc, chỉ vá ${changed} đoạn chữ đã sửa.` : 'Đã tải DOCX nguyên gốc (chưa sửa chữ nào).')
+              return
+            }
+          }
+        }
+      } catch { /* vá không được thì dựng lại như cũ */ }
+    }
 
     // Chuẩn bị ảnh nhúng + hyperlink cho DOCX
     exportImages = new Map(); exportLinks = new Map()
