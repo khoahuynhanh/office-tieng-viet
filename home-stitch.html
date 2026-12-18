@@ -195,7 +195,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     @media (max-width:1023px){#bo-cong-cu>div{padding-top:24px;padding-bottom:32px}}
 </style>
-</head>
+<style id="dribbble-home">
+body{background:#FAFAF7}
+h1{font-size:clamp(40px,6vw,72px)!important;line-height:1.05!important;letter-spacing:-.02em}
+section [class*=card],.module-card{border-radius:22px!important;transition:transform .25s,box-shadow .25s}
+section [class*=card]:hover,.module-card:hover{transform:translateY(-6px);box-shadow:0 20px 44px rgba(20,33,61,.16)}
+button,a[class*=btn]{border-radius:999px}
+</style></head>
 <body class="bg-light-surface text-light-on-surface font-body antialiased">
   <div class="min-h-[1024px] w-full relative overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
     <main id="top">
