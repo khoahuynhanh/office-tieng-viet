@@ -3107,8 +3107,10 @@ function mergeShapes() {
   const shapes = slide.value.els.filter(e => e.type === 'shape' && !e.locked && selIds.value.includes(e.id))
   if (shapes.length < 2) { flash('Cần ít nhất 2 hình chưa khóa trên slide để hợp nhất.'); return }
   pushHistory()
-  const x = Math.min(...shapes.map(e => e.x)), y = Math.min(...shapes.map(e => e.y))
-  const w = Math.max(...shapes.map(e => e.x + e.w)) - x, h = Math.max(...shapes.map(e => e.y + e.h)) - y
+  const ext = (e: El) => { const xs=[0,100], ys=[0,100]; (e.pts||[]).forEach(pt=>{xs.push(pt.x,pt.cx1??pt.x,pt.cx2??pt.x);ys.push(pt.y,pt.cy1??pt.y,pt.cy2??pt.y)}); return {x1:e.x+e.w*Math.min(...xs)/100,x2:e.x+e.w*Math.max(...xs)/100,y1:e.y+e.h*Math.min(...ys)/100,y2:e.y+e.h*Math.max(...ys)/100} }
+  const bs = shapes.map(ext)
+  const x = Math.min(...bs.map(b=>b.x1)), y = Math.min(...bs.map(b=>b.y1))
+  const w = Math.max(...bs.map(b=>b.x2)) - x, h = Math.max(...bs.map(b=>b.y2)) - y
   // Giữ nguyên từng hình con (vị trí tương đối 0..1 trong khối) thay vì biến thành một khối bao ngoài.
   const parts: El[] = []
   for (const e of shapes) {
