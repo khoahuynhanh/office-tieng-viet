@@ -523,7 +523,8 @@
         <button @click="ctx = null; copyElement()">Sao chép <small>Ctrl + C</small></button>
         <button :disabled="!clipboard" @click="ctx = null; pasteElement()">Dán <small>Ctrl + V</small></button>
         <hr />
-        <button @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
+        <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button>
+        <button v-else @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; addImageFile($event)" /></label>
         <hr />
         <div class="ctx-submenu-wrap">
