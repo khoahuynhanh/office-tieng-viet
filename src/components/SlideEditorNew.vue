@@ -3287,7 +3287,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#94a3b8;font-size:18px;padding:20px;text-align:center;margin:0}
 .el{position:absolute;cursor:move;touch-action:none}
 .el.selected{outline:2px dashed #38bdf8;outline-offset:2px}
-.text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.28;overflow:hidden}
+.text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.4;overflow:visible;padding-bottom:.12em;box-sizing:border-box}
 .text-el.editing{outline:2px solid #2563eb;outline-offset:3px;cursor:text;overflow:auto;user-select:text;background:rgba(37,99,235,.06)}
 .table-el td.editing{cursor:text;user-select:text}
 .table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
