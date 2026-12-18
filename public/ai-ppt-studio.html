@@ -692,7 +692,7 @@ function pickThemeForTopic(topic){initThemes();initStyleFamilies();const t=THEME
 function assignSlideThemes(){const pool=[...THEMES].sort(()=>Math.random()-.5);slides.forEach((s,i)=>s.themeId=pool[i%pool.length].id)}
 function curTheme(){const id=($('cfgTheme')||{}).value;return THEMES.find(t=>t.id==id)||THEMES[0]}
 document.addEventListener('change',e=>{if(e.target.id=='geoStyle')render()});
-const STYLE_FAMILIES=['Góc vuông','Sóng cong','Thanh dọc','Chấm bi','Kim cương','Bento','Viền đen','Vòng tròn','Chéo góc','Dải màu'];
+const STYLE_FAMILIES=['Góc vuông','Sóng cong','Thanh dọc','Chấm bi','Kim cương','Bento','Viền đen','Vòng tròn','Chéo góc','Dải màu','Chữ khổng lồ','Blueprint kỹ thuật','Sơ đồ nút nối','Trẻ em vui nhộn','Phát sáng sao'];
 const STYLE_NAMES=['Hiện đại','Tối giản','Doanh nghiệp','Sáng tạo','Sang trọng','Tươi trẻ','Công nghệ','Giáo dục','Y tế','Tài chính','Du lịch','Ẩm thực','Thể thao','Bất động sản','Marketing','Khởi nghiệp','Nông nghiệp','Môi trường','Thời trang','Âm nhạc'];
 function initStyleFamilies(){const sel=$('geoStyle');if(!sel||sel.dataset.fam)return;sel.dataset.fam=1;STYLE_NAMES.forEach((n,i)=>{STYLE_FAMILIES.forEach((f,j)=>{const o=document.createElement('option');o.value='fam'+j+'_'+i;o.textContent=f+' · '+n;sel.appendChild(o)})})}
 function initThemes(){const sel=$('cfgTheme');if(!sel||sel.options.length)return;sel.innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');sel.onchange=()=>render()}
@@ -720,7 +720,12 @@ $('stage').style.background=bw||geo?(geoSec?'#'+th.bg[1]:'#FFFFFF'):'#'+th.bg[0]
   const gallery=`<div class="stage-gallery" style="left:${pct(z.gallery.x)};top:${pct(z.gallery.y)};width:${pct(z.gallery.w)};height:${pct(z.gallery.h)}">${z.rects.map((r,i)=>`<div class="stage-cell" style="left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}">${imgTag(s,'',i)}</div>`).join('')}</div>`;
   const gs=($('geoStyle')||{}).value||'geo';
 const deco=!geo?'':gs.startsWith('fam')?(()=>{const j=+gs.slice(3).split('_')[0];const A='#'+th.accent,B='#'+th.bg[1];
-return j==0?`<span style="position:absolute;top:4%;right:4%;width:36px;height:36px;border-top:9px solid ${A};border-right:9px solid ${A}"></span><span style="position:absolute;bottom:5%;left:4%;width:36px;height:36px;border-bottom:9px solid ${A};border-left:9px solid ${A}"></span>`
+return j==10?`<span style="position:absolute;right:4%;bottom:2%;font-size:120px;font-weight:900;color:#${th.accent};opacity:.16;line-height:1">${String(active+1).padStart(2,'0')}</span>`
+:j==11?`<span style="position:absolute;inset:0;background-image:linear-gradient(#14213D14 1px,transparent 1px),linear-gradient(90deg,#14213D14 1px,transparent 1px);background-size:28px 28px"></span>`
+:j==12?`<svg style="position:absolute;right:4%;top:12%;width:34%;height:60%" viewBox="0 0 100 80"><path d="M10,65 L38,30 L62,48 L90,12" fill="none" stroke="#${th.accent}" stroke-width="2.5"/><circle cx="10" cy="65" r="6" fill="#${th.bg[1]}"/><circle cx="38" cy="30" r="6" fill="#${th.accent}"/><circle cx="62" cy="48" r="6" fill="#${th.bg[1]}"/><circle cx="90" cy="12" r="6" fill="#${th.accent}"/></svg>`
+:j==13?`<span style="position:absolute;right:6%;top:8%;width:74px;height:74px;border-radius:38% 62% 55% 45%;background:#FFD60A"></span><span style="position:absolute;right:16%;bottom:10%;width:52px;height:52px;border-radius:50%;background:#${th.accent}"></span>`
+:j==14?`<span style="position:absolute;right:8%;top:10%;font-size:64px;color:#${th.accent};text-shadow:0 0 24px #${th.accent}">✦</span>`
+:j==0?`<span style="position:absolute;top:4%;right:4%;width:36px;height:36px;border-top:9px solid ${A};border-right:9px solid ${A}"></span><span style="position:absolute;bottom:5%;left:4%;width:36px;height:36px;border-bottom:9px solid ${A};border-left:9px solid ${A}"></span>`
 :j==1?`<svg style="position:absolute;right:0;bottom:0;width:48%;height:40%" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M100,0 C70,28 45,42 0,60 L100,60 Z" fill="${B}"/><path d="M100,16 C76,38 52,50 20,60 L100,60 Z" fill="${A}" opacity="0.55"/></svg>`
 :j==2?`<span style="position:absolute;left:0;top:0;bottom:0;width:16px;background:linear-gradient(${B},${A})"></span>`
 :j==3?`<span style="position:absolute;top:5%;right:5%;width:72px;height:72px;background-image:radial-gradient(${A} 2.4px,transparent 2.8px);background-size:10px 10px"></span>`
