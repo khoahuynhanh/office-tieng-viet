@@ -839,6 +839,7 @@ const drawLineKind = ref('line')
 const allSel = ref(false)
 const dialog = ref('')
 const editingId = ref('')
+const selPt = ref(-1)
 const urlInput = ref('')
 const latexInput = ref('')
 const findText = ref(''); const replaceText = ref('')
@@ -2394,6 +2395,7 @@ function normalizePtsFrame(e: El) {
   }
 }
 function startPt(ev: PointerEvent, e: El, i: number) {
+  selPt.value = i
   if (e.locked) return
   const pts = ensurePts(e); const start = { ...pts[i] }
   const h1 = start.cx1 != null && start.cy1 != null ? { x: start.cx1, y: start.cy1 } : null
@@ -3198,6 +3200,7 @@ function onKey(e: KeyboardEvent) {
   else if (mod && e.key === 'ArrowUp' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(1); else layer(1) }
   else if (mod && e.key === 'ArrowDown' && selected.value) { e.preventDefault(); if (e.shiftKey) layerTo(-1); else layer(-1) }
   else if (e.key === 'Enter' && thumbFocus.value && !selected.value) { e.preventDefault(); addSlide() }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && editingId.value && selPt.value >= 0) { const ed = slide.value.els.find(x => x.id === editingId.value); if (ed?.pts && ed.pts.length > 3) { pushHistory(); ed.pts.splice(selPt.value, 1); selPt.value = -1; flash('Đã xóa node.') } else flash('Hình cần ít nhất 3 node.') }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selId.value) deleteElement()
   else if (e.key === 'Delete' && thumbFocus.value) { e.preventDefault(); deleteSelectedSlides() }
   else if (e.key === 'PageDown') { e.preventDefault(); selectSlide(Math.min(slides.value.length - 1, cur.value + 1)) }
