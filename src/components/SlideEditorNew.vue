@@ -299,6 +299,13 @@
                   <span class="rotate-stem"></span>
                   <span class="rotate-handle" title="Kéo để xoay (giữ Shift: từng 15°)" @pointerdown.stop="startRotate($event, e)">↻</span>
                   <span v-for="hd in handles" :key="hd" class="node" :class="'node-' + hd" :title="'Kéo để đổi cỡ'" @pointerdown.stop="startResize($event, e, hd)"></span>
+                  <span v-if="e.type==='shape' && editingId===e.id" class="adj-node" title="Kéo chỉnh node: bo góc hình" :style="{left:(e.adj??18)+'%'}"
+                    @pointerdown.stop="startAdj($event, e)"></span>
+                  <template v-if="e.type==='shape' && editingId===e.id">
+                    <span v-for="(pt,i) in (e.pts?.length?e.pts:[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}])" :key="'pt'+i" class="pt-node"
+                      :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node" @pointerdown.stop="startPt($event,e,i)"></span>
+                    <button class="add-node" title="Thêm node" @pointerdown.stop @click.stop="addPt(e)">+ node</button>
+                  </template>
                 </template>
               </template>
             </div>
@@ -647,7 +654,7 @@ interface El {
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
-  link?: string; smooth?: boolean; points?: { x: number; y: number }[]
+  link?: string; smooth?: boolean; adj?: number; pts?: {x:number;y:number}[]; points?: { x: number; y: number }[]
   parts?: El[]; groupId?: string
 }
 type Transition = string
@@ -1146,8 +1153,8 @@ function shapeStyle(e: El) {
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fill,
-    clipPath: shapeClips[e.shape],
-    borderRadius: e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
+    clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
+    borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const,
   }
@@ -1709,6 +1716,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
+  if (e.type === 'shape') { editingId.value = e.id; flash('Kéo node vàng trên cạnh để chỉnh bo góc hình. Bấm ra ngoài để xong.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
@@ -2124,6 +2132,24 @@ function startDrag(ev: PointerEvent, e: El) {
       o.el.x = Math.round(Math.max(-o.el.w + 40, Math.min(W - 40, o.ox + dx)))
       o.el.y = Math.round(Math.max(0, Math.min(H - 24, o.oy + dy)))
     }
+  })
+}
+function ensurePts(e: El) { if (!e.pts?.length) e.pts = [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]; return e.pts }
+function addPt(e: El) { pushHistory(); const pts = ensurePts(e); const a = pts[pts.length-1], b = pts[0]; pts.push({x:Math.round((a.x+b.x)/2),y:Math.round((a.y+b.y)/2)}); flash('Đã thêm node, kéo node để chỉnh hình.') }
+function startPt(ev: PointerEvent, e: El, i: number) {
+  if (e.locked) return
+  const pts = ensurePts(e); const start = {...pts[i]}; let moved=false
+  pointerTrack(ev,(dx,dy)=>{ if(!moved && Math.abs(dx)+Math.abs(dy)>2){pushHistory();moved=true}
+    pts[i] = {x:Math.max(-20,Math.min(120,Math.round(start.x+dx/Math.max(1,e.w)*100))), y:Math.max(-20,Math.min(120,Math.round(start.y+dy/Math.max(1,e.h)*100)))} })
+}
+function startAdj(ev: PointerEvent, e: El) {
+  if (e.locked) return
+  selId.value = e.id
+  const start = e.adj ?? 18
+  let moved = false
+  pointerTrack(ev, (dx) => {
+    if (!moved && Math.abs(dx) > 2) { pushHistory(); moved = true }
+    e.adj = Math.max(0, Math.min(50, Math.round(start + dx / Math.max(1, e.w) * 100)))
   })
 }
 function startResize(ev: PointerEvent, e: El, hd: Handle = 'se') {
@@ -3461,4 +3487,6 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .topbar .home-btn.icon-btn .ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
 /* Header đồng bộ chiều cao 48px như trang PPT/Slide */
 .topbar{height:48px;min-height:48px;box-sizing:border-box;align-items:center}
+.adj-node{position:absolute;top:-7px;width:13px;height:13px;margin-left:-7px;background:#FFC400;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0006;cursor:ew-resize;z-index:8}
+.pt-node{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);background:#fff;border:2px solid #8E2DE8;border-radius:50%;cursor:move;z-index:9}.add-node{position:absolute;top:-34px;right:0;background:#8E2DE8;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;z-index:9}
 </style>
