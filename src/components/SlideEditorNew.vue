@@ -1657,25 +1657,25 @@ function addImageFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
   const reader = new FileReader()
-  reader.onload = () => addEl(mkEl({ type: 'image', src: String(reader.result), x: 240, y: 90, w: 480, h: 340 }))
+  reader.onload = () => addEl(mkEl({ type: 'image', src: String(reader.result), x: 320, y: 160, w: 320, h: 227 }))
   reader.readAsDataURL(file)
   ;(ev.target as HTMLInputElement).value = ''
 }
 function addImageUrl() { urlInput.value = ''; dialog.value = 'imageUrl' }
 function submitImageUrl() {
   const url = urlInput.value.trim()
-  if (/^https?:\/\//.test(url)) { dialog.value = ''; addEl(mkEl({ type: 'image', src: url, x: 240, y: 90, w: 480, h: 340 })) }
+  if (/^https?:\/\//.test(url)) { dialog.value = ''; addEl(mkEl({ type: 'image', src: url, x: 320, y: 160, w: 320, h: 227 })) }
   else flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
 }
 function addTable() {
   addEl(mkEl({
-    type: 'table', x: 110, y: 130, w: 740, h: 280, fontSize: 24, color: '#1a1b23', fill: '#0037b0',
+    type: 'table', x: 180, y: 180, w: 560, h: 220, fontSize: 24, color: '#1a1b23', fill: '#0037b0',
     rows: [['Hạng mục', 'Quý trước', 'Quý này'], ['Doanh thu', '100', '128'], ['Chi phí', '70', '76'], ['Lợi nhuận', '30', '52']],
   }))
 }
 function addChart() {
   addEl(mkEl({
-    type: 'chart', shape: 'bar', text: 'Doanh thu theo quý', x: 150, y: 110, w: 660, h: 360, color: '#1a1b23', fill: '#0037b0',
+    type: 'chart', shape: 'bar', text: 'Doanh thu theo quý', x: 220, y: 170, w: 520, h: 300, color: '#1a1b23', fill: '#0037b0',
     data: [{ label: 'Q1', value: 40 }, { label: 'Q2', value: 65 }, { label: 'Q3', value: 55 }, { label: 'Q4', value: 90 }],
   }))
 }
@@ -1843,8 +1843,7 @@ function commitInlineEdit(e: El, ev: FocusEvent) {
 function onInlineKeydown(ev: KeyboardEvent, e: El) {
   ev.stopPropagation()
   if (ev.key === 'Escape') {
-    ev.preventDefault(); inlineCancelled = true
-    ;(ev.target as HTMLElement).textContent = e.text
+    ev.preventDefault(); inlineCancelled = false
     ;(ev.target as HTMLElement).blur()
   } else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
     ev.preventDefault(); (ev.target as HTMLElement).blur()
@@ -3102,7 +3101,7 @@ async function driveLoad(f:{id:string;name:string}){
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
 
-async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
@@ -3170,14 +3169,14 @@ function checkDeck() {
         if (lines * e.fontSize * 1.28 > e.h + 12) found.push({ slide: i, text: label + 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”' })
         if (e.color.toLowerCase() === s.bg.toLowerCase()) found.push({ slide: i, text: label + 'màu chữ trùng màu nền, sẽ không đọc được.' })
       }
-      if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
+      for(const o of s.els){if(o!==e&&e.x<o.x+o.w&&e.x+e.w>o.x&&e.y<o.y+o.h&&e.y+e.h>o.y){found.push({slide:i,text:label+'phần tử chồng chéo nhau.'});break}} if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
     }
   })
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
 function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
-function startPresent() { closeMasterEdit(); cur.value = 0; present.value = true }
+function startPresent() { closeMasterEdit(); present.value = true }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
 function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
 function presentPrev() { if (cur.value > 0) cur.value-- }
