@@ -374,7 +374,7 @@
         <label>Font chữ:<select v-model="globalFont"><option v-for="f in fonts" :key="f" :value="f">{{ f === 'Segoe UI' ? 'Font mặc định' : f }}</option></select></label>
         <label class="color-row">Màu chữ: <input type="color" v-model="globalText" /></label>
         <label class="color-row">Màu nền: <input type="color" v-model="globalBg" /></label>
-        <div class="color-row theme-colors"><span>Màu chủ đề:</span><div class="theme-sw"><button v-for="t in themes" :key="t.name" :title="t.name" :style="{ background: t.accent }" @click="applyTheme(t)"></button></div></div>
+        <div class="color-row theme-colors"><span>108 theme:</span><div class="theme-sw"><button v-for="t in themes" :key="t.name" :title="t.name" :style="{ background: t.accent }" @click="applyTheme(t)"></button></div></div>
         <button class="btn wide" @click="applyGlobal">✓ Áp dụng chủ đề cho tất cả</button>
         <button class="btn wide" @click="unifyFont">✓ Đồng nhất font chữ toàn cục</button>
         <button class="btn wide" @click="applyGlobal">✓ Đổi font &amp; màu toàn bài</button>
@@ -689,7 +689,7 @@ const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
 const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Calibri', 'Georgia', 'Verdana', 'Tahoma', 'Roboto', 'Be Vietnam Pro', 'Courier New']
 const palette = ['#091540', '#0037b0', '#38bdf8', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#ec4899', '#ffffff', '#f8fafc', '#1a1b23', '#64748b']
-const themes = [
+const themeBases = [
   { name: 'Sáng trắng', bg: '#ffffff', text: '#1a1b23', accent: '#0037b0' },
   { name: 'Sáng xanh', bg: '#eff6ff', text: '#172554', accent: '#2563eb' },
   { name: 'Sáng cam', bg: '#fff7ed', text: '#431407', accent: '#ea580c' },
@@ -698,10 +698,13 @@ const themes = [
   { name: 'Sáng xanh lá', bg: '#f0fdf4', text: '#052e16', accent: '#16a34a' },
   { name: 'Cobalt', bg: '#091540', text: '#ffffff', accent: '#38bdf8' },
   { name: 'Xanh lá', bg: '#052e16', text: '#ffffff', accent: '#4ade80' },
-  { name: 'Cam', bg: '#fff7ed', text: '#431407', accent: '#ea580c' },
+  { name: 'Cam đậm', bg: '#431407', text: '#ffffff', accent: '#fb923c' },
   { name: 'Tím', bg: '#2e1065', text: '#ffffff', accent: '#c4b5fd' },
   { name: 'Tối sang', bg: '#111827', text: '#f9fafb', accent: '#d4af37' },
+  { name: 'Đỏ đô', bg: '#450a0a', text: '#ffffff', accent: '#f87171' },
 ]
+const themeAccents = ['#0037b0','#2563eb','#ea580c','#db2777','#7c3aed','#16a34a','#0891b2','#d4af37','#dc2626']
+const themes = themeBases.flatMap((b,i)=>themeAccents.map((a,j)=>({name:b.name+' '+(j+1),bg:b.bg,text:b.text,accent:j===0?b.accent:a})))
 
 const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo']
 function clampCrop(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 0 }
