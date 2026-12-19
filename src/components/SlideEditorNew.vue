@@ -296,9 +296,9 @@
                   <span class="rotate-stem"></span>
                   <span class="rotate-handle" title="Kéo để xoay (giữ Shift: từng 15°)" @pointerdown.stop="startRotate($event, e)">↻</span>
                   <span v-for="hd in handles" :key="hd" class="node" :class="'node-' + hd" :title="'Kéo để đổi cỡ'" @pointerdown.stop="startResize($event, e, hd)"></span>
-                  <span v-if="e.type==='shape' && editingId===e.id" class="adj-node" title="Kéo chỉnh node: bo góc hình" :style="{left:(e.adj??18)+'%'}"
+                  <span v-if="e.type==='shape' && e.shape==='rect' && editingId===e.id" class="adj-node" title="Kéo chỉnh node: bo góc hình" :style="{left:(e.adj??18)+'%'}"
                     @pointerdown.stop="startAdj($event, e)"></span>
-                  <template v-if="e.type==='shape' && editingId===e.id">
+                  <template v-if="e.type==='shape' && editingId===e.id && canEditNodes(e)">
                     <span v-for="(pt,i) in editPts(e)" :key="'pt'+i" class="pt-node"
                       :style="{left:pt.x+'%',top:pt.y+'%'}" title="Kéo chỉnh node · Giữ Alt rồi kéo để tạo tay cầm cong" @pointerdown.stop="selPt=i;startPt($event,e,i)"></span>
                     <svg class="hd-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -900,7 +900,7 @@ function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRad
 // Hình không chỉnh node được: tròn/bo góc/đường/vẽ tay/gộp (không phải đa giác) và hình có lỗ (donut/frame...).
 const noNodeShapes = ['circle','ellipse','oval','smiley','round','round1','round2','calloutRound','line','arrowLine','dashed','double','elbow','freehand','merged','donut','donut2','frame','frame2','corner2','plaque2','teardrop2','diagCross']
 function clipPts(shape: string): { x: number, y: number }[] { const c = shapeClips[shape] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return []; return m[1].split(',').map(s => { const p = s.trim().replace(/%/g, '').split(/\s+/).map(Number); return { x: p[0] || 0, y: p[1] || 0 } }) }
-function canEditNodes(e: El): boolean { return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || e.shape === 'merged' || (clipPts(e.shape).length > 0 && !noNodeShapes.includes(e.shape)) }
+function canEditNodes(e: El): boolean { if (noNodeShapes.includes(e.shape)) return false; return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || clipPts(e.shape).length > 0 }
 function shapeIconPoints(k: string) { const c = shapeClips[k] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return '8,8 92,8 92,92 8,92'; return m[1].split(',').map(pt => pt.trim().replace(/%/g,'').split(/\s+/).join(',')).join(' ') }
 const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
@@ -1788,7 +1788,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null||(pt.cx1===pt.x&&pt.cy1===pt.y)){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null||(pt.cx2===pt.x&&pt.cy2===pt.y)){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
+  if (e.type === 'shape') { if (!canEditNodes(e)) { flash(e.shape === 'merged' ? 'Hình hợp nhất không chỉnh node được — chuột phải tách lại rồi chỉnh node từng hình.' : 'Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null||(pt.cx1===pt.x&&pt.cy1===pt.y)){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null||(pt.cx2===pt.x&&pt.cy2===pt.y)){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
