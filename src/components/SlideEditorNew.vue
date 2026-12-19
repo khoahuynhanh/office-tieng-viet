@@ -509,7 +509,7 @@
         <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
     </div></div>
     <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
-    <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
+    <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: Math.min(ctx.x, innerWidth-240) + 'px', top: Math.min(ctx.y, innerHeight-420) + 'px' }" @pointerdown.stop @contextmenu.prevent>
       <template v-if="ctx.kind === 'thumb'">
         <button @click="ctx = null; cutSlides()">Cắt <small>Ctrl + X</small></button>
         <button @click="ctx = null; copySlides()">Sao chép <small>Ctrl + C</small></button>
@@ -1441,7 +1441,7 @@ function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
 function addSlide(after = cur.value) {
   if (masterMode.value) { addLayout(); return }
   pushHistory()
-  const s = mkSlide('Slide ' + (slides.value.length + 1), '#ffffff', [
+  const s = mkSlide('Slide ' + (cur.value + 2), '#ffffff', [
     titleEl('Tiêu đề mới', '#091540'),
     bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
   ])
