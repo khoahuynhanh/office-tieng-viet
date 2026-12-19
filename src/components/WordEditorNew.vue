@@ -448,7 +448,7 @@
     </footer>
     <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
       <button v-if="ctxTarget" @click="toggleLock(ctxTarget)">{{ ctxTarget.dataset.locked ? '🔓 Mở khóa đối tượng' : '🔒 Khóa đối tượng (khỏi di chuyển)' }}</button>
-      <button v-for="item in ctxItems" :key="item.op" v-show="ctxInTable" @click="ctxAction(item.op)">{{ item.label }}</button>
+      <button @click="qrFromSelection">▩ Tạo QR từ nội dung đã chọn</button><button v-for="item in ctxItems" :key="item.op" v-show="ctxInTable" @click="ctxAction(item.op)">{{ item.label }}</button>
     </div>
     <div v-if="dialog" class="dialog-backdrop" @click.self="closeDialog">
       <div class="dialog-card" role="dialog" aria-modal="true">
@@ -3787,6 +3787,7 @@ function sigMove(ev: PointerEvent) {
 function sigUp() { sigDrawing = false; sigLast = null }
 
 // Mã QR + công thức toán cơ bản
+function qrFromSelection(){ctxMenu.value=null;const text=(window.getSelection()?.toString()||'').trim();if(!text){flash('Quét chọn nội dung trước rồi chuột phải tạo QR.');return}const src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(text.slice(0,900));insertBlocksHtml(`<p style="text-align:center"><img src="${src}" style="width:150px" alt="Mã QR"/></p><p></p>`,{fallback:'end',caretAt:'end'});flash('Đã tạo QR từ nội dung đã chọn.')}
 function openQr() {
   openDialog({ title: 'Chèn mã QR', fields: [{ key: 'text', label: 'Nội dung / địa chỉ', placeholder: 'https://…' }],
     submitLabel: 'Chèn mã QR' }, { text: '' }, v => {
