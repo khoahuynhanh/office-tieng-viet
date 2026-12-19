@@ -192,7 +192,7 @@
     <div v-if="showAi" class="ai-bar">
       <span class="ms ai-spark">auto_awesome</span>
       <select v-model="aiMode"><option value="topic">Chủ đề</option><option value="long">Văn bản dài</option></select><input v-if="aiMode==='topic'" v-model="aiPrompt" placeholder="Nhập chủ đề, ví dụ: Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="aiCreate" /><textarea v-else v-model="aiLong" placeholder="Dán văn bản dài, AI tự chia slide…" rows="2"></textarea>
-      <select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
+      <select v-model="aiStyle" title="Phong cách sáng"><option value="Sáng trắng">Sáng trắng</option><option value="Sáng xanh">Sáng xanh</option><option value="Sáng cam">Sáng cam</option><option value="Sáng hồng">Sáng hồng</option><option value="Sáng tím">Sáng tím</option><option value="Sáng xanh lá">Sáng xanh lá</option></select><select v-model.number="aiCount"><option :value="5">5 slide</option><option :value="8">8 slide</option><option :value="10">10 slide</option></select>
       <button class="btn primary" :disabled="aiBusy" @click="aiMode==='long'?aiFromLong():aiCreate()">{{ aiBusy ? 'Đang tạo…' : 'Tạo bài mới' }}</button>
       <button class="btn" @click="aiReview=!aiReview">Duyệt từng slide AI</button><button class="btn" @click="undo()">↩ Gỡ lượt AI</button><button class="btn" @click="redo()">↪ Áp lại</button><small>AI dùng cài đặt chung gắn ở trang chủ. Nếu dịch vụ bận, app tự dựng dàn ý mẫu để chủ sửa tiếp.</small>
     </div><div v-if="showAi&&aiReview" class="ai-bar"><b>Duyệt sửa AI:</b><span v-for="(sl,i) in slides" :key="sl.id">{{ i+1 }}. {{ sl.title }} <button class="btn" @click="dropAiSlide(i)">Bỏ slide này</button></span></div>
@@ -234,7 +234,7 @@
           <input :value="s.section" aria-label="Tên mục" @click.stop @change="renameSection(s, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
         </div>
         <div class="thumb-row" :class="{ on: i === cur, multi: selectedSlideIds.length > 1 && selectedSlideIds.includes(s.id), 'dragging-slide': dragSlideIdx === i, 'drop-before-slide': dropSlideIdx === i && dropSlideBefore, 'drop-after-slide': dropSlideIdx === i && !dropSlideBefore }" draggable="true" title="Kéo để đổi thứ tự slide" @dragstart="slideDragStart(i, $event)" @dragover.prevent="slideDragOver(i, $event)" @dragleave="slideDragLeave" @drop.prevent="slideDrop(i, $event)" @dragend="slideDragEnd">
-          <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
+          <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span><span class="thumb-move"><button title="Di chuyển lên" @click.stop="reorderSlide(i,i-1)">↑</button><button title="Di chuyển xuống" @click.stop="reorderSlide(i,i+1)">↓</button></span>
           <div class="thumb" @click="handleThumbClick($event, i)" @contextmenu.prevent="openThumbCtx($event, i)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in masterElsFor(s, i)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
@@ -688,8 +688,13 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 const fonts = ['Segoe UI', 'Arial', 'Times New Roman', 'Calibri', 'Georgia', 'Verdana', 'Tahoma', 'Roboto', 'Be Vietnam Pro', 'Courier New']
 const palette = ['#091540', '#0037b0', '#38bdf8', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#ec4899', '#ffffff', '#f8fafc', '#1a1b23', '#64748b']
 const themes = [
+  { name: 'Sáng trắng', bg: '#ffffff', text: '#1a1b23', accent: '#0037b0' },
+  { name: 'Sáng xanh', bg: '#eff6ff', text: '#172554', accent: '#2563eb' },
+  { name: 'Sáng cam', bg: '#fff7ed', text: '#431407', accent: '#ea580c' },
+  { name: 'Sáng hồng', bg: '#fdf2f8', text: '#500724', accent: '#db2777' },
+  { name: 'Sáng tím', bg: '#f5f3ff', text: '#2e1065', accent: '#7c3aed' },
+  { name: 'Sáng xanh lá', bg: '#f0fdf4', text: '#052e16', accent: '#16a34a' },
   { name: 'Cobalt', bg: '#091540', text: '#ffffff', accent: '#38bdf8' },
-  { name: 'Sáng', bg: '#ffffff', text: '#1a1b23', accent: '#0037b0' },
   { name: 'Xanh lá', bg: '#052e16', text: '#ffffff', accent: '#4ade80' },
   { name: 'Cam', bg: '#fff7ed', text: '#431407', accent: '#ea580c' },
   { name: 'Tím', bg: '#2e1065', text: '#ffffff', accent: '#c4b5fd' },
@@ -721,6 +726,7 @@ function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
   return { id: uid(), title, bg, bgImage: '', notes: '', transition: 'fade', els, section: '', layoutId: '', hideMaster: false }
 }
 function defaultDeck(): Slide[] {
+  return [mkSlide('Slide 1', '#ffffff', [])]
   return [
     mkSlide('Trang bìa', '#091540', [
       mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
@@ -835,6 +841,7 @@ const showAi = ref(false); const aiReview = ref(false)
 function dropAiSlide(i:number){ if(slides.value.length<=1){flash('Bài phải còn ít nhất 1 slide.');return} pushHistory(); slides.value.splice(i,1); cur.value=Math.min(cur.value,slides.value.length-1); flash('Đã bỏ slide AI số '+(i+1)+', giữ phần còn lại.') }
 const aiPrompt = ref('')
 const aiCount = ref(8)
+const aiStyle = ref(localStorage.getItem('office-ai-style') || 'Sáng trắng')
 const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
@@ -2579,16 +2586,15 @@ function startRotate(ev: PointerEvent, e: El) {
 }
 
 function deckFromOutline(topic: string, items: { title: string; bullets: string[] }[]): Slide[] {
-  const out: Slide[] = [mkSlide(topic, '#091540', [
+  const th = themes.find(t=>t.name===aiStyle.value) || themes[0]; localStorage.setItem('office-ai-style', aiStyle.value); const out: Slide[] = [mkSlide(topic, th.bg, [
     mkEl({ type: 'shape', shape: 'round', x: 64, y: 64, w: 120, h: 10, fill: '#38bdf8' }),
-    mkEl({ text: topic, x: 64, y: 110, w: 832, h: 160, fontSize: 54, bold: true, color: '#ffffff' }),
+    mkEl({ text: topic, x: 64, y: 110, w: 832, h: 160, fontSize: 54, bold: true, color: th.text }),
     mkEl({ text: 'Bài thuyết trình tạo bằng AI miễn phí — Office Tiếng Việt', x: 64, y: 300, w: 800, h: 60, fontSize: 25, color: '#bae6fd' }),
   ])]
   items.forEach((item, i) => {
-    const dark = i % 3 === 2
-    out.push(mkSlide(item.title, dark ? '#091540' : '#ffffff', [
-      titleEl(item.title, dark ? '#ffffff' : '#091540'),
-      bodyEl(item.bullets.slice(0, 4), dark ? '#e2e8f0' : '#334155'),
+    out.push(mkSlide(item.title, th.bg, [
+      titleEl(item.title, th.text),
+      bodyEl(item.bullets.slice(0, 4), th.text),
       mkEl({ type: 'shape', shape: 'round', x: 64, y: 478, w: 90, h: 8, fill: '#38bdf8' }),
     ]))
   })
@@ -2629,7 +2635,7 @@ async function aiCreate() {
       { title: 'Lợi ích mang lại', bullets: ['Tiết kiệm thời gian', 'Giảm chi phí', 'Tăng chất lượng rõ rệt'] },
       { title: 'Kế hoạch hành động', bullets: ['Tuần 1: khởi động', 'Tuần 2–3: triển khai', 'Tuần 4: tổng kết, cải tiến'] },
       { title: 'Kết luận', bullets: ['Thông điệp chính cần nhớ', 'Hành động tiếp theo ngay hôm nay'] },
-    ].slice(0, Math.max(2, aiCount.value - 1)))
+    ].concat(Array.from({length:9},(_,i)=>({title:'Phần '+(i+6),bullets:['Ý chính '+(i+6),'Ví dụ minh họa','Kết luận nhỏ']}))).slice(0, Math.max(2, aiCount.value - 1)))
     resetMasters()
     cur.value = 0; selId.value = ''
     flash('AI miễn phí đang bận nên em dựng dàn ý mẫu trước — chủ sửa nội dung trực tiếp, hoặc bấm tạo lại sau ít phút.')
@@ -3216,7 +3222,7 @@ function checkDeck() {
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
-function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
+function printPdf() { openMenu.value=''; dialog.value=''; ctx.value=null; closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
 function enterPresent() { present.value = true; document.documentElement.requestFullscreen?.().catch(() => {}) }
 function exitPresent() { present.value = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
 function startPresent() { closeMasterEdit(); cur.value = 0; enterPresent() }
