@@ -4,7 +4,7 @@
     <header class="topbar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
-      <input class="deck-title" v-model="deckTitle" aria-label="Tên bài thuyết trình" />
+      <input ref="deckTitleRef" class="deck-title" v-model="deckTitle" placeholder="Đặt tên file mới" @keydown.enter="($event.target as HTMLInputElement).blur();flash('Đã đặt tên: '+deckTitle)" aria-label="Tên bài thuyết trình" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
       <span class="spacer"></span>
       <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span></button>
@@ -807,6 +807,7 @@ function loadMasters() {
   try { return normalizeMasters(JSON.parse(localStorage.getItem('office-slides-new-v2') || 'null')) }
   catch { return normalizeMasters(null) }
 }
+const deckTitleRef = ref<HTMLInputElement|null>(null)
 const deckTitle = ref(localStorage.getItem('office-slides-new-title') || 'Bài thuyết trình chưa đặt tên')
 const slides = ref<Slide[]>(loadDeck())
 const loadedMaster = loadMasters()
@@ -3161,8 +3162,8 @@ async function driveLoad(f:{id:string;name:string}){
 async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-function newDeck(){const isDefault=JSON.stringify(slides.value)===JSON.stringify(defaultDeck());if(!isDefault){dialog.value='newDeck';return}pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
-function confirmNewDeck(){dialog.value='';saveVersion();pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới. Bài cũ nằm trong Lịch sử phiên bản.')}
+function newDeck(){const isDefault=JSON.stringify(slides.value)===JSON.stringify(defaultDeck());if(!isDefault){dialog.value='newDeck';return}pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới, gõ tên file ở ô trên.');nextTick(()=>{deckTitleRef.value?.focus();deckTitleRef.value?.select()})}
+function confirmNewDeck(){dialog.value='';saveVersion();pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới, gõ tên file ở ô trên.');nextTick(()=>{deckTitleRef.value?.focus();deckTitleRef.value?.select()})}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:300,y:160,w:360,h:203}))}
