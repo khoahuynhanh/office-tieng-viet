@@ -455,7 +455,7 @@
             <button class="btn" title="Căn phải" @click="alignElement('right')">⇥ Phải</button>
             <button class="btn" title="Căn trên" @click="alignElement('top')">⤒ Trên</button>
             <button class="btn" title="Căn giữa dọc" @click="alignElement('middle')">↕ Giữa dọc</button>
-            <button class="btn" title="Căn dưới" @click="alignElement('bottom')">⤓ Dưới</button>
+            <button class="btn" title="Căn dưới" @click="alignElement('bottom')">⤓ Dưới</button><button class="btn" @click="distribute('h')">Phân bố ngang</button><button class="btn" @click="distribute('v')">Phân bố dọc</button><button class="btn" @click="addQr">Thêm QR</button><button class="btn" @click="shareDeck">Chia sẻ</button>
           </div>
           <h3>Lớp &amp; thao tác</h3>
           <div class="row wrap">
@@ -1830,6 +1830,9 @@ function addChartPreset(k: string) {
   const p = presets[kind]
   addEl(mkEl({ type:'chart', shape:kind, text:p.text, data:p.data, x:150, y:110, w:660, h:360, color:'#1a1b23', fill:'#0037b0' }))
 }
+function distribute(dir:'h'|'v'){const els=slide.value.els.filter(e=>selIds.value.includes(e.id)&&!e.locked);if(els.length<3){flash('Chọn ít nhất 3 phần tử (Shift+bấm) để phân bố đều.');return}pushHistory();els.sort((a,b)=>dir==='h'?a.x-b.x:a.y-b.y);const first=els[0],last=els[els.length-1];const span=dir==='h'?(last.x+last.w-first.x):(last.y+last.h-first.y);const total=els.reduce((t,e)=>t+(dir==='h'?e.w:e.h),0);const gap=(span-total)/(els.length-1);let pos=dir==='h'?first.x:first.y;els.forEach(e=>{if(dir==='h'){e.x=pos;pos+=e.w+gap}else{e.y=pos;pos+=e.h+gap}});flash('Đã phân bố đều '+els.length+' phần tử.')}
+function addQr(){const u=prompt('Nhập link tạo mã QR','https://khoahuynhanh.github.io/office-tieng-viet/');if(!u)return;addEl(mkEl({type:'image',src:'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(u),x:380,y:150,w:200,h:200}))}
+async function shareDeck(){try{if(navigator.share)await navigator.share({title:deckTitle.value,url:location.href});else{await navigator.clipboard.writeText(location.href);flash('Đã chép link chia sẻ.')}}catch{}}
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
 function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
 // Sửa chữ trực tiếp trên slide (contenteditable), không dùng hộp thoại trình duyệt.
