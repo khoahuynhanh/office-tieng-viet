@@ -271,7 +271,7 @@
           <button class="master-save" @click="saveMasterToLibrary">Save</button>
           <button class="master-close" @click="closeMasterEdit">Đóng Master</button>
         </div>
-        <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: zoom + '%' }">
+        <div class="canvas-wrap"><div class="canvas-zoom" :style="{ width: 'min(' + (1120 * zoom / 84) + 'px, ' + Math.max(100, zoom) + '%)' }">
           <div ref="canvasRef" class="canvas" :class="{drawing:!!drawKind}" :style="slideStyle(slide)" @pointerdown.capture="onCanvasPointerDown" @contextmenu.prevent="openCtx($event, null)">
             <div v-for="e in masterMode ? parentLayerEls : masterElsFor(realSlide, cur)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
                 <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
@@ -352,7 +352,7 @@
         <div v-show="panelTab==='design'">
         <p class="master-note">{{ currentLayoutNote }}</p>
         <h3 class="sec">Bố cục slide</h3>
-        <label><select @change="applyLayout(($event.target as HTMLSelectElement).value)"><option value="">Gợi ý bố cục</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option><option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option></select></label>
+        <label><select :key="realSlide.id" @change="applyLayout(($event.target as HTMLSelectElement).value);($event.target as HTMLSelectElement).value=''"><option value="">Gợi ý bố cục</option><option value="title">Trang bìa</option><option value="bullets">Tiêu đề + ý chính</option><option value="two">Hai cột</option><option value="quote">Câu trích dẫn lớn</option><option value="blank">Trống</option></select></label>
         <h3 class="sec">Tô nền</h3>
         <div class="bg-row"><select v-model="bgMode"><option value="color">Màu</option><option value="image">Ảnh</option></select><input type="color" v-model="slide.bg" /></div>
         <label v-if="bgMode==='image'" class="btn wide file-btn">Nền ảnh từ máy<input type="file" accept="image/*" hidden @change="setBgImage" /></label>
@@ -396,9 +396,9 @@
           <div :class="{ 'locked-panel': selected.locked }">
           <template v-if="panelTab==='style'">
           <label v-if="selected.type === 'text' || selected.type === 'chart'">Nội dung<textarea v-model="selected.text" rows="3"></textarea></label>
-          <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableText" rows="5" @input="setTableText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableDraft ?? tableText" rows="5" @focus="pushHistory()" @input="tableDraft=($event.target as HTMLTextAreaElement).value;setTableText(tableDraft)" @blur="tableDraft=null"></textarea></label>
           <label v-if="selected.type === 'chart'">Loại biểu đồ<select :value="chartKind(selected)" @change="setChartKind(($event.target as HTMLSelectElement).value)"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
-          <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartText" rows="5" @input="setChartText(($event.target as HTMLTextAreaElement).value)"></textarea></label>
+          <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartDraft ?? chartText" rows="5" @focus="pushHistory()" @input="chartDraft=($event.target as HTMLTextAreaElement).value;setChartText(chartDraft)" @blur="chartDraft=null"></textarea></label>
           <template v-if="selected.type === 'image'">
             <h3>Cắt ảnh (%)</h3>
             <label>Cắt trên {{ Math.round(selected.cropTop || 0) }}%<input type="range" min="0" max="90" :value="selected.cropTop || 0" @input="setCrop('cropTop', $event)" /></label>
@@ -506,10 +506,10 @@
         <form @submit.prevent="submitLink"><label>Liên kết (để trống để gỡ)<input v-model="urlInput" type="text" placeholder="https://…" autofocus /></label>
         <button class="btn primary wide" type="submit">Lưu liên kết</button></form></template>
       <template v-else-if="dialog==='library'"><h3>Thư viện ảnh</h3>
-        <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện"></button></div></template>
+        <div class="library-grid"><button v-for="u in libraryImages" :key="u" @click="addLibraryImage(u)"><img :src="u" alt="Ảnh thư viện" loading="lazy" @error="($event.target as HTMLImageElement).src='img/hero-office.svg'"></button></div></template>
     </div></div>
     <div v-if="ctx" class="ctx-backdrop" @pointerdown="ctx = null" @contextmenu.prevent="ctx = null"></div>
-    <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: Math.min(ctx.x, innerWidth-240) + 'px', top: Math.min(ctx.y, innerHeight-420) + 'px' }" @pointerdown.stop @contextmenu.prevent>
+    <div v-if="ctx" class="ctx-menu" :class="{ 'thumb-ctx-menu': ctx.kind === 'thumb', 'ctx-flip': ctx.flip }" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @pointerdown.stop @contextmenu.prevent>
       <template v-if="ctx.kind === 'thumb'">
         <button @click="ctx = null; cutSlides()">Cắt <small>Ctrl + X</small></button>
         <button @click="ctx = null; copySlides()">Sao chép <small>Ctrl + C</small></button>
@@ -627,7 +627,7 @@
       </div>
       <div class="present-bar" @click.stop>
         <button @click="presentPrev">‹ Trước</button><span>{{ cur + 1 }} / {{ slides.length }}</span>
-        <button @click="presentNext">Tiếp ›</button><button @click="present = false">✕ Thoát (Esc)</button>
+        <button @click="presentNext">Tiếp ›</button><button @click="exitPresent">✕ Thoát (Esc)</button>
       </div>
       
     </div>
@@ -854,6 +854,7 @@ const tableHover = ref({r:3,c:3})
 const versions = ref<{at:string;title:string;data:string}[]>(JSON.parse(localStorage.getItem('office-slides-versions')||'[]'))
 const slideTag = ref('')
 const grayMode = ref(false)
+const currentTheme = ref<typeof themes[number] | null>(null)
 
 const openMenu = ref('')
 function toggleMenu(m: string) { openMenu.value = openMenu.value === m ? '' : m }
@@ -1151,6 +1152,9 @@ function ungroupElements() {
 }
 const tableText = computed(() => selected.value?.rows.map(r => r.join(' | ')).join('\n') || '')
 const chartText = computed(() => selected.value?.data.map(d => `${d.label}: ${d.value}`).join('\n') || '')
+const tableDraft = ref<string | null>(null)
+const chartDraft = ref<string | null>(null)
+watch(selId, () => { tableDraft.value = null; chartDraft.value = null })
 
 const fs = (px: number) => (px / 9.6) + 'cqw'
 function elStyle(e: El) {
@@ -1233,9 +1237,18 @@ function miniStyle(e: El) {
     color: e.color, fontSize: '5px', fontWeight: e.bold ? '700' : '400', overflow: 'hidden', lineHeight: '1.2',
   }
 }
+function fitFontSize(e: El) {
+  const text = String(e.text || '')
+  if (!text || e.dir === 'vertical') return e.fontSize
+  const charsPerLine = Math.max(4, e.w / (e.fontSize * 0.52))
+  const lines = text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
+  const needH = lines * e.fontSize * 1.4
+  if (needH <= e.h) return e.fontSize
+  return Math.max(12, Math.floor(e.fontSize * Math.sqrt(e.h / needH)))
+}
 function textStyle(e: El) {
   return {
-    fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color,
+    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'hidden' as const,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
@@ -1356,7 +1369,7 @@ function flash(msg: string) {
 }
 
 // --- Lịch sử / lưu ---
-function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }) }
+function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '' }) }
 function pushHistory() {
   undoStack.value.push(snapshot())
   if (undoStack.value.length > 20) undoStack.value.shift(); try{localStorage.setItem('office-slides-undo',JSON.stringify(undoStack.value))}catch{}
@@ -1367,6 +1380,7 @@ function restore(json: string) {
   const deck = normalize(data.slides)
   if (!deck) return
   deckTitle.value = data.title || deckTitle.value; if (data.ratio) deckRatio.value = data.ratio
+  currentTheme.value = themes.find(t => t.name === data.theme) || currentTheme.value
   const nm = normalizeMasters(data); masters.value = nm.masters; defaultLayoutId.value = nm.defaultLayoutId
   deck.forEach(s => { if (!s.layoutId) s.layoutId = defaultLayoutId.value })
   slides.value = deck
@@ -1385,7 +1399,7 @@ function redo() {
 }
 function save(manual = false) {
   try {
-    localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value }))
+    localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '' }))
     localStorage.setItem('office-slides-new-title', deckTitle.value); localStorage.setItem('office-slides-ratio', deckRatio.value)
     savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
@@ -1441,9 +1455,10 @@ function cloneSlideForPaste(source: Slide, keepSection = true): Slide {
 function addSlide(after = cur.value) {
   if (masterMode.value) { addLayout(); return }
   pushHistory()
-  const s = mkSlide('Slide ' + (cur.value + 2), '#ffffff', [
-    titleEl('Tiêu đề mới', '#091540'),
-    bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], '#334155'),
+  const th = currentTheme.value
+  const s = mkSlide('Slide ' + (cur.value + 2), th?.bg ?? slide.value.bg, [
+    titleEl('Tiêu đề mới', th?.text ?? (isDarkBg(slide.value.bg) ? '#ffffff' : '#091540')),
+    bodyEl(['Ý chính thứ nhất', 'Ý chính thứ hai'], th?.text ?? (isDarkBg(slide.value.bg) ? '#e2e8f0' : '#334155')),
   ])
   s.layoutId = defaultLayoutId.value
   slides.value.splice(after + 1, 0, s)
@@ -1546,7 +1561,7 @@ function presentFrom(i: number) {
   cur.value = Math.max(0, Math.min(i, slides.value.length - 1))
   selId.value = ''; thumbFocus.value = true
   if (!selectedSlideIds.value.includes(slides.value[cur.value].id)) selectedSlideIds.value = [slides.value[cur.value].id]
-  present.value = true
+  enterPresent()
 }
 function moveSlide(i: number, dir: number) {
   const j = i + dir
@@ -1573,7 +1588,7 @@ function slideDragOver(i: number, ev: DragEvent) {
   if (dragSlideIdx.value < 0) return
   const row = (ev.currentTarget as HTMLElement)
   const r = row.getBoundingClientRect()
-  dropSlideBefore.value = (ev.clientY - r.top) < r.height / 2
+  dropSlideBefore.value = window.innerWidth <= 900 ? (ev.clientX - r.left) < r.width / 2 : (ev.clientY - r.top) < r.height / 2
   dropSlideIdx.value = i
 }
 function slideDragLeave() { dropSlideIdx.value = -1 }
@@ -1589,23 +1604,36 @@ function slideDrop(i: number, ev: DragEvent) {
 function slideDragEnd() { dragSlideIdx.value = -1; dropSlideIdx.value = -1 }
 function applyLayout(kind: string, target: Slide = slide.value, recordHistory = true) {
   if (!kind) return
+  const texts = target.els.filter(e => e.type === 'text' && e.text.trim()).slice().sort((a, b) => b.fontSize - a.fontSize || a.y - b.y)
+  const keep = target.els.filter(e => e.type !== 'text')
+  const titleText = texts[0]?.text || target.title
+  const bodyTexts = texts.slice(1).map(e => e.text)
+  const bodyLines = bodyTexts.flatMap(t => t.split('\n')).filter(l => l.trim())
+  if (kind === 'blank' && target.els.length && recordHistory && !confirm('Bố cục Trống sẽ xóa mọi phần tử trên slide này. Tiếp tục?')) return
   if (recordHistory) pushHistory()
-  const dark = ['#091540', '#052e16', '#2e1065', '#111827'].includes(target.bg)
+  const dark = isDarkBg(target.bg)
   const main = dark ? '#ffffff' : '#091540', sub = dark ? '#e2e8f0' : '#334155'
   if (kind === 'blank') target.els = []
   else if (kind === 'title') target.els = [
-    mkEl({ text: target.title, x: 64, y: 150, w: 832, h: 140, fontSize: 60, bold: true, color: main, align: 'center' }),
-    mkEl({ text: 'Dòng giới thiệu ngắn', x: 164, y: 320, w: 632, h: 60, fontSize: 26, color: sub, align: 'center' }),
+    mkEl({ text: titleText, x: 64, y: 150, w: 832, h: 140, fontSize: 60, bold: true, color: main, align: 'center' }),
+    mkEl({ text: bodyTexts.join('\n') || 'Dòng giới thiệu ngắn', x: 164, y: 320, w: 632, h: 60, fontSize: 26, color: sub, align: 'center' }),
+    ...keep,
   ]
-  else if (kind === 'bullets') target.els = [titleEl(target.title, main), bodyEl(['Ý chính 1', 'Ý chính 2', 'Ý chính 3'], sub)]
-  else if (kind === 'two') target.els = [
-    titleEl(target.title, main),
-    mkEl({ text: 'Cột trái\n• Ý A\n• Ý B', x: 64, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
-    mkEl({ text: 'Cột phải\n• Ý C\n• Ý D', x: 496, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
-  ]
+  else if (kind === 'bullets') target.els = [titleEl(titleText, main), bodyEl(bodyLines.length ? bodyLines : ['Ý chính 1', 'Ý chính 2', 'Ý chính 3'], sub), ...keep]
+  else if (kind === 'two') {
+    const half = Math.ceil(bodyLines.length / 2)
+    const left = bodyLines.slice(0, half), right = bodyLines.slice(half)
+    target.els = [
+      titleEl(titleText, main),
+      mkEl({ text: left.length ? left.join('\n') : 'Cột trái\n• Ý A\n• Ý B', x: 64, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
+      mkEl({ text: right.length ? right.join('\n') : 'Cột phải\n• Ý C\n• Ý D', x: 496, y: 190, w: 400, h: 260, fontSize: 27, color: sub }),
+      ...keep,
+    ]
+  }
   else if (kind === 'quote') target.els = [
-    mkEl({ text: '“Câu nói nổi bật nhất của bài.”', x: 104, y: 170, w: 752, h: 160, fontSize: 46, bold: true, italic: true, color: main, align: 'center' }),
-    mkEl({ text: '— Nguồn trích dẫn', x: 304, y: 360, w: 352, h: 50, fontSize: 22, color: sub, align: 'center' }),
+    mkEl({ text: titleText.startsWith('“') ? titleText : '“' + titleText + '”', x: 104, y: 170, w: 752, h: 160, fontSize: 46, bold: true, italic: true, color: main, align: 'center' }),
+    mkEl({ text: bodyTexts.join('\n') || '— Nguồn trích dẫn', x: 304, y: 360, w: 352, h: 50, fontSize: 22, color: sub, align: 'center' }),
+    ...keep,
   ]
   selId.value = ''
 }
@@ -1618,6 +1646,7 @@ function applyLayoutToSelected(kind: string) {
 }
 function applyTheme(t: typeof themes[number]) {
   pushHistory()
+  currentTheme.value = t
   slides.value.forEach(s => {
     s.bg = t.bg
     s.els.forEach(e => {
@@ -1629,6 +1658,14 @@ function applyTheme(t: typeof themes[number]) {
 }
 
 // --- Phần tử ---
+function findFreeSpot(w: number, h: number, preferY = 210) {
+  const els = slide.value.els
+  const overlaps = (x: number, y: number) => els.some(e => x < e.x + e.w && x + w > e.x && y < e.y + e.h && y + h > e.y)
+  for (let y = Math.max(40, preferY); y + h <= H - 24; y += 24) if (!overlaps(90, y)) return { x: 90, y }
+  for (let y = 40; y + h <= H - 24; y += 24) if (!overlaps(90, y)) return { x: 90, y }
+  const off = (els.length % 5) * 28
+  return { x: Math.min(90 + off, W - w - 24), y: Math.min(preferY + off, H - h - 24) }
+}
 function addEl(e: El) { pushHistory(); slide.value.els.push(e); selId.value = e.id; showPanel.value = true; panelTab.value = 'style' }
 function isDarkBg(bg: string) {
   const m = /^#([0-9a-f]{6})$/i.exec(String(bg || '').trim())
@@ -1643,9 +1680,10 @@ function contrastTextColor(preferred?: string) {
 }
 function addText(isTitle: boolean) {
   const dark = isDarkBg(slide.value.bg)
+  const spot = findFreeSpot(760, isTitle ? 100 : 70, isTitle ? 70 : 210)
   addEl(mkEl({
     text: isTitle ? 'Tiêu đề mới' : 'Chữ mới — bấm đúp để sửa',
-    x: 90, y: (isTitle ? 70 : 210) + (slide.value.els.length % 5) * 36, w: 760, h: isTitle ? 100 : 70,
+    x: spot.x, y: spot.y, w: 760, h: isTitle ? 100 : 70,
     fontSize: isTitle ? 48 : 28, bold: isTitle, color: dark ? '#ffffff' : '#1a1b23',
   }))
 }
@@ -1722,7 +1760,7 @@ const fmtColor = computed(() => toHexColor(fmtView.value.color))
 const fmtHighlight = computed(() => toHexColor(fmtView.value.highlight, '#fff59d'))
 // Chọn hộp chữ là đồng bộ ngay font/size/màu/đậm/nghiêng lên thanh Chèn chữ
 watch(fmtTarget, e => { if (e) { e.fontFamily = cleanFontName(e.fontFamily); syncDefaults(e) } })
-function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) }); addEl(e); return e }
+function ensureTextTarget(): El { if (fmtTarget.value) return fmtTarget.value; const spot = findFreeSpot(700, 70, 210); const e = mkEl({ text:'Chữ mới — bấm đúp để sửa', x:spot.x, y:spot.y, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) }); addEl(e); return e }
 function syncDefaults(e:El){ Object.assign(textDefaults.value,{fontFamily:cleanFontName(e.fontFamily),fontSize:e.fontSize,bold:e.bold,italic:e.italic,underline:e.underline,strike:!!e.strike,color:e.color,highlight:e.highlight||'',align:e.align,dir:e.dir||'horizontal',list:e.list||'none'}) }
 function toggleTextFmt(k:'bold'|'italic'|'underline'|'strike'){ pushHistory(); const e=ensureTextTarget(); (e as any)[k]=!(e as any)[k]; syncDefaults(e) }
 function setTextFont(v:string){ pushHistory(); const e=ensureTextTarget(); e.fontFamily=v; syncDefaults(e) }
@@ -1734,7 +1772,7 @@ function toggleTextDir(){ pushHistory(); const e=ensureTextTarget(); e.dir=e.dir
 function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d+[.)])\s+/,'')).join('\n') }
 function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
 function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
-function insertFormattedText(){ openMenu.value=''; addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:90, y:210, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
+function insertFormattedText(){ openMenu.value=''; const spot=findFreeSpot(700,70,210); addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:spot.x, y:spot.y, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
 function addTextPreset(kind: string) {
@@ -1748,7 +1786,7 @@ function addTextPreset(kind: string) {
     caption:{text:'Chú thích nhỏ',x:90,y:460,w:500,h:40,fontSize:18,color},
     quote:{text:'“Trích dẫn nổi bật”',x:110,y:220,w:740,h:100,fontSize:40,bold:true,italic:true,color,align:'center'},
   }
-  addEl(mkEl(presets[kind] || presets.body))
+  const preset = { ...(presets[kind] || presets.body) }; const spot = findFreeSpot(Number(preset.w || 700), Number(preset.h || 70), Number(preset.y || 210)); preset.x = spot.x; preset.y = spot.y; addEl(mkEl(preset))
 }
 function addLineKind(k: string) {
   openMenu.value=''
@@ -1832,7 +1870,7 @@ function onInlinePointerDown(ev: PointerEvent, e: El) {
   // Đang sửa thì để chuột đặt con trỏ/chọn chữ, không kéo phần tử.
   if (editingId.value === e.id) ev.stopPropagation()
 }
-function cleanInlineText(t: string) { return t.replace(/\u00a0/g, ' ').replace(/\n+$/, '') }
+function cleanInlineText(t: string) { return t.replace(/\u00a0/g, ' ').replace(/\\n/g, '\n').replace(/\r\n/g, '\n').replace(/\n+$/, '') }
 function commitInlineEdit(e: El, ev: FocusEvent) {
   if (editingId.value !== e.id) return
   const t = cleanInlineText((ev.target as HTMLElement).innerText || '')
@@ -2032,12 +2070,10 @@ function openThumbCtx(ev: MouseEvent, i: number) {
 }
 function setTableText(text: string) {
   if (!selected.value) return
-  pushHistory()
   selected.value.rows = text.split('\n').filter(l => l.trim()).map(l => l.split('|').map(c => c.trim()))
 }
 function setChartText(text: string) {
   if (!selected.value) return
-  pushHistory()
   selected.value.data = text.split('\n').filter(l => l.trim()).map(l => {
     const [label, value] = l.split(':')
     return { label: (label || '').trim(), value: Number((value || '').replace(/[^\d.-]/g, '')) || 0 }
@@ -3035,7 +3071,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
   flash('Đã xuất ảnh slide ' + (cur.value + 1) + '.')
 }
 
-const libraryImages = ['https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800','https://images.unsplash.com/photo-1552664730-d307ca884978?w=800','https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800','https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800']
+const libraryImages = ['img/hero-office.svg','img/slide-card.webp','img/word-card.svg','img/excel-card.svg']
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
@@ -3104,7 +3140,7 @@ async function driveLoad(f:{id:string;name:string}){
 async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-function newDeck(){pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
+function newDeck(){const isDefault=JSON.stringify(slides.value)===JSON.stringify(defaultDeck());if(!isDefault&&!confirm('Tạo bài mới? Bài hiện tại sẽ được lưu vào Lịch sử phiên bản để khôi phục.'))return;if(!isDefault)saveVersion();pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash(isDefault?'Đã tạo bài mới.':'Đã tạo bài mới. Bài cũ nằm trong Lịch sử phiên bản.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:300,y:160,w:360,h:203}))}
@@ -3176,16 +3212,18 @@ function checkDeck() {
   flash(found.length ? `Kiểm tra xong: ${found.length} điểm cần xem ở cột phải, bấm từng dòng để tới slide đó.` : 'Kiểm tra xong: không phát hiện lỗi rõ ràng.')
 }
 function printPdf() { closeMasterEdit(); save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
-function startPresent() { closeMasterEdit(); present.value = true }
+function enterPresent() { present.value = true; document.documentElement.requestFullscreen?.().catch(() => {}) }
+function exitPresent() { present.value = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
+function startPresent() { closeMasterEdit(); cur.value = 0; enterPresent() }
 function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => flash('Trình duyệt không cho mở toàn màn hình.')) }
-function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else present.value = false }
+function presentNext() { if (cur.value < slides.value.length - 1) cur.value++; else exitPresent() }
 function presentPrev() { if (cur.value > 0) cur.value-- }
 
 function onKey(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement)?.tagName
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable
   if (present.value) {
-    if (e.key === 'Escape') present.value = false
+    if (e.key === 'Escape') exitPresent()
     else if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); presentNext() }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) presentPrev()
     return
@@ -3230,7 +3268,7 @@ function onKey(e: KeyboardEvent) {
     }
   }
 }
-onMounted(() => { addEventListener('keydown', onKey); autoSaveTimer = window.setInterval(autoSaveTick, 30000); addEventListener('beforeunload', autoSaveNow) })
+onMounted(() => { addEventListener('keydown', onKey); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && present.value) present.value = false }); autoSaveTimer = window.setInterval(autoSaveTick, 30000); addEventListener('beforeunload', autoSaveNow) })
 onBeforeUnmount(() => { removeEventListener('keydown', onKey); window.clearInterval(autoSaveTimer); removeEventListener('beforeunload', autoSaveNow); autoSaveNow() })
 </script>
 
@@ -3296,7 +3334,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .add-slide-btn{margin-top:2px}
 /* Canvas giữa lớn */
 .stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#e9edf4;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:22px 22px}
-.canvas-wrap{flex:1;min-height:0;display:grid;place-items:center;padding:20px;overflow:auto}
+.canvas-wrap{flex:1;min-height:0;display:grid;place-items:safe center;padding:20px;overflow:auto}
 .canvas{position:relative;width:min(1120px,100%,max(300px,calc((100dvh - 252px)*1.7778)));aspect-ratio:16/9;border-radius:6px;box-shadow:0 16px 48px #0f172a38,0 2px 8px #0f172a22;overflow:hidden;container-type:inline-size;flex:none;background:#fff}
 .statusbar{flex:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#f7f9fc;border-top:1px solid #dbe2ef;font-size:12.5px;color:#64748b;min-width:0}
 .status-sel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3318,8 +3356,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .table-el{width:100%;height:100%;border-collapse:collapse;background:#fff}
 .table-el td{border:1px solid #cbd5e1;padding:.45em .6em;vertical-align:middle}
 .table-el td.head{font-weight:700}
-.chart-el{width:100%;height:100%;display:flex;box-sizing:border-box}
-.chart-svg{flex:1;width:100%;height:100%;min-height:0;display:block}
+.chart-el{width:100%;height:100%;display:flex;box-sizing:border-box;overflow:hidden}
+.chart-svg{flex:1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;display:block}
 .resize{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #0037b0;cursor:nwse-resize;touch-action:none;z-index:3}
 /* Panel phải định dạng */
 .panel{width:282px;flex:none;background:#fff;border-left:1px solid #dbe2ef;padding:14px 16px;overflow-y:auto;overflow-x:hidden}
@@ -3548,7 +3586,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .slides-foot{margin-top:auto;flex:none;padding:10px 2px;border-top:1px solid #eee;font-size:12.5px;color:#666;background:#fff}
 .stage{background:#eef1f6}
 .canvas-wrap{padding:28px 24px 14px}
-.canvas-zoom{margin:auto;max-width:1120px}
+.canvas-zoom{margin:auto}
 .canvas{width:100%;box-shadow:0 1px 6px #0002}
 .notes-area{flex:none;background:#fff;border-top:1px solid #e5e5e5;padding:8px 14px 10px}
 .notes-head{display:flex;align-items:center;font-size:13px;color:#333}
@@ -3624,7 +3662,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .dialog-x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:22px;cursor:pointer}
 .ai-test-msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5}.ai-test-msg.ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}.ai-test-msg.err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
 .version-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7;font-size:13px}
-.library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}
+.library-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-grid button{border:0;padding:0;cursor:pointer;border-radius:10px;overflow:hidden;background:#e5e7eb;aspect-ratio:4/3}.library-grid img{width:100%;height:120px;object-fit:cover;display:block}
 .ai-bar textarea{flex:1;min-width:220px;padding:8px;border:1px solid #d7dde8;border-radius:8px}
 .topbar,.toolbar{position:relative;z-index:62}
 .topbar .icon-btn.on{background:#eaf2fd;color:#1559b8}
@@ -3861,4 +3899,23 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 
 .main-menu{width:min(460px,calc(100vw - 16px));overflow-x:hidden}.main-menu .menu-col-btn{white-space:normal;word-break:break-word}
 .ctx-menu{max-height:calc(100vh - 12px);overflow-y:auto}
+
+/* Sửa cửa sổ hẹp: panel/dialog/toolbar/canvas */
+.dialog-backdrop{z-index:9600}
+.tool-menu,.sub-ribbon,.sub-menu-left{z-index:9550}
+.present-bar{opacity:0;transition:opacity .3s}
+.present:hover .present-bar,.present-bar:focus-within{opacity:1}
+@media(max-width:900px){
+  .panel{max-height:45dvh}
+  .tb-tabs{display:none}
+  .toolbar{overflow-x:auto;scrollbar-width:thin}
+  .canvas-zoom{width:100%!important}
+  .el.selected{outline-offset:0}
+  .thumb-row.drop-before-slide::before{top:0;bottom:0;left:-7px;right:auto;width:3px;height:auto}
+  .thumb-row.drop-after-slide::after{top:0;bottom:0;right:-7px;left:auto;width:3px;height:auto}
+}
+@media(max-width:640px){
+  .tb-action,.tb-zoom{display:none}
+  .tb-center{gap:6px;padding:0 6px}
+}
 </style>
