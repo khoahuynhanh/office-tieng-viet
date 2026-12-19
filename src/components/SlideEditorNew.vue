@@ -483,6 +483,9 @@
         <button class="btn wide" @click="saveVersion">+ Lưu phiên bản hiện tại</button>
         <div v-for="(v,i) in versions" :key="i" class="version-row"><span>{{ v.at }} · {{ v.title }}</span><button class="btn" @click="restoreVersion(i)">Khôi phục</button></div>
         <p v-if="!versions.length" class="hint">Chưa có phiên bản nào.</p></template>
+      <template v-else-if="dialog==='newDeck'"><h3>Tạo bài mới?</h3>
+        <p class="hint">Bài hiện tại sẽ được lưu vào Lịch sử phiên bản để khôi phục bất cứ lúc nào.</p>
+        <div class="row"><button class="btn" @click="dialog=''">Hủy</button><button class="btn primary" @click="confirmNewDeck">Tạo bài mới</button></div></template>
       <template v-else-if="dialog==='find'"><h3>Tìm &amp; thay</h3>
         <label>Tìm<input v-model="findText" /></label><label>Thay bằng<input v-model="replaceText" /></label>
         <button class="btn primary wide" @click="findReplace">Thay tất cả trong bài</button></template>
@@ -923,7 +926,7 @@ const notesRef = ref<HTMLTextAreaElement | null>(null)
 const ratioSize = computed(() => ({ '16:9': '1280 × 720', '4:3': '1024 × 768', '16:10': '1280 × 800', '1:1': '960 × 960' } as Record<string,string>)[deckRatio.value] || '1280 × 720')
 function focusNotes() { notesRef.value?.focus() }
 function applyBgAll() { pushHistory(); slides.value.forEach(x => { x.bg = slide.value.bg; x.bgImage = slide.value.bgImage }) }
-function applyGlobal() { pushHistory(); slides.value.forEach(x => { x.bg = globalBg.value; x.els.forEach(e => { e.fontFamily = globalFont.value; if (e.type === 'text' || e.type === 'chart' || e.type === 'table') e.color = globalText.value }) }) }
+function applyGlobal() { pushHistory(); currentTheme.value = { name: 'Tùy chỉnh', bg: globalBg.value, text: globalText.value, accent: currentTheme.value?.accent || '#0037b0' }; slides.value.forEach(x => { x.bg = globalBg.value; x.els.forEach(e => { e.fontFamily = globalFont.value; if (e.type === 'text' || e.type === 'chart' || e.type === 'table') e.color = globalText.value }) }) }
 function unifyFont() { pushHistory(); slides.value.forEach(x => x.els.forEach(e => { e.fontFamily = globalFont.value })) }
 function swapColors() { pushHistory(); const o = oldColor.value.toLowerCase(); slides.value.forEach(x => { if (x.bg.toLowerCase() === o) x.bg = newColor.value; x.els.forEach(e => { if (e.fill.toLowerCase() === o) e.fill = newColor.value; if (e.color.toLowerCase() === o) e.color = newColor.value; if (e.borderColor.toLowerCase() === o) e.borderColor = newColor.value }) }) }
 const deckRatio = ref(localStorage.getItem('office-slides-ratio') || '16:9')
@@ -1647,6 +1650,7 @@ function applyLayoutToSelected(kind: string) {
 function applyTheme(t: typeof themes[number]) {
   pushHistory()
   currentTheme.value = t
+  globalBg.value = t.bg; globalText.value = t.text
   slides.value.forEach(s => {
     s.bg = t.bg
     s.els.forEach(e => {
@@ -3140,7 +3144,8 @@ async function driveLoad(f:{id:string;name:string}){
 async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
-function newDeck(){const isDefault=JSON.stringify(slides.value)===JSON.stringify(defaultDeck());if(!isDefault&&!confirm('Tạo bài mới? Bài hiện tại sẽ được lưu vào Lịch sử phiên bản để khôi phục.'))return;if(!isDefault)saveVersion();pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash(isDefault?'Đã tạo bài mới.':'Đã tạo bài mới. Bài cũ nằm trong Lịch sử phiên bản.')}
+function newDeck(){const isDefault=JSON.stringify(slides.value)===JSON.stringify(defaultDeck());if(!isDefault){dialog.value='newDeck';return}pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới.')}
+function confirmNewDeck(){dialog.value='';saveVersion();pushHistory();slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới. Bài cũ nằm trong Lịch sử phiên bản.')}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
 function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:300,y:160,w:360,h:203}))}
