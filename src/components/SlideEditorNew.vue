@@ -659,6 +659,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { aiSettings, askAiText } from '@/utils/ai'
+import { resolveAiShape, saveLearnedShape, fallbackPath, buildSvgPrompt, sanitizeSvgPath, pathToParts } from '@/utils/aiShape'
 
 defineEmits<{ home: [] }>()
 
@@ -1195,7 +1196,7 @@ function partStyle(part: El) {
   return {
     left: (part.x * 100) + '%', top: (part.y * 100) + '%',
     width: (part.w * 100) + '%', height: (part.h * 100) + '%',
-    background: part.fill, clipPath: part.pts?.length ? `polygon(${part.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[part.shape], opacity: part.opacity,
+    background: shapeHasCurve(part) ? 'transparent' : part.fill, clipPath: shapeHasCurve(part) ? 'none' as const : part.pts?.length ? `polygon(${part.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[part.shape], opacity: part.opacity,
     borderRadius: ['round','round1','round2','calloutRound'].includes(part.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(part.shape) ? '50%' : '2px',
     border: part.borderWidth > 0 ? `${part.borderWidth / 9.6}cqw ${part.borderStyle || 'solid'} ${part.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const, transform: `rotate(${part.rotate}deg)`,
@@ -1799,7 +1800,33 @@ function stripList(t:string){ return t.split('\n').map(l=>l.replace(/^\s*(•|\d
 function toggleTextList(kind:'bullet'|'number'){ pushHistory(); const e=ensureTextTarget(); const plain=stripList(e.text); if(e.list===kind){e.list='none';e.text=plain}else{e.list=kind;e.text=plain.split('\n').map((l,i)=>kind==='bullet'?'• '+l:(i+1)+'. '+l).join('\n')} syncDefaults(e) }
 function setTextCase(upper:boolean){ pushHistory(); const e=ensureTextTarget(); e.text=upper?e.text.toUpperCase():e.text.toLowerCase() }
 function insertFormattedText(){ openMenu.value=''; const spot=findFreeSpot(700,70,210); addEl(mkEl({ text:'Chữ mới — bấm đúp để sửa', x:spot.x, y:spot.y, w:700, h:70, ...textDefaults.value, color: contrastTextColor(textDefaults.value.color) })) }
-function aiShape(){openMenu.value='';const t=(aiShapeText.value||'').toLowerCase().trim();if(!t){flash('Gõ tên hình vào ô AI shape rồi Enter.');return}const norm=(x:string)=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');const q=norm(t);let kind='';for(const g of shapeGroups)for(const sh of g.items)if(q.includes(norm(sh.label))||norm(sh.label).includes(q.replace('hinh ','')))kind=sh.k;if(!kind){const map:[string,string][]=[['vuong','rect'],['tron','circle'],['sao','star5'],['tim','heart'],['mui ten','arrow'],['tam giac','triangle'],['thoi','diamond'],['luc giac','hexagon'],['ngu giac','pentagon'],['bau duc','ellipse'],['mat cuoi','smiley'],['mat troi','sun'],['may','cloud'],['giot','teardrop'],['set','lightning'],['trang','moon'],['hoa','flower'],['talk','callout'],['chat','callout'],['thoai','callout'],['hop thoai','callout'],['bong bong','calloutOval'],['speech','callout'],['gear','gear6'],['funnel','funnel'],['flowchart','flowProcess'],['decision','flowDecision'],['document','flowDocument'],['brace','braceLeft'],['bracket','bracketLeft']];kind=map.find(([k])=>q.includes(k))?.[1]||''}if(!kind){try{const a=JSON.parse(localStorage.getItem('office-ai-shape-learned')||'[]');if(!a.includes(t)){a.push(t);localStorage.setItem('office-ai-shape-learned',JSON.stringify(a));flash('Đã học hình: '+t+', lần sau gõ lại sẽ có.')}else flash('Đã có hình học: '+t)}catch{}kind='cloud'}pushHistory();const e=mkEl({type:'shape',shape:kind,x:380,y:170,w:200,h:200,fill:'#38bdf8'});slide.value.els.push(e);selId.value=e.id;flash('Đã tạo AI shape: '+t)}
+function insertAiPath(path: string, msg: string) {
+  const parts = pathToParts(path).filter(pts => pts.length > 2)
+  if (!parts.length) { flash('Hình AI chưa vẽ được, thử tên khác.'); return }
+  pushHistory()
+  const e = parts.length > 1
+    ? mkEl({ type:'shape', shape:'merged', x:380, y:170, w:200, h:200, fill:'#38bdf8', parts: parts.map(pts => mkEl({ type:'shape', shape:'custom', x:0, y:0, w:1, h:1, fill:'#38bdf8', pts })) })
+    : mkEl({ type:'shape', shape:'custom', x:380, y:170, w:200, h:200, fill:'#38bdf8', pts: parts[0] })
+  slide.value.els.push(e); selId.value = e.id; flash(msg)
+}
+async function aiShape(){
+  openMenu.value=''
+  const t=(aiShapeText.value||'').trim()
+  if(!t){ flash('Gõ tên hình vào ô AI shape rồi Enter.'); return }
+  const known=resolveAiShape(localStorage,t)
+  if(known){ insertAiPath(known.path, known.kind==='learned' ? 'Đã dùng hình đã học: '+t : 'Đã tạo AI shape: '+t); return }
+  const norm=(x:string)=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')
+  const q=norm(t); let kind=''
+  for(const g of shapeGroups) for(const sh of g.items) if(q===norm(sh.label)) kind=sh.k
+  if(!kind){ const map:[string,string][]=[['vuong','rect'],['tron','circle'],['sao','star5'],['tim','heart'],['mui ten','arrow'],['tam giac','triangle'],['thoi','diamond'],['luc giac','hexagon'],['ngu giac','pentagon'],['bau duc','ellipse'],['mat cuoi','smiley'],['mat troi','sun'],['dam may','cloud'],['set','lightning'],['mat trang','moon'],['talk','callout'],['chat','callout'],['thoai','callout'],['hop thoai','callout'],['bong bong','calloutOval'],['speech','callout'],['gear','gear6'],['funnel','funnel'],['flowchart','flowProcess'],['decision','flowDecision'],['document','flowDocument'],['brace','braceLeft'],['bracket','bracketLeft']]; kind=map.find(([k])=>q===k||q==='hinh '+k)?.[1]||'' }
+  if(kind){ pushHistory(); const e=mkEl({type:'shape',shape:kind,x:380,y:170,w:200,h:200,fill:'#38bdf8'}); slide.value.els.push(e); selId.value=e.id; flash('Đã tạo AI shape: '+t); return }
+  flash('AI đang học hình: '+t+'…')
+  let path: string|null=null
+  try{ path=sanitizeSvgPath(await askAiText(buildSvgPrompt(t),{timeoutMs:45000})) }catch{}
+  if(path){ saveLearnedShape(localStorage,t,path,'ai'); insertAiPath(path,'Đã học hình mới: '+t+', lần sau gõ lại là có.'); return }
+  const fb=fallbackPath(t); saveLearnedShape(localStorage,t,fb,'fallback')
+  insertAiPath(fb,'AI chưa vẽ được đúng dáng, đã học hình tạm riêng cho: '+t+', lần sau gõ lại là có.')
+}
 function addShapeKind(k: string) { shapeKind.value = k; openMenu.value=''; drawKind.value = k; flash('Kéo chuột trên slide để vẽ hình lớn/nhỏ tùy ý (giữ Shift: hình vuông, Esc: hủy).') }
 function startFreeDraw() { openMenu.value=''; drawKind.value = 'freehand'; flash('Giữ chuột và vẽ tự do trên slide (Esc: hủy).') }
 function addTextPreset(kind: string) {
