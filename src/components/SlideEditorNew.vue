@@ -1239,7 +1239,7 @@ function flattenShapePts(pts: ShapePt[], steps = 12): { x: number; y: number }[]
   return out
 }
 // Danh sách điểm để vẽ node khi chỉnh (chưa có pts thì lấy đỉnh thật của hình, khớp ensurePts).
-function editPts(e: El): ShapePt[] { if (e.shape==='merged'&&e.parts?.length) return e.parts.flatMap(part=>(part.pts?.length?part.pts:clipPts(part.shape).length?clipPts(part.shape):[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]).map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h}))); if (e.pts?.length) return e.pts; const c = clipPts(e.shape); return c.length ? c : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
+function editPts(e: El): ShapePt[] { if (e.shape==='merged'&&e.pts?.length) return e.pts; if (e.shape==='merged'&&e.parts?.length) return e.parts.flatMap(part=>(part.pts?.length?part.pts:clipPts(part.shape).length?clipPts(part.shape):[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]).map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h}))); if (e.pts?.length) return e.pts; const c = clipPts(e.shape); return c.length ? c : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
 function shapeStyle(e: El) {
   if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
