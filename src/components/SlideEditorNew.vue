@@ -920,9 +920,9 @@ const shapeClips: Record<string,string> = {
 function shapeIconStyle(k: string) { return { clipPath: shapeClips[k], borderRadius: k==='round'||k==='round1'||k==='round2'||k==='calloutRound' ? '28%' : ['circle','ellipse','oval','smiley'].includes(k) ? '50%' : '2px' } }
 // Đỉnh thật của hình đa giác (đọc từ clip-path): node chỉnh phải nằm đúng đỉnh hình, không lấy 4 góc khung bao.
 // Hình không chỉnh node được: tròn/bo góc/đường/vẽ tay/gộp (không phải đa giác) và hình có lỗ (donut/frame...).
-const noNodeShapes = ['circle','ellipse','oval','smiley','round','round1','round2','calloutRound','line','arrowLine','dashed','double','elbow','freehand','merged','donut','donut2','frame','frame2','corner2','plaque2','teardrop2','diagCross']
+const noNodeShapes = ['circle','ellipse','oval','smiley','round','round1','round2','calloutRound','line','arrowLine','dashed','double','elbow','freehand','donut','donut2','frame','frame2','corner2','plaque2','teardrop2','diagCross']
 function clipPts(shape: string): { x: number, y: number }[] { const c = shapeClips[shape] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return []; return m[1].split(',').map(s => { const p = s.trim().replace(/%/g, '').split(/\s+/).map(Number); return { x: p[0] || 0, y: p[1] || 0 } }) }
-function canEditNodes(e: El): boolean { if (noNodeShapes.includes(e.shape)) return false; return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || clipPts(e.shape).length > 0 }
+function canEditNodes(e: El): boolean { if (e.shape==='merged') return !!e.parts?.length; if (noNodeShapes.includes(e.shape)) return false; return !!e.pts?.length || shapeHasCurve(e) || e.shape === 'rect' || clipPts(e.shape).length > 0 }
 function shapeIconPoints(k: string) { const c = shapeClips[k] || ''; const m = c.match(/polygon\(([^)]+)\)/); if (!m) return '8,8 92,8 92,92 8,92'; return m[1].split(',').map(pt => pt.trim().replace(/%/g,'').split(/\s+/).join(',')).join(' ') }
 const lineItems = [{k:'line',label:'Đường thẳng'},{k:'arrowLine',label:'Đường mũi tên'},{k:'dashed',label:'Đường đứt nét'},{k:'double',label:'Đường đôi'},{k:'elbow',label:'Đường gấp khúc'}]
 const tableSizes = [{r:2,c:2,label:'2 hàng × 2 cột'},{r:3,c:3,label:'3 hàng × 3 cột'},{r:4,c:3,label:'4 hàng × 3 cột'},{r:5,c:4,label:'5 hàng × 4 cột'},{r:6,c:5,label:'6 hàng × 5 cột'}]
@@ -1235,7 +1235,7 @@ function flattenShapePts(pts: ShapePt[], steps = 12): { x: number; y: number }[]
   return out
 }
 // Danh sách điểm để vẽ node khi chỉnh (chưa có pts thì lấy đỉnh thật của hình, khớp ensurePts).
-function editPts(e: El): ShapePt[] { if (e.pts?.length) return e.pts; const c = clipPts(e.shape); return c.length ? c : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
+function editPts(e: El): ShapePt[] { if (e.shape==='merged'&&e.parts?.length) return e.parts.flatMap(part=>(part.pts?.length?part.pts:clipPts(part.shape).length?clipPts(part.shape):[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]).map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h}))); if (e.pts?.length) return e.pts; const c = clipPts(e.shape); return c.length ? c : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }
 function shapeStyle(e: El) {
   if (e.shape === 'freehand') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   if (e.shape === 'merged') return { background: 'transparent', clipPath: undefined, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
@@ -1854,7 +1854,7 @@ let inlineCancelled = false
 async function editElement(e: El, ev?: MouseEvent) {
   selId.value = e.id
   if (e.locked) { flash('Phần tử đang khóa — mở khóa ở cột phải hoặc chuột phải.'); return }
-  if (e.type === 'shape') { if (!canEditNodes(e)) { flash(e.shape === 'merged' ? 'Hình hợp nhất không chỉnh node được — chuột phải tách lại rồi chỉnh node từng hình.' : 'Hình này không chỉnh node được — chỉ hình đa giác mới chỉnh node.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null||(pt.cx1===pt.x&&pt.cy1===pt.y)){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null||(pt.cx2===pt.x&&pt.cy2===pt.y)){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
+  if (e.type === 'shape') { if (!canEditNodes(e)) { flash('Hình này không chỉnh node được.'); return } editingId.value = e.id; const pts=ensurePts(e); pts.forEach((pt,i)=>{const a=pts[(i-1+pts.length)%pts.length],b=pts[(i+1)%pts.length]; if(pt.cx1==null||(pt.cx1===pt.x&&pt.cy1===pt.y)){pt.cx1=Math.round(pt.x+(a.x-pt.x)*0.18);pt.cy1=Math.round(pt.y+(a.y-pt.y)*0.18)} if(pt.cx2==null||(pt.cx2===pt.x&&pt.cy2===pt.y)){pt.cx2=Math.round(pt.x+(b.x-pt.x)*0.18);pt.cy2=Math.round(pt.y+(b.y-pt.y)*0.18)}}); flash('Kéo node tím chỉnh hình · Alt+kéo node: tay cầm cong · Bấm cạnh: thêm node · Kéo thân: di chuyển.'); return }
   if (e.type !== 'text' && e.type !== 'chart' && e.type !== 'table') { flash('Sửa dữ liệu ở cột bên phải.'); return }
   inlineCancelled = false
   editingId.value = e.id
@@ -2435,7 +2435,7 @@ function startDrag(ev: PointerEvent, e: El) {
     }
   }, () => { if (!moved && editingShape && clickPt) addPtOnEdge(e, clickPt.x, clickPt.y) })
 }
-function ensurePts(e: El) { if (!e.pts?.length) { const c = clipPts(e.shape); e.pts = c.length ? c : [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}] } return e.pts }
+function ensurePts(e: El) { if (e.shape==='merged'&&e.parts?.length) { e.pts=e.parts.flatMap(part=>{ if(!part.pts?.length){const c=clipPts(part.shape);part.pts=c.length?c:[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]} return part.pts.map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h})) }); return e.pts } if (!e.pts?.length) { const c = clipPts(e.shape); e.pts = c.length ? c : [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}] } return e.pts }
 function addPt(e: El) { pushHistory(); const pts = ensurePts(e); const a = pts[pts.length-1], b = pts[0]; pts.push({x:Math.round((a.x+b.x)/2),y:Math.round((a.y+b.y)/2)}); flash('Đã thêm node, kéo node để chỉnh hình.') }
 // Chuẩn hóa lại khung shape cho chứa hết các điểm + tay cầm: node kéo ra ngoài khung thì khung nở theo (đổi e.x/e.y/e.w/e.h, co pts về 0..100).
 function normalizePtsFrame(e: El) {
@@ -2469,7 +2469,7 @@ function normalizePtsFrame(e: El) {
 function startPt(ev: PointerEvent, e: El, i: number) {
   selPt.value = i
   if (e.locked) return
-  const pts = ensurePts(e); const start = { ...pts[i] }
+  const pts = ensurePts(e); const start = { ...pts[i] }; const syncMerged=()=>{ if(e.shape!=='merged'||!e.parts) return; let k=0; for(const part of e.parts){ for(const pt of part.pts||[]){ const q=pts[k++]; if(q){pt.x=(q.x-part.x*100)/Math.max(.01,part.w); pt.y=(q.y-part.y*100)/Math.max(.01,part.h)} } } }
   const h1 = start.cx1 != null && start.cy1 != null ? { x: start.cx1, y: start.cy1 } : null
   const h2 = start.cx2 != null && start.cy2 != null ? { x: start.cx2, y: start.cy2 } : null
   const alt = ev.altKey
