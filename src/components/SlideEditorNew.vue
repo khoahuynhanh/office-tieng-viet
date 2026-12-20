@@ -101,15 +101,15 @@
       <button class="tr-insert" @click="insertFormattedText">+ Chèn hộp chữ</button>
       <button class="tr-btn tr-close" title="Đóng thanh Chèn chữ" @click="openMenu=''">×</button>
     </div>
-    <div v-else-if="openMenu==='image'" class="tool-menu list-menu" @click.stop>
-      <div class="menu-head">Ảnh</div>
-      <label class="menu-item">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
-      <button @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
-      <label class="menu-item">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
+    <div v-else-if="openMenu==='image'" class="sub-ribbon" @click.stop>
+      <span class="tr-label">Ảnh</span><span class="tr-sep"></span>
+      <label class="sub-btn">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
+      <button class="sub-btn" @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button class="sub-btn" @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
+      <label class="sub-btn">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
     </div>
-    <div v-else-if="openMenu==='line'" class="tool-menu list-menu sub-menu-left" @click.stop>
-      <div class="menu-head">Đường kẻ</div>
-      <button v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
+    <div v-else-if="openMenu==='line'" class="sub-ribbon" @click.stop>
+      <span class="tr-label">Đường kẻ</span><span class="tr-sep"></span>
+      <button class="sub-btn" v-for="l in lineItems" :key="l.k" @click="addLineKind(l.k)"><span class="line-preview" :class="'line-'+l.k"></span>{{ l.label }}</button>
     </div>
     <div v-else-if="openMenu==='table'" class="tool-menu list-menu" @click.stop>
       <div class="menu-head">Bảng {{ tableHover.r }} × {{ tableHover.c }}</div>
