@@ -4,7 +4,7 @@
     <header class="topbar">
       <button class="icon-btn home-btn" title="Trang chủ" @click="$emit('home')"><span class="ms">home</span></button>
       <button class="icon-btn" :class="{on:openMenu==='main'}" aria-haspopup="menu" :aria-expanded="openMenu==='main'" @click.stop="toggleMenu('main')" title="Menu chính"><span class="ms">menu</span></button>
-      <input ref="deckTitleRef" class="deck-title" v-model="deckTitle" placeholder="Đặt tên file mới" @keydown.enter="($event.target as HTMLInputElement).blur();flash('Đã đặt tên: '+deckTitle)" aria-label="Tên bài thuyết trình" />
+      
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Đã lưu' }} · {{ driveStatus }}</span>
       <span class="spacer"></span>
       <button class="icon-btn" @click="startPresent" title="Trình chiếu"><span class="ms">slideshow</span></button>
@@ -14,7 +14,7 @@
       <button class="icon-btn" @click="dialog='history'" title="Lịch sử phiên bản"><span class="ms">history</span></button>
     </header>
     <div class="tabrow">
-      <div v-for="t in deckTabs" :key="t.id" class="deck-tab" :class="{on:t.id===activeDeckId}" @click="switchDeck(t.id)"><span>{{ t.id===activeDeckId?deckTitle:t.title }}</span><button title="Đóng tab" @click.stop="closeDeck(t.id)">×</button></div>
+      <div v-for="t in deckTabs" :key="t.id" class="deck-tab" :class="{on:t.id===activeDeckId}" @click="switchDeck(t.id)"><input v-if="t.id===activeDeckId" ref="deckTitleRef" class="deck-tab-title" v-model="deckTitle" placeholder="Đặt tên file mới" @click.stop @keydown.enter="($event.target as HTMLInputElement).blur();flash('Đã đặt tên: '+deckTitle)" /><span v-else>{{ t.title }}</span><button title="Đóng tab" @click.stop="closeDeck(t.id)">×</button></div>
       <button class="tab-add" title="Bài mới" @click="newDeck()">+</button>
     </div>
     <div class="toolbar">
