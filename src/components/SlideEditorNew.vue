@@ -1195,7 +1195,7 @@ function partStyle(part: El) {
   return {
     left: (part.x * 100) + '%', top: (part.y * 100) + '%',
     width: (part.w * 100) + '%', height: (part.h * 100) + '%',
-    background: shapeHasCurve(part) ? 'transparent' : part.fill, clipPath: shapeHasCurve(part) ? 'none' : part.pts?.length ? `polygon(${part.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[part.shape], opacity: part.opacity,
+    background: part.fill, clipPath: part.pts?.length ? `polygon(${part.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[part.shape], opacity: part.opacity,
     borderRadius: ['round','round1','round2','calloutRound'].includes(part.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(part.shape) ? '50%' : '2px',
     border: part.borderWidth > 0 ? `${part.borderWidth / 9.6}cqw ${part.borderStyle || 'solid'} ${part.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const, transform: `rotate(${part.rotate}deg)`,
