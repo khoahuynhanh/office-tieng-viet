@@ -2491,8 +2491,8 @@ function startPt(ev: PointerEvent, e: El, i: number) {
     // Node kéo thoải mái ra ngoài khung (không kẹp); thả chuột mới chuẩn hóa khung cho chứa hết.
     pts[i] = { ...pts[i], x: Math.round(start.x + px), y: Math.round(start.y + py) }
     if (h1) { pts[i].cx1 = Math.round(h1.x + px); pts[i].cy1 = Math.round(h1.y + py) }
-    if (h2) { pts[i].cx2 = Math.round(h2.x + px); pts[i].cy2 = Math.round(h2.y + py) }
-  }, () => { if (moved) normalizePtsFrame(e) })
+    if (h2) { pts[i].cx2 = Math.round(h2.x + px); pts[i].cy2 = Math.round(h2.y + py) } syncMerged()
+  }, () => { if (moved && e.shape!=='merged') normalizePtsFrame(e) })
 }
 // Kéo 1 tay cầm cong của node (1 = vào, 2 = ra).
 function startHandle(ev: PointerEvent, e: El, i: number, which: 1 | 2) {
