@@ -659,8 +659,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { aiSettings, askAiText } from '@/utils/ai'
-import katex from 'katex'
-import 'katex/dist/katex.min.css'
 
 defineEmits<{ home: [] }>()
 
@@ -1851,7 +1849,7 @@ function addChartPreset(k: string) {
 function distribute(dir:'h'|'v'){const els=slide.value.els.filter(e=>selIds.value.includes(e.id)&&!e.locked);if(els.length<3){flash('Chọn ít nhất 3 phần tử (Shift+bấm) để phân bố đều.');return}pushHistory();els.sort((a,b)=>dir==='h'?a.x-b.x:a.y-b.y);const first=els[0],last=els[els.length-1];const span=dir==='h'?(last.x+last.w-first.x):(last.y+last.h-first.y);const total=els.reduce((t,e)=>t+(dir==='h'?e.w:e.h),0);const gap=(span-total)/(els.length-1);let pos=dir==='h'?first.x:first.y;els.forEach(e=>{if(dir==='h'){e.x=pos;pos+=e.w+gap}else{e.y=pos;pos+=e.h+gap}});flash('Đã phân bố đều '+els.length+' phần tử.')}
 function addQr(){const u=prompt('Nhập link tạo mã QR','https://khoahuynhanh.github.io/office-tieng-viet/');if(!u)return;addEl(mkEl({type:'image',src:'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(u),x:380,y:150,w:200,h:200}))}
 async function shareDeck(){try{if(navigator.share)await navigator.share({title:deckTitle.value,url:location.href});else{await navigator.clipboard.writeText(location.href);flash('Đã chép link chia sẻ.')}}catch{}}
-function formulaHtml(f:string){try{return katex.renderToString(f,{throwOnError:false})}catch{return f}}
+function formulaHtml(f:string){let h=f.replace(/&/g,'&amp;').replace(/</g,'&lt;');h=h.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,'<span style="display:inline-block;text-align:center;vertical-align:middle"><span style="display:block;border-bottom:2px solid currentColor;padding:0 6px">$1</span><span style="display:block;padding:0 6px">$2</span></span>');h=h.replace(/\\sqrt\{([^{}]+)\}/g,'√<span style="border-top:2px solid currentColor;padding:0 4px">$1</span>');h=h.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>');h=h.replace(/\\(alpha|beta|gamma|delta|pi|theta|lambda|mu|sigma|phi|omega|infty|sum|int)/g,(m,g)=>({alpha:'α',beta:'β',gamma:'γ',delta:'δ',pi:'π',theta:'θ',lambda:'λ',mu:'μ',sigma:'σ',phi:'φ',omega:'ω',infty:'∞',sum:'∑',int:'∫'} as any)[g]||m);return h}
 function aiImage(){const q=prompt('Mô tả ảnh AI','phố đi bộ Nguyễn Huệ nắng sáng');if(!q)return;addEl(mkEl({type:'image',src:'https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=576&nologo=true',x:180,y:90,w:600,h:338}))}
 function removeBg(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước để xóa nền.');return}flash('Đang xóa nền…');const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d')!;x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height);const r=d.data[0],g=d.data[1],b=d.data[2];for(let i=0;i<d.data.length;i+=4){if(Math.abs(d.data[i]-r)+Math.abs(d.data[i+1]-g)+Math.abs(d.data[i+2]-b)<90)d.data[i+3]=0}x.putImageData(d,0,0);pushHistory();e.src=c.toDataURL('image/png');flash('Đã xóa nền ảnh.')};img.onerror=()=>flash('Không xóa được nền ảnh này.');img.src=e.src}
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ shape:'formula', text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
