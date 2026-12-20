@@ -806,9 +806,9 @@ function loadMasters() {
   catch { return normalizeMasters(null) }
 }
 const deckTitleRef = ref<HTMLInputElement|null>(null)
-const deckTabs = ref<any[]>([{id:'d1',title:localStorage.getItem('office-slides-new-title')||'Bài thuyết trình chưa đặt tên',data:null}])
+const deckTabs = ref<any[]>((()=>{try{const a=JSON.parse(localStorage.getItem('office-deck-tabs')||'null');if(a?.length)return a}catch{}return [{id:'d1',title:localStorage.getItem('office-slides-new-title')||'Bài thuyết trình chưa đặt tên',data:null}]})())
 const activeDeckId = ref('d1')
-function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}}
+function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}try{localStorage.setItem('office-deck-tabs',JSON.stringify(deckTabs.value))}catch{}}
 function switchDeck(id:string){if(id===activeDeckId.value)return;syncTab();const t=deckTabs.value.find(x=>x.id===id);if(!t)return;activeDeckId.value=id;if(t.data)restore(t.data);cur.value=0;selId.value=''}
 function closeDeck(id:string){if(deckTabs.value.length<=1){newDeck();return}const i=deckTabs.value.findIndex(x=>x.id===id);deckTabs.value.splice(i,1);if(id===activeDeckId.value){const t=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=t.id;if(t.data)restore(t.data)}flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
 const deckTitle = ref(localStorage.getItem('office-slides-new-title') || 'Bài thuyết trình chưa đặt tên')
