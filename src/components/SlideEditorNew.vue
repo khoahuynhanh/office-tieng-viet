@@ -234,7 +234,7 @@
           <input :value="s.section" aria-label="Tên mục" @click.stop @change="renameSection(s, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
         </div>
         <div class="thumb-row" :class="{ on: i === cur, multi: selectedSlideIds.length > 1 && selectedSlideIds.includes(s.id), 'dragging-slide': dragSlideIdx === i, 'drop-before-slide': dropSlideIdx === i && dropSlideBefore, 'drop-after-slide': dropSlideIdx === i && !dropSlideBefore }" draggable="true" title="Kéo để đổi thứ tự slide" @dragstart="slideDragStart(i, $event)" @dragover.prevent="slideDragOver(i, $event)" @dragleave="slideDragLeave" @drop.prevent="slideDrop(i, $event)" @dragend="slideDragEnd">
-          <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span><span class="thumb-move"><button title="Di chuyển lên" @click.stop="reorderSlide(i,i-1)">↑</button><button title="Di chuyển xuống" @click.stop="reorderSlide(i,i+1)">↓</button></span>
+          <span class="thumb-num">{{ String(i + 1).padStart(2, '0') }}</span>
           <div class="thumb" @click="handleThumbClick($event, i)" @contextmenu.prevent="openThumbCtx($event, i)" :title="s.title">
             <div class="thumb-canvas" :style="slideStyle(s)">
               <div v-for="e in masterElsFor(s, i)" :key="'m'+e.id" class="mini-el master-el" :style="elStyle(e)">
