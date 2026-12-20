@@ -2440,7 +2440,7 @@ function startDrag(ev: PointerEvent, e: El) {
     }
   }, () => { if (!moved && editingShape && clickPt) addPtOnEdge(e, clickPt.x, clickPt.y) })
 }
-function ensurePts(e: El) { if (e.shape==='merged'&&e.parts?.length) { e.pts=e.parts.flatMap(part=>{ if(!part.pts?.length){const c=clipPts(part.shape);part.pts=c.length?c:[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]} return part.pts.map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h})) }); return e.pts } if (!e.pts?.length) { const c = clipPts(e.shape); e.pts = c.length ? c : [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}] } return e.pts }
+function ensurePts(e: El) { if (e.shape==='merged'&&e.parts?.length) { if(e.pts?.length) return e.pts; e.pts=e.parts.flatMap(part=>{ if(!part.pts?.length){const c=clipPts(part.shape);part.pts=c.length?c:[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]} return part.pts.map(pt=>({x:part.x*100+pt.x*part.w,y:part.y*100+pt.y*part.h})) }); return e.pts } if (!e.pts?.length) { const c = clipPts(e.shape); e.pts = c.length ? c : [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}] } return e.pts }
 function addPt(e: El) { pushHistory(); const pts = ensurePts(e); const a = pts[pts.length-1], b = pts[0]; pts.push({x:Math.round((a.x+b.x)/2),y:Math.round((a.y+b.y)/2)}); flash('Đã thêm node, kéo node để chỉnh hình.') }
 // Chuẩn hóa lại khung shape cho chứa hết các điểm + tay cầm: node kéo ra ngoài khung thì khung nở theo (đổi e.x/e.y/e.w/e.h, co pts về 0..100).
 function normalizePtsFrame(e: El) {
@@ -3382,7 +3382,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
 .chart-title-editor{position:absolute;top:2%;left:8%;width:84%;box-sizing:border-box;text-align:center;font-size:2.3cqw;font-weight:700;padding:.35em .5em;border:2px solid #2563eb;border-radius:8px;background:rgba(255,255,255,.94);outline:none;z-index:6}
 .shape-el{width:100%;height:100%;position:relative}
-.merged-part{position:absolute}
+.merged-part{position:absolute;overflow:visible}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
 .img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
