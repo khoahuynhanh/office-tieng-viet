@@ -3642,7 +3642,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .check-row{display:flex!important;align-items:center;gap:8px}
 .master-note{font-size:12.5px;color:#999;margin:0 0 12px}
 .theme-colors{margin-bottom:12px}
-.theme-sw{display:flex;gap:0;border:1px solid #ddd;border-radius:4px;overflow:hidden}
+.theme-sw{display:grid;grid-template-columns:repeat(9,22px);gap:3px}
 .theme-sw button{width:22px;height:24px;border:none;cursor:pointer;padding:0}
 @media(max-width:900px){
   .slides{width:auto;flex-direction:row;padding:10px}
