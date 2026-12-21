@@ -545,7 +545,11 @@
         <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button><label v-if="selected && selected.type==='shape'" class="ctx-item">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="ctx = null; fillShapeImage($event)" /></label>
         <button v-else @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; selected && selected.type==='shape' ? fillShapeImage($event) : addImageFile($event)" /></label>
+<<<<<<< Updated upstream
         <button v-if="selected && selected.type==='image'" @click="ctx = null; removeBg()">Remove bg</button>
+=======
+        <button v-if="selected && (selected.type==='image' || (selected.type==='shape' && selected.fillSrc))" @click="ctx = null; removeBg()">Remove bg</button>
+>>>>>>> Stashed changes
         <hr />
         <div class="ctx-submenu-wrap">
           <button class="ctx-submenu-btn" aria-haspopup="menu">Căn giữa ngang <span aria-hidden="true">›</span></button>
@@ -1891,22 +1895,41 @@ function removeBgColorKey(e: El){
   img.onerror=()=>flash('Không xóa được nền ảnh này.');img.src=e.src
 }
 async function removeBg(){
+<<<<<<< Updated upstream
   const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước để xóa nền.');return}
   flash('Đang xóa nền bằng AI…')
   try{
     const { removeBackground } = await import('@imgly/background-removal')
     const blob = await (await fetch(e.src)).blob()
+=======
+  const e=selected.value
+  const srcOf = e && e.type==='image' ? e.src : e && e.type==='shape' && e.fillSrc ? e.fillSrc : ''
+  if(!e||!srcOf){flash('Chọn một ảnh trước để xóa nền.');return}
+  flash('Đang xóa nền bằng AI…')
+  try{
+    const { removeBackground } = await import('@imgly/background-removal')
+    const blob = await (await fetch(srcOf)).blob()
+>>>>>>> Stashed changes
     const out = await removeBackground(blob, {
       model: 'medium',
       output: { format: 'image/png', quality: 0.9, type: 'foreground' },
       progress: (key: string, current: number, total: number) => { if (total > 0) flash(`Đang tải model AI xóa nền… ${Math.round(current / total * 100)}%`) },
     })
     const url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(out) })
+<<<<<<< Updated upstream
     pushHistory(); e.src = url; e.stretchImg = true
     flash('Đã xóa nền ảnh bằng AI.')
   }catch{
     flash('AI xóa nền không chạy được, chuyển sang xóa nền theo màu…')
     removeBgColorKey(e)
+=======
+    pushHistory()
+    if (e.type==='image') { e.src = url; e.stretchImg = true } else { e.fillSrc = url; e.fillZoom = 100; e.fillZoomY = 100; e.fillX = 50; e.fillY = 50 }
+    flash('Đã xóa nền ảnh bằng AI.')
+  }catch{
+    flash('AI xóa nền không chạy được, chuyển sang xóa nền theo màu…')
+    if (e.type==='image') removeBgColorKey(e); else flash('Không xóa được nền ảnh này.')
+>>>>>>> Stashed changes
   }
 }
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ shape:'formula', text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
