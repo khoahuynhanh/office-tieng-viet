@@ -1108,7 +1108,8 @@ $('tplApply').onclick=async()=>{
   const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=($('cfgTitle').value||'AI-PPT').replace(/[\\/:*?"<>|]/g,'-')+'-theo-mau.pptx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  $('tplInfo').innerHTML='<b>Đã áp xong '+content.length+' slide nội dung vào mẫu</b> — layout, màu, font, vị trí khung giữ nguyên như file mẫu. File đã tải về.';
+  const imgTotal=content.reduce((a,c)=>a+(c.images?c.images.length:0),0);
+  $('tplInfo').innerHTML='<b>Đã dùng mẫu '+esc(tplFileName)+' cho file vừa tải về</b> ('+content.length+' slide) — layout, màu, font, vị trí khung giữ nguyên như mẫu. Mẫu chỉ áp vào file tải về, phần xem trước ở Bước 3 không đổi.'+($('tplReplaceImg').checked&&!imgTotal?' <b>Lưu ý:</b> bài hiện tại không có ảnh nên ảnh trong mẫu được giữ nguyên, chưa thay được. Muốn thay ảnh, chọn thư mục ảnh ở mục Nâng cao trước.':'');
  }catch(err){$('tplInfo').textContent='Lỗi áp nội dung vào mẫu: '+err.message}
  btn.disabled=false;btn.innerHTML='<span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP NỘI DUNG VÀO MẪU &amp; TẢI PPTX';
 };
