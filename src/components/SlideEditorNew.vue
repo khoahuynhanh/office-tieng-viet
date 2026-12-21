@@ -1326,10 +1326,10 @@ function fitFontSize(e: El) {
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
   const lines = text.split('\n').reduce((n, l) => {
     const mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
-    if (mw > 0) return n + Math.max(1, Math.ceil(mw / Math.max(12, e.w - 6)))
+    if (mw > 0) return n + Math.max(1, Math.ceil(mw / Math.max(12, e.w - 6) - 0.08))
     let units = 0
     for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52
-    return n + Math.max(1, Math.ceil((units * e.fontSize) / Math.max(12, e.w - 6)))
+    return n + Math.max(1, Math.ceil((units * e.fontSize) / Math.max(12, e.w - 6) - 0.08))
   }, 0)
   const needH = lines * e.fontSize * 1.3
   if (needH <= e.h) return e.fontSize
