@@ -55,7 +55,7 @@
       <span class="tr-label">Chèn hình</span><span class="tr-sep"></span>
       <button class="sub-btn" @click="openMenu='shape'"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="1"/><path d="M8 21h13V8"/></svg>Hình có sẵn</button>
       <button class="sub-btn" @click="openMenu='line'"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg>Vẽ đường</button>
-      <input v-model="aiShapeText" placeholder="AI shape: gõ tên hình" @keydown.enter="aiShape" style="width:180px;padding:6px;border:1px solid #ddd;border-radius:6px"><button class="sub-btn" @click="aiShape"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></svg>AI shape</button><button class="sub-btn" @click="startFreeDraw"><svg viewBox="0 0 24 24"><path d="m12 20 7-7 3 3-7 7-4 1z"/><path d="m18 13-3-3"/></svg>Vẽ tự do</button>
+      <button class="sub-btn" @click="startFreeDraw"><svg viewBox="0 0 24 24"><path d="m12 20 7-7 3 3-7 7-4 1z"/><path d="m18 13-3-3"/></svg>Vẽ tự do</button>
       <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='mergebar'" class="sub-ribbon" @click.stop>
