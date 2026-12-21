@@ -821,7 +821,7 @@ async function readFiles(fileList,byFolder){
     imgMeta[r.src]={w:r.w,h:r.h,quality:r.fingerprint?+r.fingerprint.quality.toFixed(2):0,sharpness:r.fingerprint?+r.fingerprint.sharpness.toFixed(2):0};previewMap[r.src]=r.preview;if(r.fingerprint)imgFingerprint[r.src]=r.fingerprint;
     (groups[key]=groups[key]||[]).push(r.src)});
   if(!Object.keys(groups).length){$('pipeText').textContent='Không đọc được ảnh nào';return}
-  if(window.__tplName&&slides.length&&slides[0].folder==window.__tplName){const keys=Object.keys(groups);slides.forEach((sl,i)=>{const g=groups[keys[i%keys.length]];if(g&&g.length)sl.images=g});totalPhotos=Object.values(groups).flat().length;render();$('pipeText').textContent='Đã đưa ảnh thư mục vào '+slides.length+' slide mẫu — ảnh sẽ thay vào shape xám khi tải PPTX.';return}
+  if(window.__tplName&&slides.length&&slides[0].folder==window.__tplName){const keys=Object.keys(groups);const tplBase=slides.map(x=>({...x}));slides=keys.map((k,i)=>{const base={...tplBase[i%tplBase.length]};base.title=k;base.body='Tổng hợp '+groups[k].length+' hình ảnh từ thư mục '+k;base.images=groups[k];return base});active=0;totalPhotos=Object.values(groups).flat().length;render();$('pipeText').textContent='Mỗi thư mục là 1 slide: '+keys.length+' thư mục → '+slides.length+' slide mẫu. Ảnh thay vào shape xám, thư mục nhiều hình không sinh thêm slide.';return}
   makeSlides(groups,parent);runPipeline();
 }
 $('folderInput').onchange=e=>readFiles(e.target.files,true);
