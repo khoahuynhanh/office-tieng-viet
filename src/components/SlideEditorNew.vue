@@ -1248,7 +1248,7 @@ function shapeStyle(e: El) {
   // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
-    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: (e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat',
+    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: (e.fillZoom||100) === 100 ? '100% 100%' : (e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat',
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
@@ -1266,15 +1266,19 @@ function miniStyle(e: El) {
 function fitFontSize(e: El) {
   const text = String(e.text || '')
   if (!text || e.dir === 'vertical') return e.fontSize
-  const charsPerLine = Math.max(4, e.w / (e.fontSize * 0.52))
-  const lines = text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
-  const needH = lines * e.fontSize * 1.4
+  const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
+  const lines = text.split('\n').reduce((n, l) => {
+    let units = 0
+    for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52
+    return n + Math.max(1, Math.ceil((units * e.fontSize) / Math.max(12, e.w - 6)))
+  }, 0)
+  const needH = lines * e.fontSize * 1.3
   if (needH <= e.h) return e.fontSize
-  return Math.max(12, Math.floor(e.fontSize * Math.sqrt(e.h / needH)))
+  return Math.max(8, Math.floor(e.fontSize * Math.sqrt(e.h / needH)))
 }
 function textStyle(e: El) {
   return {
-    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'hidden' as const,
+    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'hidden' as const, lineHeight: 1.25,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
@@ -2925,105 +2929,246 @@ async function openPptx(ev: Event) {
   if (!file || pptxBusy.value) return
   pptxBusy.value = true; flash('Đang mở file PPTX…')
   try {
-    const { default: JSZip } = await import('jszip')
-    const zip = await JSZip.loadAsync(file)
-    const presFile = zip.file('ppt/presentation.xml')
-    if (!presFile) throw new Error('Không thấy ppt/presentation.xml — file có thể không phải PPTX.')
-    const pres = new DOMParser().parseFromString(await presFile.async('string'), 'application/xml')
-    const sldSz = firstDesc(pres, 'sldSz')
-    const cx = Number(sldSz?.getAttribute('cx')) || 12192000, cy = Number(sldSz?.getAttribute('cy')) || 6858000
-    const presRels = await relsMap(zip, 'ppt/_rels/presentation.xml.rels')
-    const slidePaths: string[] = []
-    for (const id of desc(pres, 'sldId')) {
-      const rid = id.getAttribute('r:id') || id.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || ''
-      const rel = presRels.get(rid)
-      if (rel) slidePaths.push(rel.target)
-    }
-    if (!slidePaths.length) {
-      Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-        .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0])).forEach(n => slidePaths.push(n))
-    }
-    if (!slidePaths.length) throw new Error('File PPTX không có slide nào đọc được.')
+    const { parse } = await import('pptxtojson')
+    const buf = await file.arrayBuffer()
+    const parsed: any = await parse(buf, { imageMode: 'base64' })
+    const sizeW = Number(parsed?.size?.width) || 960, sizeH = Number(parsed?.size?.height) || 540
+    const sx = W / sizeW, sy = H / sizeH
+    const X = (v: number) => Math.round((Number(v) || 0) * sx)
+    const Y = (v: number) => Math.round((Number(v) || 0) * sy)
+    const SW = (v: number) => Math.max(4, Math.round((Number(v) || 0) * sx))
+    const SH = (v: number) => Math.max(4, Math.round((Number(v) || 0) * sy))
     let unsupported = 0
-    const mime: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' }
-    const shapeMap: Record<string, string> = { ellipse: 'circle', roundRect: 'round', triangle: 'triangle', rightArrow: 'arrow', line: 'line', straightConnector1: 'line' }
-    const out: Slide[] = []
-    for (const path of slidePaths) {
-      const slideFile = zip.file(path); if (!slideFile) continue
-      const doc = new DOMParser().parseFromString(await slideFile.async('string'), 'application/xml')
-      const rels = await relsMap(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'))
-      const bgNode = firstDesc(doc, 'bg')
-      const bg = (bgNode ? colorOf(firstDesc(bgNode, 'solidFill')) : '') || '#ffffff'
-      const transNode = firstDesc(doc, 'transition')
-      const transKind = transNode ? localName(kids(transNode)[0] || transNode) : ''
-      const transition: Transition = (['fade', 'push', 'wipe', 'zoom', 'split'] as string[]).includes(transKind) ? transKind as Transition : 'none'
-      const els: El[] = []
-      let title = ''
-      const walk = async (parent: Element) => {
-        for (const node of kids(parent)) {
-          const kind = localName(node)
-          if (kind === 'grpSp') { await walk(node); continue }
-          if (kind === 'sp' || kind === 'cxnSp') {
-            const phType = firstDesc(node, 'ph')?.getAttribute('type') || ''
-            let box = xfrmOf(node, cx, cy)
-            if (!firstDesc(node, 'xfrm')) { // placeholder kế thừa vị trí từ layout
-              if (phType === 'title' || phType === 'ctrTitle') box = { x: 64, y: 44, w: 832, h: 110, rotate: 0 }
-              else if (phType === 'subTitle') box = { x: 64, y: 180, w: 832, h: 80, rotate: 0 }
-              else box = { x: 72, y: 180 + els.length * 8, w: 816, h: 300, rotate: 0 }
-            }
-            const spPr = kids(node, 'spPr')[0] || null
-            const fill = fillOf(spPr)
-            const prst = spPr ? firstDesc(spPr, 'prstGeom')?.getAttribute('prst') || 'rect' : 'rect'
-            const { text, props } = textOfBody(kids(node, 'txBody')[0] || null)
-            const ph = firstDesc(node, 'ph')?.getAttribute('type') || ''
-            if ((ph === 'title' || ph === 'ctrTitle') && text.trim()) title = text.split('\n')[0]
-            if (fill && prst !== 'rect' || fill && !text) els.push(mkEl({ type: 'shape', shape: shapeMap[prst] || 'rect', ...box, fill }))
-            if (text.trim()) {
-              const darkBg = ['#091540', '#052e16', '#2e1065', '#111827', '#000000'].includes(bg.toLowerCase())
-              els.push(mkEl({ type: 'text', text, ...box, ...props,
-                fontSize: props.fontSize || (ph === 'title' || ph === 'ctrTitle' ? 48 : 28),
-                color: props.color && props.color !== '#1a1b23' ? props.color : (darkBg ? '#ffffff' : '#1a1b23'),
-                bold: props.bold || ph === 'title' || ph === 'ctrTitle' }))
-            }
-            else if (!fill) unsupported++
-          } else if (kind === 'pic') {
-            const blip = firstDesc(node, 'blip')
-            const rid = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
-            const rel = rels.get(rid); const media = rel ? zip.file(rel.target) : null
-            if (media && rel) {
-              const ext = rel.target.split('.').pop()?.toLowerCase() || 'png'
-              els.push(mkEl({ type: 'image', src: `data:${mime[ext] || 'image/png'};base64,` + await media.async('base64'), ...xfrmOf(node, cx, cy) }))
-            } else unsupported++
-          } else if (kind === 'graphicFrame') {
-            const tbl = firstDesc(node, 'tbl')
-            if (tbl) {
-              const rows = desc(tbl, 'tr').map(tr => kids(tr, 'tc').map(tc => textOfBody(kids(tc, 'txBody')[0] || null).text.replace(/\n/g, ' ')))
-              if (rows.length) els.push(mkEl({ type: 'table', rows, ...xfrmOf(node, cx, cy), fontSize: 22, color: '#1a1b23', fill: '#0037b0' }))
-            } else unsupported++ // biểu đồ/SmartArt: chưa đọc được
-          }
-        }
-      }
-      const spTree = firstDesc(doc, 'spTree')
-      if (spTree) await walk(spTree)
-      if (!title) title = els.find(e => e.type === 'text' && e.text.trim())?.text.split('\n')[0].slice(0, 60) || ('Slide ' + (out.length + 1))
-      let notes = ''
-      for (const rel of rels.values()) {
-        if (rel.type.endsWith('/notesSlide') && zip.file(rel.target)) {
-          const ndoc = new DOMParser().parseFromString(await zip.file(rel.target)!.async('string'), 'application/xml')
-          notes = desc(ndoc, 'txBody').map(b => textOfBody(b).text).filter(t => t.trim() && !/^\d+$/.test(t.trim())).join('\n')
-        }
-      }
-      const s = mkSlide(title, bg, els); s.transition = transition; s.notes = notes
-      out.push(s)
+
+    const hexA = (c: string): { color: string; opacity: number } => {
+      const v = String(c || '').trim()
+      const m8 = v.match(/^#([0-9a-f]{6})([0-9a-f]{2})$/i)
+      if (m8) return { color: '#' + m8[1].toLowerCase(), opacity: Math.max(0, Math.min(1, parseInt(m8[2], 16) / 255)) }
+      return { color: toHexColor(v, '#ffffff'), opacity: 1 }
     }
+    const fillOfParsed = (fill: any): { fill: string; fillSrc: string; opacity: number } => {
+      if (!fill) return { fill: '#ffffff', fillSrc: '', opacity: 1 }
+      if (fill.type === 'color') { const h = hexA(fill.value); return { fill: h.color, fillSrc: '', opacity: h.opacity } }
+      if (fill.type === 'image') return { fill: '#ffffff', fillSrc: String(fill.value?.base64 || ''), opacity: Number(fill.value?.opacity ?? 1) }
+      if (fill.type === 'gradient') {
+        const cols = (fill.value?.colors || []).map((c: any) => `${hexA(c.color).color} ${parseFloat(c.pos) || 0}%`)
+        return { fill: cols.length ? `linear-gradient(${(Number(fill.value?.rot) || 0) + 90}deg, ${cols.join(', ')})` : '#ffffff', fillSrc: '', opacity: 1 }
+      }
+      if (fill.type === 'pattern') return { fill: hexA(fill.value?.foregroundColor || '#ffffff').color, fillSrc: '', opacity: 1 }
+      return { fill: '#ffffff', fillSrc: '', opacity: 1 }
+    }
+    const shapeMap: Record<string, string> = {
+      rect: 'rect', roundRect: 'round', ellipse: 'ellipse', triangle: 'triangle', rtTriangle: 'rightTriangle',
+      parallelogram: 'parallelogram', trapezoid: 'trapezoid', diamond: 'diamond', pentagon: 'pentagonRegular', homePlate: 'pentagon',
+      chevron: 'chevron', rightArrow: 'arrow', leftArrow: 'arrowLeft', upArrow: 'arrowUp', downArrow: 'arrowDown', leftRightArrow: 'arrowLR',
+      snip1Rect: 'snip1', snip2DiagRect: 'snip2', snip2SameRect: 'snip2', round1Rect: 'round1', round2SameRect: 'round2', round2DiagRect: 'round2',
+      snipRoundRect: 'snipRound', plaque: 'plaque', frame: 'frame', donut: 'donut', blockArc: 'blockArc', arc: 'arc',
+      heart: 'heart', lightningBolt: 'lightning', sun: 'sun', moon: 'moon', cloud: 'cloud', smileyFace: 'smiley',
+      star4: 'star4', star5: 'star5', star6: 'star6', star7: 'star7', star8: 'star8', star12: 'star12',
+      hexagon: 'hexagon', octagon: 'octagon', heptagon: 'heptagon', decagon: 'decagon', dodecagon: 'dodecagon',
+      can: 'can', cube: 'cube', foldedCorner: 'foldedCorner', bevel: 'bevel', teardrop: 'teardrop2', pie: 'pie', chord: 'chord',
+      cross: 'cross', plus: 'plus', minus: 'minus', multiply: 'multiply', divide: 'divide',
+      flowChartProcess: 'flowProcess', flowChartDecision: 'flowDecision', flowChartData: 'flowData', flowChartDocument: 'flowDocument', flowChartTerminator: 'flowTerminator', flowChartDelay: 'flowDelay',
+      wedgeRectCallout: 'callout', wedgeRoundRectCallout: 'calloutRound', wedgeEllipseCallout: 'calloutOval', cloudCallout: 'calloutCloud',
+      line: 'line', straightConnector1: 'line', bentConnector2: 'elbow', bentConnector3: 'elbow', curvedConnector2: 'line', curvedConnector3: 'line',
+      gear6: 'gear6', funnel: 'funnel', leftBrace: 'braceLeft', rightBrace: 'braceRight', leftBracket: 'bracketLeft', rightBracket: 'bracketRight',
+      diagStripe: 'parallelogram', actionButtonHome: 'actionHome', actionButtonBackPrevious: 'actionBack', actionButtonForwardNext: 'actionForward',
+    }
+    const pathToPts = (path: string, vb: any): ShapePt[] | undefined => {
+      if (!path || !vb?.width || !vb?.height) return undefined
+      const toks = path.match(/[MLHVCSQTAZ]|-?\d*\.?\d+(?:e-?\d+)?/gi) || []
+      const pts: { x: number; y: number }[] = []
+      let i = 0, cmd = '', cx = 0, cy = 0, startX = 0, startY = 0
+      const num = () => Number(toks[i++]) || 0
+      const push = (x: number, y: number) => { pts.push({ x, y }); cx = x; cy = y }
+      while (i < toks.length) {
+        if (/^[MLHVCSQTAZ]$/i.test(toks[i])) { cmd = toks[i++].toUpperCase(); if (cmd === 'Z') { push(startX, startY); continue } }
+        if (cmd === 'M') { const x = num(), y = num(); startX = x; startY = y; push(x, y); cmd = 'L' }
+        else if (cmd === 'L') push(num(), num())
+        else if (cmd === 'H') push(num(), cy)
+        else if (cmd === 'V') push(cx, num())
+        else if (cmd === 'C') { const x1 = num(), y1 = num(), x2 = num(), y2 = num(), x = num(), y = num(); const x0 = cx, y0 = cy; for (let s = 1; s <= 8; s++) { const t = s / 8, mt = 1 - t; push(mt * mt * mt * x0 + 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t * x, mt * mt * mt * y0 + 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t * y) } }
+        else if (cmd === 'Q') { const x1 = num(), y1 = num(), x = num(), y = num(); const x0 = cx, y0 = cy; for (let s = 1; s <= 6; s++) { const t = s / 6, mt = 1 - t; push(mt * mt * x0 + 2 * mt * t * x1 + t * t * x, mt * mt * y0 + 2 * mt * t * y1 + t * t * y) } }
+        else if (cmd === 'A') { num(); num(); num(); num(); num(); push(num(), num()) }
+        else break
+        if (pts.length > 220) break
+      }
+      if (pts.length < 3) return undefined
+      return pts.map(p => ({ x: Math.round(((p.x - (vb.x || 0)) / vb.width) * 1000) / 10, y: Math.round(((p.y - (vb.y || 0)) / vb.height) * 1000) / 10 }))
+    }
+    const htmlText = (html: string) => {
+      const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'] }
+      if (!html) return out
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const lines: string[] = []
+      let bestLen = 0
+      const styleOf = (el: Element | null) => {
+        const st = (el as HTMLElement | null)?.style
+        return { fs: st?.fontSize || '', color: st?.color || '', fw: st?.fontWeight || '', fi: st?.fontStyle || '', ff: st?.fontFamily || '', td: (st as any)?.textDecoration || '' }
+      }
+      for (const p of Array.from(doc.body.children)) {
+        const align = (p as HTMLElement).style?.textAlign
+        if (align === 'center') out.align = 'center'; else if (align === 'right') out.align = 'right'; else if (align === 'justify') out.align = 'justify'
+        let line = ''
+        const walkText = (node: Node) => {
+          node.childNodes.forEach(n => {
+            if (n.nodeType === 3) line += n.textContent || ''
+            else if (n.nodeType === 1) {
+              const el = n as HTMLElement
+              if (el.tagName === 'BR') { line += '\n'; return }
+              const t = el.textContent || ''
+              if (t.trim() && t.trim().length > bestLen) {
+                bestLen = t.trim().length
+                const st = styleOf(el)
+                const fsPt = parseFloat(st.fs)
+                if (fsPt) out.fontSize = fsPt
+                if (st.color) out.color = st.color
+                out.bold = st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG'
+                out.italic = st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM'
+                out.underline = String(st.td).includes('underline') || el.tagName === 'U'
+                if (st.ff) out.fontFamily = st.ff
+              }
+              walkText(n)
+            }
+          })
+        }
+        walkText(p)
+        lines.push(line.replace(/\u00a0/g, ' '))
+      }
+      out.text = lines.join('\n').replace(/\n{3,}/g, '\n\n')
+      return out
+    }
+    const estLines = (text: string, fontSize: number, w: number) => {
+      const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
+      return text.split('\n').reduce((n, l) => {
+        let units = 0
+        for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52
+        return n + Math.max(1, Math.ceil((units * fontSize) / Math.max(12, w - 6)))
+      }, 0)
+    }
+    const boxOf = (e: any, tr?: { ox: number; oy: number; gx: number; gy: number }) => {
+      const gx = tr?.gx ?? 1, gy = tr?.gy ?? 1
+      return {
+        x: X((tr?.ox ?? 0) + (Number(e.left) || 0) * gx), y: Y((tr?.oy ?? 0) + (Number(e.top) || 0) * gy),
+        w: SW((Number(e.width) || 0) * gx), h: SH((Number(e.height) || 0) * gy),
+        rotate: Math.round(Number(e.rotate) || 0),
+      }
+    }
+    const borderOf = (e: any) => ({
+      borderColor: e.borderColor ? hexA(e.borderColor).color : '#333333',
+      borderWidth: Math.max(0, Math.round((Number(e.borderWidth) || 0) * sx * 10) / 10),
+      borderStyle: e.borderType === 'dashed' ? 'dashed' : e.borderType === 'dotted' ? 'dotted' : 'solid',
+    })
+    const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }): El | null => {
+      const ht = htmlText(String(e.content || ''))
+      if (!ht.text.trim()) return null
+      const fontScale = e.autoFit?.type === 'text' ? (Number(e.autoFit.fontScale) || 100) / 100 : 1
+      const fontSize = Math.max(6, Math.round((ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1)))
+      const ins = e.textInset || { l: 7.2, t: 3.6, r: 7.2, b: 3.6 }
+      const tx = box.x + X(Number(ins.l) || 0), ty = box.y + Y(Number(ins.t) || 0)
+      const tw = Math.max(10, box.w - X((Number(ins.l) || 0) + (Number(ins.r) || 0))), th = Math.max(10, box.h - Y((Number(ins.t) || 0) + (Number(ins.b) || 0)))
+      let yy = ty
+      if (e.vAlign === 'mid' || e.vAlign === 'middle') {
+        const needH = estLines(ht.text, fontSize, tw) * fontSize * 1.25
+        yy = ty + Math.max(0, Math.round((th - needH) / 2))
+      }
+      return mkEl({
+        type: 'text', text: ht.text, x: tx, y: yy, w: tw, h: th, rotate: box.rotate,
+        fontSize, color: ht.color ? hexA(ht.color).color : '#1a1b23',
+        bold: ht.bold, italic: ht.italic, underline: ht.underline,
+        fontFamily: cleanFontName(ht.fontFamily), align: ht.align,
+        dir: ['vert', 'eaVert', 'vert270', 'mongolianVert'].includes(String(e.textDirection || '')) ? 'vertical' : 'horizontal',
+      })
+    }
+    const mapEl = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
+      const box = boxOf(e, tr)
+      if (e.type === 'group' || e.type === 'diagram') {
+        const kids: any[] = e.elements || []
+        if (!kids.length) return []
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+        for (const k of kids) { minX = Math.min(minX, Number(k.left) || 0); minY = Math.min(minY, Number(k.top) || 0); maxX = Math.max(maxX, (Number(k.left) || 0) + (Number(k.width) || 0)); maxY = Math.max(maxY, (Number(k.top) || 0) + (Number(k.height) || 0)) }
+        const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY)
+        const gx = (Number(e.width) || bw) / bw, gy = (Number(e.height) || bh) / bh
+        const gid = uid()
+        const ntr = { ox: (tr?.ox ?? 0) + (Number(e.left) || 0) * (tr?.gx ?? 1) - minX * gx * (tr?.gx ?? 1), oy: (tr?.oy ?? 0) + (Number(e.top) || 0) * (tr?.gy ?? 1) - minY * gy * (tr?.gy ?? 1), gx: gx * (tr?.gx ?? 1), gy: gy * (tr?.gy ?? 1) }
+        return kids.flatMap(k => mapEl(k, slideIdx, ntr)).map(el => ({ ...el, groupId: gid, rotate: el.rotate + Math.round(Number(e.rotate) || 0) }))
+      }
+      if (e.type === 'image') {
+        if (!e.base64) { unsupported++; return [] }
+        const r = e.rect || {}
+        return [mkEl({ type: 'image', src: String(e.base64), ...box, ...borderOf(e), cropLeft: clampCrop((Number(r.l) || 0) * 100), cropRight: clampCrop((Number(r.r) || 0) * 100), cropTop: clampCrop((Number(r.t) || 0) * 100), cropBottom: clampCrop((Number(r.b) || 0) * 100), link: String(e.link || '') })]
+      }
+      if (e.type === 'math') {
+        if (e.picBase64) return [mkEl({ type: 'image', src: String(e.picBase64), ...box })]
+        unsupported++; return []
+      }
+      if (e.type === 'table') {
+        const rows = (e.data || []).map((row: any[]) => row.map(c => String(c?.text || '').replace(/\n/g, ' ')))
+        if (!rows.length) { unsupported++; return [] }
+        return [mkEl({ type: 'table', rows, ...box, fontSize: Math.max(10, Math.round(14 * sx)), color: '#1a1b23', fill: '#0037b0' })]
+      }
+      if (e.type === 'chart') {
+        const grp = e.chartType === 'comboChart' ? (e.groups || [])[0] : e
+        const vals = grp?.data?.[0]?.values || []
+        const data = vals.map((v: any) => ({ label: String(v.x ?? ''), value: Number(v.y) || 0 }))
+        if (!data.length) { unsupported++; return [] }
+        const kind = String(grp?.chartType || '').includes('pie') ? 'pie' : String(grp?.chartType || '').includes('doughnut') ? 'donut' : String(grp?.chartType || '').includes('line') ? 'line' : String(grp?.chartType || '').includes('area') ? 'area' : String(grp?.chartType || '').includes('radar') ? 'radar' : grp?.barDir === 'bar' ? 'hbar' : 'bar'
+        return [mkEl({ type: 'chart', shape: kind, data, ...box })]
+      }
+      if (e.type === 'shape' || e.type === 'text') {
+        const out: El[] = []
+        const f = fillOfParsed(e.fill)
+        const isTextOnly = e.type === 'text'
+        let shapeName = shapeMap[String(e.shapType || 'rect')] || ''
+        let pts: ShapePt[] | undefined
+        if (!shapeName || (e.path && !['rect', 'round', 'ellipse', 'circle'].includes(shapeName))) { pts = pathToPts(String(e.path || ''), e.pathViewBox); if (!shapeName) shapeName = 'rect' }
+        if (shapeName === 'parallelogram' && e.isFlipH) shapeName = 'parallelogram2'
+        if (shapeName === 'trapezoid' && e.isFlipV) shapeName = 'trapezoid2'
+        const hasFill = !!f.fillSrc || (e.fill && e.fill.type !== 'color') || (e.fill?.type === 'color' && String(e.fill.value || '').toLowerCase() !== '#ffffff00' && String(e.fill.value || '') !== '')
+        const bw = Number(e.borderWidth) || 0
+        if (!isTextOnly && f.fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
+          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, opacity: f.opacity, ...borderOf(e), link: String(e.link || '') }))
+        } else if (!isTextOnly && (hasFill || bw > 0 || pts)) {
+          out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc: f.fillSrc, fillZoom: 100, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
+        }
+        let tEl = textElOf(e, box, tr)
+        if (!tEl && /slide number/i.test(String(e.name || ''))) tEl = mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' })
+        if (tEl) out.push(tEl)
+        if (!out.length) unsupported++
+        return out
+      }
+      unsupported++
+      return []
+    }
+    const transMap = (t: any): Transition => {
+      const v = String(t?.type || '').toLowerCase()
+      for (const k of ['fade', 'push', 'wipe', 'zoom', 'split', 'cover', 'uncover', 'blinds', 'checker', 'circle', 'diamond', 'dissolve', 'wheel', 'wedge']) if (v.includes(k)) return k === 'checker' ? 'checker' : k
+      return 'none'
+    }
+    const out: Slide[] = []
+    const parsedSlides: any[] = parsed?.slides || []
+    parsedSlides.forEach((ps: any, idx: number) => {
+      const els: El[] = []
+      for (const le of ps.layoutElements || []) els.push(...mapEl(le, idx))
+      for (const e of ps.elements || []) els.push(...mapEl(e, idx))
+      const bgF = fillOfParsed(ps.fill)
+      const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
+      const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
+      const notes = String(ps.note || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      const s = mkSlide(title, bgF.fillSrc ? '#ffffff' : bgF.fill, els)
+      s.bgImage = bgF.fillSrc || ''
+      s.transition = transMap(ps.transition)
+      s.notes = notes
+      out.push(s)
+    })
     if (!out.length) throw new Error('Không đọc được slide nào trong file.')
     pushHistory()
     slides.value = out; cur.value = 0; selId.value = ''
     resetMasters()
-    deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = await file.arrayBuffer(); origPptxSnap = JSON.stringify(slides.value)
-    const r = cx / cy
+    deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = buf; origPptxSnap = JSON.stringify(slides.value)
+    const r = sizeW / sizeH
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
-    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (biểu đồ/SmartArt/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
+    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (video/âm thanh/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
   } catch (err) {
     flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
   } finally { pptxBusy.value = false }
