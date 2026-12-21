@@ -1205,7 +1205,7 @@ function partStyle(part: El) {
 function freehandPoints(e: El) { return (e.points || []).map(pt => (pt.x * 100).toFixed(1) + ',' + (pt.y * 100).toFixed(1)).join(' ') }
 // Tay cầm cong có thật = đã định nghĩa và không trùng node (trùng node = góc thẳng).
 function ptHasCurve(p: ShapePt) { return (p.cx1 != null && p.cy1 != null && (p.cx1 !== p.x || p.cy1 !== p.y)) || (p.cx2 != null && p.cy2 != null && (p.cx2 !== p.x || p.cy2 !== p.y)) }
-function shapeHasCurve(e: El) { return !!e.pts?.some(ptHasCurve) }
+function shapeHasCurve(e: El) { return !!e.pts?.some(ptHasCurve) || (!!e.pts?.length && e.borderWidth > 0 && (!e.fill || e.fill === 'transparent')) }
 // Đường SVG (viewBox 0 0 100 100) vẽ shape có tay cầm: đoạn cong dùng C, đoạn thẳng dùng L.
 function shapePathD(e: El): string {
   const pts = e.pts?.length ? e.pts : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
@@ -1248,7 +1248,7 @@ function shapeStyle(e: El) {
   // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
-    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat',
+    background: e.fill, ...(e.fillSrc ? { backgroundImage: `url(${e.fillSrc})`, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat' } : {}),
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
@@ -2964,6 +2964,70 @@ async function openPptx(ev: Event) {
       }
     } catch { /* không đọc được crop thì bỏ qua */ }
     const takeCrop = (slideIdx: number, name: string) => { const q = cropQueues.get(slideIdx + ':' + name); return q && q.length ? q.shift() : undefined }
+    // Ảnh SVG (logo master) mà pptxtojson bỏ qua: tự đọc <p:pic> từ master/layout/slide.
+    interface PicInfo { x: number; y: number; w: number; h: number; src: string; layout: boolean }
+    const recoveredPics = new Map<number, PicInfo[]>()
+    try {
+      const { default: JSZip } = await import('jszip')
+      const zip = await JSZip.loadAsync(buf)
+      const relsOf = async (part: string) => {
+        const dir = part.slice(0, part.lastIndexOf('/')), base = part.slice(part.lastIndexOf('/') + 1)
+        const rx = await zip.file(`${dir}/_rels/${base}.rels`)?.async('string')
+        const m = new Map<string, string>()
+        if (rx) for (const mm of rx.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) m.set(mm[1], mm[2])
+        return m
+      }
+      const resolvePart = (fromPart: string, target: string) => {
+        if (target.startsWith('/')) return target.slice(1)
+        const dir = fromPart.slice(0, fromPart.lastIndexOf('/'))
+        const parts = (dir + '/' + target).split('/')
+        const out: string[] = []
+        for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.') out.push(p) }
+        return out.join('/')
+      }
+      const picsOf = async (part: string, isLayout: boolean): Promise<PicInfo[]> => {
+        const xml = await zip.file(part)?.async('string')
+        if (!xml) return []
+        const rels = await relsOf(part)
+        const out: PicInfo[] = []
+        for (const m of xml.matchAll(/<p:pic>([\s\S]*?)<\/p:pic>/g)) {
+          const blk = m[1]
+          const off = blk.match(/<a:off x="(-?\d+)" y="(-?\d+)"/), ext = blk.match(/<a:ext cx="(\d+)" cy="(\d+)"/)
+          if (!off || !ext) continue
+          const svgId = blk.match(/svgBlip[^>]*r:embed="([^"]+)"/)?.[1]
+          const blipId = blk.match(/<a:blip[^>]*r:embed="([^"]+)"/)?.[1]
+          const rid = svgId || blipId
+          if (!rid) continue
+          const target = rels.get(rid)
+          if (!target) continue
+          const imgPart = resolvePart(part, target)
+          const b64 = await zip.file(imgPart)?.async('base64')
+          if (!b64) continue
+          const extn = imgPart.split('.').pop()?.toLowerCase() || 'png'
+          const mime = extn === 'svg' ? 'image/svg+xml' : extn === 'jpg' || extn === 'jpeg' ? 'image/jpeg' : extn === 'gif' ? 'image/gif' : extn === 'webp' ? 'image/webp' : 'image/png'
+          out.push({ x: Number(off[1]) / 12700, y: Number(off[2]) / 12700, w: Number(ext[1]) / 12700, h: Number(ext[2]) / 12700, src: `data:${mime};base64,${b64}`, layout: isLayout })
+        }
+        return out
+      }
+      const presXml = await zip.file('ppt/presentation.xml')?.async('string')
+      const presRels = await relsOf('ppt/presentation.xml')
+      const sFiles: string[] = []
+      if (presXml) for (const m of presXml.matchAll(/<p:sldId[^>]*r:id="([^"]+)"/g)) { const t = presRels.get(m[1]); if (t) sFiles.push(resolvePart('ppt/presentation.xml', t)) }
+      for (let si = 0; si < sFiles.length; si++) {
+        const sRels = await relsOf(sFiles[si])
+        const layoutTarget = [...sRels.values()].find(t => t.includes('slideLayout'))
+        const pics: PicInfo[] = []
+        if (layoutTarget) {
+          const layoutPart = resolvePart(sFiles[si], layoutTarget)
+          const lRels = await relsOf(layoutPart)
+          const masterTarget = [...lRels.values()].find(t => t.includes('slideMaster'))
+          if (masterTarget) pics.push(...await picsOf(resolvePart(layoutPart, masterTarget), true))
+          pics.push(...await picsOf(layoutPart, true))
+        }
+        pics.push(...await picsOf(sFiles[si], false))
+        if (pics.length) recoveredPics.set(si, pics)
+      }
+    } catch { /* bỏ qua nếu không đọc được */ }
 
     const hexA = (c: string): { color: string; opacity: number } => {
       const v = String(c || '').trim()
@@ -3029,8 +3093,9 @@ async function openPptx(ev: Event) {
       return pts.map(p => ({ x: Math.round(((p.x - (vb.x || 0)) / vb.width) * 1000) / 10, y: Math.round(((p.y - (vb.y || 0)) / vb.height) * 1000) / 10 }))
     }
     interface RunInfo { text: string; fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string }
+    interface ParaInfo { align: El['align']; runs: RunInfo[] }
     const htmlText = (html: string) => {
-      const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'], runs: [] as RunInfo[] }
+      const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'], runs: [] as RunInfo[], paras: [] as ParaInfo[] }
       if (!html) return out
       const doc = new DOMParser().parseFromString(html, 'text/html')
       const lines: string[] = []
@@ -3041,19 +3106,25 @@ async function openPptx(ev: Event) {
       }
       for (const p of Array.from(doc.body.children)) {
         const align = (p as HTMLElement).style?.textAlign
-        if (align === 'center') out.align = 'center'; else if (align === 'right') out.align = 'right'; else if (align === 'justify') out.align = 'justify'
+        let pAlign: El['align'] = 'left'
+        if (align === 'center') pAlign = 'center'; else if (align === 'right') pAlign = 'right'; else if (align === 'justify') pAlign = 'justify'
+        if (lines.length === 0) out.align = pAlign
+        const para: ParaInfo = { align: pAlign, runs: [] }
+        out.paras.push(para)
         let line = ''
-        const walkText = (node: Node) => {
+        const walkText = (node: Node, inh: ReturnType<typeof styleOf>) => {
           node.childNodes.forEach(n => {
             if (n.nodeType === 3) line += n.textContent || ''
             else if (n.nodeType === 1) {
               const el = n as HTMLElement
               if (el.tagName === 'BR') { line += '\n'; return }
+              const own = styleOf(el)
+              const st = { fs: own.fs || inh.fs, color: own.color || inh.color, fw: own.fw || inh.fw, fi: own.fi || inh.fi, ff: own.ff || inh.ff, td: own.td || inh.td }
               const t = el.textContent || ''
               if (t) {
-                const st = styleOf(el)
                 if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3) {
-                  out.runs.push({ text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff })
+                  const ri: RunInfo = { text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff }
+                  out.runs.push(ri); para.runs.push(ri)
                 }
                 if (t.trim() && t.trim().length > bestLen) {
                   bestLen = t.trim().length
@@ -3066,11 +3137,11 @@ async function openPptx(ev: Event) {
                   if (st.ff) out.fontFamily = st.ff
                 }
               }
-              walkText(n)
+              walkText(n, st)
             }
           })
         }
-        walkText(p)
+        walkText(p, { fs: '', color: '', fw: '', fi: '', ff: '', td: '' })
         lines.push(line.replace(/\u00a0/g, ' '))
         out.runs.push({ text: '\n', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '' })
       }
@@ -3114,18 +3185,25 @@ async function openPptx(ev: Event) {
       const dir = ['vert', 'eaVert', 'vert270', 'mongolianVert'].includes(String(e.textDirection || '')) ? 'vertical' as const : 'horizontal' as const
       const runs = ht.runs.filter(r => r.text !== '\n')
       const styles = new Set(runs.map(r => `${r.color}|${r.fontSize}|${r.bold}|${r.italic}`))
-      if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 8 && styles.size >= 2 && ht.text.length <= 220) {
+      if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 24 && styles.size >= 2 && ht.text.length <= 400) {
         const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
         const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.68 : 0.56); return { fs, w: Math.ceil(u * fs * 1.08) } }
         const els: El[] = []
-        let cx = tx, cy = yy, lineH = 0
-        for (const r of runs) {
-          if (!r.text) continue
-          const { fs, w } = runW(r)
-          lineH = Math.max(lineH, Math.round(fs * 1.25))
-          if (cx > tx && cx + w > tx + tw + fs) { cx = tx; cy += lineH; lineH = Math.round(fs * 1.25) }
-          els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
-          cx += w
+        let cy = yy
+        for (const para of ht.paras) {
+          const prs = para.runs.filter(r => r.text)
+          if (!prs.length) { cy += Math.round(fontSize * 1.25); continue }
+          const paraW = Math.min(tw, prs.reduce((n, r) => n + runW(r).w, 0))
+          let cx = para.align === 'right' ? tx + tw - paraW : para.align === 'center' ? tx + Math.round((tw - paraW) / 2) : tx
+          let lineH = 0
+          for (const r of prs) {
+            const { fs, w } = runW(r)
+            lineH = Math.max(lineH, Math.round(fs * 1.25))
+            if (cx > tx && cx + w > tx + tw + fs) { cx = para.align === 'right' ? tx + tw - Math.min(w, tw) : tx; cy += lineH; lineH = Math.round(fs * 1.25) }
+            els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
+            cx += w
+          }
+          cy += Math.max(lineH, Math.round(fontSize * 1.25))
         }
         if (els.length) return els
       }
@@ -3220,6 +3298,11 @@ async function openPptx(ev: Event) {
       const els: El[] = []
       for (const le of ps.layoutElements || []) els.push(...mapEl(le, idx))
       for (const e of ps.elements || []) els.push(...mapEl(e, idx))
+      for (const pic of recoveredPics.get(idx) || []) {
+        const px = X(pic.x), py = Y(pic.y), pw = SW(pic.w), ph = SH(pic.h)
+        const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 5 && Math.abs(e.y - py) < 5 && Math.abs(e.w - pw) < 8 && Math.abs(e.h - ph) < 8)
+        if (!dup) els.splice(pic.layout ? Math.min(els.length, (ps.layoutElements || []).length) : els.length, 0, mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph }))
+      }
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
       const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
