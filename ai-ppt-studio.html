@@ -1121,10 +1121,9 @@ function tplPreviewHtml(){
   let text=sh.text;
   if(sh.isTitle)text=item.content.title;
   else if(sh.isBody){const per=Math.ceil(Math.max(1,item.content.lines.length)/bodyCount);text=item.content.lines.slice(bodyIdx*per,(bodyIdx+1)*per).join('\n');bodyIdx++}
-  if(!text&&!['rect','roundRect','ellipse'].includes(sh.prst))return'';
   const radius=sh.prst=='ellipse'?'border-radius:50%;':sh.prst=='roundRect'?'border-radius:12px;':'';
   const fs=sh.maxSz?`font-size:${(sh.maxSz/100)/9.6}cqw;`:'font-size:1.6cqw;';
-  return `<div style="${st}${radius}background:${sh.fill||(sh.color=='#FFFF00'?'#001D44':'transparent')};color:${sh.color||'#111'};${fs}line-height:1.25;padding:0.4cqw;white-space:pre-wrap">${esc(text)}</div>`;
+  return `<div style="${st}${radius}background:${sh.fill||'transparent'};color:${sh.color||'#111'};${fs}line-height:1.25;padding:0.4cqw;white-space:pre-wrap">${esc(text)}</div>`;
  };
  return `<div style="position:absolute;inset:0;background:#fff;container-type:inline-size;overflow:hidden">${tplMasterShapes.map(sh=>shapeHtml(sh,true)).join('')}${item.shapes.map(sh=>shapeHtml(sh,false)).join('')}</div>`;
 }
