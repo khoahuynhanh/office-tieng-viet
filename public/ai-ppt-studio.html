@@ -1113,10 +1113,10 @@ function tplPreviewHtml(){
  const pv=window.__tplPreview;if(!pv)return'';
  const item=pv[Math.min(active,pv.length-1)];if(!item)return'';
  const W=tplSize.cx,H=tplSize.cy;let imgIdx=0;
- const shapeHtml=sh=>{
+ const shapeHtml=(sh,isMaster)=>{
   const st=`position:absolute;left:${sh.x/W*100}%;top:${sh.y/H*100}%;width:${sh.cx/W*100}%;height:${sh.cy/H*100}%;transform:rotate(${sh.rot/60000}deg);overflow:hidden;`;
   const isPlaceholder=!sh.text&&!sh.img&&['rect','roundRect','ellipse'].includes(sh.prst)&&sh.cx>2000000&&sh.cy>1400000&&!sh.rot;
-  if(isPlaceholder&&item.content.images&&item.content.images.length){const src=item.content.images[imgIdx++%item.content.images.length];return `<div style="${st}"><img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`}
+  if(!isMaster&&isPlaceholder&&item.content.images&&item.content.images.length){const src=item.content.images[imgIdx++%item.content.images.length];return `<div style="${st}"><img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`}
   if(sh.img)return `<div style="${st}"><img src="${sh.img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
   let text=sh.text;
   if(sh.isTitle)text=item.content.title;
@@ -1125,7 +1125,7 @@ function tplPreviewHtml(){
   const fs=sh.maxSz?`font-size:${(sh.maxSz/100)/9.6}cqw;`:'font-size:1.6cqw;';
   return `<div style="${st}${radius}background:${sh.fill||'transparent'};color:${sh.color||'#111'};${fs}line-height:1.25;padding:0.4cqw;white-space:pre-wrap">${esc(text)}</div>`;
  };
- return `<div style="position:absolute;inset:0;background:#fff;container-type:inline-size">${tplMasterShapes.map(shapeHtml).join('')}${item.shapes.map(shapeHtml).join('')}</div>`;
+ return `<div style="position:absolute;inset:0;background:#fff;container-type:inline-size;overflow:hidden">${tplMasterShapes.map(sh=>shapeHtml(sh,true)).join('')}${item.shapes.map(sh=>shapeHtml(sh,false)).join('')}</div>`;
 }
 $('tplFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await analyzeTemplate(f)}catch(err){$('tplInfo').textContent='Không đọc được file mẫu: '+err.message;$('tplApply').disabled=true}};
 $('tplContent').oninput=()=>{if($('tplContent').value.trim())$('tplSource').value='paste';renderTplInfo()};
@@ -1133,7 +1133,7 @@ $('tplSource').onchange=renderTplInfo;
 $('tplApply').onclick=()=>{
  if(!tplSlides.length)return;const content=tplContentList();if(!content.length)return;
  window.__tplPreview=content.map((c,i)=>({content:c,shapes:tplSlides[i%tplSlides.length].shapesAll||[]}));
- render();document.querySelector('#stage').scrollIntoView({behavior:'smooth',block:'center'});
+ render();document.querySelector('#deckTitle').scrollIntoView({behavior:'smooth',block:'start'});
  $('tplInfo').innerHTML='<b>Đã áp mẫu '+esc(tplFileName)+' — xem kết quả ở Bước 3.</b> Ưng rồi bấm 4. TẢI PPTX THEO MẪU.';
 };
 $('tplDownload').onclick=async()=>{
