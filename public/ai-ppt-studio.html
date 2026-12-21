@@ -1065,7 +1065,7 @@ async function replaceSlideImages(zip,slidePart,doc,images){
   const bf=doc.createElementNS(NS.a,'a:blipFill');bf.setAttribute('rotWithShape','1');
   const blip=doc.createElementNS(NS.a,'a:blip');blip.setAttributeNS(NS.r,'r:embed',rid);bf.appendChild(blip);
   const stretch=doc.createElementNS(NS.a,'a:stretch');stretch.appendChild(doc.createElementNS(NS.a,'a:fillRect'));bf.appendChild(stretch);
-  const ln=firstLocal(spPr,'ln');if(ln&&ln.parentNode==spPr)spPr.insertBefore(bf,ln);else spPr.appendChild(bf);
+  let ln=firstLocal(spPr,'ln');if(ln&&ln.parentNode==spPr)spPr.insertBefore(bf,ln);else{spPr.appendChild(bf);ln=doc.createElementNS(NS.a,'a:ln');ln.setAttribute('w','19050');const sf=doc.createElementNS(NS.a,'a:solidFill');const clr=doc.createElementNS(NS.a,'a:srgbClr');clr.setAttribute('val','BFBFBF');sf.appendChild(clr);ln.appendChild(sf);spPr.appendChild(ln)}
  });
  // Ảnh còn lại thay vào khung ảnh có sẵn
  byLocal(doc,'pic').forEach(pic=>{
@@ -1116,7 +1116,7 @@ function tplPreviewHtml(){
  const shapeHtml=(sh,isMaster)=>{
   const st=`position:absolute;left:${sh.x/W*100}%;top:${sh.y/H*100}%;width:${sh.cx/W*100}%;height:${sh.cy/H*100}%;transform:rotate(${sh.rot/60000}deg);overflow:hidden;`;
   const isPlaceholder=!sh.text&&!sh.img&&['rect','roundRect','ellipse'].includes(sh.prst)&&sh.cx>2000000&&sh.cy>1400000&&!sh.rot;
-  if(!isMaster&&isPlaceholder&&item.content.images&&item.content.images.length){const src=item.content.images[imgIdx++%item.content.images.length];return `<div style="${st}"><img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`}
+  if(!isMaster&&isPlaceholder&&item.content.images&&item.content.images.length){const src=item.content.images[imgIdx++%item.content.images.length];return `<div style="${st}background:#D9D9D9;border:2px solid #BFBFBF;box-shadow:10px 10px 0 rgba(0,0,0,.08);box-sizing:border-box"><img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`}
   if(sh.img)return `<div style="${st}"><img src="${sh.img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
   let text=sh.text;
   if(sh.isTitle)text=item.content.title;
