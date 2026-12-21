@@ -3198,6 +3198,9 @@ async function openPptx(ev: Event) {
           out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc: f.fillSrc, fillZoom: zx, fillZoomY: zy, fillX: crop ? Math.round((crop.l / Math.max(0.0001, crop.l + crop.r)) * 100) : 50, fillY: crop ? Math.round((crop.t / Math.max(0.0001, crop.t + crop.b)) * 100) : 50, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
         }
         const tEls = textElOf(e, box, tr)
+        if (isTextOnly && e.fill?.type === 'color' && String(e.fill.value || '') !== '' && !/#ffffff00$/i.test(String(e.fill.value))) {
+          for (const te of tEls) te.highlight = f.fill
+        }
         if (tEls.length) out.push(...tEls)
         else if (/slide number/i.test(String(e.name || ''))) out.push(mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' }))
         if (!out.length) unsupported++
@@ -3235,16 +3238,16 @@ async function openPptx(ev: Event) {
     })
     // Nén ảnh nhập vào để bản lưu tự động không vượt bộ nhớ trình duyệt.
     const shrinkImg = (src: string): Promise<string> => new Promise(res => {
-      if (!src.startsWith('data:image/') || src.length < 260000) return res(src)
+      if (!src.startsWith('data:image/') || src.length < 100000) return res(src)
       const img = new Image()
       img.onload = () => {
         try {
-          const maxD = 1600, sc = Math.min(1, maxD / Math.max(img.naturalWidth, img.naturalHeight))
+          const maxD = 1200, sc = Math.min(1, maxD / Math.max(img.naturalWidth, img.naturalHeight))
           const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc))
           const ctx = c.getContext('2d'); if (!ctx) return res(src)
           ctx.drawImage(img, 0, 0, c.width, c.height)
           const isPng = src.startsWith('data:image/png')
-          const outJ = c.toDataURL('image/jpeg', 0.85)
+          const outJ = c.toDataURL('image/jpeg', 0.82)
           res(isPng && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
         } catch { res(src) }
       }
