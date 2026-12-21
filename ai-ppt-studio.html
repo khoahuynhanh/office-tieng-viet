@@ -1055,7 +1055,7 @@ async function replaceSlideImages(zip,slidePart,doc,images){
   const geom=firstLocal(sp,'prstGeom');const prst=geom?geom.getAttribute('prst'):'';if(!['rect','roundRect','ellipse'].includes(prst))return false;
   const xfrm=firstLocal(sp,'xfrm');if(!xfrm)return false;const rot=+xfrm.getAttribute('rot')||0;if(rot)return false;
   const ext=firstLocal(xfrm,'ext');if(!ext)return false;
-  return (+ext.getAttribute('cx')>1400000)&&(+ext.getAttribute('cy')>900000);
+  return (+ext.getAttribute('cx')>2000000)&&(+ext.getAttribute('cy')>1400000);
  });
  let idx=0;
  placeholders.forEach(sp=>{
