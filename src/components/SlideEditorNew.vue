@@ -677,7 +677,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
-  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number
+  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number; stretchImg?: boolean
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -1287,7 +1287,9 @@ function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.sha
 function setChartKind(k: string) { if (selected.value?.type === 'chart' && CHART_KINDS.includes(k)) { pushHistory(); selected.value.shape = k } }
 function imgStyle(e: El) {
   const t = clampCrop(e.cropTop), r = clampCrop(e.cropRight), b = clampCrop(e.cropBottom), l = clampCrop(e.cropLeft)
-  return (t || r || b || l) ? { clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` } : undefined
+  if (!e.stretchImg) return (t || r || b || l) ? { clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` } : undefined
+  const sxv = Math.max(0.05, 1 - (l + r) / 100), syv = Math.max(0.05, 1 - (t + b) / 100)
+  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l}%, ${-t}%)`, clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` }
 }
 type CropField = 'cropTop' | 'cropRight' | 'cropBottom' | 'cropLeft'
 function setCrop(field: CropField, ev: Event) {
@@ -3004,6 +3006,7 @@ async function openPptx(ev: Event) {
           const b64 = await zip.file(imgPart)?.async('base64')
           if (!b64) continue
           const extn = imgPart.split('.').pop()?.toLowerCase() || 'png'
+          if (['wmf', 'emf', 'wdp'].includes(extn)) continue
           const mime = extn === 'svg' ? 'image/svg+xml' : extn === 'jpg' || extn === 'jpeg' ? 'image/jpeg' : extn === 'gif' ? 'image/gif' : extn === 'webp' ? 'image/webp' : 'image/png'
           out.push({ x: Number(off[1]) / 12700, y: Number(off[2]) / 12700, w: Number(ext[1]) / 12700, h: Number(ext[2]) / 12700, src: `data:${mime};base64,${b64}`, layout: isLayout })
         }
@@ -3188,24 +3191,30 @@ async function openPptx(ev: Event) {
       if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 24 && styles.size >= 2 && ht.text.length <= 400) {
         const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
         const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.68 : 0.56); return { fs, w: Math.ceil(u * fs * 1.08) } }
-        const els: El[] = []
-        let cy = yy
-        for (const para of ht.paras) {
-          const prs = para.runs.filter(r => r.text)
-          if (!prs.length) { cy += Math.round(fontSize * 1.25); continue }
-          const paraW = Math.min(tw, prs.reduce((n, r) => n + runW(r).w, 0))
-          let cx = para.align === 'right' ? tx + tw - paraW : para.align === 'center' ? tx + Math.round((tw - paraW) / 2) : tx
-          let lineH = 0
-          for (const r of prs) {
-            const { fs, w } = runW(r)
-            lineH = Math.max(lineH, Math.round(fs * 1.25))
-            if (cx > tx && cx + w > tx + tw + fs) { cx = para.align === 'right' ? tx + tw - Math.min(w, tw) : tx; cy += lineH; lineH = Math.round(fs * 1.25) }
-            els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
-            cx += w
+        const layoutRuns = (scale: number) => {
+          const els: El[] = []
+          let cy = yy
+          for (const para of ht.paras) {
+            const prs = para.runs.filter(r => r.text)
+            if (!prs.length) { cy += Math.round(fontSize * scale * 1.38); continue }
+            const paraW = Math.min(tw, prs.reduce((n, r) => n + Math.ceil(runW(r).w * scale), 0))
+            let cx = para.align === 'right' ? tx + tw - paraW : para.align === 'center' ? tx + Math.round((tw - paraW) / 2) : tx
+            let lineH = 0
+            for (const r of prs) {
+              const rw = runW(r)
+              const fs = Math.max(6, Math.round(rw.fs * scale)), w = Math.ceil(rw.w * scale)
+              lineH = Math.max(lineH, Math.round(fs * 1.38))
+              if (cx > tx && cx + w > tx + tw + fs) { cx = para.align === 'right' ? tx + tw - Math.min(w, tw) : tx; cy += lineH; lineH = Math.round(fs * 1.38) }
+              els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
+              cx += w
+            }
+            cy += Math.max(lineH, Math.round(fontSize * scale * 1.38))
           }
-          cy += Math.max(lineH, Math.round(fontSize * 1.25))
+          return { els, totalH: cy - yy }
         }
-        if (els.length) return els
+        let laid = layoutRuns(1)
+        if (laid.totalH > th + 6 && th > 10) laid = layoutRuns(Math.max(0.55, th / laid.totalH))
+        if (laid.els.length) return laid.els
       }
       return [mkEl({
         type: 'text', text: ht.text, x: tx, y: yy, w: tw, h: th, rotate: box.rotate,
@@ -3230,10 +3239,10 @@ async function openPptx(ev: Event) {
       if (e.type === 'image') {
         if (!e.base64) { unsupported++; return [] }
         const r = e.rect || {}
-        return [mkEl({ type: 'image', src: String(e.base64), ...box, ...borderOf(e), cropLeft: clampCrop((Number(r.l) || 0) * 100), cropRight: clampCrop((Number(r.r) || 0) * 100), cropTop: clampCrop((Number(r.t) || 0) * 100), cropBottom: clampCrop((Number(r.b) || 0) * 100), link: String(e.link || '') })]
+        return [mkEl({ type: 'image', src: String(e.base64), ...box, stretchImg: true, ...borderOf(e), cropLeft: clampCrop((Number(r.l) || 0) * 100), cropRight: clampCrop((Number(r.r) || 0) * 100), cropTop: clampCrop((Number(r.t) || 0) * 100), cropBottom: clampCrop((Number(r.b) || 0) * 100), link: String(e.link || '') })]
       }
       if (e.type === 'math') {
-        if (e.picBase64) return [mkEl({ type: 'image', src: String(e.picBase64), ...box })]
+        if (e.picBase64) return [mkEl({ type: 'image', src: String(e.picBase64), ...box, stretchImg: true })]
         unsupported++; return []
       }
       if (e.type === 'table') {
@@ -3269,7 +3278,7 @@ async function openPptx(ev: Event) {
         const bw = Number(e.borderWidth) || 0
         const crop = f.fillSrc ? takeCrop(slideIdx, String(e.name || '')) : undefined
         if (!isTextOnly && f.fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
-          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, opacity: f.opacity, ...borderOf(e), link: String(e.link || ''), cropLeft: clampCrop((crop?.l || 0) * 100), cropRight: clampCrop((crop?.r || 0) * 100), cropTop: clampCrop((crop?.t || 0) * 100), cropBottom: clampCrop((crop?.b || 0) * 100) }))
+          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, stretchImg: true, opacity: f.opacity, ...borderOf(e), link: String(e.link || ''), cropLeft: clampCrop((crop?.l || 0) * 100), cropRight: clampCrop((crop?.r || 0) * 100), cropTop: clampCrop((crop?.t || 0) * 100), cropBottom: clampCrop((crop?.b || 0) * 100) }))
         } else if (!isTextOnly && (hasFill || bw > 0 || pts)) {
           const zx = crop ? Math.round(100 / Math.max(0.05, 1 - crop.l - crop.r)) : 100
           const zy = crop ? Math.round(100 / Math.max(0.05, 1 - crop.t - crop.b)) : 100
@@ -3301,7 +3310,7 @@ async function openPptx(ev: Event) {
       for (const pic of recoveredPics.get(idx) || []) {
         const px = X(pic.x), py = Y(pic.y), pw = SW(pic.w), ph = SH(pic.h)
         const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 5 && Math.abs(e.y - py) < 5 && Math.abs(e.w - pw) < 8 && Math.abs(e.h - ph) < 8)
-        if (!dup) els.splice(pic.layout ? Math.min(els.length, (ps.layoutElements || []).length) : els.length, 0, mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph }))
+        if (!dup) els.splice(pic.layout ? Math.min(els.length, (ps.layoutElements || []).length) : els.length, 0, mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true }))
       }
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
@@ -3330,7 +3339,9 @@ async function openPptx(ev: Event) {
           const ctx = c.getContext('2d'); if (!ctx) return res(src)
           ctx.drawImage(img, 0, 0, c.width, c.height)
           const isPng = src.startsWith('data:image/png')
-          const outJ = c.toDataURL('image/jpeg', 0.82)
+          let hasAlpha = false
+          if (isPng) { try { const d = ctx.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 64) { if (d[i] < 250) { hasAlpha = true; break } } } catch { hasAlpha = true } }
+          const outJ = hasAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)
           res(isPng && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
         } catch { res(src) }
       }
