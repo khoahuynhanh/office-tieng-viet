@@ -767,6 +767,31 @@ function normalize(raw: unknown): Slide[] | null {
     })
   } catch { return null }
 }
+// Lưu trữ lớn (bài, tab, hoàn tác, phiên bản) vào IndexedDB: hạn mức hàng trăm MB,
+// thay localStorage (~5MB) vốn bị đầy khi bài nhiều ảnh.
+function idbOpen(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('office-slide-idb', 1)
+    rq.onupgradeneeded = () => { rq.result.createObjectStore('kv') }
+    rq.onsuccess = () => res(rq.result)
+    rq.onerror = () => rej(rq.error)
+  })
+}
+async function idbSet(key: string, val: unknown): Promise<boolean> {
+  try {
+    const db = await idbOpen()
+    await new Promise<void>((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(val, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) })
+    db.close(); return true
+  } catch { return false }
+}
+async function idbGet<T>(key: string): Promise<T | null> {
+  try {
+    const db = await idbOpen()
+    const v = await new Promise<T | null>((res, rej) => { const rq = db.transaction('kv').objectStore('kv').get(key); rq.onsuccess = () => res((rq.result as T) ?? null); rq.onerror = () => rej(rq.error) })
+    db.close(); return v
+  } catch { return null }
+}
+let editedSinceLoad = false
 function loadDeck(): Slide[] {
   try {
     const saved = JSON.parse(localStorage.getItem('office-slides-new-v2') || 'null')
@@ -810,7 +835,7 @@ function loadMasters() {
 const aiShapeText=ref('');const deckTitleRef = ref<HTMLInputElement|null>(null)
 const deckTabs = ref<any[]>((()=>{try{const a=JSON.parse(localStorage.getItem('office-deck-tabs')||'null');if(a?.length)return a}catch{}return [{id:'d1',title:localStorage.getItem('office-slides-new-title')||'Bài thuyết trình chưa đặt tên',data:null}]})())
 const activeDeckId = ref('d1')
-function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}try{localStorage.setItem('office-deck-tabs',JSON.stringify(deckTabs.value))}catch{}}
+function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}void idbSet('deck-tabs', JSON.parse(JSON.stringify(deckTabs.value)))}
 function switchDeck(id:string){if(id===activeDeckId.value)return;syncTab();const t=deckTabs.value.find(x=>x.id===id);if(!t)return;activeDeckId.value=id;if(t.data)restore(t.data);cur.value=0;selId.value=''}
 function closeDeck(id:string){if(deckTabs.value.length<=1){newDeck();return}const i=deckTabs.value.findIndex(x=>x.id===id);deckTabs.value.splice(i,1);if(id===activeDeckId.value){const t=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=t.id;if(t.data)restore(t.data)}flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
 const deckTitle = ref(localStorage.getItem('office-slides-new-title') || 'Bài thuyết trình chưa đặt tên')
@@ -1405,7 +1430,7 @@ function flash(msg: string) {
 function snapshot() { return JSON.stringify({ title: deckTitle.value, slides: slides.value, cur: cur.value, ratio: deckRatio.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '' }) }
 function pushHistory() {
   undoStack.value.push(snapshot())
-  if (undoStack.value.length > 20) undoStack.value.shift(); try{localStorage.setItem('office-slides-undo',JSON.stringify(undoStack.value))}catch{}
+  if (undoStack.value.length > 20) undoStack.value.shift(); void idbSet('undo', [...undoStack.value])
   redoStack.value = []
 }
 function restore(json: string) {
@@ -1430,18 +1455,48 @@ function redo() {
   if (!next) return
   undoStack.value.push(snapshot()); restore(next); flash('Đã làm lại.')
 }
-function save(manual = false) {
-  try {
-    localStorage.setItem('office-slides-new-v2', JSON.stringify({ title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '' }))
-    localStorage.setItem('office-slides-new-title', deckTitle.value); localStorage.setItem('office-slides-ratio', deckRatio.value)
-    savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-    if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
-  } catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.') }
+async function save(manual = false) {
+  const payload = { title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '', savedAt: Date.now() }
+  const okIdb = await idbSet('deck-v2', payload)
+  if (okIdb) {
+    try { localStorage.removeItem('office-slides-new-v2') } catch { /* bỏ qua */ }
+  } else {
+    try { localStorage.setItem('office-slides-new-v2', JSON.stringify(payload)) }
+    catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.'); return }
+  }
+  try { localStorage.setItem('office-slides-new-title', deckTitle.value); localStorage.setItem('office-slides-ratio', deckRatio.value) } catch { /* bỏ qua */ }
+  savedAt.value = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+  if (manual) flash('Đã lưu bài thuyết trình trên trình duyệt này.')
+}
+async function loadFromIdb() {
+  const payload = await idbGet<any>('deck-v2')
+  let legacySavedAt = 0
+  try { legacySavedAt = Number(JSON.parse(localStorage.getItem('office-slides-new-v2') || 'null')?.savedAt) || 0 } catch { /* bỏ qua */ }
+  if (payload?.slides && !editedSinceLoad && Number(payload.savedAt || 0) >= legacySavedAt) {
+    const deck = normalize(payload.slides)
+    if (deck) {
+      slides.value = deck
+      const m = normalizeMasters(payload); masters.value = m.masters; defaultLayoutId.value = m.defaultLayoutId
+      if (payload.title) deckTitle.value = String(payload.title)
+      cur.value = 0; selId.value = ''
+    }
+  } else if (!payload) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('office-slides-new-v2') || 'null')
+      if (legacy?.slides) { await idbSet('deck-v2', { ...legacy, savedAt: Date.now() }); localStorage.removeItem('office-slides-new-v2') }
+    } catch { /* bỏ qua */ }
+  }
+  const tabs = await idbGet<any[]>('deck-tabs')
+  if (tabs?.length && !editedSinceLoad) deckTabs.value = tabs
+  const undo = await idbGet<string[]>('undo')
+  if (undo?.length) undoStack.value = undo.slice(-20)
+  const vers = await idbGet<any[]>('versions')
+  if (vers?.length) versions.value = vers
 }
 // Tự lưu 30 giây/lần (chỉ lưu khi có thay đổi) để khỏi lag khi vẽ/kéo.
 let autoSaveDirty = false
 let autoSaveTimer = 0
-watch([slides, deckTitle, deckRatio, masters, defaultLayoutId], () => { autoSaveDirty = true }, { deep: true })
+watch([slides, deckTitle, deckRatio, masters, defaultLayoutId], () => { autoSaveDirty = true; editedSinceLoad = true }, { deep: true })
 function autoSaveTick() {
   if (!autoSaveDirty) return
   autoSaveDirty = false
@@ -3500,7 +3555,7 @@ const libraryImages = ['img/hero-office.svg','img/slide-card.webp','img/word-car
 function download(name:string, blob:Blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function exportPptist(){download((deckTitle.value||'bai-thuyet-trinh')+'.pptist',new Blob([JSON.stringify({app:'Office Tiếng Việt',format:'PPTIST',title:deckTitle.value,slides:slides.value,ratio:deckRatio.value,masters:masters.value,defaultLayoutId:defaultLayoutId.value},null,2)],{type:'application/json'}));flash('Đã xuất file PPTIST.')}
 function designFix(){pushHistory();slides.value.forEach(s=>{s.els.forEach(e=>{e.x=Math.max(24,Math.min(W-e.w-24,e.x));e.y=Math.max(24,Math.min(H-e.h-24,e.y));if(e.type==='text'&&e.fontSize>=40){e.bold=true}if(e.type==='text'&&e.fontSize<18)e.fontSize=20})});flash('AI sửa thiết kế một chạm: đã căn khung an toàn, chữ chính đậm lớn, chữ phụ dễ đọc. Ctrl+Z hoàn tác.')}
-function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);localStorage.setItem('office-slides-versions',JSON.stringify(versions.value));flash('Đã lưu phiên bản.')}
+function saveVersion(){versions.value.unshift({at:new Date().toLocaleString('vi-VN'),title:deckTitle.value,data:snapshot()});versions.value=versions.value.slice(0,20);void idbSet('versions', JSON.parse(JSON.stringify(versions.value)));flash('Đã lưu phiên bản.')}
 function restoreVersion(i:number){pushHistory();restore(versions.value[i].data);dialog.value='';flash('Đã khôi phục phiên bản.')}
 function findReplace(){if(!findText.value.trim()){flash('Nhập chữ cần tìm trước.');return}pushHistory();let n=0;slides.value.forEach(s=>{s.title=s.title.split(findText.value).join(replaceText.value);s.notes=s.notes.split(findText.value).join(replaceText.value);s.els.forEach(e=>{n+=e.text.split(findText.value).length-1;e.text=e.text.split(findText.value).join(replaceText.value)})});if(n)dialog.value='';flash(n?'Đã thay '+n+' chỗ.':'Không tìm thấy chỗ nào để thay.')}
 function grayImages(){pushHistory();grayMode.value=!grayMode.value;slides.value.forEach(s=>s.els.forEach(e=>{if(e.type==='image')e.opacity=grayMode.value?0.35:1}));flash(grayMode.value?'Đã đổi hình thành khối xám nhạt.':'Đã hiện lại hình.')}
@@ -3694,7 +3749,7 @@ function onKey(e: KeyboardEvent) {
     }
   }
 }
-onMounted(() => { addEventListener('keydown', onKey); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && present.value) present.value = false }); autoSaveTimer = window.setInterval(autoSaveTick, 30000); addEventListener('beforeunload', autoSaveNow) })
+onMounted(() => { addEventListener('keydown', onKey); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && present.value) present.value = false }); autoSaveTimer = window.setInterval(autoSaveTick, 30000); addEventListener('beforeunload', autoSaveNow); void loadFromIdb() })
 onBeforeUnmount(() => { removeEventListener('keydown', onKey); window.clearInterval(autoSaveTimer); removeEventListener('beforeunload', autoSaveNow); autoSaveNow() })
 </script>
 
