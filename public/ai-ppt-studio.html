@@ -1094,7 +1094,7 @@ async function shapeDataList(doc,part,info){
    const ph=firstLocal(el,'ph');const phType=ph?ph.getAttribute('type')||'':'';
    if(['sldNum','dt','ftr'].includes(phType))continue;
    let img='';
-   if(ln=='pic'){const blip=firstLocal(el,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(target){const mp=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(mp);if(mf){const e2=(mp.split('.').pop()||'png').toLowerCase();img='data:'+(e2=='svg'?'image/svg+xml':e2=='jpg'||e2=='jpeg'?'image/jpeg':'image/'+e2)+';base64,'+await mf.async('base64')}}}
+   if(ln=='pic'||firstLocal(el,'blipFill')){const blip=firstLocal(el,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(target){const mp=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(mp);if(mf){const e2=(mp.split('.').pop()||'png').toLowerCase();img='data:'+(e2=='svg'?'image/svg+xml':e2=='jpg'||e2=='jpeg'?'image/jpeg':'image/'+e2)+';base64,'+await mf.async('base64')}}}
    const szs=byLocal(el,'rPr').map(e=>+e.getAttribute('sz')||0);const maxSz=Math.max(0,...szs);
    const rPrs=byLocal(el,'rPr');let color='';for(const r of rPrs){const c=firstLocal(r,'srgbClr');if(c){color='#'+c.getAttribute('val');break}}
    out.push({x:+off.getAttribute('x'),y:+off.getAttribute('y'),cx:+ext.getAttribute('cx'),cy:+ext.getAttribute('cy'),rot:+xfrm.getAttribute('rot')||0,prst,text,img,fill:fillOf(el),maxSz,color,isTitle:!!(info&&info.title&&info.title.sp===el),isBody:!!(info&&info.bodies&&info.bodies.some(b=>b.sp===el))});
