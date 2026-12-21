@@ -105,7 +105,7 @@
       <span class="tr-label">Ảnh</span><span class="tr-sep"></span>
       <label class="sub-btn">Tải ảnh từ máy<input type="file" accept="image/*" hidden @change="addImageFile;openMenu=''" /></label>
       <button class="sub-btn" @click="openMenu='';addImageUrl()">Ảnh từ link…</button><button class="sub-btn" @click="openMenu='';dialog='library'">Thư viện ảnh…</button>
-      <label class="sub-btn">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label>
+      <label class="sub-btn">Đặt ảnh nền slide<input type="file" accept="image/*" hidden @change="setBgImage;openMenu=''" /></label><button class="sub-btn" @click="openMenu='';removeBg()">Xóa nền ảnh</button>
     </div>
     <div v-else-if="openMenu==='line'" class="sub-ribbon" @click.stop>
       <span class="tr-label">Đường kẻ</span><span class="tr-sep"></span>
@@ -545,6 +545,7 @@
         <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button><label v-if="selected && selected.type==='shape'" class="ctx-item">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="ctx = null; fillShapeImage($event)" /></label>
         <button v-else @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; selected && selected.type==='shape' ? fillShapeImage($event) : addImageFile($event)" /></label>
+        <button v-if="selected && selected.type==='image'" @click="ctx = null; removeBg()">Remove bg</button>
         <hr />
         <div class="ctx-submenu-wrap">
           <button class="ctx-submenu-btn" aria-haspopup="menu">Căn giữa ngang <span aria-hidden="true">›</span></button>
@@ -1884,7 +1885,30 @@ function addQr(){const u='https://khoahuynhanh.github.io/office-tieng-viet/';add
 async function shareDeck(){try{if(navigator.share)await navigator.share({title:deckTitle.value,url:location.href});else{await navigator.clipboard.writeText(location.href);flash('Đã chép link chia sẻ.')}}catch{}}
 function formulaHtml(f:string){let h=f;for(let i=0;i<5;i++){h=h.replace(/&/g,'&amp;').replace(/</g,'&lt;');h=h.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,'<span style="display:inline-block;text-align:center;vertical-align:middle"><span style="display:block;border-bottom:2px solid currentColor;padding:0 6px">$1</span><span style="display:block;padding:0 6px">$2</span></span>');h=h.replace(/\\sqrt\{([^{}]+)\}/g,'√<span style="border-top:2px solid currentColor;padding:0 4px">$1</span>');h=h.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>');h=h.replace(/\\(alpha|beta|gamma|delta|pi|theta|lambda|mu|sigma|phi|omega|infty|sum|int)/g,(m,g)=>({alpha:'α',beta:'β',gamma:'γ',delta:'δ',pi:'π',theta:'θ',lambda:'λ',mu:'μ',sigma:'σ',phi:'φ',omega:'ω',infty:'∞',sum:'∑',int:'∫'} as any)[g]||m)}return h}
 function aiImage(){const q=prompt('Mô tả ảnh AI','phố đi bộ Nguyễn Huệ nắng sáng');if(!q)return;addEl(mkEl({type:'image',src:'https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?width=1024&height=576&nologo=true',x:180,y:90,w:600,h:338}))}
-function removeBg(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước để xóa nền.');return}flash('Đang xóa nền…');const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d')!;x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height);const r=d.data[0],g=d.data[1],b=d.data[2];for(let i=0;i<d.data.length;i+=4){if(Math.abs(d.data[i]-r)+Math.abs(d.data[i+1]-g)+Math.abs(d.data[i+2]-b)<90)d.data[i+3]=0}x.putImageData(d,0,0);pushHistory();e.src=c.toDataURL('image/png');flash('Đã xóa nền ảnh.')};img.onerror=()=>flash('Không xóa được nền ảnh này.');img.src=e.src}
+function removeBgColorKey(e: El){
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d')!;x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height);const r=d.data[0],g=d.data[1],b=d.data[2];for(let i=0;i<d.data.length;i+=4){if(Math.abs(d.data[i]-r)+Math.abs(d.data[i+1]-g)+Math.abs(d.data[i+2]-b)<90)d.data[i+3]=0}x.putImageData(d,0,0);pushHistory();e.src=c.toDataURL('image/png');flash('Đã xóa nền ảnh (chế độ màu nền).')};
+  img.onerror=()=>flash('Không xóa được nền ảnh này.');img.src=e.src
+}
+async function removeBg(){
+  const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước để xóa nền.');return}
+  flash('Đang xóa nền bằng AI…')
+  try{
+    const { removeBackground } = await import('@imgly/background-removal')
+    const blob = await (await fetch(e.src)).blob()
+    const out = await removeBackground(blob, {
+      model: 'medium',
+      output: { format: 'image/png', quality: 0.9, type: 'foreground' },
+      progress: (key: string, current: number, total: number) => { if (total > 0) flash(`Đang tải model AI xóa nền… ${Math.round(current / total * 100)}%`) },
+    })
+    const url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(out) })
+    pushHistory(); e.src = url; e.stretchImg = true
+    flash('Đã xóa nền ảnh bằng AI.')
+  }catch{
+    flash('AI xóa nền không chạy được, chuyển sang xóa nền theo màu…')
+    removeBgColorKey(e)
+  }
+}
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ shape:'formula', text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
 function addSymbol(ch: string) { openMenu.value=''; addEl(mkEl({ text:ch, x:430, y:220, w:100, h:100, fontSize:64, align:'center', color:'#4182e0' })) }
 // Sửa chữ trực tiếp trên slide (contenteditable), không dùng hộp thoại trình duyệt.
