@@ -1112,7 +1112,7 @@ async function buildTplPreviewData(){
 function tplPreviewHtml(){
  const pv=window.__tplPreview;if(!pv)return'';
  const item=pv[Math.min(active,pv.length-1)];if(!item)return'';
- const W=tplSize.cx,H=tplSize.cy;let imgIdx=0;
+ const W=tplSize.cx,H=tplSize.cy;let imgIdx=0,bodyIdx=0;const bodyCount=item.shapes.filter(x=>x.isBody).length||1;
  const shapeHtml=(sh,isMaster)=>{
   const st=`position:absolute;left:${sh.x/W*100}%;top:${sh.y/H*100}%;width:${sh.cx/W*100}%;height:${sh.cy/H*100}%;transform:rotate(${sh.rot/60000}deg);overflow:hidden;`;
   const isPlaceholder=!sh.text&&!sh.img&&['rect','roundRect','ellipse'].includes(sh.prst)&&sh.cx>2000000&&sh.cy>1400000&&!sh.rot;
@@ -1120,7 +1120,7 @@ function tplPreviewHtml(){
   if(sh.img)return `<div style="${st}"><img src="${sh.img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
   let text=sh.text;
   if(sh.isTitle)text=item.content.title;
-  else if(sh.isBody)text=item.content.lines.join('\n');
+  else if(sh.isBody){const per=Math.ceil(Math.max(1,item.content.lines.length)/bodyCount);text=item.content.lines.slice(bodyIdx*per,(bodyIdx+1)*per).join('\n');bodyIdx++}
   const radius=sh.prst=='ellipse'?'border-radius:50%;':sh.prst=='roundRect'?'border-radius:12px;':'';
   const fs=sh.maxSz?`font-size:${(sh.maxSz/100)/9.6}cqw;`:'font-size:1.6cqw;';
   return `<div style="${st}${radius}background:${sh.fill||'transparent'};color:${sh.color||'#111'};${fs}line-height:1.25;padding:0.4cqw;white-space:pre-wrap">${esc(text)}</div>`;
