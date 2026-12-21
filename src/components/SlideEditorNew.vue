@@ -3341,11 +3341,7 @@ async function openPptx(ev: Event) {
           const isPng = src.startsWith('data:image/png')
           let hasAlpha = false
           if (isPng) { try { const d = ctx.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 64) { if (d[i] < 250) { hasAlpha = true; break } } } catch { hasAlpha = true } }
-<<<<<<< Updated upstream
-          const outJ = hasAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82)
-=======
           const outJ = hasAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.8)
->>>>>>> Stashed changes
           res(isPng && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
         } catch { res(src) }
       }
