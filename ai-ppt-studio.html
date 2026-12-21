@@ -127,7 +127,7 @@ details.advanced>div{display:flex;flex-direction:column;gap:1.5rem;margin-top:1r
 <label class="flex gap-2 items-center"><input type="checkbox" id="tplRemoveExtra" checked> Bỏ slide mẫu thừa / nhân bản slide mẫu nếu nội dung nhiều hơn</label>
 </div>
 <div id="tplInfo" class="rounded-lg border bg-[#F3F2FE] p-4 text-sm text-gray-600">Chọn PPTX mẫu để xem phân tích: số slide, khung tiêu đề/nội dung/ảnh từng slide và cách ghép nội dung.</div>
-<button id="tplApply" class="w-full rounded-xl bg-[#0037B0] text-white py-3.5 disabled:opacity-50" disabled><span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP NỘI DUNG VÀO MẪU &amp; TẢI PPTX</button>
+<button id="tplApply" class="w-full rounded-xl bg-[#0037B0] text-white py-3.5 disabled:opacity-50" disabled><span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP MẪU &amp; XEM Ở BƯỚC 3</button><button id="tplDownload" class="w-full rounded-xl border-2 border-[#0037B0] text-[#0037B0] py-3 disabled:opacity-50" disabled>4. TẢI PPTX THEO MẪU</button>
 </section>
 
 <section class="rounded-xl border bg-white p-6 flex flex-col gap-4">
@@ -750,7 +750,7 @@ return j==10?`<span style="position:absolute;right:4%;bottom:2%;font-size:120px;
 :j==7?`<span style="position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:34px solid ${A};opacity:.85"></span>`
 :j==8?`<span style="position:absolute;right:-4%;top:0;width:36%;height:100%;background:linear-gradient(115deg,transparent 30%,${B} 31%,${A} 80%);clip-path:polygon(38% 0,100% 0,100% 100%,0 100%)"></span>`
 :`<span style="position:absolute;left:0;right:0;bottom:0;height:14px;background:linear-gradient(90deg,${B} 0 50%,${A} 50%)"></span>`})():gs=='bento'?`<span style="position:absolute;right:5%;top:8%;width:30%;height:34%;border-radius:22px;background:#${th.bg[1]}"></span><span style="position:absolute;right:5%;bottom:8%;width:14%;height:22%;border-radius:18px;background:#${th.accent}"></span><span style="position:absolute;right:21%;bottom:8%;width:14%;height:22%;border-radius:18px;background:#E8EAF6"></span>`:gs=='brutal'?`<span style="position:absolute;inset:4%;border:4px solid #111;box-shadow:10px 10px 0 #${th.accent};pointer-events:none"></span><span style="position:absolute;right:7%;top:7%;background:#FFD60A;border:3px solid #111;padding:4px 14px;font-weight:800;transform:rotate(-3deg)">★</span>`:gs=='orange'?`<span style="position:absolute;right:0;top:0;width:90px;height:100%;background:#E85D04"></span><span style="position:absolute;left:0;bottom:0;width:34%;height:16%;background:#F48C06"></span><span style="position:absolute;right:110px;top:8%;width:54px;height:54px;border-radius:50%;background:#FFBA08;border:6px solid #E85D04"></span>`:gs=='gym'?`<span style="position:absolute;top:5%;left:5%;width:64px;height:64px;background-image:radial-gradient(#E6397A 2.2px,transparent 2.6px);background-size:9px 9px"></span><span style="position:absolute;bottom:6%;right:6%;width:64px;height:64px;background-image:radial-gradient(#E6397A 2.2px,transparent 2.6px);background-size:9px 9px"></span>`:gs=='diamond'?`<span style="position:absolute;right:7%;top:16%;width:150px;height:150px;transform:rotate(45deg);border:10px solid #fff;outline:8px solid #${th.accent};background:#${th.bg[1]}"></span><span style="position:absolute;left:-70px;top:8%;width:220px;height:220px;transform:rotate(45deg);background:#${th.bg[1]}"></span>`:gs=='logi'?`<span style="position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(90deg,#E63946 0 25%,#F4A261 25% 50%,#2A9D8F 50% 75%,#264653 75%)"></span><span style="position:absolute;top:5%;right:5%;background:#FFC300;color:#14213D;font-weight:700;padding:4px 12px;transform:rotate(-2deg)">★</span>`:gs=='mono'?`<span style="position:absolute;inset:4%;border:2px solid #111;pointer-events:none"></span><span style="position:absolute;right:6%;top:6%;width:54px;height:54px;border:10px solid #111;border-radius:50%"></span>`:gs=='blur'?`<span style="position:absolute;right:-8%;top:-18%;width:46%;height:55%;border-radius:50%;background:radial-gradient(circle,#${th.accent}66,transparent 70%)"></span><span style="position:absolute;left:-6%;bottom:-20%;width:42%;height:52%;border-radius:50%;background:radial-gradient(circle,#${th.bg[1]}59,transparent 70%)"></span>`:gs=='corp'?`<span style="position:absolute;left:0;top:0;bottom:0;width:14px;background:#14213D"></span><span style="position:absolute;left:14px;top:0;bottom:0;width:4px;background:#${th.accent}"></span>`:gs=='eco'?`<span style="position:absolute;right:0;top:0;width:26%;height:16%;background:#1B4332"></span><span style="position:absolute;left:0;bottom:0;width:34%;height:10%;background:#2D6A4F"></span>`:gs=='sport'?`<span style="position:absolute;right:-4%;top:0;width:38%;height:100%;background:linear-gradient(115deg,transparent 30%,#${th.bg[1]} 31%,#${th.accent} 78%);clip-path:polygon(38% 0,100% 0,100% 100%,0 100%)"></span>`:gs=='wave'?`<span style="position:absolute;left:0;top:0;bottom:0;width:10px;background:linear-gradient(#${th.bg[1]},#${th.accent})"></span><svg style="position:absolute;right:0;bottom:0;width:46%;height:38%" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M100,0 C70,28 45,42 0,60 L100,60 Z" fill="#${th.bg[1]}" opacity="0.92"/><path d="M100,14 C76,36 52,48 18,60 L100,60 Z" fill="#${th.accent}" opacity="0.55"/></svg>`:`<span style="position:absolute;top:4%;right:4%;width:34px;height:34px;border-top:8px solid #${th.accent};border-right:8px solid #${th.accent}"></span><span style="position:absolute;bottom:5%;left:4%;width:34px;height:34px;border-bottom:8px solid #${th.accent};border-left:8px solid #${th.accent}"></span><span style="position:absolute;bottom:6%;right:4%;color:#${th.accent};font-size:10px;letter-spacing:6px;line-height:1.6">•••<br>•••<br>•••</span>`;
-$('stage').innerHTML=deco+(false?`<span style="position:absolute;left:0;top:0;bottom:0;width:10px;background:linear-gradient(#${th.bg[1]},#${th.accent})"></span><svg style="position:absolute;right:0;bottom:0;width:46%;height:38%" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M100,0 C70,28 45,42 0,60 L100,60 Z" fill="#${th.bg[1]}" opacity="0.92"/><path d="M100,14 C76,36 52,48 18,60 L100,60 Z" fill="#${th.accent}" opacity="0.55"/></svg><span style="position:absolute;top:4%;right:4%;width:34px;height:34px;border-top:8px solid #${th.accent};border-right:8px solid #${th.accent}"></span><span style="position:absolute;bottom:5%;left:4%;width:34px;height:34px;border-bottom:8px solid #${th.accent};border-left:8px solid #${th.accent}"></span>`:'')+head+textZone+(bw?`<div class="bw-rule" style="left:${pct(z.text.x)};top:${pct(Math.min(.96,z.text.y+z.text.h+.012))};width:${pct(Math.min(.09,z.text.w))}"></div>`:'')+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
+$('stage').innerHTML=window.__tplPreview?tplPreviewHtml():deco+(false?`<span style="position:absolute;left:0;top:0;bottom:0;width:10px;background:linear-gradient(#${th.bg[1]},#${th.accent})"></span><svg style="position:absolute;right:0;bottom:0;width:46%;height:38%" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M100,0 C70,28 45,42 0,60 L100,60 Z" fill="#${th.bg[1]}" opacity="0.92"/><path d="M100,14 C76,36 52,48 18,60 L100,60 Z" fill="#${th.accent}" opacity="0.55"/></svg><span style="position:absolute;top:4%;right:4%;width:34px;height:34px;border-top:8px solid #${th.accent};border-right:8px solid #${th.accent}"></span><span style="position:absolute;bottom:5%;left:4%;width:34px;height:34px;border-bottom:8px solid #${th.accent};border-left:8px solid #${th.accent}"></span>`:'')+head+textZone+(bw?`<div class="bw-rule" style="left:${pct(z.text.x)};top:${pct(Math.min(.96,z.text.y+z.text.h+.012))};width:${pct(Math.min(.09,z.text.w))}"></div>`:'')+gallery+foot+(logoData?`<img src="${logoData}" alt="Logo" style="position:absolute;top:2.5%;right:4%;height:7%;max-width:18%;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.92);padding:2px">`:'');queueSave();
   $('editTitle').value=s.title;$('editBody').value=s.body;$('editLayout').innerHTML=vars.map((v,i)=>`<option value="${i}">${(getLayoutLearning().scores[n+'|'+rectSig(v)]?'★ ':'')}${i+1}. ${v.name} (${n} hình)</option>`).join('');$('editLayout').value=vi;
 }
 /* ===== Tối ưu ảnh: nén khi nạp, xem trước nhẹ, không treo giao diện =====
@@ -802,7 +802,7 @@ async function processImage(file,maxDim=1600,previewDim=800,analyze=true){
     return{src,preview,w,h,fingerprint};
   }finally{if(bmp.close)bmp.close()}
 }
-async function readFiles(fileList,byFolder){
+async function readFiles(fileList,byFolder){window.__tplPreview=null;
   const files=[...fileList].filter(f=>f.type.startsWith('image/'));if(!files.length)return;
   const groups={};let parent='Ảnh đã chọn';const results=new Array(files.length);
   let done=0,next=0;
@@ -965,7 +965,7 @@ async function analyzeTemplate(file){
  // Nạp mẫu thành bài đang sửa: Bước 3 hiện đúng slide/chữ/ảnh của mẫu
  try{const newSlides=[];for(const t of tplSlides){const relsPart=t.part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');const relMap={};if(tplZip.file(relsPart)){const rd=new DOMParser().parseFromString(await tplZip.file(relsPart).async('string'),'application/xml');byLocal(rd,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r.getAttribute('Target'))}const images=[];for(const pic of t.pics){const blip=firstLocal(pic,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(!target)continue;const part=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(part);if(!mf)continue;const ext=(part.split('.').pop()||'png').toLowerCase();const mime=ext=='svg'?'image/svg+xml':ext=='jpg'||ext=='jpeg'?'image/jpeg':'image/'+ext;images.push('data:'+mime+';base64,'+await mf.async('base64'))}const bodyTexts=t.bodies.map(b=>b.text).filter(Boolean);newSlides.push({folder:file.name,title:(t.title&&t.title.text)||'Slide mẫu',body:bodyTexts.join('\n'),images,layout:'',layoutType:''})}if(newSlides.length){const prevImgs=slides.map(x=>x.images||[]);if(prevImgs.some(a=>a.length)&&slides[0].folder!=file.name)newSlides.forEach((sl,i)=>{if(prevImgs[i]&&prevImgs[i].length)sl.images=prevImgs[i]});slides=newSlides;active=0;totalPhotos=newSlides.reduce((a,x)=>a+x.images.length,0)}}catch(e){}
  try{const themeFile=tplZip.file('ppt/theme/theme1.xml');if(themeFile){const td=new DOMParser().parseFromString(await themeFile.async('string'),'application/xml');const clr=n=>{const e=firstLocal(td,n);const c=e?firstLocal(e,'srgbClr'):null;return c?c.getAttribute('val'):null};const major=firstLocal(td,'majorFont');const latin=major?firstLocal(major,'latin'):null;const bg=clr('lt1')||'FFFFFF',ink=clr('dk1')||'1A1B23',accent=clr('accent1')||'0037B0',accent2=clr('accent2')||accent;window.__tplTheme={bg:[bg,accent2],ink,muted:ink,accent,font:(latin&&latin.getAttribute('typeface'))||'Arial'};window.__tplName=file.name;}}catch(e){}
- $('tplApply').disabled=!tplSlides.length;
+ $('tplApply').disabled=!tplSlides.length;$('tplDownload').disabled=!tplSlides.length;await buildTplPreviewData();
  $('tplBadge').textContent='Mẫu: '+tplSlides.length+' slide';
  renderTplInfo();render();$('stage').scrollIntoView({behavior:'smooth',block:'center'});$('tplInfo').innerHTML='<b>Đã nạp mẫu '+esc(file.name)+' và áp vào xem trước ở Bước 3.</b> Bấm nút 3 để áp nội dung vào mẫu và tải PPTX.<br>'+$('tplInfo').innerHTML;
 }
@@ -1076,14 +1076,71 @@ async function replaceSlideImages(zip,slidePart,doc,images){
  zip.file(relsPart,new XMLSerializer().serializeToString(relsDoc));
  zip.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDoc));
 }
+
+let tplSize={cx:12192000,cy:6858000},tplMasterShapes=[];
+async function shapeDataList(doc,part,info){
+ const relsPart=part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels').replace(/slideMasters\/(slideMaster\d+\.xml)$/,'slideMasters/_rels/$1.rels');
+ const relMap={};if(tplZip.file(relsPart)){const rd=new DOMParser().parseFromString(await tplZip.file(relsPart).async('string'),'application/xml');byLocal(rd,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r.getAttribute('Target'))}
+ const out=[];
+ const fillOf=sp=>{const spPr=firstLocal(sp,'spPr');if(!spPr)return'';const sf=firstLocal(spPr,'solidFill')||firstLocal(spPr,'gradFill');if(!sf)return'';const c=firstLocal(sf,'srgbClr');if(c)return'#'+c.getAttribute('val');const sc=firstLocal(sf,'schemeClr');if(sc){const v=sc.getAttribute('val');return{bg1:'#FFFFFF',lt1:'#FFFFFF',tx1:'#111111',dk1:'#111111',bg2:'#D9D9D9',lt2:'#EDEDED',accent1:'#004AAD',accent2:'#00A0E9'}[v]||'#D9D9D9'}return''};
+ const walk=async node=>{
+  for(const el of node.children||[]){
+   const ln=el.localName;
+   if(ln=='grpSp'){await walk(el);continue}
+   if(ln!='sp'&&ln!='pic')continue;
+   const xfrm=firstLocal(el,'xfrm');if(!xfrm)continue;const off=firstLocal(xfrm,'off'),ext=firstLocal(xfrm,'ext');if(!off||!ext)continue;
+   const geom=firstLocal(el,'prstGeom');const prst=geom?geom.getAttribute('prst'):'rect';
+   const text=byLocal(el,'t').map(e=>e.textContent).join(' ').trim();
+   const ph=firstLocal(el,'ph');const phType=ph?ph.getAttribute('type')||'':'';
+   if(['sldNum','dt','ftr'].includes(phType))continue;
+   let img='';
+   if(ln=='pic'){const blip=firstLocal(el,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(target){const mp=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(mp);if(mf){const e2=(mp.split('.').pop()||'png').toLowerCase();img='data:'+(e2=='svg'?'image/svg+xml':e2=='jpg'||e2=='jpeg'?'image/jpeg':'image/'+e2)+';base64,'+await mf.async('base64')}}}
+   const szs=byLocal(el,'rPr').map(e=>+e.getAttribute('sz')||0);const maxSz=Math.max(0,...szs);
+   const rPrs=byLocal(el,'rPr');let color='';for(const r of rPrs){const c=firstLocal(r,'srgbClr');if(c){color='#'+c.getAttribute('val');break}}
+   out.push({x:+off.getAttribute('x'),y:+off.getAttribute('y'),cx:+ext.getAttribute('cx'),cy:+ext.getAttribute('cy'),rot:+xfrm.getAttribute('rot')||0,prst,text,img,fill:fillOf(el),maxSz,color,isTitle:!!(info&&info.title&&info.title.sp===el),isBody:!!(info&&info.bodies&&info.bodies.some(b=>b.sp===el))});
+  }
+ };
+ const spTree=firstLocal(doc,'spTree');if(spTree)await walk(spTree);
+ return out;
+}
+async function buildTplPreviewData(){
+ try{const presDoc=new DOMParser().parseFromString(await tplZip.file('ppt/presentation.xml').async('string'),'application/xml');const sz=firstLocal(presDoc,'sldSz');if(sz)tplSize={cx:+sz.getAttribute('cx')||tplSize.cx,cy:+sz.getAttribute('cy')||tplSize.cy};
+ const mf=tplZip.file('ppt/slideMasters/slideMaster1.xml');if(mf){const md=new DOMParser().parseFromString(await mf.async('string'),'application/xml');tplMasterShapes=await shapeDataList(md,'ppt/slideMasters/slideMaster1.xml',null)}
+ for(const t of tplSlides)t.shapesAll=await shapeDataList(t.doc,t.part,t);
+ }catch(e){}
+}
+function tplPreviewHtml(){
+ const pv=window.__tplPreview;if(!pv)return'';
+ const item=pv[Math.min(active,pv.length-1)];if(!item)return'';
+ const W=tplSize.cx,H=tplSize.cy;let imgIdx=0;
+ const shapeHtml=(sh,isMaster)=>{
+  const st=`position:absolute;left:${sh.x/W*100}%;top:${sh.y/H*100}%;width:${sh.cx/W*100}%;height:${sh.cy/H*100}%;transform:rotate(${sh.rot/60000}deg);overflow:hidden;`;
+  const isPlaceholder=!sh.text&&!sh.img&&['rect','roundRect','ellipse'].includes(sh.prst)&&sh.cx>2000000&&sh.cy>1400000&&!sh.rot;
+  if(!isMaster&&isPlaceholder&&item.content.images&&item.content.images.length){const src=item.content.images[imgIdx++%item.content.images.length];return `<div style="${st}"><img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`}
+  if(sh.img)return `<div style="${st}"><img src="${sh.img}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`;
+  let text=sh.text;
+  if(sh.isTitle)text=item.content.title;
+  else if(sh.isBody)text=item.content.lines.join('\n');
+  const radius=sh.prst=='ellipse'?'border-radius:50%;':sh.prst=='roundRect'?'border-radius:12px;':'';
+  const fs=sh.maxSz?`font-size:${(sh.maxSz/100)/9.6}cqw;`:'font-size:1.6cqw;';
+  return `<div style="${st}${radius}background:${sh.fill||'transparent'};color:${sh.color||'#111'};${fs}line-height:1.25;padding:0.4cqw;white-space:pre-wrap">${esc(text)}</div>`;
+ };
+ return `<div style="position:absolute;inset:0;background:#fff;container-type:inline-size;overflow:hidden">${tplMasterShapes.map(sh=>shapeHtml(sh,true)).join('')}${item.shapes.map(sh=>shapeHtml(sh,false)).join('')}</div>`;
+}
 $('tplFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await analyzeTemplate(f)}catch(err){$('tplInfo').textContent='Không đọc được file mẫu: '+err.message;$('tplApply').disabled=true}};
 $('tplContent').oninput=()=>{if($('tplContent').value.trim())$('tplSource').value='paste';renderTplInfo()};
 $('tplSource').onchange=renderTplInfo;
-$('tplApply').onclick=async()=>{
+$('tplApply').onclick=()=>{
+ if(!tplSlides.length)return;const content=tplContentList();if(!content.length)return;
+ window.__tplPreview=content.map((c,i)=>({content:c,shapes:tplSlides[i%tplSlides.length].shapesAll||[]}));
+ render();document.querySelector('#deckTitle').scrollIntoView({behavior:'smooth',block:'start'});
+ $('tplInfo').innerHTML='<b>Đã áp mẫu '+esc(tplFileName)+' — xem kết quả ở Bước 3.</b> Ưng rồi bấm 4. TẢI PPTX THEO MẪU.';
+};
+$('tplDownload').onclick=async()=>{
  if(!tplZip||!tplSlides.length)return;
  const content=tplContentList();
  if(!content.length){$('tplInfo').textContent='Chưa có nội dung: tạo bài ở trên hoặc dán nội dung vào ô 2.';return}
- const btn=$('tplApply');btn.disabled=true;btn.textContent='Đang áp nội dung vào mẫu...';
+ const btn=$('tplDownload');btn.disabled=true;btn.textContent='Đang tạo file theo mẫu...';
  try{
   const zip=await JSZip.loadAsync(await tplZip.generateAsync({type:'blob'}));
   const presDoc=new DOMParser().parseFromString(await zip.file('ppt/presentation.xml').async('string'),'application/xml');
@@ -1137,7 +1194,7 @@ $('tplApply').onclick=async()=>{
   const imgTotal=content.reduce((a,c)=>a+(c.images?c.images.length:0),0);
   $('tplInfo').innerHTML='<b>Đã dùng mẫu '+esc(tplFileName)+' cho file vừa tải về</b> ('+content.length+' slide) — layout, màu, font, vị trí khung giữ nguyên như mẫu. Mẫu chỉ áp vào file tải về, phần xem trước ở Bước 3 không đổi.'+($('tplReplaceImg').checked&&!imgTotal?' <b>Lưu ý:</b> bài hiện tại không có ảnh nên ảnh trong mẫu được giữ nguyên, chưa thay được. Muốn thay ảnh, chọn thư mục ảnh ở mục Nâng cao trước.':'');
  }catch(err){$('tplInfo').textContent='Lỗi áp nội dung vào mẫu: '+err.message}
- btn.disabled=false;btn.innerHTML='<span class="material-symbols-outlined">auto_fix_high</span> 3. ÁP NỘI DUNG VÀO MẪU &amp; TẢI PPTX';
+ btn.disabled=false;btn.textContent='4. TẢI PPTX THEO MẪU';
 };
 $('dupSlide').onclick=()=>{const s=slides[active];slides.splice(active+1,0,JSON.parse(JSON.stringify(s)));active++;render()};
 $('genBtn').onclick=runPipeline;$('genBtn2').onclick=runPipeline;
