@@ -2949,6 +2949,22 @@ async function exportPptx() {
       // Gộp các hộp chữ cùng dòng/đoạn (chữ nhiều màu nhập từ PPTX) thành một hộp rich-text để PowerPoint không giãn khoảng cách.
       const mergedText = new Set<string>()
       const textGroups: El[][] = []
+      const wrapTextLines = (text: string, e: El, boxW: number): string[] => {
+        const maxW = Math.max(20, boxW - 4)
+        const out: string[] = []
+        for (const para of String(text || '').split('\n')) {
+          if (!para) { out.push(''); continue }
+          const tokens = para.match(/[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]|[^\s\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]+|\s+/g) || [para]
+          let cur = ''
+          for (const tk of tokens) {
+            const trial = cur + tk
+            const w = measureTextW(trial, e.fontFamily, e.fontSize, !!e.bold, !!e.italic) + (e.letterSpacing || 0) * trial.length
+            if (cur && w > maxW) { out.push(cur.replace(/\s+$/, '')); cur = tk.replace(/^\s+/, '') } else cur = trial
+          }
+          out.push(cur)
+        }
+        return out.length ? out : ['']
+      }
       {
         const estW = (e: El) => { let w = 0; for (const ch of e.text) w += (ch.charCodeAt(0) > 0x2e7f ? 1.02 : e.bold ? 0.68 : 0.52) * e.fontSize; return w }
         const glyphEnd = (e: El) => e.align === 'right' ? e.x + e.w : e.align === 'center' ? e.x + e.w / 2 + estW(e) / 2 : e.x + Math.min(e.w, estW(e) * 1.15)
@@ -2987,10 +3003,20 @@ async function exportPptx() {
               const gx = Math.min(...all.map(x => x.x)), gy = Math.min(...all.map(x => x.y))
               const gw = Math.max(...all.map(x => x.x + x.w)) - gx, gh = Math.max(...all.map(x => x.y + x.h)) - gy
               const runs: any[] = []
-              g.forEach((line, li) => line.forEach((r, ri) => runs.push({ text: r.text, options: { ...runOpts(r), ...(li < g.length - 1 && ri === line.length - 1 ? { breakLine: true } : {}) } })))
-              sl.addText(runs, { x: sx(gx), y: sy(gy), w: Math.max(sx(gw), 0.2), h: Math.max(sy(gh), 0.1), rotate: e.rotate || 0, transparency: box.transparency, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+              let estLines = 0
+              g.forEach((line, li) => {
+                const lineW = line.reduce((n, r) => n + measureTextW(r.text, r.fontFamily, r.fontSize, !!r.bold, !!r.italic) + (r.letterSpacing || 0) * r.text.length, 0)
+                estLines += Math.max(1, Math.ceil(lineW / Math.max(20, gw - 4)))
+                line.forEach((r, ri) => runs.push({ text: r.text, options: { ...runOpts(r), ...(li < g.length - 1 && ri === line.length - 1 ? { breakLine: true } : {}) } }))
+              })
+              const maxFs = Math.max(...all.map(x => x.fontSize))
+              const needShrink = estLines * maxFs * 1.15 > gh * 1.05
+              sl.addText(runs, { x: sx(gx), y: sy(gy), w: Math.max(sx(gw), 0.2), h: Math.max(sy(gh), 0.1), rotate: e.rotate || 0, transparency: box.transparency, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15, ...(needShrink ? { fit: 'shrink' as const } : {}) })
             } else if (!mergedText.has(e.id)) {
-              sl.addText(e.text, { ...box, ...runOpts(e), align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+              const wrapped = wrapTextLines(e.text, e, e.w)
+              const runs = wrapped.map((ln, li) => ({ text: ln, options: { ...runOpts(e), ...(li < wrapped.length - 1 ? { breakLine: true } : {}) } }))
+              const needShrink = wrapped.length * e.fontSize * 1.15 > e.h * 1.05
+              sl.addText(runs, { ...box, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15, ...(needShrink ? { fit: 'shrink' as const } : {}) })
             }
           } else if (e.type === 'shape' && e.shape === 'merged' && e.parts?.length) {
             for (const part of e.parts) {
