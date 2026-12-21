@@ -708,6 +708,7 @@ const themes = themeBases.flatMap((b,i)=>themeAccents.map((a,j)=>({name:b.name+'
 
 const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo']
 function clampCrop(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 0 }
+function clampCropN(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(95, Math.max(-400, n)) : 0 }
 function mkEl(partial: Partial<El>): El {
   return {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
@@ -1320,10 +1321,10 @@ function textStyle(e: El) {
 function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
 function setChartKind(k: string) { if (selected.value?.type === 'chart' && CHART_KINDS.includes(k)) { pushHistory(); selected.value.shape = k } }
 function imgStyle(e: El) {
-  const t = clampCrop(e.cropTop), r = clampCrop(e.cropRight), b = clampCrop(e.cropBottom), l = clampCrop(e.cropLeft)
-  if (!e.stretchImg) return (t || r || b || l) ? { clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` } : undefined
+  const t = clampCropN(e.cropTop), r = clampCropN(e.cropRight), b = clampCropN(e.cropBottom), l = clampCropN(e.cropLeft)
+  if (!e.stretchImg) return (t || r || b || l) ? { clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` } : undefined
   const sxv = Math.max(0.05, 1 - (l + r) / 100), syv = Math.max(0.05, 1 - (t + b) / 100)
-  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l}%, ${-t}%)`, clipPath: `inset(${t}% ${r}% ${b}% ${l}%)` }
+  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l}%, ${-t}%)`, clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` }
 }
 type CropField = 'cropTop' | 'cropRight' | 'cropBottom' | 'cropLeft'
 function setCrop(field: CropField, ev: Event) {
@@ -3149,7 +3150,7 @@ async function openPptx(ev: Event) {
     const SH = (v: number) => Math.max(4, Math.round((Number(v) || 0) * sy))
     let unsupported = 0
     // srcRect (crop) của ảnh tô trong shape: pptxtojson không trả, đọc trực tiếp từ XML slide.
-    const cropQueues = new Map<string, { l: number; t: number; r: number; b: number }[]>()
+    const cropQueues = new Map<string, { l: number; t: number; r: number; b: number; fr?: { l: number; t: number; r: number; b: number }; src?: string }[]>()
     try {
       const { default: JSZip } = await import('jszip')
       const zip = await JSZip.loadAsync(buf)
@@ -3159,16 +3160,32 @@ async function openPptx(ev: Event) {
       if (relsXml) for (const m of relsXml.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) relMap.set(m[1], m[2])
       const slideFiles: string[] = []
       if (presXml) for (const m of presXml.matchAll(/<p:sldId[^>]*r:id="([^"]+)"/g)) { const t = relMap.get(m[1]); if (t) slideFiles.push('ppt/' + t.replace(/^\//, '').replace(/^ppt\//, '')) }
+      const mimeOf = (p: string) => p.endsWith('.png') ? 'image/png' : p.endsWith('.jpg') || p.endsWith('.jpeg') ? 'image/jpeg' : p.endsWith('.gif') ? 'image/gif' : p.endsWith('.svg') ? 'image/svg+xml' : p.endsWith('.webp') ? 'image/webp' : ''
       for (let si = 0; si < slideFiles.length; si++) {
         const xml = await zip.file(slideFiles[si])?.async('string')
         if (!xml) continue
+        const sDir = slideFiles[si].slice(0, slideFiles[si].lastIndexOf('/')), sBase = slideFiles[si].slice(slideFiles[si].lastIndexOf('/') + 1)
+        const sRels = await zip.file(`${sDir}/_rels/${sBase}.rels`)?.async('string')
+        const sRelMap = new Map<string, string>()
+        if (sRels) for (const mm of sRels.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) sRelMap.set(mm[1], mm[2])
         for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*\/>([\s\S]*?)(?=<p:cNvPr|$)/g)) {
+          const blip = m[2].match(/<a:blip[^>]*r:embed="([^"]+)"/)
           const sr = m[2].match(/<a:srcRect([^>]*)\/>/)
-          if (!sr) continue
-          const g = (k: string) => { const mm = sr[1].match(new RegExp(k + '="(-?\\d+)"')); return mm ? Number(mm[1]) / 100000 : 0 }
+          if (!sr && !blip) continue
+          const g = (k: string) => { const mm = sr?.[1].match(new RegExp(k + '="(-?\\d+)"')); return mm ? Number(mm[1]) / 100000 : 0 }
+          const frM = m[2].match(/<a:fillRect([^>]*)\/>/)
+          const gf = (k: string) => { const mm = frM?.[1].match(new RegExp(k + '="(-?\\d+)"')); return mm ? Number(mm[1]) / 100000 : 0 }
+          let src = ''
+          if (blip) {
+            const target = sRelMap.get(blip[1]) || ''
+            const part = target.startsWith('/') ? target.slice(1) : ('ppt/slides/' + target).replace(/ppt\/slides\/\.\.\//g, 'ppt/').replace(/[^/]+\/\.\.\//g, '')
+            const mime = mimeOf(part.toLowerCase())
+            const f = mime ? zip.file(part) : null
+            if (f) { const b64 = await f.async('base64'); src = `data:${mime};base64,${b64}` }
+          }
           const key = si + ':' + m[1]
           if (!cropQueues.has(key)) cropQueues.set(key, [])
-          cropQueues.get(key)!.push({ l: g('l'), t: g('t'), r: g('r'), b: g('b') })
+          cropQueues.get(key)!.push({ l: g('l'), t: g('t'), r: g('r'), b: g('b'), ...(frM ? { fr: { l: gf('l'), t: gf('t'), r: gf('r'), b: gf('b') } } : {}), ...(src ? { src } : {}) })
         }
       }
     } catch { /* không đọc được crop thì bỏ qua */ }
@@ -3444,9 +3461,13 @@ async function openPptx(ev: Event) {
         return kids.flatMap(k => mapEl(k, slideIdx, ntr)).map(el => ({ ...el, groupId: gid, rotate: el.rotate + Math.round(Number(e.rotate) || 0) }))
       }
       if (e.type === 'image') {
-        if (!e.base64) { unsupported++; return [] }
+        const q = takeCrop(slideIdx, String(e.name || ''))
+        const src = String(e.base64 || q?.src || '')
+        if (!src) { unsupported++; return [] }
         const r = e.rect || {}
-        return [mkEl({ type: 'image', src: String(e.base64), ...box, stretchImg: true, ...borderOf(e), cropLeft: clampCrop((Number(r.l) || 0) * 100), cropRight: clampCrop((Number(r.r) || 0) * 100), cropTop: clampCrop((Number(r.t) || 0) * 100), cropBottom: clampCrop((Number(r.b) || 0) * 100), link: String(e.link || '') })]
+        const fr = q?.fr
+        const box2 = fr ? { ...box, x: Math.round(box.x + fr.l * box.w), y: Math.round(box.y + fr.t * box.h), w: Math.max(4, Math.round(box.w * (1 - fr.l - fr.r))), h: Math.max(4, Math.round(box.h * (1 - fr.t - fr.b))) } : box
+        return [mkEl({ type: 'image', src, ...box2, stretchImg: true, ...borderOf(e), cropLeft: clampCropN((Number(r.l) || 0) * 100), cropRight: clampCropN((Number(r.r) || 0) * 100), cropTop: clampCropN((Number(r.t) || 0) * 100), cropBottom: clampCropN((Number(r.b) || 0) * 100), link: String(e.link || '') })]
       }
       if (e.type === 'math') {
         if (e.picBase64) return [mkEl({ type: 'image', src: String(e.picBase64), ...box, stretchImg: true })]
@@ -3483,13 +3504,21 @@ async function openPptx(ev: Event) {
         if (shapeName === 'trapezoid' && e.isFlipV) shapeName = 'trapezoid2'
         const hasFill = !!f.fillSrc || (e.fill && e.fill.type !== 'color') || (e.fill?.type === 'color' && String(e.fill.value || '').toLowerCase() !== '#ffffff00' && String(e.fill.value || '') !== '')
         const bw = Number(e.borderWidth) || 0
-        const crop = f.fillSrc ? takeCrop(slideIdx, String(e.name || '')) : undefined
-        if (!isTextOnly && f.fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
-          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, stretchImg: true, opacity: f.opacity, ...borderOf(e), link: String(e.link || ''), cropLeft: clampCrop((crop?.l || 0) * 100), cropRight: clampCrop((crop?.r || 0) * 100), cropTop: clampCrop((crop?.t || 0) * 100), cropBottom: clampCrop((crop?.b || 0) * 100) }))
-        } else if (!isTextOnly && (hasFill || bw > 0 || pts)) {
-          const zx = crop ? Math.round(100 / Math.max(0.05, 1 - crop.l - crop.r)) : 100
-          const zy = crop ? Math.round(100 / Math.max(0.05, 1 - crop.t - crop.b)) : 100
-          out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc: f.fillSrc, fillZoom: zx, fillZoomY: zy, fillX: crop ? Math.round((crop.l / Math.max(0.0001, crop.l + crop.r)) * 100) : 50, fillY: crop ? Math.round((crop.t / Math.max(0.0001, crop.t + crop.b)) * 100) : 50, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
+        const crop = takeCrop(slideIdx, String(e.name || ''))
+        const fillSrc = f.fillSrc || crop?.src || ''
+        const fr = crop?.fr
+        if (!isTextOnly && fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
+          const box2 = fr ? { ...box, x: Math.round(box.x + fr.l * box.w), y: Math.round(box.y + fr.t * box.h), w: Math.max(4, Math.round(box.w * (1 - fr.l - fr.r))), h: Math.max(4, Math.round(box.h * (1 - fr.t - fr.b))) } : box
+          out.push(mkEl({ type: 'image', src: fillSrc, ...box2, stretchImg: true, opacity: f.opacity, ...borderOf(e), link: String(e.link || ''), cropLeft: clampCropN((crop?.l || 0) * 100), cropRight: clampCropN((crop?.r || 0) * 100), cropTop: clampCropN((crop?.t || 0) * 100), cropBottom: clampCropN((crop?.b || 0) * 100) }))
+        } else if (!isTextOnly && (hasFill || fillSrc || bw > 0 || pts)) {
+          const sxv = Math.max(0.05, 1 - (crop?.l || 0) - (crop?.r || 0)), syv = Math.max(0.05, 1 - (crop?.t || 0) - (crop?.b || 0))
+          const dw = 1 - (fr?.l || 0) - (fr?.r || 0), dh = 1 - (fr?.t || 0) - (fr?.b || 0)
+          const sizeX = dw / sxv, sizeY = dh / syv
+          const zx = Math.round(100 * sizeX), zy = Math.round(100 * sizeY)
+          const offX = (fr?.l || 0) - (crop?.l || 0) * sizeX, offY = (fr?.t || 0) - (crop?.t || 0) * sizeY
+          const fx = Math.abs(1 - sizeX) > 0.001 ? Math.round(offX / (1 - sizeX) * 100) : 50
+          const fy = Math.abs(1 - sizeY) > 0.001 ? Math.round(offY / (1 - sizeY) * 100) : 50
+          out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc, fillZoom: zx, fillZoomY: zy, fillX: fx, fillY: fy, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
         }
         const tEls = textElOf(e, box, tr)
         if (isTextOnly && e.fill?.type === 'color' && String(e.fill.value || '') !== '' && !/#ffffff00$/i.test(String(e.fill.value))) {
