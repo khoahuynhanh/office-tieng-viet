@@ -1305,7 +1305,7 @@ function shapeStyle(e: El) {
   // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
-    background: e.fill, ...(e.fillSrc ? { backgroundImage: `url(${e.fillSrc})`, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat' } : {}),
+    background: e.fillSrc ? 'transparent' : e.fill, ...(e.fillSrc ? { backgroundImage: `url(${e.fillSrc})`, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat' } : {}),
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
