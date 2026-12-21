@@ -3341,8 +3341,9 @@ async function openPptx(ev: Event) {
           const isPng = src.startsWith('data:image/png')
           let hasAlpha = false
           if (isPng) { try { const d = ctx.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 64) { if (d[i] < 250) { hasAlpha = true; break } } } catch { hasAlpha = true } }
-          const outJ = hasAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.8)
-          res(isPng && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
+          let outJ = hasAlpha ? c.toDataURL('image/webp', 0.85) : c.toDataURL('image/jpeg', 0.8)
+          if (hasAlpha && !outJ.startsWith('data:image/webp')) outJ = c.toDataURL('image/png')
+          res(isPng && !hasAlpha && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
         } catch { res(src) }
       }
       img.onerror = () => res(src)
