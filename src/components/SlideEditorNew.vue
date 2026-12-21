@@ -855,6 +855,8 @@ const activeDeckId = ref('d1')
 function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}void idbSet('deck-tabs', JSON.parse(JSON.stringify(deckTabs.value)))}
 function switchDeck(id:string){if(id===activeDeckId.value)return;syncTab();const t=deckTabs.value.find(x=>x.id===id);if(!t)return;activeDeckId.value=id;if(t.data)restore(t.data);cur.value=0;selId.value=''}
 function closeDeck(id:string){if(deckTabs.value.length<=1){newDeck();return}const i=deckTabs.value.findIndex(x=>x.id===id);deckTabs.value.splice(i,1);if(id===activeDeckId.value){const t=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=t.id;if(t.data)restore(t.data)}flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
+function deckHasContent(){return slides.value.length>1||slides.value.some(s=>s.els.length>0)}
+function openInNewTab(title:string){if(!deckHasContent())return false;syncTab();const id='d'+Date.now();deckTabs.value.push({id,title,data:null});activeDeckId.value=id;return true}
 const deckTitle = ref(localStorage.getItem('office-slides-new-title') || 'Bài thuyết trình chưa đặt tên')
 const slides = ref<Slide[]>(loadDeck())
 const loadedMaster = loadMasters()
@@ -2914,16 +2916,17 @@ async function exportPptx() {
     const lineOf = (e: El) => e.borderWidth > 0 ? { color: hex(e.borderColor || '#333333'), width: Math.max(0.5, e.borderWidth * ptF), dashType: e.borderStyle === 'dashed' ? 'dash' : e.borderStyle === 'dotted' ? 'sysDot' : 'solid' } : { type: 'none' }
     const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', round1: 'roundRect', round2: 'roundRect', calloutRound: 'roundRect', circle: 'ellipse', ellipse: 'ellipse', oval: 'ellipse', triangle: 'triangle', rightTriangle: 'rtTriangle', isoTriangle: 'isoTriangle', line: 'rect', arrow: 'rightArrow', arrowLine: 'rightArrow', leftArrow: 'leftArrow', upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid', diamond: 'diamond', pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', cross: 'cross', plus: 'plus', cube: 'cube', donut: 'donut', donut2: 'donut', frame: 'frame', frame2: 'frame', plaque: 'plaque', plaque2: 'plaque', teardrop: 'teardrop', teardrop2: 'teardrop', moon: 'moon', sun: 'sun', cloud: 'cloud', heart: 'heart', lightning: 'lightningBolt', smiley: 'smileyFace', snip1: 'snip1Rect', snip2: 'snip2DiagRect', snipRound: 'snipRoundRect', corner: 'corner', corner2: 'corner', diagStripe: 'diagStripe', blockArc: 'blockArc', arc: 'arc', pie: 'pie', chord: 'chord', star4: 'star4', star5: 'star5', star6: 'star6', star8: 'star8', star12: 'star12', star16: 'star16', star24: 'star24', star32: 'star32' }
     const cropImg = (src: string, l: number, t: number, r: number, b: number): Promise<string> => new Promise(res => {
-      const needConvert = src.startsWith('data:image/webp')
-      if (!src.startsWith('data:image/') || src.startsWith('data:image/svg') || (!needConvert && !l && !t && !r && !b)) return res(src)
+      const needConvert = src.startsWith('data:image/webp') || src.startsWith('data:image/svg')
+      if (!src.startsWith('data:image/') || (!needConvert && !l && !t && !r && !b)) return res(src)
       const img = new Image()
       img.onload = () => {
         try {
-          const sw = img.naturalWidth * (1 - l - r), sh = img.naturalHeight * (1 - t - b)
+          const iw = img.naturalWidth || 1200, ih = img.naturalHeight || Math.round(iw * 0.6)
+          const sw = iw * (1 - l - r), sh = ih * (1 - t - b)
           const sc = Math.min(1, 1600 / Math.max(sw, sh))
           const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc))
           const x = c.getContext('2d'); if (!x) return res(src)
-          x.drawImage(img, img.naturalWidth * l, img.naturalHeight * t, sw, sh, 0, 0, c.width, c.height)
+          x.drawImage(img, iw * l, ih * t, sw, sh, 0, 0, c.width, c.height)
           res(c.toDataURL(src.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png', 0.92))
         } catch { res(src) }
       }
@@ -2966,7 +2969,9 @@ async function exportPptx() {
             const gx = Math.min(...last.map(glyphStart)), grx = Math.max(...last.map(glyphEnd))
             const gap = ly - (Math.min(...last.map(e => e.y)) + Math.max(...last.map(e => e.h)))
             const edgeAligned = Math.abs(lx - gx) <= 28 || Math.abs(rx - grx) <= 28
-            return (gr[0][0].rotate || 0) === (line[0].rotate || 0) && edgeAligned && lx < grx && rx > gx && gap >= -4 && gap <= Math.max(...line.map(e => e.fontSize)) * 1.1
+            const fsA = Math.max(...last.map(e => e.fontSize)), fsB = Math.max(...line.map(e => e.fontSize))
+            const fsSimilar = Math.max(fsA, fsB) / Math.max(1, Math.min(fsA, fsB)) <= 1.6
+            return (gr[0][0].rotate || 0) === (line[0].rotate || 0) && edgeAligned && fsSimilar && lx < grx && rx > gx && gap >= -4 && gap <= Math.max(...line.map(e => e.fontSize)) * 1.1
           })
           if (g) g.push(line); else textGroups.push([line])
         }
@@ -3169,6 +3174,7 @@ async function openPptx(ev: Event) {
     let unsupported = 0
     // srcRect (crop) của ảnh tô trong shape: pptxtojson không trả, đọc trực tiếp từ XML slide.
     const cropQueues = new Map<string, { l: number; t: number; r: number; b: number; fr?: { l: number; t: number; r: number; b: number }; src?: string }[]>()
+    const xmlOrder = new Map<number, { x: number; y: number; w: number; h: number }[]>()
     try {
       const { default: JSZip } = await import('jszip')
       const zip = await JSZip.loadAsync(buf)
@@ -3186,6 +3192,12 @@ async function openPptx(ev: Event) {
         const sRels = await zip.file(`${sDir}/_rels/${sBase}.rels`)?.async('string')
         const sRelMap = new Map<string, string>()
         if (sRels) for (const mm of sRels.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) sRelMap.set(mm[1], mm[2])
+        const ord: { x: number; y: number; w: number; h: number }[] = []
+        for (const m of xml.matchAll(/<p:(?:pic|sp|grpSp|graphicFrame|cxnSp)>([\s\S]*?)(?=<p:(?:pic|sp|grpSp|graphicFrame|cxnSp)>|<\/p:spTree>)/g)) {
+          const off = m[1].match(/<a:off x="(-?\d+)" y="(-?\d+)"/), ext = m[1].match(/<a:ext cx="(\d+)" cy="(\d+)"/)
+          if (off && ext) ord.push({ x: Number(off[1]) / 12700, y: Number(off[2]) / 12700, w: Number(ext[1]) / 12700, h: Number(ext[2]) / 12700 })
+        }
+        if (ord.length) xmlOrder.set(si, ord)
         for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*\/>([\s\S]*?)(?=<p:cNvPr|$)/g)) {
           const blip = m[2].match(/<a:blip[^>]*r:embed="([^"]+)"/)
           const sr = m[2].match(/<a:srcRect([^>]*)\/>/)
@@ -3572,6 +3584,21 @@ async function openPptx(ev: Event) {
         const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 5 && Math.abs(e.y - py) < 5 && Math.abs(e.w - pw) < 8 && Math.abs(e.h - ph) < 8)
         if (!dup) els.splice(pic.layout ? Math.min(els.length, (ps.layoutElements || []).length) : els.length, 0, mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true }))
       }
+      const ord = xmlOrder.get(idx)
+      if (ord && ord.length > 1) {
+        const used = new Set<number>()
+        const keyOf = (e: El) => {
+          let best = -1, bestD = 1e9
+          ord.forEach((o, oi) => { if (used.has(oi)) return; const d = Math.abs(X(o.x) - e.x) + Math.abs(Y(o.y) - e.y) + Math.abs(SW(o.w) - e.w) * 0.3 + Math.abs(SH(o.h) - e.h) * 0.3; if (d < bestD) { bestD = d; best = oi } })
+          if (best >= 0 && bestD < 40) { used.add(best); return best }
+          return 10000
+        }
+        const layCount = (ps.layoutElements || []).length
+        const head = els.slice(0, Math.min(layCount, els.length)), tail = els.slice(head.length)
+        const keyed = tail.map((e, i) => ({ e, k: keyOf(e), i }))
+        keyed.sort((a, b) => a.k - b.k || a.i - b.i)
+        els.splice(0, els.length, ...head, ...keyed.map(t => t.e))
+      }
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
       const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
@@ -3617,12 +3644,14 @@ async function openPptx(ev: Event) {
     }
     if (!out.length) throw new Error('Không đọc được slide nào trong file.')
     pushHistory()
+    const keptOld = openInNewTab(file.name.replace(/\.pptx$/i, ''))
     slides.value = out; cur.value = 0; selId.value = ''
     resetMasters()
     deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = buf; origPptxSnap = JSON.stringify(slides.value)
+    syncTab()
     const r = sizeW / sizeH
     deckRatio.value = Math.abs(r - 4/3) < 0.08 ? '4:3' : Math.abs(r - 16/10) < 0.08 ? '16:10' : Math.abs(r - 1) < 0.08 ? '1:1' : '16:9'
-    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (video/âm thanh/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
+    flash(`Đã mở PPTX gồm ${out.length} slide (chữ, hình, ảnh, bảng).` + (keptOld ? ' Bài cũ vẫn ở tab bên cạnh.' : '') + (unsupported ? ` Có ${unsupported} phần tử chưa đọc được (video/âm thanh/hiệu ứng phức tạp) nên layout có thể khác bản gốc.` : ''))
   } catch (err) {
     flash('Mở PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
   } finally { pptxBusy.value = false }
@@ -3655,10 +3684,12 @@ async function importWord(ev: Event) {
     }
     if (current && (current.bullets.length || !out.length)) out.push(...deckFromOutline(current.title, [{ title: current.title, bullets: current.bullets.slice(0, 6) }]).slice(1))
     pushHistory()
+    const keptOldW = openInNewTab(file.name.replace(/\.docx$/i, ''))
     slides.value = out.length ? out : deckFromOutline(file.name, [{ title: 'Nội dung', bullets: paras.slice(0, 4).map(p => p.text) }])
     resetMasters()
     deckTitle.value = file.name.replace(/\.docx$/i, ''); cur.value = 0; selId.value = ''
-    flash('Đã nhập Word thành ' + slides.value.length + ' slide (tiêu đề Heading 1 thành slide mới).')
+    syncTab()
+    flash('Đã nhập Word thành ' + slides.value.length + ' slide (tiêu đề Heading 1 thành slide mới).' + (keptOldW ? ' Bài cũ vẫn ở tab bên cạnh.' : ''))
   } catch (err) { flash('Nhập Word thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ')) }
 }
 async function exportImage(format:'png'|'jpeg'='png') {
@@ -3789,9 +3820,9 @@ async function driveLoad(f:{id:string;name:string}){
     const token=await driveAuth(true)
     const r=await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`,{headers:{Authorization:'Bearer '+token}})
     if(!r.ok)throw new Error('Tải file Drive lỗi HTTP '+r.status)
-    const text=await r.text();pushHistory();restore(text)
+    const text=await r.text();pushHistory();const keptOldD=openInNewTab(f.name.replace(/\.pptist$/i,''));restore(text);syncTab()
     localStorage.setItem('office-drive-file-id',f.id);dialog.value=''
-    driveStatus.value='Đã lưu Drive';flash('Đã mở từ Drive: '+f.name)
+    driveStatus.value='Đã lưu Drive';flash('Đã mở từ Drive: '+f.name+(keptOldD?' Bài cũ vẫn ở tab bên cạnh.':''))
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
 
