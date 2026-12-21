@@ -779,17 +779,23 @@ function idbOpen(): Promise<IDBDatabase> {
   })
 }
 async function idbSet(key: string, val: unknown): Promise<boolean> {
-  try {
-    const db = await idbOpen()
-    await new Promise<void>((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(val, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error) })
-    db.close(); return true
-  } catch { return false }
+  const str = JSON.stringify(val)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const db = await idbOpen()
+      await new Promise<void>((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(str, key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error) })
+      db.close(); return true
+    } catch { /* thử lại một lần */ }
+  }
+  return false
 }
 async function idbGet<T>(key: string): Promise<T | null> {
   try {
     const db = await idbOpen()
-    const v = await new Promise<T | null>((res, rej) => { const rq = db.transaction('kv').objectStore('kv').get(key); rq.onsuccess = () => res((rq.result as T) ?? null); rq.onerror = () => rej(rq.error) })
-    db.close(); return v
+    const v = await new Promise<any>((res, rej) => { const rq = db.transaction('kv').objectStore('kv').get(key); rq.onsuccess = () => res(rq.result ?? null); rq.onerror = () => rej(rq.error) })
+    db.close()
+    if (typeof v === 'string') { try { return JSON.parse(v) as T } catch { return null } }
+    return (v as T) ?? null
   } catch { return null }
 }
 let editedSinceLoad = false
@@ -1468,7 +1474,7 @@ async function save(manual = false) {
   const payload = { title: deckTitle.value, slides: slides.value, masters: masters.value, defaultLayoutId: defaultLayoutId.value, theme: currentTheme.value?.name || '', savedAt: Date.now() }
   const okIdb = await idbSet('deck-v2', payload)
   if (okIdb) {
-    try { localStorage.removeItem('office-slides-new-v2') } catch { /* bỏ qua */ }
+    try { for (const k of ['office-slides-new-v2', 'office-deck-tabs', 'office-slides-undo', 'office-slides-versions']) localStorage.removeItem(k) } catch { /* bỏ qua */ }
   } else {
     try { localStorage.setItem('office-slides-new-v2', JSON.stringify(payload)) }
     catch { flash('Không lưu được: bộ nhớ trình duyệt đã đầy (ảnh quá lớn). Hãy xuất JSON để giữ bản sao.'); return }
