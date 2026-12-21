@@ -678,7 +678,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
-  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number; stretchImg?: boolean
+  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number; stretchImg?: boolean; letterSpacing?: number
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -709,6 +709,16 @@ const themes = themeBases.flatMap((b,i)=>themeAccents.map((a,j)=>({name:b.name+'
 const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie', 'donut', 'scatter', 'radar', 'combo']
 function clampCrop(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 0 }
 function clampCropN(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? Math.min(95, Math.max(-400, n)) : 0 }
+let measureCtx: CanvasRenderingContext2D | null | undefined
+function measureTextW(text: string, family: string, fs: number, bold: boolean, italic: boolean): number {
+  try {
+    if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d')
+    if (!measureCtx || !text) return 0
+    const fam = String(family || '').replace(/\(MS\)/g, '').trim()
+    measureCtx.font = `${italic ? 'italic ' : ''}${bold ? '700 ' : '400 '}${fs}px ${fam ? `'${fam}',` : ''} sans-serif`
+    return measureCtx.measureText(text).width
+  } catch { return 0 }
+}
 function mkEl(partial: Partial<El>): El {
   return {
     id: uid(), type: 'text', x: 80, y: 80, w: 420, h: 70, text: '', src: '', shape: 'rect',
@@ -1309,6 +1319,8 @@ function fitFontSize(e: El) {
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
   const lines = text.split('\n').reduce((n, l) => {
+    const mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
+    if (mw > 0) return n + Math.max(1, Math.ceil(mw / Math.max(12, e.w - 6)))
     let units = 0
     for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52
     return n + Math.max(1, Math.ceil((units * e.fontSize) / Math.max(12, e.w - 6)))
@@ -1320,7 +1332,7 @@ function fitFontSize(e: El) {
 function textStyle(e: El) {
   return {
     fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'hidden' as const, lineHeight: 1.25,
-    fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal',
+    fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
 }
@@ -3325,7 +3337,7 @@ async function openPptx(ev: Event) {
       if (pts.length < 3) return undefined
       return pts.map(p => ({ x: Math.round(((p.x - (vb.x || 0)) / vb.width) * 1000) / 10, y: Math.round(((p.y - (vb.y || 0)) / vb.height) * 1000) / 10 }))
     }
-    interface RunInfo { text: string; fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string }
+    interface RunInfo { text: string; fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string; letterSpacing?: number }
     interface ParaInfo { align: El['align']; runs: RunInfo[] }
     const htmlText = (html: string) => {
       const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'], runs: [] as RunInfo[], paras: [] as ParaInfo[] }
@@ -3335,7 +3347,7 @@ async function openPptx(ev: Event) {
       let bestLen = 0
       const styleOf = (el: Element | null) => {
         const st = (el as HTMLElement | null)?.style
-        return { fs: st?.fontSize || '', color: st?.color || '', fw: st?.fontWeight || '', fi: st?.fontStyle || '', ff: st?.fontFamily || '', td: (st as any)?.textDecoration || '' }
+        return { fs: st?.fontSize || '', color: st?.color || '', fw: st?.fontWeight || '', fi: st?.fontStyle || '', ff: st?.fontFamily || '', td: (st as any)?.textDecoration || '', ls: (st as any)?.letterSpacing || '' }
       }
       for (const p of Array.from(doc.body.children)) {
         const align = (p as HTMLElement).style?.textAlign
@@ -3352,11 +3364,11 @@ async function openPptx(ev: Event) {
               const el = n as HTMLElement
               if (el.tagName === 'BR') { line += '\n'; return }
               const own = styleOf(el)
-              const st = { fs: own.fs || inh.fs, color: own.color || inh.color, fw: own.fw || inh.fw, fi: own.fi || inh.fi, ff: own.ff || inh.ff, td: own.td || inh.td }
+              const st = { fs: own.fs || inh.fs, color: own.color || inh.color, fw: own.fw || inh.fw, fi: own.fi || inh.fi, ff: own.ff || inh.ff, td: own.td || inh.td, ls: own.ls || inh.ls }
               const t = el.textContent || ''
               if (t) {
                 if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3) {
-                  const ri: RunInfo = { text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff }
+                  const ri: RunInfo = { text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff, letterSpacing: parseFloat(st.ls) || 0 }
                   out.runs.push(ri); para.runs.push(ri)
                 }
                 if (t.trim() && t.trim().length > bestLen) {
@@ -3374,7 +3386,7 @@ async function openPptx(ev: Event) {
             }
           })
         }
-        walkText(p, { fs: '', color: '', fw: '', fi: '', ff: '', td: '' })
+        walkText(p, { fs: '', color: '', fw: '', fi: '', ff: '', td: '', ls: '' })
         lines.push(line.replace(/\u00a0/g, ' '))
         out.runs.push({ text: '\n', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '' })
       }
@@ -3420,7 +3432,13 @@ async function openPptx(ev: Event) {
       const styles = new Set(runs.map(r => `${r.color}|${r.fontSize}|${r.bold}|${r.italic}`))
       if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 24 && styles.size >= 2 && ht.text.length <= 400) {
         const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-        const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.68 : 0.56); return { fs, w: Math.ceil(u * fs * 1.08) } }
+        const runW = (r: RunInfo) => {
+          const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1)))
+          const mw = measureTextW(r.text, r.fontFamily || ht.fontFamily || '', fs, !!r.bold, !!r.italic)
+          if (mw > 0) return { fs, w: Math.ceil(mw * 1.02 + (r.letterSpacing || 0) * sx * fontScale * r.text.length) }
+          let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.68 : 0.56)
+          return { fs, w: Math.ceil(u * fs * 1.08) }
+        }
         const layoutRuns = (scale: number) => {
           const els: El[] = []
           let cy = yy
@@ -3435,7 +3453,7 @@ async function openPptx(ev: Event) {
               const fs = Math.max(6, Math.round(rw.fs * scale)), w = Math.ceil(rw.w * scale)
               lineH = Math.max(lineH, Math.round(fs * 1.38))
               if (cx > tx && cx + w > tx + tw + fs) { cx = para.align === 'right' ? tx + tw - Math.min(w, tw) : tx; cy += lineH; lineH = Math.round(fs * 1.38) }
-              els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
+              els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir, letterSpacing: (r.letterSpacing || 0) * sx * fontScale * scale }))
               cx += w
             }
             cy += Math.max(lineH, Math.round(fontSize * scale * 1.38))
@@ -3450,7 +3468,7 @@ async function openPptx(ev: Event) {
         type: 'text', text: ht.text, x: tx, y: yy, w: tw, h: th, rotate: box.rotate,
         fontSize, color: ht.color ? hexA(ht.color).color : '#1a1b23',
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
-        fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir,
+        fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
       })]
     }
     const mapEl = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
