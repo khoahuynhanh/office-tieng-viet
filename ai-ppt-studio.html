@@ -712,12 +712,12 @@ const STYLE_NAMES=['Hiện đại','Tối giản','Doanh nghiệp','Sáng tạo'
 function initStyleFamilies(){const sel=$('geoStyle');if(!sel||sel.dataset.fam)return;sel.dataset.fam=1;STYLE_NAMES.forEach((n,i)=>{STYLE_FAMILIES.forEach((f,j)=>{const o=document.createElement('option');o.value='fam'+j+'_'+i;o.textContent=f+' · '+n;sel.appendChild(o)})})}
 function initThemes(){const sel=$('cfgTheme');if(!sel||sel.options.length)return;sel.innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');sel.onchange=()=>render()}
 function render(){
-  $('deckTitle').textContent=`Bài thuyết trình đã tạo (${slides.length} slide · 1–10 hình mỗi slide)`;renderMetrics();
+  $('deckTitle').textContent=`Bài thuyết trình đã tạo (${slides.length} slide)`+(window.__tplName?' · đang dùng mẫu '+window.__tplName:'');renderMetrics();
   $('thumbs').innerHTML=slides.map((s,i)=>`<button data-i="${i}" class="thumb w-full rounded-lg ${i==active?'border-2 border-[#0037B0] bg-[#E6F3FF]':'border bg-[#F3F2FE]'} p-2 text-left flex items-center gap-2">${s.images[0]?`<img src="${prevSrc(s.images[0])}" loading="lazy" decoding="async" class="w-14 h-9 rounded object-cover shrink-0">`:'<span class="w-14 h-9 rounded bg-[#11225E] grid place-items-center text-[#38BDF8]"><span class="material-symbols-outlined">image</span></span>'}<span class="min-w-0"><span class="block text-xs text-[#0037B0] truncate">${esc(s.folder)}</span><span class="block text-sm font-medium truncate">${esc(s.title)}</span></span></button>`).join('');
   document.querySelectorAll('.thumb').forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
   const s=slides[active];if(!s)return;
   const bw=isBlueWhite();const bwBtn=$('applyBlueWhite');if(bwBtn){bwBtn.innerHTML='<span class="inline-block w-3 h-3 rounded-sm bg-[#3062DC] align-[-1px] mr-1"></span>'+(bw?'✓ Đang dùng Báo cáo Xanh–Trắng':'Áp dụng Báo cáo Xanh–Trắng');bwBtn.classList.toggle('bg-[#EAF0FE]',bw)}
-  initThemes();initStyleFamilies();const th=THEMES.find(t=>t.id==s.themeId)||curTheme();
+  initThemes();initStyleFamilies();let th=THEMES.find(t=>t.id==s.themeId)||curTheme();if(window.__tplTheme)th={...th,...window.__tplTheme};
 $('stage').classList.toggle('bw',bw);const geo=!!s.layoutType,geoSec=geo&&(s.layoutType=='Mở đầu'||s.layoutType=='Kết luận');
 $('stage').style.background=bw||geo?(geoSec?'#'+th.bg[1]:'#FFFFFF'):'#'+th.bg[0];$('stage').style.color='#'+th.ink;$('stage').style.fontFamily=th.font+',sans-serif';$('stage').style.aspectRatio=$('cfgRatio').value=='4:3'?'4/3':'16/9';
   const {variant,index:vi,vars}=slideVariant(s);const z=slideZones(s);const n=z.n;
@@ -961,9 +961,10 @@ async function analyzeTemplate(file){
   const doc=new DOMParser().parseFromString(xml,'application/xml');
   tplSlides.push({part,doc,...slideShapes(doc)});
  }
+ try{const themeFile=tplZip.file('ppt/theme/theme1.xml');if(themeFile){const td=new DOMParser().parseFromString(await themeFile.async('string'),'application/xml');const clr=n=>{const e=firstLocal(td,n);const c=e?firstLocal(e,'srgbClr'):null;return c?c.getAttribute('val'):null};const major=firstLocal(td,'majorFont');const latin=major?firstLocal(major,'latin'):null;const bg=clr('lt1')||'FFFFFF',ink=clr('dk1')||'1A1B23',accent=clr('accent1')||'0037B0',accent2=clr('accent2')||accent;window.__tplTheme={bg:[bg,accent2],ink,muted:ink,accent,font:(latin&&latin.getAttribute('typeface'))||'Arial'};window.__tplName=file.name;}}catch(e){}
  $('tplApply').disabled=!tplSlides.length;
  $('tplBadge').textContent='Mẫu: '+tplSlides.length+' slide';
- renderTplInfo();
+ renderTplInfo();render();$('stage').scrollIntoView({behavior:'smooth',block:'center'});$('tplInfo').innerHTML='<b>Đã nạp mẫu '+esc(file.name)+' và áp vào xem trước ở Bước 3.</b> Bấm nút 3 để áp nội dung vào mẫu và tải PPTX.<br>'+$('tplInfo').innerHTML;
 }
 function parsePastedContent(){
  const raw=$('tplContent').value.trim();if(!raw)return[];
