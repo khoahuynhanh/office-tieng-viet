@@ -821,6 +821,7 @@ async function readFiles(fileList,byFolder){
     imgMeta[r.src]={w:r.w,h:r.h,quality:r.fingerprint?+r.fingerprint.quality.toFixed(2):0,sharpness:r.fingerprint?+r.fingerprint.sharpness.toFixed(2):0};previewMap[r.src]=r.preview;if(r.fingerprint)imgFingerprint[r.src]=r.fingerprint;
     (groups[key]=groups[key]||[]).push(r.src)});
   if(!Object.keys(groups).length){$('pipeText').textContent='Không đọc được ảnh nào';return}
+  if(window.__tplName&&slides.length&&slides[0].folder==window.__tplName){const keys=Object.keys(groups);slides.forEach((sl,i)=>{const g=groups[keys[i%keys.length]];if(g&&g.length)sl.images=g});totalPhotos=Object.values(groups).flat().length;render();$('pipeText').textContent='Đã đưa ảnh thư mục vào '+slides.length+' slide mẫu — ảnh sẽ thay vào shape xám khi tải PPTX.';return}
   makeSlides(groups,parent);runPipeline();
 }
 $('folderInput').onchange=e=>readFiles(e.target.files,true);
@@ -962,7 +963,7 @@ async function analyzeTemplate(file){
   tplSlides.push({part,doc,...slideShapes(doc)});
  }
  // Nạp mẫu thành bài đang sửa: Bước 3 hiện đúng slide/chữ/ảnh của mẫu
- try{const newSlides=[];for(const t of tplSlides){const relsPart=t.part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');const relMap={};if(tplZip.file(relsPart)){const rd=new DOMParser().parseFromString(await tplZip.file(relsPart).async('string'),'application/xml');byLocal(rd,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r.getAttribute('Target'))}const images=[];for(const pic of t.pics){const blip=firstLocal(pic,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(!target)continue;const part=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(part);if(!mf)continue;const ext=(part.split('.').pop()||'png').toLowerCase();const mime=ext=='svg'?'image/svg+xml':ext=='jpg'||ext=='jpeg'?'image/jpeg':'image/'+ext;images.push('data:'+mime+';base64,'+await mf.async('base64'))}const bodyTexts=t.bodies.map(b=>b.text).filter(Boolean);newSlides.push({folder:file.name,title:(t.title&&t.title.text)||'Slide mẫu',body:bodyTexts.join('\n'),images,layout:'',layoutType:''})}if(newSlides.length){slides=newSlides;active=0;totalPhotos=newSlides.reduce((a,x)=>a+x.images.length,0)}}catch(e){}
+ try{const newSlides=[];for(const t of tplSlides){const relsPart=t.part.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');const relMap={};if(tplZip.file(relsPart)){const rd=new DOMParser().parseFromString(await tplZip.file(relsPart).async('string'),'application/xml');byLocal(rd,'Relationship').forEach(r=>relMap[r.getAttribute('Id')]=r.getAttribute('Target'))}const images=[];for(const pic of t.pics){const blip=firstLocal(pic,'blip');const rid=blip?(blip.getAttributeNS(NS.r,'embed')||blip.getAttribute('r:embed')):null;let target=rid?relMap[rid]:null;if(!target)continue;const part=target.startsWith('/')?target.slice(1):'ppt/'+target.replace(/^\.\//,'').replace(/^\.\.\//,'');const mf=tplZip.file(part);if(!mf)continue;const ext=(part.split('.').pop()||'png').toLowerCase();const mime=ext=='svg'?'image/svg+xml':ext=='jpg'||ext=='jpeg'?'image/jpeg':'image/'+ext;images.push('data:'+mime+';base64,'+await mf.async('base64'))}const bodyTexts=t.bodies.map(b=>b.text).filter(Boolean);newSlides.push({folder:file.name,title:(t.title&&t.title.text)||'Slide mẫu',body:bodyTexts.join('\n'),images,layout:'',layoutType:''})}if(newSlides.length){const prevImgs=slides.map(x=>x.images||[]);if(prevImgs.some(a=>a.length)&&slides[0].folder!=file.name)newSlides.forEach((sl,i)=>{if(prevImgs[i]&&prevImgs[i].length)sl.images=prevImgs[i]});slides=newSlides;active=0;totalPhotos=newSlides.reduce((a,x)=>a+x.images.length,0)}}catch(e){}
  try{const themeFile=tplZip.file('ppt/theme/theme1.xml');if(themeFile){const td=new DOMParser().parseFromString(await themeFile.async('string'),'application/xml');const clr=n=>{const e=firstLocal(td,n);const c=e?firstLocal(e,'srgbClr'):null;return c?c.getAttribute('val'):null};const major=firstLocal(td,'majorFont');const latin=major?firstLocal(major,'latin'):null;const bg=clr('lt1')||'FFFFFF',ink=clr('dk1')||'1A1B23',accent=clr('accent1')||'0037B0',accent2=clr('accent2')||accent;window.__tplTheme={bg:[bg,accent2],ink,muted:ink,accent,font:(latin&&latin.getAttribute('typeface'))||'Arial'};window.__tplName=file.name;}}catch(e){}
  $('tplApply').disabled=!tplSlides.length;
  $('tplBadge').textContent='Mẫu: '+tplSlides.length+' slide';
@@ -1031,14 +1032,12 @@ function applyContentToSlide(t,c){
 }
 async function replaceSlideImages(zip,slidePart,doc,images){
  if(!images||!images.length)return;
- const pics=byLocal(doc,'pic');if(!pics.length)return;
  const relsPart=slidePart.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');
  let relsDoc=zip.file(relsPart)?new DOMParser().parseFromString(await zip.file(relsPart).async('string'),'application/xml'):null;
- if(!relsDoc)return;
+ if(!relsDoc){relsDoc=new DOMParser().parseFromString('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>','application/xml')}
  const ctDoc=new DOMParser().parseFromString(await zip.file('[Content_Types].xml').async('string'),'application/xml');
- pics.forEach((pic,i)=>{
-  const src=images[i%images.length];if(!src||!src.startsWith('data:'))return;
-  const m=src.match(/^data:image\/(\w+);base64,(.*)$/);if(!m)return;
+ const addImageRel=(src,i)=>{
+  const m=src&&src.match(/^data:image\/(\w+);base64,(.*)$/);if(!m)return null;
   const ext=m[1]=='jpeg'?'jpg':m[1];
   const name='ppt/media/tplimg'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,7)+'.'+ext;
   zip.file(name,m[2],{base64:true});
@@ -1048,6 +1047,30 @@ async function replaceSlideImages(zip,slidePart,doc,images){
   const rel=relsDoc.createElementNS(relsDoc.documentElement.namespaceURI,'Relationship');
   rel.setAttribute('Id',rid);rel.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');
   rel.setAttribute('Target','../media/'+name.split('/').pop());relsDoc.documentElement.appendChild(rel);
+  return rid;
+ };
+ // Shape xám chờ ảnh: không chữ, hình chữ nhật/tròn lớn, không xoay (bản bóng xoay nhẹ phía sau giữ nguyên)
+ const placeholders=byLocal(doc,'sp').filter(sp=>{
+  const text=byLocal(sp,'t').map(e=>e.textContent).join('').trim();if(text)return false;
+  const geom=firstLocal(sp,'prstGeom');const prst=geom?geom.getAttribute('prst'):'';if(!['rect','roundRect','ellipse'].includes(prst))return false;
+  const xfrm=firstLocal(sp,'xfrm');if(!xfrm)return false;const rot=+xfrm.getAttribute('rot')||0;if(rot)return false;
+  const ext=firstLocal(sp,'ext');if(!ext)return false;
+  return (+ext.getAttribute('cx')>1400000)&&(+ext.getAttribute('cy')>900000);
+ });
+ let idx=0;
+ placeholders.forEach(sp=>{
+  const rid=addImageRel(images[idx%images.length],idx);idx++;if(!rid)return;
+  const spPr=firstLocal(sp,'spPr');if(!spPr)return;
+  ['solidFill','gradFill','blipFill','pattFill','grpFill','noFill'].forEach(n=>{const e=firstLocal(spPr,n);if(e&&e.parentNode==spPr)e.remove()});
+  const bf=doc.createElementNS(NS.a,'a:blipFill');bf.setAttribute('rotWithShape','1');
+  const blip=doc.createElementNS(NS.a,'a:blip');blip.setAttributeNS(NS.r,'r:embed',rid);bf.appendChild(blip);
+  const stretch=doc.createElementNS(NS.a,'a:stretch');stretch.appendChild(doc.createElementNS(NS.a,'a:fillRect'));bf.appendChild(stretch);
+  const ln=firstLocal(spPr,'ln');if(ln&&ln.parentNode==spPr)spPr.insertBefore(bf,ln);else spPr.appendChild(bf);
+ });
+ // Ảnh còn lại thay vào khung ảnh có sẵn
+ byLocal(doc,'pic').forEach(pic=>{
+  if(idx>=images.length&&placeholders.length)return;
+  const rid=addImageRel(images[idx%images.length],idx);idx++;if(!rid)return;
   const blip=firstLocal(pic,'blip');if(blip)blip.setAttributeNS(NS.r,'r:embed',rid);
  });
  zip.file(relsPart,new XMLSerializer().serializeToString(relsDoc));
