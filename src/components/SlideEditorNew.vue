@@ -545,7 +545,7 @@
         <button v-if="selected && selected.type==='media' && selected.shape==='video'" @click="ctx = null; saveElementClip()">Lưu clip về PC</button><label v-if="selected && selected.type==='shape'" class="ctx-item">Chèn hình vào shape<input type="file" accept="image/*" hidden @change="ctx = null; fillShapeImage($event)" /></label>
         <button v-else @click="ctx = null; saveElementImage()">Lưu hình về PC</button>
         <label class="ctx-item">Chèn hình từ PC<input type="file" accept="image/*" hidden @change="ctx = null; selected && selected.type==='shape' ? fillShapeImage($event) : addImageFile($event)" /></label>
-        <button v-if="selected && (selected.type==='image' || (selected.type==='shape' && selected.fillSrc))" @click="ctx = null; removeBg()">Remove bg</button>
+        <button v-if="canRemoveBg" @click="ctx = null; removeBg()">Remove bg</button>
         <hr />
         <div class="ctx-submenu-wrap">
           <button class="ctx-submenu-btn" aria-haspopup="menu">Căn giữa ngang <span aria-hidden="true">›</span></button>
@@ -1184,6 +1184,14 @@ function resetMasters() {
 }
 const selected = computed(() => slide.value.els.find(e => e.id === selId.value) || null)
 const selectedEls = computed(() => slide.value.els.filter(e => selIds.value.includes(e.id)))
+const canRemoveBg = computed(() => {
+  const isImg = (t: El) => t.type === 'image' || (t.type === 'shape' && !!t.fillSrc)
+  if (selectedEls.value.some(isImg)) return true
+  const s = selected.value
+  if (!s) return false
+  if (isImg(s)) return true
+  return !!s.groupId && slide.value.els.some(t => t.groupId === s.groupId && isImg(t))
+})
 const canGroup = computed(() => selectedEls.value.length > 1 && !selectedEls.value.every(e => e.groupId && e.groupId === selectedEls.value[0].groupId))
 const canUngroup = computed(() => selectedEls.value.some(e => !!e.groupId))
 function groupMemberIds(e: El): string[] { return e.groupId ? slide.value.els.filter(x => x.groupId === e.groupId).map(x => x.id) : [e.id] }
@@ -1945,26 +1953,63 @@ function removeBgColorKey(e: El){
   img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d')!;x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height);const r=d.data[0],g=d.data[1],b=d.data[2];for(let i=0;i<d.data.length;i+=4){if(Math.abs(d.data[i]-r)+Math.abs(d.data[i+1]-g)+Math.abs(d.data[i+2]-b)<90)d.data[i+3]=0}x.putImageData(d,0,0);pushHistory();e.src=c.toDataURL('image/png');flash('Đã xóa nền ảnh (chế độ màu nền).')};
   img.onerror=()=>flash('Không xóa được nền ảnh này.');img.src=e.src
 }
+function whiteFloodClean(dataUrl: string): Promise<string> {
+  return new Promise(res => {
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight
+        const x = c.getContext('2d'); if (!x) return res(dataUrl)
+        x.drawImage(img, 0, 0)
+        const d = x.getImageData(0, 0, c.width, c.height), px = d.data, Wd = c.width, Ht = c.height
+        const isWhite = (i: number) => px[i + 3] > 200 && px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238
+        const corners = [0, (Wd - 1) * 4, (Ht - 1) * Wd * 4, ((Ht - 1) * Wd + Wd - 1) * 4]
+        if (!corners.some(isWhite)) return res(dataUrl)
+        const seen = new Uint8Array(Wd * Ht), stack: number[] = []
+        const push = (p: number) => { if (!seen[p] && isWhite(p * 4)) { seen[p] = 1; stack.push(p) } }
+        for (let i = 0; i < Wd; i++) { push(i); push((Ht - 1) * Wd + i) }
+        for (let j = 0; j < Ht; j++) { push(j * Wd); push(j * Wd + Wd - 1) }
+        while (stack.length) {
+          const p = stack.pop()!, pxX = p % Wd, pxY = (p / Wd) | 0
+          px[p * 4 + 3] = 0
+          if (pxX > 0) push(p - 1); if (pxX < Wd - 1) push(p + 1); if (pxY > 0) push(p - Wd); if (pxY < Ht - 1) push(p + Wd)
+        }
+        x.putImageData(d, 0, 0)
+        res(c.toDataURL('image/png'))
+      } catch { res(dataUrl) }
+    }
+    img.onerror = () => res(dataUrl)
+    img.src = dataUrl
+  })
+}
 async function removeBg(){
-  const e=selected.value
-  const srcOf = e && e.type==='image' ? e.src : e && e.type==='shape' && e.fillSrc ? e.fillSrc : ''
-  if(!e||!srcOf){flash('Chọn một ảnh trước để xóa nền.');return}
+  const sel = selected.value
+  let targets = selIds.value.map(id => slide.value.els.find(x => x.id === id)).filter(Boolean) as El[]
+  if (!targets.length && sel) targets = [sel]
+  targets = targets.filter(t => t.type === 'image' || (t.type === 'shape' && t.fillSrc))
+  if (!targets.length && sel?.groupId) targets = slide.value.els.filter(t => t.groupId === sel.groupId && (t.type === 'image' || (t.type === 'shape' && t.fillSrc)))
+  if (!targets.length) { flash('Chọn một ảnh trước để xóa nền.'); return }
   flash('Đang xóa nền bằng AI…')
   try{
     const { removeBackground } = await import('@imgly/background-removal')
-    const blob = await (await fetch(srcOf)).blob()
-    const out = await removeBackground(blob, {
-      model: 'medium',
-      output: { format: 'image/png', quality: 0.9, type: 'foreground' },
-      progress: (key: string, current: number, total: number) => { if (total > 0) flash(`Đang tải model AI xóa nền… ${Math.round(current / total * 100)}%`) },
-    })
-    const url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(out) })
     pushHistory()
-    if (e.type==='image') { e.src = url; e.stretchImg = true } else { e.fillSrc = url; e.fillZoom = 100; e.fillZoomY = 100; e.fillX = 50; e.fillY = 50 }
+    for (const e of targets) {
+      const srcOf = e.type === 'image' ? e.src : String(e.fillSrc)
+      const blob = await (await fetch(srcOf)).blob()
+      const out = await removeBackground(blob, {
+        model: 'medium',
+        output: { format: 'image/png', quality: 0.9, type: 'foreground' },
+        progress: (key: string, current: number, total: number) => { if (total > 0) flash(`Đang tải model AI xóa nền… ${Math.round(current / total * 100)}%`) },
+      })
+      let url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(out) })
+      url = await whiteFloodClean(url)
+      if (e.type === 'image') { e.src = url; e.stretchImg = true } else { e.fillSrc = url; e.fillZoom = 100; e.fillZoomY = 100; e.fillX = 50; e.fillY = 50 }
+    }
     flash('Đã xóa nền ảnh bằng AI.')
   }catch{
     flash('AI xóa nền không chạy được, chuyển sang xóa nền theo màu…')
-    if (e.type==='image') removeBgColorKey(e); else flash('Không xóa được nền ảnh này.')
+    const t0 = targets[0]
+    if (t0?.type === 'image') removeBgColorKey(t0); else flash('Không xóa được nền ảnh này.')
   }
 }
 function addFormula(f: string) { openMenu.value=''; addEl(mkEl({ shape:'formula', text:f, x:280, y:240, w:400, h:80, fontSize:40, italic:true, align:'center', color:'#1a1b23' })) }
@@ -2834,38 +2879,106 @@ async function exportPptx() {
     pptx.title = deckTitle.value
     pptx.author = 'Huỳnh Anh Khoa — Office Tiếng Việt'
     const sx = (v: number) => v / W * sizeIn[0], sy = (v: number) => v / H * sizeIn[1]
-    const hex = (c: string) => (c || '#000000').replace('#', '').slice(0, 6).toUpperCase()
-    const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', circle: 'ellipse', triangle: 'triangle', line: 'rect', arrow: 'rightArrow' }
+    const ptF = sizeIn[0] * 72 / W
+    const hex = (c: string) => { const m = String(c || '').match(/#([0-9a-f]{6})/i); return m ? m[1].toUpperCase() : '000000' }
+    const fillOf = (e: El) => {
+      const f = String(e.fill || '')
+      if (!f || f === 'transparent') return { color: 'FFFFFF', transparency: 100 }
+      return { color: hex(f) }
+    }
+    const lineOf = (e: El) => e.borderWidth > 0 ? { color: hex(e.borderColor || '#333333'), width: Math.max(0.5, e.borderWidth * ptF), dashType: e.borderStyle === 'dashed' ? 'dash' : e.borderStyle === 'dotted' ? 'sysDot' : 'solid' } : { type: 'none' }
+    const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', round1: 'roundRect', round2: 'roundRect', calloutRound: 'roundRect', circle: 'ellipse', ellipse: 'ellipse', oval: 'ellipse', triangle: 'triangle', rightTriangle: 'rtTriangle', isoTriangle: 'isoTriangle', line: 'rect', arrow: 'rightArrow', arrowLine: 'rightArrow', leftArrow: 'leftArrow', upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid', diamond: 'diamond', pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', cross: 'cross', plus: 'plus', cube: 'cube', donut: 'donut', donut2: 'donut', frame: 'frame', frame2: 'frame', plaque: 'plaque', plaque2: 'plaque', teardrop: 'teardrop', teardrop2: 'teardrop', moon: 'moon', sun: 'sun', cloud: 'cloud', heart: 'heart', lightning: 'lightningBolt', smiley: 'smileyFace', snip1: 'snip1Rect', snip2: 'snip2DiagRect', snipRound: 'snipRoundRect', corner: 'corner', corner2: 'corner', diagStripe: 'diagStripe', blockArc: 'blockArc', arc: 'arc', pie: 'pie', chord: 'chord', star4: 'star4', star5: 'star5', star6: 'star6', star8: 'star8', star12: 'star12', star16: 'star16', star24: 'star24', star32: 'star32' }
+    const cropImg = (src: string, l: number, t: number, r: number, b: number): Promise<string> => new Promise(res => {
+      if (!src.startsWith('data:image/') || (!l && !t && !r && !b)) return res(src)
+      const img = new Image()
+      img.onload = () => {
+        try {
+          const sw = img.naturalWidth * (1 - l - r), sh = img.naturalHeight * (1 - t - b)
+          const sc = Math.min(1, 1600 / Math.max(sw, sh))
+          const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc))
+          const x = c.getContext('2d'); if (!x) return res(src)
+          x.drawImage(img, img.naturalWidth * l, img.naturalHeight * t, sw, sh, 0, 0, c.width, c.height)
+          res(c.toDataURL(src.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png', 0.92))
+        } catch { res(src) }
+      }
+      img.onerror = () => res(src)
+      img.src = src
+    })
+    const shapeOpts = (e: El, box: any) => {
+      const base = { ...box, fill: fillOf(e), line: lineOf(e) }
+      if (e.pts?.length) {
+        const points = e.pts.map((pt, i) => pt.cx1 !== undefined ? { x: pt.x / 100 * box.w, y: pt.y / 100 * box.h, curve: { type: 'cubic', x1: (pt.cx1 || 0) / 100 * box.w, y1: (pt.cy1 || 0) / 100 * box.h, x2: (pt.cx2 || pt.x) / 100 * box.w, y2: (pt.cy2 || pt.y) / 100 * box.h } } : { x: pt.x / 100 * box.w, y: pt.y / 100 * box.h, ...(i === 0 ? { moveTo: true } : {}) })
+        return { name: 'customGeometry', opts: { ...base, points: [...points, { close: true }] } }
+      }
+      return { name: shapeMap[e.shape] || 'rect', opts: base }
+    }
+    const runOpts = (e: El) => ({ fontSize: Math.max(6, Math.round(e.fontSize * ptF)), fontFace: e.fontFamily, color: hex(e.color), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, ...(e.highlight ? { highlight: hex(e.highlight) } : {}) })
     for (const [si, s] of slides.value.entries()) {
       const sl = pptx.addSlide()
       sl.background = s.bgImage ? (s.bgImage.startsWith('data:') ? { data: s.bgImage } : { path: s.bgImage }) : { color: hex(s.bg) }
-      for (const e of [...masterElsFor(s, si), ...s.els]) {
+      const elsAll = [...masterElsFor(s, si), ...s.els]
+      // Gộp các hộp chữ cùng dòng/đoạn (chữ nhiều màu nhập từ PPTX) thành một hộp rich-text để PowerPoint không giãn khoảng cách.
+      const mergedText = new Set<string>()
+      const textGroups: El[][] = []
+      {
+        const texts = elsAll.filter(e => e.type === 'text' && e.dir !== 'vertical')
+        const lines: El[][] = []
+        for (const e of texts) {
+          const line = lines.find(l => Math.abs(l[0].y - e.y) <= Math.max(3, e.fontSize * 0.35) && (l[0].rotate || 0) === (e.rotate || 0))
+          if (line) line.push(e); else lines.push([e])
+        }
+        for (const line of lines) line.sort((a, b) => a.x - b.x)
+        lines.sort((a, b) => a[0].y - b[0].y)
+        for (const line of lines) {
+          const lx = Math.min(...line.map(e => e.x)), rx = Math.max(...line.map(e => e.x + e.w))
+          const g = textGroups.find(gr => {
+            const last = gr[gr.length - 1]
+            const gx = Math.min(...last.map(e => e.x)), grx = Math.max(...last.map(e => e.x + e.w))
+            const gap = line[0].y - (last[0].y + Math.max(...last.map(e => e.h)))
+            return (gr[0][0].rotate || 0) === (line[0].rotate || 0) && lx < grx && rx > gx && gap >= -4 && gap <= Math.max(...line.map(e => e.fontSize)) * 1.1
+          })
+          if (g) g.push(line); else textGroups.push([line])
+        }
+        for (const g of textGroups) if (g.flat().length > 1) g.flat().forEach(e => mergedText.add(e.id))
+      }
+      for (const e of elsAll) {
         const box = { x: sx(e.x), y: sy(e.y), w: Math.max(sx(e.w), 0.1), h: Math.max(sy(e.h), 0.05), rotate: e.rotate || 0, transparency: Math.round((1 - e.opacity) * 100) }
         try {
           if (e.type === 'text') {
-            sl.addText(e.text, { ...box, fontSize: Math.max(8, Math.round(e.fontSize * 0.75)), fontFace: e.fontFamily, color: hex(e.color), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+            const g = textGroups.find(gr => gr[0][0].id === e.id)
+            if (g && g.flat().length > 1) {
+              const all = g.flat()
+              const gx = Math.min(...all.map(x => x.x)), gy = Math.min(...all.map(x => x.y))
+              const gw = Math.max(...all.map(x => x.x + x.w)) - gx, gh = Math.max(...all.map(x => x.y + x.h)) - gy
+              const runs: any[] = []
+              g.forEach((line, li) => line.forEach((r, ri) => runs.push({ text: r.text, options: { ...runOpts(r), ...(li < g.length - 1 && ri === line.length - 1 ? { breakLine: true } : {}) } })))
+              sl.addText(runs, { x: sx(gx), y: sy(gy), w: Math.max(sx(gw), 0.2), h: Math.max(sy(gh), 0.1), rotate: e.rotate || 0, transparency: box.transparency, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+            } else if (!mergedText.has(e.id)) {
+              sl.addText(e.text, { ...box, ...runOpts(e), align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+            }
           } else if (e.type === 'shape' && e.shape === 'merged' && e.parts?.length) {
             for (const part of e.parts) {
-              sl.addShape(shapeMap[part.shape] || 'rect', {
-                x: box.x + part.x * box.w, y: box.y + part.y * box.h,
-                w: Math.max(part.w * box.w, 0.05), h: Math.max(part.h * box.h, 0.03),
-                rotate: (e.rotate || 0) + (part.rotate || 0),
-                transparency: Math.round((1 - e.opacity * part.opacity) * 100),
-                fill: { color: hex(part.fill) }, line: { type: 'none' },
-              })
+              const pb = { x: box.x + part.x * box.w, y: box.y + part.y * box.h, w: Math.max(part.w * box.w, 0.05), h: Math.max(part.h * box.h, 0.03), rotate: (e.rotate || 0) + (part.rotate || 0), transparency: Math.round((1 - e.opacity * part.opacity) * 100) }
+              const so = shapeOpts(part, pb)
+              sl.addShape(so.name, so.opts)
             }
+          } else if (e.type === 'shape' && e.fillSrc) {
+            const z = Math.max(20, e.fillZoom || 100) / 100, zy = Math.max(20, e.fillZoomY || e.fillZoom || 100) / 100
+            const l = Math.max(0, (1 - 1 / z) * ((e.fillX ?? 50) / 100)), r = Math.max(0, (1 - 1 / z) * (1 - (e.fillX ?? 50) / 100))
+            const t = Math.max(0, (1 - 1 / zy) * ((e.fillY ?? 50) / 100)), b = Math.max(0, (1 - 1 / zy) * (1 - (e.fillY ?? 50) / 100))
+            const src = await cropImg(e.fillSrc, l, t, r, b)
+            sl.addImage(src.startsWith('data:') ? { data: src, ...box } : { path: src, ...box })
           } else if (e.type === 'shape') {
-            sl.addShape(shapeMap[e.shape] || 'rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
+            const so = shapeOpts(e, box)
+            sl.addShape(so.name, so.opts)
           } else if (e.type === 'image' && e.src) {
             const ct = clampCrop(e.cropTop) / 100, cr = clampCrop(e.cropRight) / 100, cb = clampCrop(e.cropBottom) / 100, cl = clampCrop(e.cropLeft) / 100
-            const cropOpts = (ct || cr || cb || cl)
-              ? { ...box, x: box.x + cl * box.w, y: box.y + ct * box.h, sizing: { type: 'crop', x: cl * box.w, y: ct * box.h, w: box.w * (1 - cl - cr), h: box.h * (1 - ct - cb) } }
-              : box
-            sl.addImage(e.src.startsWith('data:') ? { data: e.src, ...cropOpts } : { path: e.src, ...cropOpts })
+            const src = await cropImg(e.src, cl, ct, cr, cb)
+            sl.addImage(src.startsWith('data:') ? { data: src, ...box } : { path: src, ...box })
           } else if (e.type === 'table' && e.rows.length) {
             const rows = e.rows.map((row, r) => row.map(cell => ({
               text: cell,
-              options: { fontSize: Math.max(9, Math.round(e.fontSize * 0.6)), fontFace: e.fontFamily, bold: r === 0, color: r === 0 ? 'FFFFFF' : hex(e.color), fill: { color: r === 0 ? hex(e.fill) : 'FFFFFF' }, valign: 'middle' },
+              options: { fontSize: Math.max(9, Math.round(e.fontSize * ptF * 0.85)), fontFace: e.fontFamily, bold: r === 0, color: r === 0 ? 'FFFFFF' : hex(e.color), fill: { color: r === 0 ? hex(e.fill) : 'FFFFFF' }, valign: 'middle' },
             })))
             sl.addTable(rows, { x: box.x, y: box.y, w: box.w, h: box.h, border: { type: 'solid', color: 'CBD5E1', pt: 1 } })
           } else if (e.type === 'chart' && e.data.length) {
