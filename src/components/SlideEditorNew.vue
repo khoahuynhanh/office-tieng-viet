@@ -1989,12 +1989,18 @@ async function removeBg(){
   targets = targets.filter(t => t.type === 'image' || (t.type === 'shape' && t.fillSrc))
   if (!targets.length && sel?.groupId) targets = slide.value.els.filter(t => t.groupId === sel.groupId && (t.type === 'image' || (t.type === 'shape' && t.fillSrc)))
   if (!targets.length) { flash('Chọn một ảnh trước để xóa nền.'); return }
-  flash('Đang xóa nền bằng AI…')
+  flash('Đang xóa nền…')
   try{
-    const { removeBackground } = await import('@imgly/background-removal')
     pushHistory()
     for (const e of targets) {
       const srcOf = e.type === 'image' ? e.src : String(e.fillSrc)
+      // Ảnh nền trắng (hình trang trí): tẩy trắng theo vùng nối từ mép giữ được màu nhạt tốt hơn AI.
+      const flooded = await whiteFloodClean(srcOf)
+      if (flooded !== srcOf) {
+        if (e.type === 'image') { e.src = flooded; e.stretchImg = true } else { e.fillSrc = flooded; e.fillZoom = 100; e.fillZoomY = 100; e.fillX = 50; e.fillY = 50 }
+        continue
+      }
+      const { removeBackground } = await import('@imgly/background-removal')
       const blob = await (await fetch(srcOf)).blob()
       const out = await removeBackground(blob, {
         model: 'medium',
@@ -2889,7 +2895,8 @@ async function exportPptx() {
     const lineOf = (e: El) => e.borderWidth > 0 ? { color: hex(e.borderColor || '#333333'), width: Math.max(0.5, e.borderWidth * ptF), dashType: e.borderStyle === 'dashed' ? 'dash' : e.borderStyle === 'dotted' ? 'sysDot' : 'solid' } : { type: 'none' }
     const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', round1: 'roundRect', round2: 'roundRect', calloutRound: 'roundRect', circle: 'ellipse', ellipse: 'ellipse', oval: 'ellipse', triangle: 'triangle', rightTriangle: 'rtTriangle', isoTriangle: 'isoTriangle', line: 'rect', arrow: 'rightArrow', arrowLine: 'rightArrow', leftArrow: 'leftArrow', upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid', diamond: 'diamond', pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', cross: 'cross', plus: 'plus', cube: 'cube', donut: 'donut', donut2: 'donut', frame: 'frame', frame2: 'frame', plaque: 'plaque', plaque2: 'plaque', teardrop: 'teardrop', teardrop2: 'teardrop', moon: 'moon', sun: 'sun', cloud: 'cloud', heart: 'heart', lightning: 'lightningBolt', smiley: 'smileyFace', snip1: 'snip1Rect', snip2: 'snip2DiagRect', snipRound: 'snipRoundRect', corner: 'corner', corner2: 'corner', diagStripe: 'diagStripe', blockArc: 'blockArc', arc: 'arc', pie: 'pie', chord: 'chord', star4: 'star4', star5: 'star5', star6: 'star6', star8: 'star8', star12: 'star12', star16: 'star16', star24: 'star24', star32: 'star32' }
     const cropImg = (src: string, l: number, t: number, r: number, b: number): Promise<string> => new Promise(res => {
-      if (!src.startsWith('data:image/') || (!l && !t && !r && !b)) return res(src)
+      const needConvert = src.startsWith('data:image/webp')
+      if (!src.startsWith('data:image/') || src.startsWith('data:image/svg') || (!needConvert && !l && !t && !r && !b)) return res(src)
       const img = new Image()
       img.onload = () => {
         try {
@@ -2921,21 +2928,26 @@ async function exportPptx() {
       const mergedText = new Set<string>()
       const textGroups: El[][] = []
       {
+        const estW = (e: El) => { let w = 0; for (const ch of e.text) w += (ch.charCodeAt(0) > 0x2e7f ? 1.02 : e.bold ? 0.68 : 0.52) * e.fontSize; return w }
+        const glyphEnd = (e: El) => e.align === 'right' ? e.x + e.w : e.align === 'center' ? e.x + e.w / 2 + estW(e) / 2 : e.x + Math.min(e.w, estW(e) * 1.15)
+        const glyphStart = (e: El) => e.align === 'right' ? e.x + e.w - Math.min(e.w, estW(e) * 1.15) : e.align === 'center' ? e.x + e.w / 2 - Math.min(e.w, estW(e) * 1.15) / 2 : e.x
         const texts = elsAll.filter(e => e.type === 'text' && e.dir !== 'vertical')
         const lines: El[][] = []
         for (const e of texts) {
-          const line = lines.find(l => Math.abs(l[0].y - e.y) <= Math.max(3, e.fontSize * 0.35) && (l[0].rotate || 0) === (e.rotate || 0))
+          const line = lines.find(l => (l[0].rotate || 0) === (e.rotate || 0) && Math.abs(l[0].y - e.y) <= Math.max(3, e.fontSize * 0.3) && l.some(o => glyphStart(e) <= glyphEnd(o) + 60 && glyphEnd(e) >= glyphStart(o) - 60))
           if (line) line.push(e); else lines.push([e])
         }
-        for (const line of lines) line.sort((a, b) => a.x - b.x)
-        lines.sort((a, b) => a[0].y - b[0].y)
+        for (const line of lines) line.sort((a, b) => glyphStart(a) - glyphStart(b))
+        lines.sort((a, b) => Math.min(...a.map(e => e.y)) - Math.min(...b.map(e => e.y)))
         for (const line of lines) {
-          const lx = Math.min(...line.map(e => e.x)), rx = Math.max(...line.map(e => e.x + e.w))
+          const lx = Math.min(...line.map(glyphStart)), rx = Math.max(...line.map(glyphEnd))
+          const ly = Math.min(...line.map(e => e.y))
           const g = textGroups.find(gr => {
             const last = gr[gr.length - 1]
-            const gx = Math.min(...last.map(e => e.x)), grx = Math.max(...last.map(e => e.x + e.w))
-            const gap = line[0].y - (last[0].y + Math.max(...last.map(e => e.h)))
-            return (gr[0][0].rotate || 0) === (line[0].rotate || 0) && lx < grx && rx > gx && gap >= -4 && gap <= Math.max(...line.map(e => e.fontSize)) * 1.1
+            const gx = Math.min(...last.map(glyphStart)), grx = Math.max(...last.map(glyphEnd))
+            const gap = ly - (Math.min(...last.map(e => e.y)) + Math.max(...last.map(e => e.h)))
+            const edgeAligned = Math.abs(lx - gx) <= 28 || Math.abs(rx - grx) <= 28
+            return (gr[0][0].rotate || 0) === (line[0].rotate || 0) && edgeAligned && lx < grx && rx > gx && gap >= -4 && gap <= Math.max(...line.map(e => e.fontSize)) * 1.1
           })
           if (g) g.push(line); else textGroups.push([line])
         }
