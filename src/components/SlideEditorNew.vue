@@ -3116,15 +3116,15 @@ async function openPptx(ev: Event) {
       const styles = new Set(runs.map(r => `${r.color}|${r.fontSize}|${r.bold}|${r.italic}`))
       if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 8 && styles.size >= 2 && ht.text.length <= 220) {
         const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-        const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.6 : 0.52); return { fs, w: Math.ceil(u * fs) } }
+        const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.68 : 0.56); return { fs, w: Math.ceil(u * fs * 1.08) } }
         const els: El[] = []
         let cx = tx, cy = yy, lineH = 0
         for (const r of runs) {
           if (!r.text) continue
           const { fs, w } = runW(r)
           lineH = Math.max(lineH, Math.round(fs * 1.25))
-          if (cx > tx && cx + w > tx + tw) { cx = tx; cy += lineH; lineH = Math.round(fs * 1.25) }
-          els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, Math.min(w, tw)), h: Math.round(fs * 1.3), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
+          if (cx > tx && cx + w > tx + tw + fs) { cx = tx; cy += lineH; lineH = Math.round(fs * 1.25) }
+          els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, tx + tw - cx), h: Math.round(fs * 1.35), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
           cx += w
         }
         if (els.length) return els
