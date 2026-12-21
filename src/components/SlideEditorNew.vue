@@ -3204,7 +3204,7 @@ async function openPptx(ev: Event) {
     let unsupported = 0
     // srcRect (crop) của ảnh tô trong shape: pptxtojson không trả, đọc trực tiếp từ XML slide.
     const cropQueues = new Map<string, { l: number; t: number; r: number; b: number; fr?: { l: number; t: number; r: number; b: number }; src?: string }[]>()
-    const xmlOrder = new Map<number, { x: number; y: number; w: number; h: number }[]>()
+    const xmlOrder = new Map<number, { x: number; y: number; w: number; h: number; k: number }[]>()
     try {
       const { default: JSZip } = await import('jszip')
       const zip = await JSZip.loadAsync(buf)
@@ -3222,11 +3222,38 @@ async function openPptx(ev: Event) {
         const sRels = await zip.file(`${sDir}/_rels/${sBase}.rels`)?.async('string')
         const sRelMap = new Map<string, string>()
         if (sRels) for (const mm of sRels.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) sRelMap.set(mm[1], mm[2])
-        const ord: { x: number; y: number; w: number; h: number }[] = []
-        for (const m of xml.matchAll(/<p:(?:pic|sp|grpSp|graphicFrame|cxnSp)>([\s\S]*?)(?=<p:(?:pic|sp|grpSp|graphicFrame|cxnSp)>|<\/p:spTree>)/g)) {
-          const off = m[1].match(/<a:off x="(-?\d+)" y="(-?\d+)"/), ext = m[1].match(/<a:ext cx="(\d+)" cy="(\d+)"/)
-          if (off && ext) ord.push({ x: Number(off[1]) / 12700, y: Number(off[2]) / 12700, w: Number(ext[1]) / 12700, h: Number(ext[2]) / 12700 })
+        const ord: { x: number; y: number; w: number; h: number; k: number }[] = []
+        const walkTree = (frag: string, tr: { ox: number; oy: number; gx: number; gy: number }, base: number, span: number) => {
+          const tagRe = /<p:(pic|sp|grpSp|graphicFrame|cxnSp)>/g
+          let m: RegExpExecArray | null
+          const kids: { tag: string; start: number; inner: string }[] = []
+          while ((m = tagRe.exec(frag))) {
+            const tag = m[1]
+            let depth = 1, pos = tagRe.lastIndex
+            const closeRe = new RegExp(`<p:${tag}>|</p:${tag}>`, 'g'); closeRe.lastIndex = pos
+            let cm: RegExpExecArray | null, end = frag.length
+            while ((cm = closeRe.exec(frag))) { if (cm[0].startsWith('</')) { depth--; if (!depth) { end = cm.index; break } } else depth++ }
+            kids.push({ tag, start: m.index, inner: frag.slice(pos, end) })
+            tagRe.lastIndex = end
+          }
+          kids.forEach((kid, ki) => {
+            const k = base + span * (ki + 1) / (kids.length + 1)
+            const xf = kid.tag === 'grpSp' ? (kid.inner.match(/<p:grpSpPr>[\s\S]*?<a:xfrm[^>]*>([\s\S]*?)<\/a:xfrm>/)?.[1] || '') : (kid.inner.match(/<a:xfrm[^>]*>([\s\S]*?)<\/a:xfrm>/)?.[1] || '')
+            const off = xf.match(/<a:off x="(-?\d+)" y="(-?\d+)"/), ext = xf.match(/<a:ext cx="(\d+)" cy="(\d+)"/)
+            if (off && ext) {
+              const bx = tr.ox + Number(off[1]) / 12700 * tr.gx, by = tr.oy + Number(off[2]) / 12700 * tr.gy
+              const bw = Number(ext[1]) / 12700 * tr.gx, bh = Number(ext[2]) / 12700 * tr.gy
+              ord.push({ x: bx, y: by, w: bw, h: bh, k })
+              if (kid.tag === 'grpSp') {
+                const cho = xf.match(/<a:chOff x="(-?\d+)" y="(-?\d+)"/), che = xf.match(/<a:chExt cx="(\d+)" cy="(\d+)"/)
+                const cgx = che && Number(che[1]) ? bw / (Number(che[1]) / 12700) : tr.gx, cgy = che && Number(che[2]) ? bh / (Number(che[2]) / 12700) : tr.gy
+                walkTree(kid.inner, { ox: bx - (cho ? Number(cho[1]) / 12700 : 0) * cgx, oy: by - (cho ? Number(cho[2]) / 12700 : 0) * cgy, gx: cgx, gy: cgy }, k, span / (kids.length + 1))
+              }
+            }
+          })
         }
+        const treeM = xml.match(/<p:spTree>([\s\S]*)<\/p:spTree>/)
+        if (treeM) walkTree(treeM[1], { ox: 0, oy: 0, gx: 1, gy: 1 }, 0, 1000)
         if (ord.length) xmlOrder.set(si, ord)
         for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*\/>([\s\S]*?)(?=<p:cNvPr|$)/g)) {
           const blip = m[2].match(/<a:blip[^>]*r:embed="([^"]+)"/)
@@ -3620,7 +3647,7 @@ async function openPptx(ev: Event) {
         const keyOf = (e: El) => {
           let best = -1, bestD = 1e9
           ord.forEach((o, oi) => { if (used.has(oi)) return; const d = Math.abs(X(o.x) - e.x) + Math.abs(Y(o.y) - e.y) + Math.abs(SW(o.w) - e.w) * 0.3 + Math.abs(SH(o.h) - e.h) * 0.3; if (d < bestD) { bestD = d; best = oi } })
-          if (best >= 0 && bestD < 40) { used.add(best); return best }
+          if (best >= 0 && bestD < 40) { used.add(best); return ord[best].k }
           return 10000
         }
         const layCount = (ps.layoutElements || []).length
