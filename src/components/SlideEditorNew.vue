@@ -3173,6 +3173,13 @@ async function openPptx(ev: Event) {
       }
       if (e.type === 'shape' || e.type === 'text') {
         const out: El[] = []
+        if (['line', 'straightConnector1', 'bentConnector2', 'bentConnector3', 'curvedConnector2', 'curvedConnector3'].includes(String(e.shapType || ''))) {
+          const bw2 = Math.max(1.5, (Number(e.borderWidth) || 1.5) * sx)
+          const len = Math.round(Math.hypot(box.w, box.h))
+          const ang = Math.round(Math.atan2((e.isFlipV ? -box.h : box.h), (e.isFlipH ? -box.w : box.w)) * 180 / Math.PI)
+          out.push(mkEl({ type: 'shape', shape: 'line', x: Math.round(box.x + box.w / 2 - len / 2), y: Math.round(box.y + box.h / 2 - bw2 / 2), w: len, h: Math.round(bw2), rotate: ang + box.rotate, fill: e.borderColor ? hexA(e.borderColor).color : '#333333', borderWidth: 0 }))
+          return out
+        }
         const f = fillOfParsed(e.fill)
         const isTextOnly = e.type === 'text'
         let shapeName = shapeMap[String(e.shapType || 'rect')] || ''
