@@ -981,7 +981,7 @@ function parsePastedContent(){
 }
 function tplContentList(){
  if($('tplSource').value=='paste')return parsePastedContent();
- splitSlides();return slides.map(s=>({title:s.title,lines:s.body.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),images:s.images||[]}));
+ if(!window.__tplName)splitSlides();return slides.map(s=>({title:s.title,lines:s.body.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),images:s.images||[]}));
 }
 function renderTplInfo(){
  if(!tplSlides.length)return;
@@ -1054,7 +1054,7 @@ async function replaceSlideImages(zip,slidePart,doc,images){
   const text=byLocal(sp,'t').map(e=>e.textContent).join('').trim();if(text)return false;
   const geom=firstLocal(sp,'prstGeom');const prst=geom?geom.getAttribute('prst'):'';if(!['rect','roundRect','ellipse'].includes(prst))return false;
   const xfrm=firstLocal(sp,'xfrm');if(!xfrm)return false;const rot=+xfrm.getAttribute('rot')||0;if(rot)return false;
-  const ext=firstLocal(sp,'ext');if(!ext)return false;
+  const ext=firstLocal(xfrm,'ext');if(!ext)return false;
   return (+ext.getAttribute('cx')>1400000)&&(+ext.getAttribute('cy')>900000);
  });
  let idx=0;
