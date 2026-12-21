@@ -677,7 +677,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
-  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillX?: number; fillY?: number
+  parts?: El[]; groupId?: string; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -1248,7 +1248,7 @@ function shapeStyle(e: El) {
   // clipPath:'none' (không phải undefined) để đè class CSS .shape-triangle/.shape-arrow có clip-path riêng.
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
-    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: (e.fillZoom||100) === 100 ? '100% 100%' : (e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat',
+    background: e.fill, backgroundImage: e.fillSrc ? `url(${e.fillSrc})` : undefined, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat',
     clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
@@ -2939,6 +2939,31 @@ async function openPptx(ev: Event) {
     const SW = (v: number) => Math.max(4, Math.round((Number(v) || 0) * sx))
     const SH = (v: number) => Math.max(4, Math.round((Number(v) || 0) * sy))
     let unsupported = 0
+    // srcRect (crop) của ảnh tô trong shape: pptxtojson không trả, đọc trực tiếp từ XML slide.
+    const cropQueues = new Map<string, { l: number; t: number; r: number; b: number }[]>()
+    try {
+      const { default: JSZip } = await import('jszip')
+      const zip = await JSZip.loadAsync(buf)
+      const presXml = await zip.file('ppt/presentation.xml')?.async('string')
+      const relsXml = await zip.file('ppt/_rels/presentation.xml.rels')?.async('string')
+      const relMap = new Map<string, string>()
+      if (relsXml) for (const m of relsXml.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"/g)) relMap.set(m[1], m[2])
+      const slideFiles: string[] = []
+      if (presXml) for (const m of presXml.matchAll(/<p:sldId[^>]*r:id="([^"]+)"/g)) { const t = relMap.get(m[1]); if (t) slideFiles.push('ppt/' + t.replace(/^\//, '').replace(/^ppt\//, '')) }
+      for (let si = 0; si < slideFiles.length; si++) {
+        const xml = await zip.file(slideFiles[si])?.async('string')
+        if (!xml) continue
+        for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*\/>([\s\S]*?)(?=<p:cNvPr|$)/g)) {
+          const sr = m[2].match(/<a:srcRect([^>]*)\/>/)
+          if (!sr) continue
+          const g = (k: string) => { const mm = sr[1].match(new RegExp(k + '="(-?\\d+)"')); return mm ? Number(mm[1]) / 100000 : 0 }
+          const key = si + ':' + m[1]
+          if (!cropQueues.has(key)) cropQueues.set(key, [])
+          cropQueues.get(key)!.push({ l: g('l'), t: g('t'), r: g('r'), b: g('b') })
+        }
+      }
+    } catch { /* không đọc được crop thì bỏ qua */ }
+    const takeCrop = (slideIdx: number, name: string) => { const q = cropQueues.get(slideIdx + ':' + name); return q && q.length ? q.shift() : undefined }
 
     const hexA = (c: string): { color: string; opacity: number } => {
       const v = String(c || '').trim()
@@ -2947,15 +2972,22 @@ async function openPptx(ev: Event) {
       return { color: toHexColor(v, '#ffffff'), opacity: 1 }
     }
     const fillOfParsed = (fill: any): { fill: string; fillSrc: string; opacity: number } => {
-      if (!fill) return { fill: '#ffffff', fillSrc: '', opacity: 1 }
+      if (!fill) return { fill: 'transparent', fillSrc: '', opacity: 1 }
       if (fill.type === 'color') { const h = hexA(fill.value); return { fill: h.color, fillSrc: '', opacity: h.opacity } }
       if (fill.type === 'image') return { fill: '#ffffff', fillSrc: String(fill.value?.base64 || ''), opacity: Number(fill.value?.opacity ?? 1) }
       if (fill.type === 'gradient') {
         const cols = (fill.value?.colors || []).map((c: any) => `${hexA(c.color).color} ${parseFloat(c.pos) || 0}%`)
         return { fill: cols.length ? `linear-gradient(${(Number(fill.value?.rot) || 0) + 90}deg, ${cols.join(', ')})` : '#ffffff', fillSrc: '', opacity: 1 }
       }
-      if (fill.type === 'pattern') return { fill: hexA(fill.value?.foregroundColor || '#ffffff').color, fillSrc: '', opacity: 1 }
-      return { fill: '#ffffff', fillSrc: '', opacity: 1 }
+      if (fill.type === 'pattern') {
+        const fg = hexA(fill.value?.foregroundColor || '#000000').color, bg = hexA(fill.value?.backgroundColor || '#ffffff').color
+        const t = String(fill.value?.type || '')
+        if (/^pct/.test(t)) return { fill: bg, fillSrc: '', opacity: 1 }
+        const ang = /dnDiag|diagDown/i.test(t) ? -45 : /horz|horizontal/i.test(t) ? 0 : /vert|vertical/i.test(t) ? 90 : 45
+        const wdt = /wd|wide/i.test(t) ? 14 : /nar|narrow/i.test(t) ? 5 : 9
+        return { fill: `repeating-linear-gradient(${ang}deg, ${fg} 0 ${wdt}px, ${bg} ${wdt}px ${wdt * 2}px)`, fillSrc: '', opacity: 1 }
+      }
+      return { fill: 'transparent', fillSrc: '', opacity: 1 }
     }
     const shapeMap: Record<string, string> = {
       rect: 'rect', roundRect: 'round', ellipse: 'ellipse', triangle: 'triangle', rtTriangle: 'rightTriangle',
@@ -2996,8 +3028,9 @@ async function openPptx(ev: Event) {
       if (pts.length < 3) return undefined
       return pts.map(p => ({ x: Math.round(((p.x - (vb.x || 0)) / vb.width) * 1000) / 10, y: Math.round(((p.y - (vb.y || 0)) / vb.height) * 1000) / 10 }))
     }
+    interface RunInfo { text: string; fontSize: number; color: string; bold: boolean; italic: boolean; underline: boolean; fontFamily: string }
     const htmlText = (html: string) => {
-      const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'] }
+      const out = { text: '', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '', align: 'left' as El['align'], runs: [] as RunInfo[] }
       if (!html) return out
       const doc = new DOMParser().parseFromString(html, 'text/html')
       const lines: string[] = []
@@ -3017,16 +3050,21 @@ async function openPptx(ev: Event) {
               const el = n as HTMLElement
               if (el.tagName === 'BR') { line += '\n'; return }
               const t = el.textContent || ''
-              if (t.trim() && t.trim().length > bestLen) {
-                bestLen = t.trim().length
+              if (t) {
                 const st = styleOf(el)
-                const fsPt = parseFloat(st.fs)
-                if (fsPt) out.fontSize = fsPt
-                if (st.color) out.color = st.color
-                out.bold = st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG'
-                out.italic = st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM'
-                out.underline = String(st.td).includes('underline') || el.tagName === 'U'
-                if (st.ff) out.fontFamily = st.ff
+                if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3) {
+                  out.runs.push({ text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff })
+                }
+                if (t.trim() && t.trim().length > bestLen) {
+                  bestLen = t.trim().length
+                  const fsPt = parseFloat(st.fs)
+                  if (fsPt) out.fontSize = fsPt
+                  if (st.color) out.color = st.color
+                  out.bold = st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG'
+                  out.italic = st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM'
+                  out.underline = String(st.td).includes('underline') || el.tagName === 'U'
+                  if (st.ff) out.fontFamily = st.ff
+                }
               }
               walkText(n)
             }
@@ -3034,6 +3072,7 @@ async function openPptx(ev: Event) {
         }
         walkText(p)
         lines.push(line.replace(/\u00a0/g, ' '))
+        out.runs.push({ text: '\n', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '' })
       }
       out.text = lines.join('\n').replace(/\n{3,}/g, '\n\n')
       return out
@@ -3059,9 +3098,9 @@ async function openPptx(ev: Event) {
       borderWidth: Math.max(0, Math.round((Number(e.borderWidth) || 0) * sx * 10) / 10),
       borderStyle: e.borderType === 'dashed' ? 'dashed' : e.borderType === 'dotted' ? 'dotted' : 'solid',
     })
-    const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }): El | null => {
+    const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }): El[] => {
       const ht = htmlText(String(e.content || ''))
-      if (!ht.text.trim()) return null
+      if (!ht.text.trim()) return []
       const fontScale = e.autoFit?.type === 'text' ? (Number(e.autoFit.fontScale) || 100) / 100 : 1
       const fontSize = Math.max(6, Math.round((ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1)))
       const ins = e.textInset || { l: 7.2, t: 3.6, r: 7.2, b: 3.6 }
@@ -3072,13 +3111,30 @@ async function openPptx(ev: Event) {
         const needH = estLines(ht.text, fontSize, tw) * fontSize * 1.25
         yy = ty + Math.max(0, Math.round((th - needH) / 2))
       }
-      return mkEl({
+      const dir = ['vert', 'eaVert', 'vert270', 'mongolianVert'].includes(String(e.textDirection || '')) ? 'vertical' as const : 'horizontal' as const
+      const runs = ht.runs.filter(r => r.text !== '\n')
+      const styles = new Set(runs.map(r => `${r.color}|${r.fontSize}|${r.bold}|${r.italic}`))
+      if (dir === 'horizontal' && runs.length >= 2 && runs.length <= 8 && styles.size >= 2 && ht.text.length <= 220) {
+        const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
+        const runW = (r: RunInfo) => { const fs = Math.max(6, Math.round((r.fontSize || ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1))); let u = 0; for (const ch of r.text) u += cjk.test(ch) ? 1.02 : (r.bold ? 0.6 : 0.52); return { fs, w: Math.ceil(u * fs) } }
+        const els: El[] = []
+        let cx = tx, cy = yy, lineH = 0
+        for (const r of runs) {
+          if (!r.text) continue
+          const { fs, w } = runW(r)
+          lineH = Math.max(lineH, Math.round(fs * 1.25))
+          if (cx > tx && cx + w > tx + tw) { cx = tx; cy += lineH; lineH = Math.round(fs * 1.25) }
+          els.push(mkEl({ type: 'text', text: r.text, x: cx, y: cy, w: Math.max(10, Math.min(w, tw)), h: Math.round(fs * 1.3), rotate: box.rotate, fontSize: fs, color: r.color ? hexA(r.color).color : (ht.color ? hexA(ht.color).color : '#1a1b23'), bold: r.bold, italic: r.italic, underline: r.underline, fontFamily: cleanFontName(r.fontFamily || ht.fontFamily), align: 'left', dir }))
+          cx += w
+        }
+        if (els.length) return els
+      }
+      return [mkEl({
         type: 'text', text: ht.text, x: tx, y: yy, w: tw, h: th, rotate: box.rotate,
         fontSize, color: ht.color ? hexA(ht.color).color : '#1a1b23',
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
-        fontFamily: cleanFontName(ht.fontFamily), align: ht.align,
-        dir: ['vert', 'eaVert', 'vert270', 'mongolianVert'].includes(String(e.textDirection || '')) ? 'vertical' : 'horizontal',
-      })
+        fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir,
+      })]
     }
     const mapEl = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
       const box = boxOf(e, tr)
@@ -3126,14 +3182,17 @@ async function openPptx(ev: Event) {
         if (shapeName === 'trapezoid' && e.isFlipV) shapeName = 'trapezoid2'
         const hasFill = !!f.fillSrc || (e.fill && e.fill.type !== 'color') || (e.fill?.type === 'color' && String(e.fill.value || '').toLowerCase() !== '#ffffff00' && String(e.fill.value || '') !== '')
         const bw = Number(e.borderWidth) || 0
+        const crop = f.fillSrc ? takeCrop(slideIdx, String(e.name || '')) : undefined
         if (!isTextOnly && f.fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
-          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, opacity: f.opacity, ...borderOf(e), link: String(e.link || '') }))
+          out.push(mkEl({ type: 'image', src: f.fillSrc, ...box, opacity: f.opacity, ...borderOf(e), link: String(e.link || ''), cropLeft: clampCrop((crop?.l || 0) * 100), cropRight: clampCrop((crop?.r || 0) * 100), cropTop: clampCrop((crop?.t || 0) * 100), cropBottom: clampCrop((crop?.b || 0) * 100) }))
         } else if (!isTextOnly && (hasFill || bw > 0 || pts)) {
-          out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc: f.fillSrc, fillZoom: 100, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
+          const zx = crop ? Math.round(100 / Math.max(0.05, 1 - crop.l - crop.r)) : 100
+          const zy = crop ? Math.round(100 / Math.max(0.05, 1 - crop.t - crop.b)) : 100
+          out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc: f.fillSrc, fillZoom: zx, fillZoomY: zy, fillX: crop ? Math.round((crop.l / Math.max(0.0001, crop.l + crop.r)) * 100) : 50, fillY: crop ? Math.round((crop.t / Math.max(0.0001, crop.t + crop.b)) * 100) : 50, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
         }
-        let tEl = textElOf(e, box, tr)
-        if (!tEl && /slide number/i.test(String(e.name || ''))) tEl = mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' })
-        if (tEl) out.push(tEl)
+        const tEls = textElOf(e, box, tr)
+        if (tEls.length) out.push(...tEls)
+        else if (/slide number/i.test(String(e.name || ''))) out.push(mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' }))
         if (!out.length) unsupported++
         return out
       }
@@ -3161,6 +3220,36 @@ async function openPptx(ev: Event) {
       s.notes = notes
       out.push(s)
     })
+    // Slide nào thiếu số trang (layout không trả placeholder) thì bổ sung theo vị trí số trang của slide khác.
+    const numBox = out.flatMap(s => s.els).find(e => e.type === 'text' && /^\d{1,3}$/.test(e.text.trim()) && e.y > H * 0.85)
+    if (numBox) out.forEach((s, idx) => {
+      const has = s.els.some(e => e.type === 'text' && e.text.trim() === String(idx + 1) && e.y > H * 0.85)
+      if (!has && (parsedSlides[idx]?.layoutElements?.length || 0) > 0) s.els.push(mkEl({ type: 'text', text: String(idx + 1), x: numBox.x, y: numBox.y, w: numBox.w, h: numBox.h, fontSize: numBox.fontSize, color: numBox.color, fontFamily: numBox.fontFamily, align: 'right' }))
+    })
+    // Nén ảnh nhập vào để bản lưu tự động không vượt bộ nhớ trình duyệt.
+    const shrinkImg = (src: string): Promise<string> => new Promise(res => {
+      if (!src.startsWith('data:image/') || src.length < 260000) return res(src)
+      const img = new Image()
+      img.onload = () => {
+        try {
+          const maxD = 1600, sc = Math.min(1, maxD / Math.max(img.naturalWidth, img.naturalHeight))
+          const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc))
+          const ctx = c.getContext('2d'); if (!ctx) return res(src)
+          ctx.drawImage(img, 0, 0, c.width, c.height)
+          const isPng = src.startsWith('data:image/png')
+          const outJ = c.toDataURL('image/jpeg', 0.85)
+          res(isPng && outJ.length > src.length * 0.6 ? c.toDataURL('image/png') : outJ)
+        } catch { res(src) }
+      }
+      img.onerror = () => res(src)
+      img.src = src
+    })
+    const imgCache = new Map<string, string>()
+    const shrinkCached = async (src: string) => { if (!imgCache.has(src)) imgCache.set(src, await shrinkImg(src)); return imgCache.get(src)! }
+    for (const s of out) {
+      if (s.bgImage) s.bgImage = await shrinkCached(s.bgImage)
+      for (const e of s.els) { if (e.src) e.src = await shrinkCached(e.src); if (e.fillSrc) e.fillSrc = await shrinkCached(e.fillSrc) }
+    }
     if (!out.length) throw new Error('Không đọc được slide nào trong file.')
     pushHistory()
     slides.value = out; cur.value = 0; selId.value = ''
