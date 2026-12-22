@@ -3463,7 +3463,7 @@ async function openPptx(ev: Event) {
                   const ri: RunInfo = { text: t.replace(/\u00a0/g, ' '), fontSize: parseFloat(st.fs) || 0, color: st.color, bold: st.fw === 'bold' || Number(st.fw) >= 600 || el.tagName === 'B' || el.tagName === 'STRONG', italic: st.fi === 'italic' || el.tagName === 'I' || el.tagName === 'EM', underline: String(st.td).includes('underline') || el.tagName === 'U', fontFamily: st.ff, letterSpacing: parseFloat(st.ls) || 0 }
                   out.runs.push(ri); para.runs.push(ri)
                 }
-                if (t.trim() && t.trim().length > bestLen) {
+                if (t.trim() && el.childNodes.length === 1 && el.childNodes[0].nodeType === 3 && t.trim().length >= bestLen) {
                   bestLen = t.trim().length
                   const fsPt = parseFloat(st.fs)
                   if (fsPt) out.fontSize = fsPt
@@ -3510,7 +3510,8 @@ async function openPptx(ev: Event) {
     const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }): El[] => {
       const ht = htmlText(String(e.content || ''))
       if (!ht.text.trim()) return []
-      if (ht.lineHeight && ht.fontSize) ht.lineHeight = Math.min(2.2, Math.max(0.85, ht.lineHeight / ht.fontSize))
+      if (!ht.fontSize) ht.fontSize = Math.max(0, ...ht.runs.map(r => r.fontSize || 0))
+      if (ht.lineHeight > 3) ht.lineHeight = ht.fontSize ? Math.min(2.2, Math.max(0.85, ht.lineHeight / ht.fontSize)) : 0
       const fontScale = e.autoFit?.type === 'text' ? (Number(e.autoFit.fontScale) || 100) / 100 : 1
       const fontSize = Math.max(6, Math.round((ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1)))
       const ins = e.textInset || { l: 7.2, t: 3.6, r: 7.2, b: 3.6 }
