@@ -1337,7 +1337,7 @@ function fitFontSize(e: El) {
 }
 function textStyle(e: El) {
   return {
-    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'hidden' as const, lineHeight: e.lineHeight || 1.25,
+    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: e.lineHeight || 1.25,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
   }
@@ -3429,16 +3429,22 @@ async function openPptx(ev: Event) {
         const st = (el as HTMLElement | null)?.style
         return { fs: st?.fontSize || '', color: st?.color || '', fw: st?.fontWeight || '', fi: st?.fontStyle || '', ff: st?.fontFamily || '', td: (st as any)?.textDecoration || '', ls: (st as any)?.letterSpacing || '' }
       }
-      for (const p of Array.from(doc.body.children)) {
-        const align = (p as HTMLElement).style?.textAlign
-        const lhPt = parseFloat((p as HTMLElement).style?.lineHeight || '')
+      const topBlocks: Element[] = []
+      for (const c of Array.from(doc.body.children)) {
+        if (c.tagName === 'UL' || c.tagName === 'OL') topBlocks.push(...Array.from(c.children))
+        else topBlocks.push(c)
+      }
+      for (const p of topBlocks) {
+        const innerP = p.tagName === 'LI' ? (p.querySelector('p') as HTMLElement | null) : null
+        const align = (innerP || p as HTMLElement).style?.textAlign
+        const lhPt = parseFloat((innerP || p as HTMLElement).style?.lineHeight || '')
         if (lhPt && !out.lineHeight) out.lineHeight = lhPt
         let pAlign: El['align'] = 'left'
         if (align === 'center') pAlign = 'center'; else if (align === 'right') pAlign = 'right'; else if (align === 'justify') pAlign = 'justify'
         if (lines.length === 0) out.align = pAlign
         const para: ParaInfo = { align: pAlign, runs: [] }
         out.paras.push(para)
-        let line = ''
+        let line = p.tagName === 'LI' ? '• ' : ''
         const walkText = (node: Node, inh: ReturnType<typeof styleOf>) => {
           node.childNodes.forEach(n => {
             if (n.nodeType === 3) line += n.textContent || ''
@@ -3468,6 +3474,7 @@ async function openPptx(ev: Event) {
             }
           })
         }
+        if (p.tagName === 'LI') { const br: RunInfo = { text: '• ', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '' }; out.runs.push(br); para.runs.push(br) }
         walkText(p, { fs: '', color: '', fw: '', fi: '', ff: '', td: '', ls: '' })
         lines.push(line.replace(/\u00a0/g, ' '))
         out.runs.push({ text: '\n', fontSize: 0, color: '', bold: false, italic: false, underline: false, fontFamily: '' })
