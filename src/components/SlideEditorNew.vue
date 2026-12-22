@@ -1324,16 +1324,20 @@ function fitFontSize(e: El) {
   const text = String(e.text || '')
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-  const lines = text.split('\n').reduce((n, l) => {
-    const mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
-    if (mw > 0) return n + Math.max(1, Math.ceil(mw / Math.max(12, e.w - 6) - 0.08))
-    let units = 0
-    for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52
-    return n + Math.max(1, Math.ceil((units * e.fontSize) / Math.max(12, e.w - 6) - 0.08))
-  }, 0)
-  const needH = lines * e.fontSize * (e.lineHeight || 1.3)
-  if (needH <= e.h * 1.12) return e.fontSize
-  return Math.max(8, Math.floor(e.fontSize * Math.sqrt(e.h / needH)))
+  const availW = Math.max(12, e.w - 6)
+  let lines = 0, widthScale = 1
+  for (const l of text.split('\n')) {
+    if (!l) { lines += 1; continue }
+    let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
+    if (!(mw > 0)) { let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52; mw = units * e.fontSize }
+    mw *= 1.06
+    if (mw > availW && mw < availW * 1.3) widthScale = Math.min(widthScale, availW / mw)
+    lines += Math.max(1, Math.ceil(mw / availW - 0.08))
+  }
+  const base = e.fontSize * widthScale
+  const needH = lines * base * (e.lineHeight || 1.3)
+  if (needH <= e.h * 1.12) return Math.max(8, Math.floor(base))
+  return Math.max(8, Math.floor(base * Math.sqrt(e.h / needH)))
 }
 function textStyle(e: El) {
   return {
