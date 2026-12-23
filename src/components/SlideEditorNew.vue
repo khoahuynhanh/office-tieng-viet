@@ -3362,12 +3362,14 @@ async function openPptx(ev: Event) {
     const hexA = (c: string): { color: string; opacity: number } => {
       const v = String(c || '').trim()
       const m8 = v.match(/^#([0-9a-f]{6})([0-9a-f]{2})$/i)
-      if (m8) return { color: '#' + m8[1].toLowerCase(), opacity: Math.max(0, Math.min(1, parseInt(m8[2], 16) / 255)) }
+      if (m8) return { color: v.toLowerCase(), opacity: Math.max(0, Math.min(1, parseInt(m8[2], 16) / 255)) }
+      const mr = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/i)
+      if (mr) { const a = mr[4] === undefined ? 1 : Math.max(0, Math.min(1, parseFloat(mr[4]))); const hx = '#' + [mr[1], mr[2], mr[3]].map(n => Number(n).toString(16).padStart(2, '0')).join(''); return { color: a < 1 ? hx + Math.round(a * 255).toString(16).padStart(2, '0') : hx, opacity: a } }
       return { color: toHexColor(v, '#ffffff'), opacity: 1 }
     }
     const fillOfParsed = (fill: any): { fill: string; fillSrc: string; opacity: number } => {
       if (!fill) return { fill: 'transparent', fillSrc: '', opacity: 1 }
-      if (fill.type === 'color') { const h = hexA(fill.value); return { fill: h.color, fillSrc: '', opacity: h.opacity } }
+      if (fill.type === 'color') { const h = hexA(fill.value); return { fill: h.color.slice(0, 7), fillSrc: '', opacity: h.opacity } }
       if (fill.type === 'image') return { fill: '#ffffff', fillSrc: String(fill.value?.base64 || ''), opacity: Number(fill.value?.opacity ?? 1) }
       if (fill.type === 'gradient') {
         const cols = (fill.value?.colors || []).map((c: any) => `${hexA(c.color).color} ${parseFloat(c.pos) || 0}%`)
