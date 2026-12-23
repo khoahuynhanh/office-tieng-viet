@@ -62,6 +62,7 @@
       <span class="tr-label">Hợp nhất hình dạng</span><span class="tr-sep"></span>
       <button class="sub-btn" @click="openMenu='';mergeShapes()"><svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Hợp nhất</button>
       <button class="sub-btn" :disabled="!(selected?.shape==='merged'&&selected?.parts?.length)" @click="openMenu='';unmergeShapes()"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>Chia nhỏ</button>
+      <button class="sub-btn" @click="openMenu='';cropSelected()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg>Cắt hình</button>
       <button class="tr-btn tr-close" title="Đóng" @click="openMenu=''">×</button>
     </div>
     <div v-else-if="openMenu==='shape'" class="tool-menu shape-menu sub-menu-left" @click.stop>
