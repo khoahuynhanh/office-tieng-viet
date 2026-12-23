@@ -3932,6 +3932,24 @@ function mergeShapes() {
   flash('Đã hợp nhất ' + parts.length + ' hình thành một khối, giữ nguyên hình dáng và màu từng hình. Chuột phải để tách lại.')
 }
 function unmergeShapes() {
+  const multi = slide.value.els.filter(x => x.type === 'shape' && selIds.value.includes(x.id))
+  if (multi.length >= 2) {
+    pushHistory()
+    const xs = [...new Set(multi.flatMap(x => [x.x, x.x + x.w]))].sort((a, b) => a - b)
+    const ys = [...new Set(multi.flatMap(x => [x.y, x.y + x.h]))].sort((a, b) => a - b)
+    const pieces: El[] = []
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+      const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2
+      const cover = [...multi].reverse().find(x => cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h)
+      if (cover) pieces.push(mkEl({ ...cover, id: uid(), shape: 'rect', parts: [], pts: [], rotate: 0, x: xs[i], y: ys[j], w: xs[i + 1] - xs[i], h: ys[j + 1] - ys[j] }))
+    }
+    const idx = Math.min(...multi.map(x => slide.value.els.indexOf(x)))
+    slide.value.els = slide.value.els.filter(x => !multi.includes(x))
+    slide.value.els.splice(idx, 0, ...pieces)
+    selIds.value = pieces.map(x => x.id); selId.value = pieces[pieces.length - 1]?.id || ''
+    flash('Đã chia nhỏ ' + multi.length + ' hình chồng nhau thành ' + pieces.length + ' mảnh theo phần giao nhau.')
+    return
+  }
   const e = selected.value
   if (!e || e.type !== 'shape') { flash('Chọn một hình rồi bấm Chia nhỏ.'); return }
   if (e.shape !== 'merged' || !e.parts?.length) {
