@@ -399,13 +399,13 @@
           <label v-if="selected.type === 'table'">Dữ liệu bảng (mỗi dòng một hàng, cách nhau dấu |)<textarea :value="tableDraft ?? tableText" rows="5" @focus="pushHistory()" @input="tableDraft=($event.target as HTMLTextAreaElement).value;setTableText(tableDraft)" @blur="tableDraft=null"></textarea></label>
           <label v-if="selected.type === 'chart'">Loại biểu đồ<select :value="chartKind(selected)" @change="setChartKind(($event.target as HTMLSelectElement).value)"><option v-for="c in chartItems" :key="c.k" :value="c.k">{{ c.label }}</option></select></label>
           <label v-if="selected.type === 'chart'">Dữ liệu biểu đồ (Nhãn: số, mỗi dòng một cột)<textarea :value="chartDraft ?? chartText" rows="5" @focus="pushHistory()" @input="chartDraft=($event.target as HTMLTextAreaElement).value;setChartText(chartDraft)" @blur="chartDraft=null"></textarea></label>
-          <template v-if="selected.type === 'image'">
-            <h3>Cắt ảnh (%)</h3>
+          <template v-if="selected.type === 'image' || selected.type === 'shape'">
+            <h3>Cắt hình (%)</h3>
             <label>Cắt trên {{ Math.round(selected.cropTop || 0) }}%<input type="range" min="0" max="90" :value="selected.cropTop || 0" @input="setCrop('cropTop', $event)" /></label>
             <label>Cắt dưới {{ Math.round(selected.cropBottom || 0) }}%<input type="range" min="0" max="90" :value="selected.cropBottom || 0" @input="setCrop('cropBottom', $event)" /></label>
             <label>Cắt trái {{ Math.round(selected.cropLeft || 0) }}%<input type="range" min="0" max="90" :value="selected.cropLeft || 0" @input="setCrop('cropLeft', $event)" /></label>
             <label>Cắt phải {{ Math.round(selected.cropRight || 0) }}%<input type="range" min="0" max="90" :value="selected.cropRight || 0" @input="setCrop('cropRight', $event)" /></label>
-            <button class="btn wide" @click="resetCrop">Đặt lại cắt ảnh (0%)</button>
+            <button class="btn wide" @click="resetCrop">Đặt lại cắt hình (0%)</button>
           </template>
           <label>Hiệu ứng phần tử<select :value="selected.anim || 'none'" @change="setAnim(($event.target as HTMLSelectElement).value)"><option v-for="a in animations" :key="a.value" :value="a.value">{{ a.label }}</option></select></label>
           <label>Font chữ
@@ -1241,6 +1241,7 @@ function elStyle(e: El) {
     left: (e.x / W * 100) + '%', top: (e.y / H * 100) + '%',
     width: (e.w / W * 100) + '%', height: (e.h / H * 100) + '%',
     opacity: e.opacity, transform: `rotate(${e.rotate}deg)`,
+    clipPath: e.type === 'shape' && (e.cropTop || e.cropBottom || e.cropLeft || e.cropRight) ? `inset(${e.cropTop || 0}% ${e.cropRight || 0}% ${e.cropBottom || 0}% ${e.cropLeft || 0}%)` : undefined,
     border: e.type !== 'shape' && e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     filter: e.shadow ? 'drop-shadow(0 1.04cqw 2.08cqw rgba(0,0,0,.35))' : undefined,
   }
@@ -3894,7 +3895,7 @@ function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';
 function newDeck(){syncTab();const id='d'+Date.now();deckTabs.value.push({id,title:'Bài thuyết trình chưa đặt tên',data:null});activeDeckId.value=id;slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới 1 slide trống. Bài cũ vẫn ở tab bên cạnh.');nextTick(()=>{deckTitleRef.value?.focus();deckTitleRef.value?.select()})}
 function confirmNewDeck(){dialog.value='';newDeck()}
 function tagSlide(){slide.value.title=slideTag.value||slide.value.title;dialog.value='';flash('Đã gắn nhãn: '+slide.value.title)}
-function cropSelected(){const e=selected.value;if(!e||e.type!=='image'){flash('Chọn một ảnh trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt ảnh ở cột phải để cắt trên / dưới / trái / phải.')}
+function cropSelected(){const e=selected.value;if(!e||(e.type!=='image'&&e.type!=='shape')){flash('Chọn một ảnh hoặc hình trước rồi bấm cắt.');return}showPanel.value=true;panelTab.value='style';flash('Kéo 4 thanh trượt Cắt hình ở cột phải để cắt trên / dưới / trái / phải.')}
 function addLibraryImage(u:string){dialog.value='';addEl(mkEl({type:'image',src:u,x:300,y:160,w:360,h:203}))}
 function addMediaFile(ev:Event,kind:string){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>addEl(mkEl({type:'media',shape:kind,src:String(r.result),x:180,y:100,w:600,h:kind==='video'?338:70}));r.readAsDataURL(f)}
 function addMediaUrl(){urlInput.value='';dialog.value='mediaUrl'}
