@@ -566,14 +566,14 @@
         </div>
         <hr />
         <div class="ctx-submenu-wrap">
-          <button class="ctx-submenu-btn" aria-haspopup="menu">Đưa lên trên cùng <span aria-hidden="true">›</span></button>
+          <button class="ctx-submenu-btn" aria-haspopup="menu" @click="ctx = null; layerTo(1)">Đưa lên trên cùng <span aria-hidden="true">›</span></button>
           <div class="ctx-submenu" role="menu">
             <button @click="ctx = null; layer(1)">Đưa lên một lớp</button>
             <button @click="ctx = null; layerTo(1)">Đưa lên trên cùng</button>
           </div>
         </div>
         <div class="ctx-submenu-wrap">
-          <button class="ctx-submenu-btn" aria-haspopup="menu">Đưa xuống dưới cùng <span aria-hidden="true">›</span></button>
+          <button class="ctx-submenu-btn" aria-haspopup="menu" @click="ctx = null; layerTo(-1)">Đưa xuống dưới cùng <span aria-hidden="true">›</span></button>
           <div class="ctx-submenu" role="menu">
             <button @click="ctx = null; layer(-1)">Đưa xuống một lớp</button>
             <button @click="ctx = null; layerTo(-1)">Đưa xuống dưới cùng</button>
