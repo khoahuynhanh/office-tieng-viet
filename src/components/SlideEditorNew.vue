@@ -3975,7 +3975,7 @@ function unmergeShapes() {
     const pieces: El[] = cutPieces.map(poly => {
       const x = Math.min(...poly.map(p => p.x)), y = Math.min(...poly.map(p => p.y))
       const w = Math.max(...poly.map(p => p.x)) - x, h = Math.max(...poly.map(p => p.y)) - y
-      return mkEl({ ...bottom, id: uid(), shape: 'rect', parts: [], rotate: 0, x, y, w, h,
+      return mkEl({ ...bottom, id: uid(), shape: 'rect', parts: [], rotate: 0, borderWidth: 0, x, y, w, h,
         pts: poly.map(p => ({ x: w ? (p.x - x) / w * 100 : 0, y: h ? (p.y - y) / h * 100 : 0 })) })
     })
     const idx = Math.min(...multi.map(x => slide.value.els.indexOf(x)))
