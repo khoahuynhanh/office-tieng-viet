@@ -3620,7 +3620,7 @@ async function openPptx(ev: Event) {
         }
         if (tEls.length) out.push(...tEls)
         else if (/slide number/i.test(String(e.name || ''))) out.push(mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' }))
-        if (!out.length) unsupported++
+        if (!out.length && String(e.content || '').replace(/<[^>]+>|&nbsp;/g, '').trim()) unsupported++
         return out
       }
       unsupported++
