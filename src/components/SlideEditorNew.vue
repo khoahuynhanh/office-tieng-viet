@@ -3938,7 +3938,12 @@ function unmergeShapes() {
     const bottom = multi[0], top = multi[multi.length - 1]
     const polyOf = (e: El) => {
       const cx = e.x + e.w / 2, cy = e.y + e.h / 2, a = (e.rotate || 0) * Math.PI / 180
-      return [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]].map(([x, y]) => {
+      const raw: number[][] = ['circle', 'ellipse', 'oval'].includes(e.shape)
+        ? Array.from({ length: 64 }, (_, i) => { const t = i / 64 * Math.PI * 2; return [cx + e.w / 2 * Math.cos(t), cy + e.h / 2 * Math.sin(t)] })
+        : (e.pts?.length ? e.pts.map(pt => [e.x + pt.x / 100 * e.w, e.y + pt.y / 100 * e.h])
+        : clipPts(e.shape).length ? clipPts(e.shape).map(pt => [e.x + pt.x / 100 * e.w, e.y + pt.y / 100 * e.h])
+        : [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]])
+      return raw.map(([x, y]) => {
         const dx = x - cx, dy = y - cy
         return { x: cx + dx * Math.cos(a) - dy * Math.sin(a), y: cy + dx * Math.sin(a) + dy * Math.cos(a) }
       })
