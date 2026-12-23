@@ -3935,19 +3935,49 @@ function unmergeShapes() {
   const multi = slide.value.els.filter(x => x.type === 'shape' && selIds.value.includes(x.id))
   if (multi.length >= 2) {
     pushHistory()
-    const xs = [...new Set(multi.flatMap(x => [x.x, x.x + x.w]))].sort((a, b) => a - b)
-    const ys = [...new Set(multi.flatMap(x => [x.y, x.y + x.h]))].sort((a, b) => a - b)
-    const pieces: El[] = []
-    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
-      const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2
-      const cover = [...multi].reverse().find(x => cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h)
-      if (cover) pieces.push(mkEl({ ...cover, id: uid(), shape: 'rect', parts: [], pts: [], rotate: 0, x: xs[i], y: ys[j], w: xs[i + 1] - xs[i], h: ys[j + 1] - ys[j] }))
+    const bottom = multi[0], top = multi[multi.length - 1]
+    const polyOf = (e: El) => {
+      const cx = e.x + e.w / 2, cy = e.y + e.h / 2, a = (e.rotate || 0) * Math.PI / 180
+      return [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]].map(([x, y]) => {
+        const dx = x - cx, dy = y - cy
+        return { x: cx + dx * Math.cos(a) - dy * Math.sin(a), y: cy + dx * Math.sin(a) + dy * Math.cos(a) }
+      })
     }
+    type Pt = { x: number, y: number }
+    const clipHalf = (poly: Pt[], a: Pt, b: Pt, keepLeft: boolean) => {
+      const out: Pt[] = []
+      const side = (p: Pt) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+      for (let i = 0; i < poly.length; i++) {
+        const cur = poly[i], prev = poly[(i + poly.length - 1) % poly.length]
+        const dc = side(cur), dp = side(prev)
+        const inC = keepLeft ? dc >= 0 : dc <= 0, inP = keepLeft ? dp >= 0 : dp <= 0
+        if (inC !== inP) { const t = dp / (dp - dc); out.push({ x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }) }
+        if (inC) out.push(cur)
+      }
+      return out
+    }
+    const topPoly = polyOf(top)
+    // Hình trên (đỏ) cắt hình dưới (xanh): xanh trừ đỏ, chia theo từng cạnh của hình đỏ.
+    let rest = polyOf(bottom)
+    const cutPieces: Pt[][] = []
+    for (let i = 0; i < topPoly.length; i++) {
+      const a = topPoly[i], b = topPoly[(i + 1) % topPoly.length]
+      const outside = clipHalf(rest, a, b, false)
+      if (outside.length >= 3) cutPieces.push(outside)
+      rest = clipHalf(rest, a, b, true)
+      if (rest.length < 3) break
+    }
+    const pieces: El[] = cutPieces.map(poly => {
+      const x = Math.min(...poly.map(p => p.x)), y = Math.min(...poly.map(p => p.y))
+      const w = Math.max(...poly.map(p => p.x)) - x, h = Math.max(...poly.map(p => p.y)) - y
+      return mkEl({ ...bottom, id: uid(), shape: 'rect', parts: [], rotate: 0, x, y, w, h,
+        pts: poly.map(p => ({ x: w ? (p.x - x) / w * 100 : 0, y: h ? (p.y - y) / h * 100 : 0 })) })
+    })
     const idx = Math.min(...multi.map(x => slide.value.els.indexOf(x)))
     slide.value.els = slide.value.els.filter(x => !multi.includes(x))
-    slide.value.els.splice(idx, 0, ...pieces)
-    selIds.value = pieces.map(x => x.id); selId.value = pieces[pieces.length - 1]?.id || ''
-    flash('Đã chia nhỏ ' + multi.length + ' hình chồng nhau thành ' + pieces.length + ' mảnh theo phần giao nhau.')
+    slide.value.els.splice(idx, 0, ...pieces, top)
+    selIds.value = pieces.map(x => x.id); selId.value = pieces[pieces.length - 1]?.id || top.id
+    flash('Đã lấy hình trên cắt hình dưới thành ' + pieces.length + ' mảnh, giữ nguyên hình trên.')
     return
   }
   const e = selected.value
