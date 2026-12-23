@@ -1369,7 +1369,7 @@ function imgStyle(e: El) {
 }
 type CropField = 'cropTop' | 'cropRight' | 'cropBottom' | 'cropLeft'
 function setCrop(field: CropField, ev: Event) {
-  const e = selected.value; if (!e || e.type !== 'image') return
+  const e = selected.value; if (!e || (e.type !== 'image' && e.type !== 'shape')) return
   const opposite: Record<CropField, CropField> = { cropTop: 'cropBottom', cropBottom: 'cropTop', cropLeft: 'cropRight', cropRight: 'cropLeft' }
   e[field] = Math.min(clampCrop((ev.target as HTMLInputElement).value), 90 - clampCrop(e[opposite[field]]))
 }
