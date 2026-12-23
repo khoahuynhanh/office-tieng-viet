@@ -2930,7 +2930,8 @@ async function exportPptx() {
     const fillOf = (e: El) => {
       const f = String(e.fill || '')
       if (!f || f === 'transparent') return { color: 'FFFFFF', transparency: 100 }
-      return { color: hex(f) }
+      const am = f.match(/#[0-9a-f]{6}([0-9a-f]{2})/i)
+      return { color: hex(f), ...(am ? { transparency: Math.round((1 - parseInt(am[1], 16) / 255) * 100) } : {}) }
     }
     const lineOf = (e: El) => e.borderWidth > 0 ? { color: hex(e.borderColor || '#333333'), width: Math.max(0.5, e.borderWidth * ptF), dashType: e.borderStyle === 'dashed' ? 'dash' : e.borderStyle === 'dotted' ? 'sysDot' : 'solid' } : { type: 'none' }
     const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', round1: 'roundRect', round2: 'roundRect', calloutRound: 'roundRect', circle: 'ellipse', ellipse: 'ellipse', oval: 'ellipse', triangle: 'triangle', rightTriangle: 'rtTriangle', isoTriangle: 'isoTriangle', line: 'rect', arrow: 'rightArrow', arrowLine: 'rightArrow', leftArrow: 'leftArrow', upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid', diamond: 'diamond', pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', cross: 'cross', plus: 'plus', cube: 'cube', donut: 'donut', donut2: 'donut', frame: 'frame', frame2: 'frame', plaque: 'plaque', plaque2: 'plaque', teardrop: 'teardrop', teardrop2: 'teardrop', moon: 'moon', sun: 'sun', cloud: 'cloud', heart: 'heart', lightning: 'lightningBolt', smiley: 'smileyFace', snip1: 'snip1Rect', snip2: 'snip2DiagRect', snipRound: 'snipRoundRect', corner: 'corner', corner2: 'corner', diagStripe: 'diagStripe', blockArc: 'blockArc', arc: 'arc', pie: 'pie', chord: 'chord', star4: 'star4', star5: 'star5', star6: 'star6', star8: 'star8', star12: 'star12', star16: 'star16', star24: 'star24', star32: 'star32' }
@@ -2960,7 +2961,7 @@ async function exportPptx() {
       }
       return { name: shapeMap[e.shape] || 'rect', opts: base }
     }
-    const runOpts = (e: El) => ({ fontSize: Math.max(6, Math.round(e.fontSize * ptF)), fontFace: e.fontFamily, color: hex(e.color), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, ...(e.highlight ? { highlight: hex(e.highlight) } : {}) })
+    const runOpts = (e: El) => ({ fontSize: Math.max(6, Math.round(e.fontSize * ptF)), fontFace: e.fontFamily, color: hex(e.color), ...((() => { const am = String(e.color || '').match(/#[0-9a-f]{6}([0-9a-f]{2})/i); return am ? { transparency: Math.round((1 - parseInt(am[1], 16) / 255) * 100) } : {} })()), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, ...(e.highlight ? { highlight: hex(e.highlight) } : {}) })
     for (const [si, s] of slides.value.entries()) {
       const sl = pptx.addSlide()
       sl.background = s.bgImage ? (s.bgImage.startsWith('data:') ? { data: s.bgImage } : { path: s.bgImage }) : { color: hex(s.bg) }
