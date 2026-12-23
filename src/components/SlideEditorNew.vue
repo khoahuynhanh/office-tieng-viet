@@ -3538,6 +3538,7 @@ async function openPptx(ev: Event) {
       return [mkEl({
         type: 'text', text: ht.text, x: tx, y: yy, w: tw, h: th, rotate: box.rotate,
         fontSize, color: ht.color ? hexA(ht.color).color : '#1a1b23',
+        opacity: (() => { const m = String(e.content || '').match(/color:\s*#([0-9a-f]{6})([0-9a-f]{2})/i); return m ? Math.max(0.05, parseInt(m[2], 16) / 255) : (ht.color ? hexA(ht.color).opacity : 1) })(),
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
         fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
         ...(richRuns ? { runs: richRuns } : {}),
