@@ -3980,9 +3980,14 @@ function unmergeShapes() {
     })
     const idx = Math.min(...multi.map(x => slide.value.els.indexOf(x)))
     slide.value.els = slide.value.els.filter(x => !multi.includes(x))
-    slide.value.els.splice(idx, 0, ...pieces, top)
-    selIds.value = pieces.map(x => x.id); selId.value = pieces[pieces.length - 1]?.id || top.id
-    flash('Đã lấy hình trên cắt hình dưới thành ' + pieces.length + ' mảnh, giữ nguyên hình trên.')
+    // Gộp các mảnh thành MỘT hình duy nhất: chỉ chỗ bị đè bị cắt, phần còn lại nguyên khối.
+    const bx = Math.min(...pieces.map(x => x.x)), by = Math.min(...pieces.map(x => x.y))
+    const bw = Math.max(...pieces.map(x => x.x + x.w)) - bx, bh = Math.max(...pieces.map(x => x.y + x.h)) - by
+    const merged = mkEl({ ...bottom, id: uid(), shape: 'merged', x: bx, y: by, w: bw, h: bh, rotate: 0, borderWidth: 0,
+      parts: pieces.map(x => mkEl({ ...x, x: (x.x - bx) / bw, y: (x.y - by) / bh, w: x.w / bw, h: x.h / bh })) })
+    slide.value.els.splice(idx, 0, merged, top)
+    selIds.value = [merged.id]; selId.value = merged.id
+    flash('Đã lấy hình trên cắt chỗ bị đè của hình dưới, phần còn lại nguyên một khối.')
     return
   }
   const e = selected.value
