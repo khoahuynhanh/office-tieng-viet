@@ -1345,7 +1345,7 @@ function textStyle(e: El) {
   return {
     fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: e.lineHeight || 1.25,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
-    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical'?'vertical-rl':'horizontal-tb',
+    textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical' ? 'vertical-rl' as const : 'horizontal-tb' as const,
   }
 }
 function runStyle(e: El, r: NonNullable<El['runs']>[number]) {
@@ -2045,8 +2045,8 @@ async function removeBg(){
       const { removeBackground } = await import('@imgly/background-removal')
       const blob = await (await fetch(srcOf)).blob()
       const out = await removeBackground(blob, {
-        model: 'medium',
-        output: { format: 'image/png', quality: 0.9, type: 'foreground' },
+        model: 'isnet_fp16',
+        output: { format: 'image/png', quality: 0.9 },
         progress: (key: string, current: number, total: number) => { if (total > 0) flash(`Đang tải model AI xóa nền… ${Math.round(current / total * 100)}%`) },
       })
       let url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(out) })
@@ -2180,7 +2180,7 @@ function duplicateElement() {
   const targets = slide.value.els.filter(e => selIds.value.includes(e.id))
   if (!targets.length) return
   pushHistory()
-  const groupMap = new Map<string,string>(); const copies = targets.map(t => { const c: El = JSON.parse(JSON.stringify(t)); c.id = uid(); c.x += 28; c.y += 28; c.locked = false; if (c.groupId) { if (!groupMap.has(c.groupId)) groupMap.set(c.groupId, uid()); c.groupId = targets.filter(x => x.groupId === t.groupId).length > 1 ? groupMap.get(t.groupId) : '' } return c })
+  const groupMap = new Map<string,string>(); const copies = targets.map(t => { const c: El = JSON.parse(JSON.stringify(t)); c.id = uid(); c.x += 28; c.y += 28; c.locked = false; if (c.groupId) { const gid = c.groupId; if (!groupMap.has(gid)) groupMap.set(gid, uid()); c.groupId = targets.filter(x => x.groupId === gid).length > 1 ? (groupMap.get(gid) ?? '') : '' } return c })
   slide.value.els.push(...copies); selIds.value = copies.map(c => c.id); selId.value = copies[copies.length - 1].id
 }
 
@@ -2970,7 +2970,7 @@ async function exportPptx() {
       const elsAll = [...masterElsFor(s, si), ...s.els]
       // Gộp các hộp chữ cùng dòng/đoạn (chữ nhiều màu nhập từ PPTX) thành một hộp rich-text để PowerPoint không giãn khoảng cách.
       const mergedText = new Set<string>()
-      const textGroups: El[][] = []
+      const textGroups: El[][][] = []
       const wrapTextLines = (text: string, e: El, boxW: number): string[] => {
         const maxW = Math.max(20, boxW - 4)
         const out: string[] = []
@@ -3803,7 +3803,7 @@ async function exportImage(format:'png'|'jpeg'='png') {
     } else if (e.type === 'text') {
       ctx.fillStyle = e.color
       ctx.font = `${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.fontSize * scale}px ${e.fontFamily}`
-      ctx.textAlign = e.align
+      ctx.textAlign = e.align === 'justify' ? 'left' : e.align
       const tx = e.align === 'center' ? e.w * kx / 2 : e.align === 'right' ? e.w * kx : 0
       let y = e.fontSize * scale
       for (const raw of e.text.split('\n')) {
@@ -3890,7 +3890,7 @@ async function driveLoad(f:{id:string;name:string}){
   }catch(e:any){flash(e?.message||'Mở file Drive thất bại.')}
 }
 
-async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async line=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
+async function translateDeck(to:string){const src=to==='ja'?'vi':'ja';const orig=JSON.parse(JSON.stringify(slides.value));if(!orig.length){flash('Chưa có slide để dịch.');return}pushHistory();flash('Đang dịch…');const tr=async(t:string)=>{if(!t||!t.trim())return t;try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t.slice(0,450))+'&langpair='+src+'|'+to);const j=await r.json();return j?.responseData?.translatedText||t}catch{return t}};try{const out:any[]=[];for(const sl of orig){out.push(sl);const allText=(sl.title||'')+sl.els.map((e:any)=>e.text||'').join(' ');if(to==='ja'&&/[\u3040-\u30ff]/.test(allText))continue;if(to==='vi'&&!/[\u3040-\u30ff]/.test(allText))continue;const c=JSON.parse(JSON.stringify(sl));c.id='s'+Date.now()+Math.random().toString(36).slice(2,7);c.title=await tr(c.title||'');for(const e of c.els){if(e.text){const o=e.text.length;e.text=(e.type==='table'||e.type==='chart')?(await Promise.all(e.text.split('\n').map(async (line: string)=>{const parts=line.split('|');for(let i=0;i<parts.length;i++){const seg=parts[i].trim();const m=seg.match(/^(.*?)(:\s*[\d.,]+)?$/);parts[i]=' '+(await tr(m?.[1]||seg))+(m?.[2]||'')+' '}return parts.join('|')}))).join('\n'):await tr(e.text);if(e.text.length>o&&e.fontSize)e.fontSize=Math.max(10,Math.round(e.fontSize*Math.sqrt(o/e.text.length)))}}for(const e of c.els){if(e.rows?.length)for(const row of e.rows)for(let i=0;i<row.length;i++)row[i]=await tr(row[i]);if(e.data?.length)for(const d of e.data)d.label=await tr(d.label)}out.push(c)}slides.value=out;flash('Đã dịch, slide dịch nằm ngay dưới slide gốc.')}catch{flash('Dịch thất bại, thử lại sau.')}}
 function imageToLayout(){const img=slide.value.els.find(e=>e.type==='image');pushHistory();applyLayout(img?'two':'bullets');flash('Đã dựng lại bố cục từ nội dung/ảnh hiện tại.')}
 function resetSlide(){pushHistory();slide.value.els=[];slide.value.bg='#ffffff';slide.value.bgImage='';selId.value='';flash('Đã đặt lại slide.')}
 function newDeck(){syncTab();const id='d'+Date.now();deckTabs.value.push({id,title:'Bài thuyết trình chưa đặt tên',data:null});activeDeckId.value=id;slides.value=defaultDeck();deckTitle.value='Bài thuyết trình chưa đặt tên';cur.value=0;selId.value='';flash('Đã tạo bài mới 1 slide trống. Bài cũ vẫn ở tab bên cạnh.');nextTick(()=>{deckTitleRef.value?.focus();deckTitleRef.value?.select()})}
