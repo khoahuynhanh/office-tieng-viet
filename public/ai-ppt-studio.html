@@ -919,7 +919,9 @@ $('openSlide').onclick=async()=>{
    if(logoData)out.push({id:uid(),type:'image',src:logoData,x:W*.82,y:H*.02,w:W*.14,h:H*.07,opacity:1,rotate:0});
    out.push({id:uid(),type:'text',text:($('cfgOrg').value||'')+' · Office Tiếng Việt',x:W*.04,y:H*.925,w:W*.72,h:H*.05,fontSize:13,bold:false,color:bw?'#515151':'#b8c7f0',fontFamily:font,align:'left',opacity:1,rotate:0});
    return out};
-  const buildDeck=imgSrc=>JSON.stringify({title:$('cfgTitle').value,slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s,imgSrc)}))});
+  /* savedAt bắt buộc: Slide so với bài cũ trong IndexedDB, thiếu mốc này
+     bài cũ (savedAt có sẵn) sẽ đè bài AI vừa chuyển sang. */
+  const buildDeck=imgSrc=>JSON.stringify({title:$('cfgTitle').value,savedAt:Date.now(),slides:slides.map(s=>({id:uid(),title:s.title,bg:bw?'#ffffff':'#'+$('cfgColor').value,bgImage:'',notes:s.folder,transition:'fade',section:'',els:els(s,imgSrc)}))});
   /* Bài nhiều ảnh 1600px có thể vượt dung lượng localStorage (~5MB):
      thử bản đầy đủ trước, nếu đầy thì hạ dần ảnh (800px xem trước,
      rồi nén 1000/700px) thay vì bấm nút không có phản hồi. */
@@ -943,12 +945,16 @@ $('openSlide').onclick=async()=>{
   localStorage.setItem('office-slides-new-title',$('cfgTitle').value);
   localStorage.setItem('office-slides-ratio',$('cfgRatio').value);
   $('exportMsg').textContent='Đang mở bài "'+$('cfgTitle').value+'" ('+slides.length+' slide) trong PowerPoint của app...';
+  /* Nếu trình duyệt không chuyển trang (hoặc quay lại bằng Back/bfcache),
+     nút không được kẹt ở trạng thái Đang mở. */
+  setTimeout(()=>{btn.disabled=false;btn.classList.remove('opacity-60');btn.textContent=oldLabel},4000);
   location.href='./?app=slideapp';
  }catch(e){
   $('exportMsg').textContent=e.message||'Không mở được trong Slide, vui lòng thử lại.';
   btn.disabled=false;btn.classList.remove('opacity-60');btn.textContent=oldLabel;
  }
 };
+addEventListener('pageshow',()=>{const b=$('openSlide');if(b){b.disabled=false;b.classList.remove('opacity-60');b.textContent='Mở trong Slide'}});
 async function buildPreviewsIdle(){const all=[...new Set(slides.flatMap(x=>x.images))].filter(src=>src&&src.startsWith('data:')&&!previewMap[src]);
  for(const src of all){try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
    if(Math.max(bmp.width,bmp.height)>800){const pb=await encodeBitmap(bmp,800,.72,false);if(pb)previewMap[src]=await blobToDataURL(pb)}
