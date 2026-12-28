@@ -317,8 +317,8 @@ function clusterRects(n,vertical=true){
         ...b.map(r=>({x:r.x,y:h+gap+r.y*h,w:r.w,h:r.h*h}))]}
 function blueWhiteVariants(n){
  const out=[];const push=(name,rects,textPos='top')=>{if(validRects(rects,n))out.push({name,rects,textPos})};
- if(n==1){push('Báo cáo xanh–trắng · ảnh phải, tiêu đề trái',[{x:.08,y:.04,w:.84,h:.92}],'left');
-  push('Báo cáo xanh–trắng · ảnh trái, tiêu đề phải',[{x:.08,y:.04,w:.84,h:.92}],'right');
+ if(n==1){push('Báo cáo xanh–trắng · ảnh phải, tiêu đề trái',[{x:.54,y:.06,w:.42,h:.88}],'left');
+  push('Báo cáo xanh–trắng · ảnh trái, tiêu đề phải',[{x:.04,y:.06,w:.42,h:.88}],'right');
   push('Báo cáo xanh–trắng · ảnh lớn dưới tiêu đề',[{x:.02,y:.06,w:.96,h:.88}]);return out}
  push('Báo cáo xanh–trắng · ảnh trái, lưới số liệu phải',heroRects(n,'left',.42));
  push('Báo cáo xanh–trắng · lưới 2 cột thoáng',insetRects(rowsRects(compositions(n).filter(r=>r.length==2)[0]||[Math.ceil(n/2),Math.floor(n/2)]),.018));
@@ -473,7 +473,9 @@ function generateFreshVariant(s){
 function slideVariant(s){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
  let v=s.variantSig?vars.findIndex(x=>rectSig(x)==s.variantSig):-1;
  if(v<0&&s.variantData&&s.variantData.rects&&s.variantData.rects.length==n&&rectSig(s.variantData)==s.variantSig){vars.push(s.variantData);v=vars.length-1}
- if(v<0)v=s.variant|0;if(v<0||v>=vars.length)v=0;s.variant=v;return{vars,variant:vars[v],index:v,n}}
+ if(v<0)v=s.variant|0;if(v<0||v>=vars.length)v=0;s.variant=v;
+ s.variantSig=rectSig(vars[v]);s.variantData={name:vars[v].name,textPos:vars[v].textPos||'top',rects:vars[v].rects.map(r=>({x:r.x,y:r.y,w:r.w,h:r.h}))};
+ return{vars,variant:vars[v],index:v,n}}
 /* ===== AI học bố cục đẹp (design scoring) =====
  Nguyên tắc: 1) ít cắt ảnh (tỉ lệ ô khớp tỉ lệ ảnh thật);
  2) cân bằng thị giác: trọng tâm diện tích gần tâm khung (lệch có chủ ý
@@ -748,10 +750,19 @@ $('stage').style.background=bw||geo?(geoSec?'#'+th.bg[1]:'#FFFFFF'):'#'+th.bg[0]
   const intro=lines.length>1?lines[0]:'';const items=lines.length>1?lines.slice(1):lines;
   const card=(t,i)=>`<div style="flex:1;background:#fff;border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(20,33,61,.12);border-top:6px solid #${th.accent};display:flex;flex-direction:column;justify-content:center"><div style="font-size:26px;font-weight:800;color:#${th.accent}">${String(i+1).padStart(2,'0')}</div><div style="font-size:13px;line-height:1.5;color:#334155;margin-top:6px">${esc(t)}</div></div>`;
   const vr=variant.rects&&variant.rects[0]||{x:.58,y:0,w:.42,h:1};
-  const imgLeft=variant.textPos=='right'||(vr.x<.2&&vr.w<.6);
-  const imgWide=!imgLeft&&vr.w>=.7;
+  /* Một nguồn sự thật: vị trí hình suy từ chính variant đang chọn trong
+     dropdown (textPos + rect), không suy đoán ngưỡng lệch tên layout.
+     textPos left = chữ trái/ảnh phải; right = ảnh trái/chữ phải;
+     top + rect căn giữa = ảnh lớn giữa; top + rect rộng = dải rộng. */
+  const imgMode=variant.textPos=='right'?'left':variant.textPos=='left'?'right'
+    :(vr.x>=.1&&vr.x+vr.w<=.92&&vr.w>=.5)?'center':vr.w>=.7?'wide':(vr.x+vr.w/2<.5?'left':'right');
+  const imgLeft=imgMode=='left',imgWide=imgMode=='wide'||imgMode=='center';
   const cardTop=imgWide?58:45,cardH=imgWide?30:40;
-  const imgBox=imgLeft?'left:6%;top:10%;width:26%;height:30%':imgWide?'left:6%;right:6%;top:36%;height:19%':'right:6%;top:10%;width:26%;height:30%';
+  /* Hình rộng/giữa nằm DƯỚI intro (top 41%) để không che/cắt dòng giới thiệu */
+  const imgBox=imgMode=='left'?'left:6%;top:10%;width:26%;height:30%'
+    :imgMode=='center'?'left:18%;right:18%;top:41%;height:14%'
+    :imgMode=='wide'?'left:6%;right:6%;top:41%;height:14%'
+    :'right:6%;top:10%;width:26%;height:30%';
   const textLeft=imgLeft?'36%':'6%',textW=imgLeft?'58%':imgWide?'88%':'60%';
   let layoutHtml='';
   if(geo&&s.layoutType=='3 cột lợi ích')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:${cardTop}%;height:${cardH}%;display:flex;gap:14px">${items.slice(0,3).map(card).join('')}</div>`;
