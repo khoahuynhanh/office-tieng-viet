@@ -69,6 +69,7 @@
       <div class="ribbon-group">
         <div class="ribbon-row">
           <select v-model="fontName" @mousedown="saveRange" @change="applyFontName" aria-label="Font chữ">
+            <option v-if="!['Times New Roman','Arial','Calibri','Segoe UI','Georgia','Courier New'].includes(fontName)">{{ fontName }}</option>
             <option>Times New Roman</option><option>Arial</option><option>Calibri</option>
             <option>Segoe UI</option><option>Georgia</option><option>Courier New</option>
           </select>
@@ -363,7 +364,7 @@
         <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage }" @click="goPage(n)">
           <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
           <div class="page-sheet" :style="thumbSheetStyle">
-            <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbHtml"></div>
+            <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbPages[n-1] || ''"></div>
             <div v-if="watermarkOn && watermarkText" class="thumb-wm">{{ watermarkText }}</div>
             <div v-if="pageNumOn && !(firstPageDifferent && n===1)" class="thumb-pgnum">{{ n }}</div>
           </div>
@@ -630,7 +631,7 @@ function toggleParaPop(ev: MouseEvent) {
   paraPop.value = true
 }
 const pickerHover = ref({ r: 0, c: 0 })
-const thumbHtml = ref('')
+const thumbPages = ref<string[]>([])
 const aiAction = ref('summary')
 const aiToolBusy = ref(false)
 const aiPreview = ref('')
@@ -766,10 +767,10 @@ function thumbInnerStyle(n: number) {
   const scale = 82 / (paperSize.value[0] * MM)
   return {
     width: paperSize.value[0] + 'mm',
-    minHeight: (pageCount.value * pageHpx.value + (pageCount.value - 1) * PAGE_GAP) + 'px',
+    minHeight: pageHpx.value + 'px',
     padding: `${margins.value.top}mm ${margins.value.right}mm ${margins.value.bottom}mm ${margins.value.left}mm`,
     fontFamily: `'${fontName.value}', serif`, fontSize: '13pt', lineHeight: String(lineHeight.value),
-    transform: `translateY(${-(n - 1) * (pageHpx.value + PAGE_GAP) * scale}px) scale(${scale})`,
+    transform: `scale(${scale})`,
     columnCount: columns.value > 1 ? String(columns.value) : undefined,
     columnGap: columns.value > 1 ? '8mm' : undefined,
   }
@@ -837,6 +838,9 @@ function refreshFootnotes() {
     const page = Math.min(pageCount.value, Math.max(1, Math.floor(((r.getBoundingClientRect().top-el.getBoundingClientRect().top)/zoom.value) / (pageHpx.value + PAGE_GAP)) + 1))
     return { id: r.dataset.fn || '', num: i + 1, text: f?.text || '', page }
   }).filter(f => f.text)
+  // Mốc chú thích vừa chèn mà đo chưa ra trang: hiện ở chân trang đang xem
+  if (!fnPlacements.value.length && footnotes.value.length && refs.length)
+    fnPlacements.value = footnotes.value.map((f, i) => ({ id: f.id, num: i + 1, text: f.text, page: activePage.value }))
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
 }
 const rulerMarksV = computed(() => Array.from({ length: Math.max(0, Math.floor((paperSize.value[1] - 1) / 10)) }, (_, i) => i + 1))
@@ -1124,7 +1128,7 @@ function insertHtml(html: string) {
 // execCommand khi con trỏ nằm trong đoạn văn dễ lồng/bỏ mất khối rỗng
 // .page-break vào trong <p>, vòng phân trang chỉ xét con trực tiếp của
 // editor nên không thấy ngắt trang -> mẫu dính cùng tờ với nội dung cũ.
-function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; caretAt?: 'start' | 'end' } = {}) {
+function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; caretAt?: 'start' | 'end'; scrollToCaret?: boolean } = {}) {
   const el = editor()
   if (!el) return
   const tpl = document.createElement('template')
@@ -1185,7 +1189,16 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
   }
   saveRange(); onInput()
   // Phân trang ngay (không chờ debounce) để ngắt trang tạo tờ riêng tức thì
-  requestAnimationFrame(() => { paginate(); if (scrollRef.value) scrollRef.value.scrollTop = scrollTop })
+  requestAnimationFrame(() => {
+    paginate()
+    if (opts.scrollToCaret && target) {
+      // Ngắt trang: con trỏ sang tờ mới và cuộn tới tờ mới
+      const r = document.createRange(); r.setStart(target, 0); r.collapse(true)
+      const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r); saveRange()
+      ;(target as HTMLElement).scrollIntoView({ block: 'center' })
+    } else if (scrollRef.value) scrollRef.value.scrollTop = scrollTop
+    repaintSheet()
+  })
 }
 // --- Hộp nhập trong app (thay prompt của trình duyệt) ---
 function openDialog(state: DialogState, values: Record<string, string>, cb: (v: Record<string, string>, extra: boolean) => void) {
@@ -1251,7 +1264,7 @@ function insertLink() {
     else insertHtml(`<a href="${escHtml(url)}">${escHtml(url)}</a>&nbsp;`)
   })
 }
-function insertPageBreak() { restoreRange(); try { insertBlocksHtml('<div class="page-break"></div><p><br/></p>', { fallback: 'end', caretAt: 'end' }) } catch { const el=editor(); if(el){ const d=document.createElement('div'); d.className='page-break'; el.appendChild(d); const p=document.createElement('p'); p.innerHTML='<br/>'; el.appendChild(p); onInput(); paginate() } } }
+function insertPageBreak() { restoreRange(); try { insertBlocksHtml('<div class="page-break"></div><p><br/></p>', { fallback: 'end', caretAt: 'end', scrollToCaret: true }) } catch { const el=editor(); if(el){ const d=document.createElement('div'); d.className='page-break'; el.appendChild(d); const p=document.createElement('p'); p.innerHTML='<br/>'; el.appendChild(p); onInput(); paginate() } } }
 function insertDate() {
   const d = new Date()
   // Thêm khoảng cách nếu chữ ngay trước con trỏ chưa có khoảng trắng
@@ -1301,18 +1314,31 @@ function applyListStyle() {
   onInput()
 }
 function onPaste(ev: ClipboardEvent){
-  const t=ev.clipboardData?.getData('text/plain'); if(t==null) return
+  let t=ev.clipboardData?.getData('text/plain')
+  if(t==null) return
+  if(!/[\n\r\u2028]/.test(t)) {
+    // Clipboard chỉ có HTML khối (Word/trang web): lấy dòng từ HTML
+    const html=ev.clipboardData?.getData('text/html')||''
+    if(/<(p|div|br|li|tr)[\s>]/i.test(html)) {
+      const d=document.createElement('div'); d.innerHTML=html
+      d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'))
+      d.querySelectorAll('p,div,li,tr').forEach(b=>b.append('\n'))
+      const ht=(d.textContent||'').replace(/\n{3,}/g,'\n\n').trim()
+      if(ht.includes('\n')) t=ht
+    }
+  }
   ev.preventDefault(); restoreRange()
+  const lines=t.replace(/\r\n?|\u2028/g,'\n').split('\n')
+  if(lines.length>1) {
+    // Nhiều dòng: mỗi dòng một đoạn thật, không dính chữ
+    insertBlocksHtml(lines.map(l=>`<p>${escHtml(l)||'<br/>'}</p>`).join(''), { fallback: 'end', caretAt: 'end' })
+    return
+  }
   const sel=window.getSelection(); if(!sel?.rangeCount) return
   const range=sel.getRangeAt(0); range.deleteContents()
-  const frag=document.createDocumentFragment()
-  t.replace(/\r\n?/g,'\n').split('\n').forEach((line,i,arr)=>{
-    if(line) frag.appendChild(document.createTextNode(line))
-    if(i<arr.length-1) frag.appendChild(document.createElement('br'))
-  })
-  const last=frag.lastChild
-  range.insertNode(frag)
-  if(last){ const r=document.createRange(); r.setStartAfter(last); r.collapse(true); sel.removeAllRanges(); sel.addRange(r) }
+  const node=document.createTextNode(t)
+  range.insertNode(node)
+  const r=document.createRange(); r.setStartAfter(node); r.collapse(true); sel.removeAllRanges(); sel.addRange(r)
   saveRange(); onInput()
 }
 function onEditorKeydown(ev: KeyboardEvent) {
@@ -1535,7 +1561,7 @@ function insertFootnote() {
     const id = uid()
     footnotes.value.push({ id, text })
     insertHtml(`<sup class="fn-ref" data-fn="${id}" title="Chú thích: ${escHtml(text)}">${footnotes.value.length}</sup>`)
-    requestAnimationFrame(() => { paginate(); refreshFootnotes() })
+    requestAnimationFrame(() => requestAnimationFrame(() => { paginate(); refreshFootnotes(); repaintSheet() }))
   })
 }
 function editFootnote(id: string) {
@@ -2409,13 +2435,21 @@ let paginateTimer = 0
 const composing = ref(false)
 function updateStats() {
   const el = editor(); if (!el) return
-  const text = el.innerText || ''
+  const text = el.innerText || el.textContent || '' // innerText rỗng thoáng qua khi vẽ lại
   wordCount.value = text.trim() ? text.trim().split(/\s+/).length : 0
   charCount.value = text.length
   charNoSpace.value = text.replace(/\s/g, '').length
   const blocks = el.querySelectorAll('p,h1,h2,h3,h4,li,blockquote')
   paraCount.value = blocks.length || (text.trim() ? 1 : 0)
   updateFindCount()
+}
+function repaintSheet() {
+  // Ép trình duyệt vẽ lại tờ giấy sau thao tác DOM lớn (sắp xếp/chèn bảng,
+  // đổi hoa thường) — tránh trắng trang tạm thời tới khi bấm thumbnail.
+  const el = editor(); if (!el) return
+  el.style.transform = 'translateZ(0)'
+  void el.offsetHeight
+  requestAnimationFrame(() => { el.style.transform = '' })
 }
 function onInput() {
   updateStats()
@@ -2481,15 +2515,28 @@ function schedulePaginate() {
   paginateTimer = window.setTimeout(() => paginate(), 220)
 }
 function refreshThumb() {
-  // Thumbnail phải giữ nguyên các khoảng đệm phân trang (.auto-gap) như tờ
-  // giấy thật: dùng cleanHtml() (đã bỏ đệm) làm nội dung chảy liền một mạch,
-  // tờ 01 hiện cả tài liệu còn tờ sau bị dịch quá xa nên trắng.
-  const el = editor(); if (!el) { thumbHtml.value = ''; return }
-  const clone = el.cloneNode(true) as HTMLElement
-  clone.querySelectorAll('.box-handle,.box-resize').forEach(n => n.remove())
-  unwrapMarks(clone)
-  clone.querySelectorAll('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
-  thumbHtml.value = clone.innerHTML
+  // Thumbnail từng trang riêng: cắt nội dung theo đệm phân trang, không nhân
+  // bản cả tài liệu cho mỗi tờ (14 trang = 14 bản DOM + 14 bản ảnh giải mã).
+  const el = editor(); if (!el) { thumbPages.value = []; return }
+  const pages: string[] = ['']
+  Array.from(el.childNodes).forEach(node => {
+    const n = node as HTMLElement
+    if (n.nodeType === Node.ELEMENT_NODE && (n.classList.contains('auto-gap') || n.classList.contains('page-break'))) { pages.push(''); return }
+    const clone = node.cloneNode(true) as HTMLElement
+    if (clone.nodeType === Node.ELEMENT_NODE) {
+      clone.querySelectorAll?.('.box-handle,.box-resize,.anchor-handle').forEach(x => x.remove())
+      // Ảnh trong thumbnail chỉ giữ khung xám đúng cỡ, không tải/giải mã lại
+      const stripImg = (img: HTMLElement) => { img.removeAttribute('src'); img.setAttribute('style', (img.getAttribute('style') || '') + ';background:#dbe4f0;min-height:40px') }
+      if (clone.tagName === 'IMG') stripImg(clone)
+      clone.querySelectorAll?.('img').forEach(x => stripImg(x as HTMLElement))
+      clone.querySelectorAll?.('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(x => x.classList.remove('sel-img', 'active'))
+      if (clone.classList) clone.classList.remove('sel-img', 'sel-anchor', 'sel-multi')
+      unwrapMarks(clone)
+    }
+    pages[pages.length - 1] += clone.nodeType === Node.TEXT_NODE ? escHtml(clone.textContent || '') : clone.outerHTML
+  })
+  while (pages.length > 1 && !pages[pages.length - 1].trim()) pages.pop()
+  thumbPages.value = pages
 }
 function cleanHtml(): string {
   const el = editor(); if (!el) return ''
@@ -2559,7 +2606,8 @@ function insertBreaksBeforeQuocHieu() {
     if (!(child as HTMLElement).innerText?.includes('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM')) return
     let prev = child.previousElementSibling as HTMLElement | null
     while (prev && !prev.innerText.trim() && !prev.querySelector('img,table')) prev = prev.previousElementSibling as HTMLElement | null
-    if (prev && !prev.classList.contains('page-break')) {
+    const idx = Array.from(el.children).indexOf(child)
+    if (prev && !prev.classList.contains('page-break') && !(idx <= 2 && (prev.innerText || '').trim().length < 200)) {
       const brk = document.createElement('div'); brk.className = 'page-break'
       child.before(brk)
     }
@@ -2712,6 +2760,7 @@ function paginate() {
     refreshFootnotes()
     updateStats()
     // Giữ nguyên vị trí nhìn: bù độ dịch của con trỏ sau khi đệm trang thay đổi
+    repaintSheet()
     if (scrollRef.value && caretRectBefore !== null) {
       const sel = window.getSelection()
       if (sel?.rangeCount) {
@@ -2790,6 +2839,7 @@ async function importDocx(file: File) {
       const url = `data:${mime};base64,${btoa(bin)}`
       mediaCache.set(embed, url); return url
     }
+    const styleFonts = new Map<string, { font: string; size: number }>()
     const attr = (n: Element, name: string) => n.getAttribute('w:' + name) || n.getAttribute(name) || ''
     const child = (n: Element, name: string) => Array.from(n.children).find(c => c.localName === name)
     const descendants = (n: Element, name: string) => Array.from(n.getElementsByTagName('*')).filter(c => c.localName === name)
@@ -2875,6 +2925,9 @@ async function importDocx(file: File) {
       const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
       const prefix = isList ? '• ' : ''
       const pStyles:string[]=[]; if(align)pStyles.push('text-align:'+align)
+      const sf = styleId ? styleFonts.get(styleId.toLowerCase()) : undefined
+      if (sf?.font) pStyles.push(`font-family:'${sf.font}'`)
+      if (sf?.size) pStyles.push('font-size:' + sf.size + 'pt')
       const sp=pPr?child(pPr,'spacing'):undefined
       if(sp){const b=Number(attr(sp,'before')||0),a=Number(attr(sp,'after')||0),ln=Number(attr(sp,'line')||0),rule=attr(sp,'lineRule'); pStyles.push('margin-top:'+(b/20)+'pt'); pStyles.push('margin-bottom:'+(a/20)+'pt'); if(ln)pStyles.push('line-height:'+((rule==='exact'||rule==='atLeast')?(ln/20)+'pt':(ln/240)))}
       else pStyles.push('margin-top:0pt','margin-bottom:0pt')
@@ -2883,20 +2936,101 @@ async function importDocx(file: File) {
       return `<${tag}${pStyles.length?` style="${pStyles.join(';')}"`:''}>${prefix}${inner || '&nbsp;'}</${tag}>`
     }
     async function tableHtml(tbl: Element): Promise<string> {
+      // Giữ độ rộng cột gốc: tblGrid/gridCol (dxa) làm tỉ lệ cột, tblW/tblInd
+      // quyết bề rộng + thụt trái, gridSpan/vMerge gộp ô thẳng cột,
+      // tblBorders/tcBorders quyết viền (bảng ký tên không viền).
+      const tblPr = child(tbl, 'tblPr')
+      const grid = descendants(tbl, 'gridCol').filter(g => g.parentElement?.parentElement === tbl).map(g => Number(attr(g, 'w')) || 0)
+      const rowsEls = Array.from(tbl.children).filter(c => c.localName === 'tr')
+      const borderVal = (pr: Element | undefined, name: string) => {
+        const b = pr ? child(pr, name) : undefined
+        return b ? attr(b, 'val') : ''
+      }
+      const tblBorders = tblPr ? child(tblPr, 'tblBorders') : undefined
+      const noBorder = ['top','left','bottom','right','insideH','insideV'].every(n => ['none','nil'].includes(borderVal(tblBorders, n)))
+      const cellMar = tblPr ? child(tblPr, 'tblCellMar') : undefined
+      const marL = cellMar && child(cellMar, 'left') ? Number(attr(child(cellMar, 'left')!, 'w')) : 108
+      const marR = cellMar && child(cellMar, 'right') ? Number(attr(child(cellMar, 'right')!, 'w')) : 108
+      // rowspan từ vMerge restart + các ô continue phía dưới cùng cột lưới
+      const spanAt = new Map<string, number>()
+      const gridPos: number[][] = []
+      rowsEls.forEach((tr, ri) => {
+        let col = 0; gridPos[ri] = []
+        Array.from(tr.children).filter(c => c.localName === 'tc').forEach((tc, ci) => {
+          const tcPr = child(tc, 'tcPr')
+          const gs = tcPr && child(tcPr, 'gridSpan') ? Number(attr(child(tcPr, 'gridSpan')!, 'val')) || 1 : 1
+          gridPos[ri][ci] = col; col += gs
+        })
+      })
+      rowsEls.forEach((tr, ri) => {
+        Array.from(tr.children).filter(c => c.localName === 'tc').forEach((tc, ci) => {
+          const tcPr = child(tc, 'tcPr')
+          const vm = tcPr ? child(tcPr, 'vMerge') : undefined
+          if (vm && attr(vm, 'val') === 'restart') {
+            let span = 1
+            for (let r2 = ri + 1; r2 < rowsEls.length; r2++) {
+              const cells2 = Array.from(rowsEls[r2].children).filter(c => c.localName === 'tc')
+              const j = gridPos[r2].indexOf(gridPos[ri][ci])
+              const tc2Pr = j >= 0 ? child(cells2[j], 'tcPr') : undefined
+              const vm2 = tc2Pr ? child(tc2Pr, 'vMerge') : undefined
+              if (vm2 && attr(vm2, 'val') !== 'restart') span++; else break
+            }
+            if (span > 1) spanAt.set(ri + ':' + ci, span)
+          }
+        })
+      })
       let rows = ''
-      for (const tr of Array.from(tbl.children).filter(c => c.localName === 'tr')) {
+      for (let ri = 0; ri < rowsEls.length; ri++) {
         let cells = ''
-        for (const tc of Array.from(tr.children).filter(c => c.localName === 'tc')) {
+        const tcs = Array.from(rowsEls[ri].children).filter(c => c.localName === 'tc')
+        for (let ci = 0; ci < tcs.length; ci++) {
+          const tc = tcs[ci], tcPr = child(tc, 'tcPr')
+          const vm = tcPr ? child(tcPr, 'vMerge') : undefined
+          if (vm && attr(vm, 'val') !== 'restart') continue // ô gộp dọc phía dưới
+          const gs = tcPr && child(tcPr, 'gridSpan') ? Number(attr(child(tcPr, 'gridSpan')!, 'val')) || 1 : 1
+          const rs = spanAt.get(ri + ':' + ci) || 1
           let cell = ''
           for (const node of Array.from(tc.children)) {
             if (node.localName === 'p') cell += await paraHtml(node)
             else if (node.localName === 'tbl') cell += await tableHtml(node)
           }
-          cells += `<td>${cell || '&nbsp;'}</td>`
+          const st: string[] = [`padding:2pt ${Math.max(1, marR / 20)}pt 2pt ${Math.max(1, marL / 20)}pt`]
+          const shd = tcPr ? child(tcPr, 'shd') : undefined
+          const fill = shd ? attr(shd, 'fill') : ''
+          if (fill && fill !== 'auto' && fill.toUpperCase() !== 'FFFFFF') st.push('background:#' + fill)
+          const va = tcPr && child(tcPr, 'vAlign') ? attr(child(tcPr, 'vAlign')!, 'val') : ''
+          if (va) st.push('vertical-align:' + (va === 'center' ? 'middle' : va))
+          const tcBorders = tcPr ? child(tcPr, 'tcBorders') : undefined
+          if (noBorder || (tcBorders && ['top','left','bottom','right'].every(n => ['none','nil'].includes(borderVal(tcBorders, n))))) st.push('border:none')
+          cells += `<td${gs > 1 ? ` colspan="${gs}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''} style="${st.join(';')}">${cell || '&nbsp;'}</td>`
         }
         rows += `<tr>${cells}</tr>`
       }
-      return `<table class="doc-table"><tbody>${rows}</tbody></table><p></p>`
+      const gridSum = grid.reduce((a, b) => a + b, 0)
+      const colgroup = gridSum ? `<colgroup>${grid.map(g => `<col style="width:${(g / gridSum * 100).toFixed(2)}%"/>`).join('')}</colgroup>` : ''
+      const tblW = tblPr ? child(tblPr, 'tblW') : undefined
+      const tblInd = tblPr ? child(tblPr, 'tblInd') : undefined
+      const indMm = tblInd && attr(tblInd, 'type') !== 'pct' ? Math.max(0, Number(attr(tblInd, 'w')) || 0) / 56.7 : 0
+      let widthCss = 'width:100%'
+      if (tblW && attr(tblW, 'type') === 'pct' && Number(attr(tblW, 'w'))) widthCss = `width:${Math.min(100, Number(attr(tblW, 'w')) / 50)}%`
+      else if (tblW && attr(tblW, 'type') === 'dxa' && Number(attr(tblW, 'w'))) widthCss = `width:${Math.min(100, Number(attr(tblW, 'w')) / 56.7 / Math.max(1, contentWmm) * 100)}%`
+      else if (gridSum && indMm > 0) widthCss = `width:${Math.min(100, gridSum / 56.7 / Math.max(1, contentWmm) * 100)}%`
+      const indCss = indMm > 0 ? `;margin-left:${Math.min(indMm, Math.max(0, contentWmm - 30))}mm` : ''
+      return `<table class="doc-table" style="${widthCss};table-layout:fixed${indCss}">${colgroup}<tbody>${rows}</tbody></table><p></p>`
+    }
+    // Khổ giấy/hướng/lề đọc trước (sectPr cuối body) để bảng tính bề rộng đúng
+    let contentWmm = 170
+    const bodyEl0 = descendants(xml.documentElement, 'body')[0]
+    const sect0 = bodyEl0 ? Array.from(bodyEl0.children).filter(c => c.localName === 'sectPr').pop() : undefined
+    if (sect0) {
+      const pgSz0 = child(sect0, 'pgSz'), pgMar0 = child(sect0, 'pgMar')
+      if (pgSz0) {
+        const w0 = Number(attr(pgSz0, 'w')), h0 = Number(attr(pgSz0, 'h'))
+        orientation.value = attr(pgSz0, 'orient') === 'landscape' || w0 > h0 ? 'landscape' : 'portrait'
+        const shortSide0 = Math.min(w0, h0)
+        paper.value = ([['A5', 8391], ['A4', 11906], ['Letter', 12240]] as const).reduce((best, c) => Math.abs(shortSide0 - c[1]) < Math.abs(shortSide0 - best[1]) ? c : best)[0]
+        contentWmm = Math.max(60, w0 / 56.7 - (pgMar0 ? (Number(attr(pgMar0, 'left')) + Number(attr(pgMar0, 'right'))) / 56.7 : 36))
+      }
     }
     // Style mặc định tài liệu (docDefaults) như ONLYOFFICE: font/cỡ gốc khi run không ghi riêng
     const stylesFile = zip.file('word/styles.xml')
@@ -2907,6 +3041,13 @@ async function importDocx(file: File) {
       const fDef = rPrDef ? child(rPrDef, 'rFonts') : undefined
       const fnameDef = fDef ? (attr(fDef, 'ascii') || attr(fDef, 'hAnsi')) : ''
       if (fnameDef) fontName.value = fnameDef
+      descendants(sXml.documentElement, 'style').forEach(st => {
+        const sid = attr(st, 'styleId'); if (!sid) return
+        const rPrS = child(st, 'rPr'); const fS = rPrS ? child(rPrS, 'rFonts') : undefined
+        const fnS = fS ? (attr(fS, 'ascii') || attr(fS, 'hAnsi')) : ''
+        const szS = rPrS && child(rPrS, 'sz') ? Number(attr(child(rPrS, 'sz')!, 'val')) / 2 : 0
+        if (fnS || szS) styleFonts.set(sid.toLowerCase(), { font: fnS, size: szS })
+      })
     }
     let marginPx = { top: 66, right: 66, bottom: 60, left: 66 }
     const body = descendants(xml.documentElement, 'body')[0]
@@ -2945,6 +3086,8 @@ async function importDocx(file: File) {
         }
       }
     }
+    footnotes.value = []; comments.value = []; fnPlacements.value = []; headerText.value = ''; footerText.value = ''
+    activePage.value = 1; if (scrollRef.value) scrollRef.value.scrollTop = 0
     el.innerHTML = html || '<p></p>'
     // Tọa độ neo DOCX tính theo mốc riêng (page/margin/column/paragraph):
     // posOffset thô chưa phải tọa độ trang, phải cộng mốc tương ứng.
@@ -3339,7 +3482,7 @@ async function exportDocx() {
             }
             if (ok && j === nowTexts.length) {
               zip0.file('word/document.xml', new XMLSerializer().serializeToString(xml0))
-              const blob0 = await zip0.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+              const blob0 = await zip0.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 }, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
               const a0 = document.createElement('a')
               a0.href = URL.createObjectURL(blob0)
               a0.download = origDocxName || ((docTitle.value || 'van-ban') + '.docx')
@@ -3477,7 +3620,7 @@ async function exportDocx() {
     zip.file('word/numbering.xml', numberingXml)
     if (footnotes.value.length) zip.file('word/footnotes.xml', footnotesXml)
     if (comments.value.length) zip.file('word/comments.xml', commentsXml)
-    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 }, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = (docTitle.value || 'van-ban').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.docx'
