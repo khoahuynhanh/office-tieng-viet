@@ -419,7 +419,7 @@ function preferenceBonus(s,variant){
   if(tw)bonus+=.34*(sim/tw)}
  return Math.min(.68,bonus)}
 function setVariant(s,index){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
- const v=Math.max(0,Math.min(vars.length-1,index|0));s.variant=v;s.variantSig=rectSig(vars[v]);return vars[v]}
+ const v=Math.max(0,Math.min(vars.length-1,index|0));s.variant=v;s.variantSig=rectSig(vars[v]);s.variantData={name:vars[v].name,textPos:vars[v].textPos||'top',rects:vars[v].rects.map(r=>({x:r.x,y:r.y,w:r.w,h:r.h}))};return vars[v]}
 /* Khoảng cách bố cục ĐÃ RENDER trên canvas (sau khi chuẩn hoá khung hình
    và đặt vùng chữ trái/phải/trên). Đo trên rect thô là chưa đủ: rect bị
    normRects kéo giãn lấp đầy gallery nên hai biến thể khác nhau trên giấy
@@ -472,6 +472,7 @@ function generateFreshVariant(s){
 
 function slideVariant(s){const n=Math.max(1,Math.min(10,s.images.length||1));const vars=layoutVariants(n);
  let v=s.variantSig?vars.findIndex(x=>rectSig(x)==s.variantSig):-1;
+ if(v<0&&s.variantData&&s.variantData.rects&&s.variantData.rects.length==n&&rectSig(s.variantData)==s.variantSig){vars.push(s.variantData);v=vars.length-1}
  if(v<0)v=s.variant|0;if(v<0||v>=vars.length)v=0;s.variant=v;return{vars,variant:vars[v],index:v,n}}
 /* ===== AI học bố cục đẹp (design scoring) =====
  Nguyên tắc: 1) ít cắt ảnh (tỉ lệ ô khớp tỉ lệ ảnh thật);
@@ -642,7 +643,9 @@ async function dedupeExistingSlides(){
  return removedNow}
 
 function saveDraft(){if(localStorage.getItem('ai-ppt-autosave')=='0')return;const bytes=slides.reduce((a,x)=>a+x.images.reduce((b,src)=>b+src.length,0),logoData.length);if(bytes>4500000){$('pipeText').textContent='Bài nhiều ảnh: bỏ qua tự lưu để không treo máy';return}try{localStorage.setItem('ai-ppt-studio-v1',JSON.stringify({slides,active,totalPhotos,removedSimilar,dedupeReport,logoData,imgMeta,cfg:{title:$('cfgTitle').value,org:$('cfgOrg').value,ratio:$('cfgRatio').value,lang:$('cfgLang').value,style:$('cfgStyle').value,density:$('cfgDensity').value,color:$('cfgColor').value}}));$('pipeText').textContent='Đã tự lưu '+new Date().toLocaleTimeString('vi-VN')}catch(e){$('pipeText').textContent='Ảnh quá lớn, chưa tự lưu được trên máy'}}
-let saveT;function queueSave(){clearTimeout(saveT);saveT=setTimeout(saveDraft,2500)}
+let saveT;function queueSave(){clearTimeout(saveT);saveT=setTimeout(saveDraft,400)}
+function flushSave(){clearTimeout(saveT);saveDraft()}
+addEventListener('pagehide',flushSave);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')flushSave()});
 let renderT;function queueRender(){clearTimeout(renderT);renderT=setTimeout(render,220)}
 /* Hình minh họa thật khi chưa chọn ảnh: vẽ canvas JPEG theo chủ đề/slide,
    không để khung trống. Số hình hiển thị là số hình thật trên slide. */
@@ -744,12 +747,18 @@ $('stage').style.background=bw||geo?(geoSec?'#'+th.bg[1]:'#FFFFFF'):'#'+th.bg[0]
   const lines=String(s.body||'').split('\n').map(x=>x.replace(/^[•▣⬢①②③◐◑\-\s]+/,'')).filter(Boolean);
   const intro=lines.length>1?lines[0]:'';const items=lines.length>1?lines.slice(1):lines;
   const card=(t,i)=>`<div style="flex:1;background:#fff;border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(20,33,61,.12);border-top:6px solid #${th.accent};display:flex;flex-direction:column;justify-content:center"><div style="font-size:26px;font-weight:800;color:#${th.accent}">${String(i+1).padStart(2,'0')}</div><div style="font-size:13px;line-height:1.5;color:#334155;margin-top:6px">${esc(t)}</div></div>`;
+  const vr=variant.rects&&variant.rects[0]||{x:.58,y:0,w:.42,h:1};
+  const imgLeft=variant.textPos=='right'||(vr.x<.2&&vr.w<.6);
+  const imgWide=!imgLeft&&vr.w>=.7;
+  const cardTop=imgWide?58:45,cardH=imgWide?30:40;
+  const imgBox=imgLeft?'left:6%;top:10%;width:26%;height:30%':imgWide?'left:6%;right:6%;top:36%;height:19%':'right:6%;top:10%;width:26%;height:30%';
+  const textLeft=imgLeft?'36%':'6%',textW=imgLeft?'58%':imgWide?'88%':'60%';
   let layoutHtml='';
-  if(geo&&s.layoutType=='3 cột lợi ích')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:45%;height:40%;display:flex;gap:14px">${items.slice(0,3).map(card).join('')}</div>`;
-  else if(geo&&s.layoutType=='So sánh 2 cột')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:45%;height:40%;display:flex;gap:16px"><div style="flex:1;background:#F1F5F9;border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:center"><b style="color:#64748B">Hiện tại</b><div style="font-size:13px;line-height:1.6;color:#334155;margin-top:8px">${esc(items[0]||'')}</div></div><div style="flex:1;background:#${th.bg[1]};border-radius:16px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:center"><b>Đề xuất</b><div style="font-size:13px;line-height:1.6;margin-top:8px">${esc(items[1]||items[0]||'')}</div></div></div>`;
-  else if(geo&&s.layoutType=='Số liệu lớn')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:45%;height:40%;display:flex;gap:14px">${items.slice(0,3).map((t,i)=>`<div style="flex:1;text-align:center;background:#fff;border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(20,33,61,.12);display:flex;flex-direction:column;justify-content:center"><div style="font-size:40px;font-weight:800;color:#${th.accent}">${String(i+1).padStart(2,'0')}</div><div style="font-size:12px;color:#475569;margin-top:6px">${esc(t)}</div></div>`).join('')}</div>`;
-  else if(geo&&s.layoutType=='Dòng thời gian')layoutHtml=`<div style="position:absolute;z-index:2;left:7%;right:7%;top:calc(45% + 28px);height:4px;background:#${th.accent};border-radius:2px"></div><div style="position:absolute;z-index:3;left:6%;right:6%;top:45%;height:40%;display:flex;gap:10px">${items.slice(0,4).map((t,i)=>`<div style="flex:1;text-align:center"><div style="width:34px;height:34px;margin:12px auto 8px;border-radius:50%;background:#${th.bg[1]};color:#fff;font-weight:800;line-height:34px">${i+1}</div><div style="font-size:12px;line-height:1.45;color:#334155;background:rgba(255,255,255,.92);border-radius:10px;padding:6px 8px">${esc(t)}</div></div>`).join('')}</div>`;
-  const textZone=layoutHtml?`<div style="position:absolute;z-index:4;left:6%;top:10%;width:${s.images&&s.images[0]?'60%':'88%'}"><span style="display:inline-block;background:#${th.accent};color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;margin-bottom:2px">${esc(s.layoutType)}</span><h4 class="stage-title" style="color:#14213D;font-size:clamp(13px,3cqw,22px)">${esc(s.title)}</h4>${intro?`<p style="font-size:12px;line-height:1.45;color:#475569;margin-top:2px">${esc(intro)}</p>`:''}</div>${s.images&&s.images[0]?`<div style="position:absolute;z-index:3;right:6%;top:10%;width:26%;height:30%;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(20,33,61,.18)"><img src="${prevSrc(s.images[0])}" decoding="async" alt="Hình minh họa slide" style="width:100%;height:100%;object-fit:cover;display:block"></div>`:''}`+layoutHtml:`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}">${s.layoutType?`<span style="display:inline-block;background:#${th.accent};color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;margin-bottom:6px">${esc(s.layoutType)}</span>`:''}<h4 class="stage-title" style="color:#${geo&&!geoSec?'14213D':bw?'262626':th.ink}">${esc(s.title)}</h4><p class="stage-body" style="color:#${geo&&!geoSec?'475569':bw?'515151':th.muted}">${esc(s.body)}</p></div>`;
+  if(geo&&s.layoutType=='3 cột lợi ích')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:${cardTop}%;height:${cardH}%;display:flex;gap:14px">${items.slice(0,3).map(card).join('')}</div>`;
+  else if(geo&&s.layoutType=='So sánh 2 cột')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:${cardTop}%;height:${cardH}%;display:flex;gap:16px"><div style="flex:1;background:#F1F5F9;border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:center"><b style="color:#64748B">Hiện tại</b><div style="font-size:13px;line-height:1.6;color:#334155;margin-top:8px">${esc(items[0]||'')}</div></div><div style="flex:1;background:#${th.bg[1]};border-radius:16px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:center"><b>Đề xuất</b><div style="font-size:13px;line-height:1.6;margin-top:8px">${esc(items[1]||items[0]||'')}</div></div></div>`;
+  else if(geo&&s.layoutType=='Số liệu lớn')layoutHtml=`<div style="position:absolute;z-index:3;left:6%;right:6%;top:${cardTop}%;height:${cardH}%;display:flex;gap:14px">${items.slice(0,3).map((t,i)=>`<div style="flex:1;text-align:center;background:#fff;border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(20,33,61,.12);display:flex;flex-direction:column;justify-content:center"><div style="font-size:40px;font-weight:800;color:#${th.accent}">${String(i+1).padStart(2,'0')}</div><div style="font-size:12px;color:#475569;margin-top:6px">${esc(t)}</div></div>`).join('')}</div>`;
+  else if(geo&&s.layoutType=='Dòng thời gian')layoutHtml=`<div style="position:absolute;z-index:2;left:7%;right:7%;top:calc(${cardTop}% + 28px);height:4px;background:#${th.accent};border-radius:2px"></div><div style="position:absolute;z-index:3;left:6%;right:6%;top:${cardTop}%;height:${cardH}%;display:flex;gap:10px">${items.slice(0,4).map((t,i)=>`<div style="flex:1;text-align:center"><div style="width:34px;height:34px;margin:12px auto 8px;border-radius:50%;background:#${th.bg[1]};color:#fff;font-weight:800;line-height:34px">${i+1}</div><div style="font-size:12px;line-height:1.45;color:#334155;background:rgba(255,255,255,.92);border-radius:10px;padding:6px 8px">${esc(t)}</div></div>`).join('')}</div>`;
+  const textZone=layoutHtml?`<div style="position:absolute;z-index:4;left:${textLeft};top:10%;width:${s.images&&s.images[0]?textW:'88%'}"><span style="display:inline-block;background:#${th.accent};color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;margin-bottom:2px">${esc(s.layoutType)}</span><h4 class="stage-title" style="color:#14213D;font-size:clamp(13px,3cqw,22px)">${esc(s.title)}</h4>${intro?`<p style="font-size:12px;line-height:1.45;color:#475569;margin-top:2px">${esc(intro)}</p>`:''}</div>${s.images&&s.images[0]?`<div style="position:absolute;z-index:3;${imgBox};border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(20,33,61,.18)"><img src="${prevSrc(s.images[0])}" decoding="async" alt="Hình minh họa slide" style="width:100%;height:100%;object-fit:cover;display:block"></div>`:''}`+layoutHtml:`<div class="stage-text${variant.textPos=='top'?'':' side'}" style="left:${pct(z.text.x)};top:${pct(z.text.y)};width:${pct(z.text.w)};height:${pct(z.text.h)}">${s.layoutType?`<span style="display:inline-block;background:#${th.accent};color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;margin-bottom:6px">${esc(s.layoutType)}</span>`:''}<h4 class="stage-title" style="color:#${geo&&!geoSec?'14213D':bw?'262626':th.ink}">${esc(s.title)}</h4><p class="stage-body" style="color:#${geo&&!geoSec?'475569':bw?'515151':th.muted}">${esc(s.body)}</p></div>`;
   const gallery=layoutHtml?'':`<div class="stage-gallery" style="left:${pct(z.gallery.x)};top:${pct(z.gallery.y)};width:${pct(z.gallery.w)};height:${pct(z.gallery.h)}">${z.rects.map((r,i)=>`<div class="stage-cell" style="left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}">${imgTag(s,'',i)}</div>`).join('')}</div>`;
   const gs=($('geoStyle')||{}).value||'geo';
 const deco=!geo?'':gs.startsWith('fam')?(()=>{const j=+gs.slice(3).split('_')[0];const A='#'+th.accent,B='#'+th.bg[1];
@@ -902,7 +911,7 @@ $('openSlide').onclick=async()=>{
  const btn=$('openSlide');if(btn.disabled)return;btn.disabled=true;btn.classList.add('opacity-60');
  const oldLabel=btn.textContent;btn.textContent='Đang mở trong Slide...';
  try{
-  learnDeckLayouts(.5);splitSlides();
+  flushSave();learnDeckLayouts(.5);splitSlides();flushSave();
   if(!slides.length)throw new Error('Chưa có slide nào để mở.');
   /* Trình Slide dùng khung logic cố định 960x540 (tọa độ tính theo %),
      tỉ lệ 16:9 hay 4:3 chỉ đổi hình dáng canvas. Dùng đúng 960x540 cho
@@ -954,7 +963,7 @@ $('openSlide').onclick=async()=>{
   btn.disabled=false;btn.classList.remove('opacity-60');btn.textContent=oldLabel;
  }
 };
-addEventListener('pageshow',()=>{const b=$('openSlide');if(b){b.disabled=false;b.classList.remove('opacity-60');b.textContent='Mở trong Slide'}const m=$('exportMsg');if(m&&m.textContent.startsWith('Đang mở bài'))m.textContent='Đã mở bài trong Slide. Quay lại đây để sửa tiếp hoặc tải file PowerPoint.'});
+addEventListener('pageshow',e=>{if(e.persisted&&slides.length)render();const b=$('openSlide');if(b){b.disabled=false;b.classList.remove('opacity-60');b.textContent='Mở trong Slide'}const m=$('exportMsg');if(m&&m.textContent.startsWith('Đang mở bài'))m.textContent='Đã mở bài trong Slide. Quay lại đây để sửa tiếp hoặc tải file PowerPoint.'});
 async function buildPreviewsIdle(){const all=[...new Set(slides.flatMap(x=>x.images))].filter(src=>src&&src.startsWith('data:')&&!previewMap[src]);
  for(const src of all){try{const blob=await(await fetch(src)).blob();const bmp=await loadBitmap(blob);
    if(Math.max(bmp.width,bmp.height)>800){const pb=await encodeBitmap(bmp,800,.72,false);if(pb)previewMap[src]=await blobToDataURL(pb)}
