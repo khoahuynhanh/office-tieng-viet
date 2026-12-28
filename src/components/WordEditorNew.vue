@@ -169,7 +169,7 @@
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
         <button @click="insertImageUrl"><b>🔗</b><span>Ảnh từ link</span></button>
         <button @click="insertLink"><b>⛓</b><span>Liên kết</span></button>
-        <button @click="insertHtml('<hr/>')"><b>─</b><span>Đường kẻ</span></button>
+        <button @click="insertBlocksHtml('<hr/><p></p>')"><b>─</b><span>Đường kẻ</span></button>
         <button @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
         <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
         <button @click="insertSignature"><b>✒</b><span>Ký tên</span></button>
@@ -390,7 +390,7 @@
         <div class="sheet-wrap" :style="{ transform: `scale(${zoom})`, width: pageW + 'mm' }">
           <div v-if="showRuler" class="ruler-v"><span v-for="cm in rulerMarksV" :key="cm" :style="{ top: cm * 10 + 'mm' }">{{ cm }}</span></div>
           <div ref="editorRef" class="sheet" contenteditable="true" spellcheck="true"
-            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @dblclick="onEditorDblclick" @contextmenu="onEditorContextMenu" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
+            :style="sheetStyle" @input="onInput" @keyup="syncSelection" @mouseup="syncSelection(); applyFormatPainter()" @click="onEditorClick" @keydown="onEditorKeydown" @mousedown="onEditorMousedown" @dblclick="onEditorDblclick" @contextmenu="onEditorContextMenu" @paste="onPaste" @compositionstart="composing=true" @compositionend="composing=false; schedulePaginate()" @load.capture="schedulePaginate"></div>
           <div class="page-overlay" :style="overlayStyle" aria-hidden="true">
             <template v-for="n in pageCount" :key="n">
               <div v-if="watermarkOn && watermarkText" class="wm" :style="wmStyle(n)">{{ watermarkText }}</div>
@@ -782,7 +782,7 @@ const paperSize = computed(() => {
 })
 const pageW = computed(() => paperSize.value[0])
 const margins = computed(() => docxMargins.value || ({
-  admin: { top: 20, right: 18, bottom: 20, left: 32 },
+  admin: { top: 15, right: 18, bottom: 20, left: 32 },
   normal: { top: 20, right: 20, bottom: 20, left: 25 },
   narrow: { top: 12, right: 12, bottom: 12, left: 15 },
   wide: { top: 25, right: 25, bottom: 25, left: 35 },
@@ -834,7 +834,7 @@ function refreshFootnotes() {
   if (ordered.length === footnotes.value.length) footnotes.value = ordered
   fnPlacements.value = refs.map((r, i) => {
     const f = footnotes.value.find(x => x.id === r.dataset.fn)
-    const page = Math.min(pageCount.value, Math.max(1, Math.floor(r.offsetTop / (pageHpx.value + PAGE_GAP)) + 1))
+    const page = Math.min(pageCount.value, Math.max(1, Math.floor(((r.getBoundingClientRect().top-el.getBoundingClientRect().top)/zoom.value) / (pageHpx.value + PAGE_GAP)) + 1))
     return { id: r.dataset.fn || '', num: i + 1, text: f?.text || '', page }
   }).filter(f => f.text)
   bookmarks.value = Array.from(el.querySelectorAll('.bookmark')).map(b => (b as HTMLElement).dataset.bm || '').filter(Boolean)
@@ -977,7 +977,7 @@ function exec(cmd: string, value?: string) {
   restoreRange()
   document.execCommand('styleWithCSS', false, 'true')
   document.execCommand(cmd, false, value)
-  saveRange(); syncSelection(); onInput()
+  saveRange(); syncSelection(); onInput(); requestAnimationFrame(()=>{paginate(); const el=editor(); if(el){el.style.transform='translateZ(0)'; requestAnimationFrame(()=>{el.style.transform=''})}})
 }
 // Áp một thuộc tính chữ cho đúng vùng chọn bằng cách bọc từng đoạn chữ
 // (text node) trong <span> ngay tại chỗ. Không dùng insertHTML/execCommand
@@ -1062,8 +1062,7 @@ function applyFontSize() {
   }
 }
 function bumpSize(delta: number) {
-  fontPt.value = Math.max(8, Math.min(72, fontPt.value + delta))
-  applyFontSize()
+  const sizes=[8,9,10,11,12,13,14,16,18,20,24,28,32,36,48,72]; const i=sizes.reduce((b,v,j)=>Math.abs(v-fontPt.value)<Math.abs(sizes[b]-fontPt.value)?j:b,0); fontPt.value=sizes[Math.max(0,Math.min(sizes.length-1,i+(delta>0?1:-1)))]; applyFontSize()
 }
 function applyHeading() { exec('formatBlock', heading.value) }
 function applyLineHeight() { onInput() }
@@ -1297,6 +1296,7 @@ function applyListStyle() {
   } else list.style.listStyleType = listStyle.value
   onInput()
 }
+function onPaste(ev: ClipboardEvent){ const t=ev.clipboardData?.getData('text/plain'); if(t==null) return; ev.preventDefault(); restoreRange(); document.execCommand('insertHTML',false,t.split(/\r?\n/).map(l=>escHtml(l)||'<br>').join('<br>')); saveRange(); onInput() }
 function onEditorKeydown(ev: KeyboardEvent) {
   const sel = window.getSelection()
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
@@ -1403,7 +1403,7 @@ function insertFloatBox(kind: string, text: string) {
   const pos = caretPagePos()
   const box = document.createElement('div')
   box.className = 'float-box shape-' + kind
-  box.style.left = pos.x + 'px'; box.style.top = pos.y + 'px'
+  box.style.left = pos.x + 'px'; box.style.top = (pos.y + 36) + 'px'
   box.style.width = '260px'; box.style.minHeight = '90px'
   const inner = document.createElement('div')
   inner.className = 'box-text'; inner.textContent = text
@@ -1566,11 +1566,12 @@ function deleteComment(id: string) {
 }
 
 // --- Bảng ---
+let lastTableCell: HTMLTableCellElement | null = null
 function cellAtCaret(): HTMLTableCellElement | null {
   const sel = window.getSelection()
   let n: Node | null = sel?.anchorNode || null
-  while (n) { if (n instanceof HTMLTableCellElement) return n; n = n.parentNode }
-  return null
+  while (n) { if (n instanceof HTMLTableCellElement) { lastTableCell=n; return n } n = n.parentNode }
+  return lastTableCell && editor()?.contains(lastTableCell) ? lastTableCell : null
 }
 function tableOp(op: string) {
   const cell = cellAtCaret()
@@ -1628,14 +1629,14 @@ function tableOp(op: string) {
     table.dataset.headerRow = '1'; flash('Đã đánh dấu hàng đầu là tiêu đề bảng.')
   } else if (op === 'sortAsc' || op === 'sortDesc') {
     const rows = Array.from(table.rows)
-    const head = table.dataset.headerRow === '1' ? rows.shift() : undefined
+    const head = rows.length>1 ? rows.shift() : undefined
     const val = (r: HTMLTableRowElement) => (r.cells[Math.min(ci, r.cells.length-1)]?.innerText || '').trim()
     const num = (t:string) => Number(t.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))
     rows.sort((a,b)=>{ const x=val(a),y=val(b),nx=num(x),ny=num(y); const c=(!Number.isNaN(nx)&&!Number.isNaN(ny)&&/\d/.test(x)&&/\d/.test(y))?nx-ny:x.localeCompare(y,'vi'); return op==='sortAsc'?c:-c })
     const parent = head?.parentElement || table.tBodies[0] || table
     rows.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
   }
-  onInput(); requestAnimationFrame(() => paginate())
+  onInput(); requestAnimationFrame(() => { paginate(); const el=editor(); if(el){el.style.transform='translateZ(0)'; requestAnimationFrame(()=>{el.style.transform=''})}})
 }
 
 // --- Ảnh chọn / đổi cỡ / căn / quấn chữ ---
@@ -2363,7 +2364,7 @@ async function spellCheck() {
   spellResult.value = 'Đang kiểm tra…'
   try {
     const result = await askAi(`Kiểm tra lỗi chính tả tiếng Việt trong văn bản sau. Liệt kê từng lỗi theo dạng: "sai" → "đúng" kèm câu chứa lỗi. Nếu không có lỗi, trả lời đúng một câu: Không phát hiện lỗi chính tả. Văn bản:\n\n${text.slice(0, 6000)}`, 35000)
-    spellResult.value = result || 'AI không trả kết quả, hãy thử lại.'
+    spellResult.value = (result||'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/^#{1,6}\s*/gm,'') || 'AI không trả kết quả, hãy thử lại.'
   } catch (err) {
     const timedOut = err instanceof Error && err.name === 'AbortError'
     const found = commonTypos.filter(([re]) => re.test(text)).map(([re, fix]) => `Có thể sai: "${text.match(re)?.[0]}" → "${fix}"`)
@@ -2663,6 +2664,7 @@ function paginate() {
       }
       child = next
     }
+    while(pages>1 && el.lastElementChild && !el.lastElementChild.innerText?.trim() && !el.lastElementChild.querySelector('img,table')){ const prev=el.lastElementChild.previousElementSibling; el.lastElementChild.remove(); if(prev?.classList.contains('auto-gap')){prev.remove(); pages--} else break }
     pageCount.value = Math.max(1, pages)
     if (activePage.value > pageCount.value) activePage.value = pageCount.value
     refreshThumb()
@@ -3877,7 +3879,7 @@ onMounted(() => {
       comments.value = Array.isArray(saved.comments) ? saved.comments : []
       footnotes.value = Array.isArray(saved.footnotes) ? saved.footnotes : []
     } else {
-      el.innerHTML = `${quocHieu}${diaDanh}<p style="text-align:center"><b>VĂN BẢN MỚI</b></p><p>Bấm vào đây và bắt đầu soạn thảo. Chèn mẫu hành chính, AI viết văn bản và kiểm tra chính tả ở cột bên phải.</p>`
+      el.innerHTML = `<p><b>VĂN BẢN MỚI</b></p><p>Bấm vào đây và bắt đầu soạn thảo. Chèn mẫu hành chính, AI viết văn bản và kiểm tra chính tả ở cột bên phải.</p>`
     }
   } catch {
     el.innerHTML = '<p>Bắt đầu soạn thảo…</p>'
@@ -3888,7 +3890,7 @@ onMounted(() => {
     if (sel?.rangeCount && el.contains(sel.anchorNode)) syncSelection()
   })
   document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false })
-  onInput()
+  onInput(); { const t=el.innerText||''; wordCount.value=t.trim()?t.trim().split(/\s+/).length:0; charCount.value=t.length; charNoSpace.value=t.replace(/\s/g,'').length; paraCount.value=el.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length }
   decorateBoxes(); applyFormLock(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
 })
 </script>
@@ -3943,7 +3945,7 @@ onMounted(() => {
 .ribbon-tabs span{padding:5px 15px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;color:#475569;white-space:nowrap}
 .ribbon-tabs span.active{background:#fff;color:#0037b0;font-weight:700;box-shadow:0 -1px 5px #0001}
 /* Ribbon gọn kiểu Word: tối đa 2 hàng nút nhỏ + nhãn nhóm nhỏ ở dưới */
-.ribbon{display:flex;gap:0;background:#fff;padding:5px 8px 2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e2e8f0;scrollbar-width:thin;height:104px;box-sizing:border-box;flex:none;align-items:stretch}
+.ribbon{display:flex;flex-wrap:wrap!important;height:auto!important;min-height:104px;gap:0;background:#fff;padding:5px 8px 2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e2e8f0;scrollbar-width:thin;height:104px;box-sizing:border-box;flex:none;align-items:stretch}
 .ribbon-group{padding:0 10px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;flex:none;min-height:0;box-sizing:border-box}
 .ribbon-group:first-child{padding-left:2px}
 .ribbon-group:last-child{border-right:none}
@@ -3962,8 +3964,8 @@ onMounted(() => {
 .inline + .inline{margin-left:6px}
 .find{padding:5px 7px;border:1px solid #d7dde8;border-radius:6px;width:96px;font-size:13px}
 .find.wide{width:132px}
-.notice-slot{height:32px;flex:none;background:transparent}
-.notice{margin:0;padding:0 14px;height:32px;line-height:32px;display:block;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice-slot{height:0;position:relative;z-index:5;flex:none;background:transparent}
+.notice{position:absolute;left:0;right:0;top:0;margin:0;padding:0 14px;height:32px;line-height:32px;display:block;text-align:center;background:#fef9c3;color:#713f12;font-size:13.5px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
@@ -4009,7 +4011,7 @@ onMounted(() => {
 .ruler-v span{position:absolute;left:2px;transform:translateY(-50%)}
 .ruler-v::after{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;pointer-events:none;background-image:repeating-linear-gradient(0deg,#666 0 1px,transparent 1px 10mm),repeating-linear-gradient(0deg,#999 0 1px,transparent 1px 5mm),repeating-linear-gradient(0deg,#c4c4c4 0 1px,transparent 1px 1mm);background-size:100% 10mm,100% 5mm,100% 1mm;background-repeat:repeat-y}
 .sheet-wrap{transform-origin:top center}
-.sheet{background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
+.sheet{text-align:left;background-color:transparent;filter:drop-shadow(0 6px 18px #0f172a33);font-size:13pt;color:#111;outline:none;box-sizing:border-box}
 .sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:8pt 0}
@@ -4164,4 +4166,5 @@ onMounted(() => {
 
 /* Tên file cạnh icon home đồng bộ font/màu/size như trang PPT: Segoe UI 14px, đậm 600, màu #333 */
 .word-title{font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;color:#333}
+.dialog-card button{line-height:1.4}.math-grid button,.dialog-html button{min-width:44px;min-height:44px;margin:3px}
 </style>
