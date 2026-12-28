@@ -354,9 +354,9 @@ function editorialVariants(n){
 const variantCache={};
 function layoutVariants(n){n=Math.max(1,Math.min(10,n));if(variantCache[n])return variantCache[n];
  let vars=[];const seen=new Set(),seenName=new Set();
- const add=(name,rects,textPos='top')=>{if(rects.length!=n||vars.length>=12)return;const sig=textPos+'|'+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(3)).join(',')).join('|');if(seen.has(sig)||seenName.has(name))return;seen.add(sig);seenName.add(name);vars.push({name,rects,textPos})};
+ const add=(name,rects,textPos='top')=>{if(rects.length!=n||vars.length>=12)return;const sig=textPos+'|'+rects.map(r=>[r.x,r.y,r.w,r.h].map(v=>v.toFixed(3)).join(',')).join('|');const desc=(name.split('·').pop()||name).trim().toLowerCase().replace(/\s+/g,' ');const descKey=textPos+'|'+desc;if(seen.has(sig)||seenName.has(name)||seenName.has(descKey))return;seen.add(sig);seenName.add(name);seenName.add(descKey);vars.push({name,rects,textPos})};
  editorialVariants(n).forEach(v=>add(v.name,v.rects,v.textPos));
- if(n==1){add('Chữ trái · ảnh phải',[{x:.58,y:0,w:.42,h:1}],'left');add('Ảnh trái · chữ phải',[{x:0,y:0,w:.42,h:1}],'right');add('Ảnh toàn cảnh dưới',[{x:0,y:.38,w:1,h:.62}],'top');add('Ảnh lớn giữa',[{x:.18,y:.12,w:.64,h:.88}],'top')}
+ if(n==1){add('Ảnh toàn cảnh dưới',[{x:0,y:.38,w:1,h:.62}],'top');add('Ảnh lớn giữa',[{x:.18,y:.12,w:.64,h:.88}],'top')}
  else{
   const rowsAll=compositions(n).filter(r=>Math.max(...r)-Math.min(...r)<=2).sort((a,b)=>(Math.max(...a)-Math.min(...a))-(Math.max(...b)-Math.min(...b))||a.length-b.length);
   if(rowsAll[0])add('Hàng '+rowsAll[0].join('+'),rowsRects(rowsAll[0]));
@@ -871,7 +871,7 @@ async function runPipeline(){const btns=[$('genBtn'),$('genBtn2')];btns.forEach(
  const t=setInterval(()=>{$('pipeText').textContent=steps[i]+' '+((i+1)*20)+'%';$('pipeBar').style.width=((i+1)*20)+'%';
   if(i==2&&!window.__topicMode)slides.forEach((s,j)=>{if(j>0)s.body=bodyFor(s.folder,s.images.length)});
   if(i==3)assignDeckVariants();
-  if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});slides.forEach((s,j)=>ensureImages(s,j));render();const ill=slides.filter(s=>s.illustration).length;$('pipeText').textContent='Đã tạo '+slides.length+' slide'+(ill?' · '+ill+' slide dùng hình minh họa AI tự vẽ (chưa chọn ảnh thật)':' · dùng ảnh thật của bạn')+'.';$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
+  if(++i>=steps.length){clearInterval(t);btns.forEach(b=>{b.disabled=false;b.classList.remove('opacity-60')});const eb=$('exportPptx');eb.disabled=false;eb.textContent='Xuất PowerPoint (.pptx)';slides.forEach((s,j)=>ensureImages(s,j));render();const ill=slides.filter(s=>s.illustration).length;$('pipeText').textContent='Đã tạo '+slides.length+' slide'+(ill?' · '+ill+' slide dùng hình minh họa AI tự vẽ (chưa chọn ảnh thật)':' · dùng ảnh thật của bạn')+'.';$('stage').scrollIntoView({behavior:'smooth',block:'center'})}},320)}
 ['cfgColor','cfgRatio','cfgLang','cfgStyle','cfgDensity'].forEach(id=>$(id).onchange=()=>{if(id=='cfgStyle'){const m={'Corporate Professional':'091540','Modern Minimalist':'0E7490','Premium Business':'0B2A5B','Agriculture & Sustainability':'14532D','Báo cáo Xanh–Trắng hiện đại':'FFFFFF'};if(m[$('cfgStyle').value])$('cfgColor').value=m[$('cfgStyle').value];assignDeckVariants()}render()});$('cfgOrg').oninput=queueRender;$('cfgTitle').oninput=()=>{if(slides[0])slides[0].title=$('cfgTitle').value.toUpperCase();queueRender()};$('logoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{logoData=(await processImage(f,512,512,false)).src}catch(err){logoData=await blobToDataURL(f)}render()};
 $('editTitle').oninput=e=>{slides[active].title=e.target.value;queueRender()};
 $('editBody').oninput=e=>{slides[active].body=e.target.value;queueRender()};
@@ -901,7 +901,7 @@ $('redesignOne').onclick=()=>{const s=slides[active];if(!s)return;ensureImages(s
  setVariant(s,next);s.layoutType='';
  $('pipeText').textContent='AI thiết kế lại slide này: '+vars[next].name+' ('+(next+1)+'/'+vars.length+' kiểu) — xem trước đã đổi.';render()};
 $('redesignAll').onclick=()=>{slides.forEach((s,i)=>{ensureImages(s,i);const vars=layoutVariants(Math.max(1,Math.min(10,s.images.length||1)));setVariant(s,(i+1)%vars.length);s.layoutType=''});$('pipeText').textContent='AI đã thiết kế lại toàn bài, mỗi slide một bố cục khác nhau.';render()};
-$('exportPptx').onclick=async()=>{const btn=$('exportPptx');if(btn.disabled)return;btn.disabled=true;
+$('exportPptx').onclick=async()=>{const btn=$('exportPptx');if(btn.disabled)return;btn.disabled=true;btn.textContent='Đang tạo PowerPoint…';
  $('exportMsg').textContent='Đang xuất PowerPoint, vui lòng chờ...';$('pipeText').textContent='Đang xuất PPTX...';
  try{slides.forEach((s,i)=>ensureImages(s,i));learnDeckLayouts(.5);splitSlides();
   const pptx=new PptxGenJS();const W=$('cfgRatio').value=='4:3'?10:13.33,H=7.5;pptx.defineLayout({name:'W',width:W,height:H});pptx.layout='W';pptx.author='Huỳnh Anh Khoa — Office Tiếng Việt';pptx.title=$('cfgTitle').value;
@@ -916,7 +916,7 @@ $('exportPptx').onclick=async()=>{const btn=$('exportPptx');if(btn.disabled)retu
   await pptx.writeFile({fileName:($('cfgTitle').value||'AI-PowerPoint-Studio')+'.pptx'});
   const hist=JSON.parse(localStorage.getItem('ai-ppt-history')||'[]');hist.unshift(new Date().toLocaleString('vi-VN')+' · '+$('cfgTitle').value+'.pptx · '+slides.length+' slide');localStorage.setItem('ai-ppt-history',JSON.stringify(hist.slice(0,20)));$('exportMsg').textContent='Đã xuất PPTX '+slides.length+' slide chỉnh sửa được.';$('pipeText').textContent='Xuất PPTX thành công: '+slides.length+' slide.';
  }catch(e){$('exportMsg').textContent='Lỗi xuất PPTX: '+(e.message||e);$('pipeText').textContent='Xuất PPTX thất bại, xem thông báo ở Bước 4.'}
- btn.disabled=false;
+ btn.disabled=false;btn.textContent='Xuất PowerPoint (.pptx)';
 };
 $('openSlide').onclick=async()=>{
  const btn=$('openSlide');if(btn.disabled)return;btn.disabled=true;btn.classList.add('opacity-60');
@@ -1266,7 +1266,6 @@ $('topicBtn').onclick=async()=>{
  slides.forEach((s,i)=>{s.title=(i==0?topic:clean(parts[i])).toUpperCase();s.body=bodies[i]||bodies[0]});
  render();
  await runPipeline();
- setTimeout(()=>$('exportPptx').click(),2200);
 };
 
 const OUTLINE_TYPES=['Mở đầu','3 cột lợi ích','Số liệu lớn','Dòng thời gian','So sánh 2 cột','Kết luận'];
