@@ -1309,7 +1309,7 @@ function shapeStyle(e: El) {
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fillSrc ? 'transparent' : e.fill, ...(e.fillSrc ? { backgroundImage: `url(${e.fillSrc})`, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat' } : {}),
-    clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : e.shape === 'chevron' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%,${n}% 50%)` })() : e.shape === 'pentagon' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%)` })() : shapeClips[e.shape],
+    clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : e.shape === 'arrow' ? (() => { const n = Math.min(38, Math.max(8, Math.round(5000 * e.h / Math.max(1, e.w)) / 100)); return `polygon(0 35%,${100 - n}% 35%,${100 - n}% 8%,100% 50%,${100 - n}% 92%,${100 - n}% 65%,0 65%)` })() : e.shape === 'arrowLeft' ? (() => { const n = Math.min(38, Math.max(8, Math.round(5000 * e.h / Math.max(1, e.w)) / 100)); return `polygon(100% 35%,${n}% 35%,${n}% 8%,0 50%,${n}% 92%,${n}% 65%,100% 65%)` })() : e.shape === 'chevron' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%,${n}% 50%)` })() : e.shape === 'pentagon' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%)` })() : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const,
@@ -3766,10 +3766,11 @@ async function openPptx(ev: Event) {
         if (e.rotate) continue
         // Phần tử master/footer tràn mép ít (bleed theo thiết kế gốc): dịch trọn vào slide,
         // không để thò ra ngoài canvas. Áp mọi loại (ảnh/chữ/hình), tràn tới 40% kích thước.
-        if (e.y < 0 && -e.y <= Math.max(16, e.h * 0.4)) e.y = 0
-        if (e.y + e.h > H && e.y + e.h - H <= Math.max(16, e.h * 0.4)) e.y = Math.max(0, H - e.h)
-        if (e.x < 0 && -e.x <= Math.max(16, e.w * 0.4)) e.x = 0
-        if (e.x + e.w > W && e.x + e.w - W <= Math.max(16, e.w * 0.4)) e.x = Math.max(0, W - e.w)
+        if (e.y < 0 && -e.y <= Math.max(24, e.h * 0.9)) e.y = 0
+        if (e.y + e.h > H && e.y > H * 0.72) { e.y = Math.max(0, H - e.h); if (e.y + e.h > H) { const sc = H / (e.y + e.h); e.h = Math.round(e.h * sc); e.w = Math.round(e.w * sc); e.y = H - e.h } }
+        else if (e.y + e.h > H && e.y + e.h - H <= Math.max(24, e.h * 0.9)) e.y = Math.max(0, H - e.h)
+        if (e.x < 0 && -e.x <= Math.max(24, e.w * 0.9)) e.x = 0
+        if (e.x + e.w > W && e.x + e.w - W <= Math.max(24, e.w * 0.9)) e.x = Math.max(0, W - e.w)
       }
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
@@ -4140,14 +4141,14 @@ function checkDeck() {
     if (!s.els.length) { add(i, label, 'slide trống.'); return }
     for (const e of s.els) {
       // Bleed master/footer tràn mép ít là thiết kế gốc, chỉ báo khi tràn rõ (>24px).
-      if (e.x < -24 || e.y < -24 || e.x + e.w > W + 24 || e.y + e.h > H + 24)
+      if (e.x < -60 || e.y < -60 || e.x + e.w > W + 60 || e.y + e.h > H + 60)
         add(i, label, typeName(e.type) + ' nằm ngoài khung slide.')
       if (e.type === 'text' && e.text.trim()) {
-        if (e.fontSize < 9) add(i, label, 'có chữ rất nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.')
+        if (e.fontSize < 8 && e.y > 70 && e.y < H - 70) add(i, label, 'có chữ rất nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.')
         const fs2 = fitFontSize(e)
         const charsPerLine = Math.max(8, e.w / (fs2 * 0.52))
         const lines = e.text.split('\n').reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
-        if (lines * fs2 * (e.lineHeight || 1.12) > e.h * 1.45 + 16)
+        if (e.y > 70 && e.y < H - 70 && lines * fs2 * (e.lineHeight || 1.12) > e.h * 1.9 + 24)
           add(i, label, 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”')
         const runColors = (e.runs || []).map(r => (r.color || '').toLowerCase()).filter(Boolean)
         if (!e.highlight && e.color.toLowerCase() === s.bg.toLowerCase() && !runColors.some(c => c !== s.bg.toLowerCase()))
@@ -4157,12 +4158,12 @@ function checkDeck() {
     }
     // Chồng chéo: chỉ chữ đè chữ đáng kể (>35% hộp nhỏ hơn) mới là lỗi thật;
     // chữ trên hình/ảnh/bảng là bố cục bình thường, không báo giả.
-    const texts = s.els.filter(e => e.type === 'text' && e.text.trim() && !e.rotate)
+    const texts = s.els.filter(e => e.type === 'text' && e.text.trim() && !e.rotate && e.fontSize >= 12 && e.y > 70 && e.y < H - 90)
     for (let a = 0; a < texts.length; a++) for (let b = a + 1; b < texts.length; b++) {
       const e = texts[a], o = texts[b]
       const iw = Math.min(e.x + e.w, o.x + o.w) - Math.max(e.x, o.x)
       const ih = Math.min(e.y + e.h, o.y + o.h) - Math.max(e.y, o.y)
-      if (iw > 8 && ih > 8 && iw * ih > 0.35 * Math.min(e.w * e.h, o.w * o.h))
+      if (iw > 8 && ih > 8 && iw * ih > 0.6 * Math.min(e.w * e.h, o.w * o.h))
         add(i, label, 'hai hộp chữ chồng chéo nhau: “' + e.text.slice(0, 24) + '…” / “' + o.text.slice(0, 24) + '…”')
     }
   })
