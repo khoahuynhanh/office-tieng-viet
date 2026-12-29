@@ -2091,6 +2091,29 @@ function onEditorMousedown(ev: MouseEvent) {
     if (pick && editor()?.contains(pick)) toggleMultiSel(pick)
     return
   }
+  const floatBox = t.closest('.float-box') as HTMLElement | null
+  if (floatBox && !t.closest('.box-resize') && !t.closest('.box-handle')) {
+    // Nắm thẳng thân hình khối/hộp chữ kéo dời như Slide (trước chỉ kéo
+    // được tay nắm nhỏ nên kéo thân elip không xuống). Kéo quá 4px mới
+    // dời; bấm không kéo vẫn đặt con trỏ sửa chữ như cũ.
+    const startX = ev.clientX, startY = ev.clientY
+    const left = floatBox.offsetLeft, top = floatBox.offsetTop
+    let moved = false
+    const move = (e: PointerEvent) => {
+      const dx = (e.clientX - startX) / zoom.value, dy = (e.clientY - startY) / zoom.value
+      if (!moved && Math.hypot(dx, dy) < 4) return
+      if (!moved) { moved = true; window.getSelection()?.removeAllRanges() }
+      e.preventDefault()
+      floatBox.style.left = Math.max(0, Math.round(left + dx)) + 'px'
+      floatBox.style.top = Math.max(0, Math.round(top + dy)) + 'px'
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      if (moved) { onInput(); flash('Đã dời vị trí hình khối/hộp chữ.') }
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+    return
+  }
   if (t === editor()) {
     clearMultiSel()
     // Bấm vùng trống của tờ (lề trên/dưới, khoảng giữa các tờ): đặt con trỏ
@@ -4782,7 +4805,7 @@ onMounted(() => {
 .sheet :deep(.comment-mark){background:#fef08a;border-bottom:2px solid #eab308;cursor:pointer}
 .sheet :deep(.comment-mark.active){background:#fde047}
 .sheet :deep(.bookmark){font-size:11pt;cursor:default}
-.sheet :deep(.float-box){position:absolute;border:1.5px solid #64748b;background:#f8fafc;padding:16px 14px 14px;box-sizing:border-box;z-index:2;overflow:hidden}
+.sheet :deep(.float-box){cursor:move;position:absolute;border:1.5px solid #64748b;background:#f8fafc;padding:16px 14px 14px;box-sizing:border-box;z-index:2;overflow:hidden}
 .sheet :deep(.shape-ellipse){border-radius:50%;text-align:center;padding:28px 34px}
 .sheet :deep(.shape-round){border-radius:22px}
 .sheet :deep(.shape-rect){background:#dbeafe}
