@@ -25,8 +25,21 @@ const Loading = {
 }
 const appError = ref('')
 onErrorCaptured(e => { appError.value = String((e as Error)?.stack || e); return false })
+const LoadError = {
+  render: () => h('div', {
+    style: 'position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#b91c1c;font:600 16px "Segoe UI",Arial,sans-serif;text-align:center;padding:24px',
+  }, [
+    h('div', [
+      h('p', 'Trang tải chưa xong. Bấm nút dưới để tải lại bản mới nhất.'),
+      h('button', {
+        style: 'padding:10px 18px;border:0;border-radius:8px;background:#0037b0;color:#fff;font:600 15px Arial;cursor:pointer',
+        onClick: () => { const u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString()) },
+      }, 'Tải lại trang'),
+    ]),
+  ]),
+}
 const lazy = (loader: () => Promise<any>) =>
-  defineAsyncComponent({ loader, loadingComponent: Loading, delay: 120 })
+  defineAsyncComponent({ loader, loadingComponent: Loading, errorComponent: LoadError, delay: 0, timeout: 20000 })
 
 const SlideLanding = lazy(() => import('@/components/SlideLanding.vue'))
 const SlideEditorNew = lazy(() => import('@/components/SlideEditorNew.vue'))
