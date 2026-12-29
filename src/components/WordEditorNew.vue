@@ -1380,17 +1380,26 @@ function isPageSeparator(h: HTMLElement): boolean {
 }
 function pageGroups(el: HTMLElement): HTMLElement[][] {
   const groups: HTMLElement[][] = [[]]
+  const absolute: HTMLElement[] = []
   Array.from(el.children).forEach(c => {
     const h = c as HTMLElement
     if (h.classList.contains('auto-gap') || h.classList.contains('page-break')) {
       if (isPageSeparator(h)) groups.push([])
+    } else if (h.classList.contains('float-box') || (h.tagName === 'IMG' && h.style.position === 'absolute' && !h.classList.contains('docx-anchor'))) {
+      // Hình khối/hộp chữ/hình neo được chèn ở cuối editor, vị trí thật nằm ở
+      // style.top: thuộc trang nào phải tính theo top, không theo thứ tự DOM
+      // (theo DOM thì hình trang 1 bị xếp vào trang cuối, move trang không đi
+      // cùng chữ và thumbnail hiện hình ở tờ cuối).
+      absolute.push(h)
     } else groups[groups.length - 1].push(h)
   })
-  // Nhóm rỗng ở đầu/cuối (ngắt trang thừa đầu/cuối văn bản) không phải
-  // trang thật: phân trang chính bỏ qua ngắt đầu, thumbnail từng đếm nó
-  // thành tờ trắng 01 rồi lệch một trang so với nội dung chính.
-  while (groups.length > 1 && !groups[0].length) groups.shift()
-  while (groups.length > 1 && !groups[groups.length - 1].length) groups.pop()
+  const stride = pageHpx.value + PAGE_GAP
+  const absPage = (h: HTMLElement) => Math.max(0, Math.floor(Math.max(0, Number.parseFloat(h.style.top || '0') || 0) / stride))
+  // Nhóm rỗng đầu/cuối do ngắt trang thừa không phải trang thật, trừ khi có
+  // hình neo nằm trên tờ đó (trang chỉ có shape vẫn là trang thật).
+  while (groups.length > 1 && !groups[0].length && !absolute.some(h => absPage(h) === 0)) { groups.shift(); absolute.forEach(h => { const t = Number.parseFloat(h.style.top || '0') || 0; if (t >= stride) h.style.top = Math.round(t - stride) + 'px' }) }
+  while (groups.length > 1 && !groups[groups.length - 1].length && !absolute.some(h => absPage(h) >= groups.length - 1)) groups.pop()
+  absolute.forEach(h => groups[Math.min(groups.length - 1, absPage(h))].push(h))
   return groups
 }
 // Hình khối/hộp chữ (.float-box) và hình neo trước/sau chữ (img absolute)
@@ -1417,14 +1426,14 @@ function shiftAbsoluteByPage(el: HTMLElement, mapPage: (oldPage: number) => numb
 function addBlankPage(afterPage: number) {
   const el = editor(); if (!el) return
   pushStructuralUndo('thêm trang trống')
-  shiftAbsoluteByPage(el, p => p > afterPage ? p + 1 : p)
+  // Dựng lại theo nhóm trang: chèn tay page-break+empty+page-break trước trang
+  // kế cộng với ngắt trang sẵn có thành 2 ranh giới thừa (3 trang nhảy 5).
+  // Nhóm lấy trước khi dịch hình neo để hình giữ đúng trang của nó.
   const groups = pageGroups(el)
-  const nextGroup = groups[afterPage] // nhóm của trang kế tiếp (afterPage là số trang 1-based đang chọn)
-  const ref = nextGroup && nextGroup.length ? nextGroup[0] : null
-  const mk = (cls: string) => { const d = document.createElement('div'); d.className = cls; return d }
+  shiftAbsoluteByPage(el, p => p > afterPage ? p + 1 : p)
   const empty = document.createElement('p'); empty.innerHTML = '<br/>'
-  const nodes: HTMLElement[] = afterPage <= 0 && ref ? [empty, mk('page-break')] : ref ? [mk('page-break'), empty, mk('page-break')] : [mk('page-break'), empty]
-  nodes.forEach(n => el.insertBefore(n, ref))
+  groups.splice(Math.max(0, Math.min(afterPage, groups.length)), 0, [empty])
+  rebuildPageGroups(el, groups)
   activePage.value = afterPage + 1
   onInput(); paginate()
   nextTick(() => {
@@ -1477,8 +1486,8 @@ function deletePage(n: number) {
   const hasContent = group.some(h => (h.innerText || '').trim() || h.querySelector('img,table'))
   const doDelete = () => {
     pushStructuralUndo('xóa trang ' + n)
-    shiftAbsoluteByPage(el, p => p > n ? p - 1 : p)
     const gs = pageGroups(el)
+    shiftAbsoluteByPage(el, p => p > n ? p - 1 : p)
     gs.splice(n - 1, 1)
     rebuildPageGroups(el, gs)
     activePage.value = Math.max(1, Math.min(n, pageCount.value - 1))
