@@ -362,7 +362,7 @@
       <aside class="word-pages">
         <div class="pages-head">Trang</div>
         <button class="add-page-btn" title="Thêm một tờ trắng sau trang đang chọn (khác Ngắt trang: không đẩy nội dung cũ)" @click="addBlankPage(activePage)"><span class="ms" aria-hidden="true">note_add</span> Thêm trang trống</button>
-        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage, dragging: dragPage === n, 'drag-over': dragOverPage === n && dragPage !== n }" draggable="true" title="Bấm để tới trang · Kéo thả để đổi thứ tự trang · Chuột phải: thêm/xóa trang" @click="goPage(n)" @contextmenu.prevent="thumbMenu = { n, x: $event.clientX, y: $event.clientY }" @dragstart="dragPage = n; $event.dataTransfer?.setData('text/plain', String(n)); if ($event.dataTransfer) $event.dataTransfer.effectAllowed = 'move'" @dragover.prevent="dragOverPage = n" @drop.prevent="dropPage(n)" @dragend="dragPage = 0; dragOverPage = 0">
+        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage, dragging: dragPage === n, 'drag-over': dragOverPage === n && dragPage !== n }" draggable="true" title="Bấm để tới trang · Kéo thả để đổi thứ tự trang · Chuột phải: thêm/xóa trang" @click="goPage(n)" @contextmenu.prevent="thumbMenu = { n, x: $event.clientX, y: $event.clientY }" @dragstart="dragPage = n; $event.dataTransfer?.setData('text/plain', String(n)); if ($event.dataTransfer) $event.dataTransfer.effectAllowed = 'move'" @dragover.prevent="dragOverPage = n" @drop.prevent="dropPage(n, $event)" @dragend="dragPage = 0; dragOverPage = 0">
           <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
           <div class="page-sheet" :style="thumbSheetStyle">
             <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbPages[n-1] || ''"></div>
@@ -1344,14 +1344,16 @@ function mergeCont(root: HTMLElement) {
     } else { prev.innerHTML += el.innerHTML; el.remove() }
   })
 }
-let structuralUndo: { html: string; label: string } | null = null
-function pushStructuralUndo(label: string) { structuralUndo = { html: cleanHtml(), label } }
+let structuralUndo: { html: string; label: string; page: number; scroll: number } | null = null
+function pushStructuralUndo(label: string) { structuralUndo = { html: cleanHtml(), label, page: activePage.value, scroll: scrollRef.value?.scrollTop || 0 } }
 function undoStructural(): boolean {
   const el = editor(); if (!el || !structuralUndo) return false
-  const { html, label } = structuralUndo; structuralUndo = null
+  const { html, label, page, scroll } = structuralUndo; structuralUndo = null
   el.innerHTML = html || '<p></p>'
   selectedAnchor.value = null; selectedImg.value = null; multiSel.value = []
-  onInput(); nextTick(() => { decorateBoxes(); paginate(); focusEditor() })
+  onInput(); paginate(); decorateBoxes()
+  activePage.value = Math.max(1, Math.min(page || 1, pageCount.value))
+  nextTick(() => { paginate(); focusEditor(); if (scrollRef.value) scrollRef.value.scrollTop = scroll || 0 })
   flash('Đã hoàn tác: ' + label + '. Nội dung đã khôi phục.')
   return true
 }
@@ -1375,7 +1377,10 @@ function pageGroups(el: HTMLElement): HTMLElement[][] {
       if (isPageSeparator(h)) groups.push([])
     } else groups[groups.length - 1].push(h)
   })
-  // Nhóm rỗng ở cuối (ngắt trang cuối văn bản) không phải trang thật
+  // Nhóm rỗng ở đầu/cuối (ngắt trang thừa đầu/cuối văn bản) không phải
+  // trang thật: phân trang chính bỏ qua ngắt đầu, thumbnail từng đếm nó
+  // thành tờ trắng 01 rồi lệch một trang so với nội dung chính.
+  while (groups.length > 1 && !groups[0].length) groups.shift()
   while (groups.length > 1 && !groups[groups.length - 1].length) groups.pop()
   return groups
 }
@@ -1387,7 +1392,7 @@ function addBlankPage(afterPage: number) {
   const ref = nextGroup && nextGroup.length ? nextGroup[0] : null
   const mk = (cls: string) => { const d = document.createElement('div'); d.className = cls; return d }
   const empty = document.createElement('p'); empty.innerHTML = '<br/>'
-  const nodes: HTMLElement[] = ref ? [mk('page-break'), empty, mk('page-break')] : [mk('page-break'), empty]
+  const nodes: HTMLElement[] = afterPage <= 0 && ref ? [empty, mk('page-break')] : ref ? [mk('page-break'), empty, mk('page-break')] : [mk('page-break'), empty]
   nodes.forEach(n => el.insertBefore(n, ref))
   activePage.value = afterPage + 1
   onInput(); paginate()
@@ -1420,8 +1425,8 @@ function movePage(from: number, to: number) {
   onInput(); paginate(); nextTick(() => goPage(to))
   flash('Đã dời trang ' + from + ' tới vị trí ' + to + '.')
 }
-function dropPage(to: number) {
-  const from = dragPage.value
+function dropPage(to: number, ev?: DragEvent) {
+  const from = dragPage.value || Number(ev?.dataTransfer?.getData('text/plain')) || 0
   dragPage.value = 0; dragOverPage.value = 0
   if (from && from !== to) movePage(from, to)
 }
@@ -2473,9 +2478,10 @@ function paginateColumns(el: HTMLElement, caret: { start: number; end: number } 
       if (extra > 0) { pages += extra; acc -= extra * capacity }
     }
   })
-  pageCount.value = Math.max(1, pages)
-  if (activePage.value > pageCount.value) activePage.value = pageCount.value
   refreshThumb()
+  pageCount.value = Math.max(1, pages, thumbPages.value.length)
+  while (thumbPages.value.length < pageCount.value) thumbPages.value.push('')
+  if (activePage.value > pageCount.value) activePage.value = pageCount.value
   restoreCaret(caret)
   refreshFootnotes()
 }
@@ -2889,28 +2895,22 @@ function schedulePaginate() {
   paginateTimer = window.setTimeout(() => paginate(), 220)
 }
 function refreshThumb() {
-  // Thumbnail từng trang riêng: cắt nội dung theo đệm phân trang, không nhân
-  // bản cả tài liệu cho mỗi tờ (14 trang = 14 bản DOM + 14 bản ảnh giải mã).
+  // Thumbnail lấy đúng nhóm trang của nội dung chính (pageGroups) để
+  // thumbnail 01 luôn là trang 1 thật, không lệch do ngắt trang đầu văn bản.
   const el = editor(); if (!el) { thumbPages.value = []; return }
-  const pages: string[] = ['']
-  Array.from(el.childNodes).forEach(node => {
-    const n = node as HTMLElement
-    if (n.nodeType === Node.ELEMENT_NODE && (n.classList.contains('auto-gap') || n.classList.contains('page-break'))) { if (isPageSeparator(n)) pages.push(''); return }
+  const pages = pageGroups(el).map(group => group.map(node => {
     const clone = node.cloneNode(true) as HTMLElement
-    if (clone.nodeType === Node.ELEMENT_NODE) {
-      clone.querySelectorAll?.('.box-handle,.box-resize,.anchor-handle').forEach(x => x.remove())
-      // Ảnh trong thumbnail chỉ giữ khung xám đúng cỡ, không tải/giải mã lại
-      const stripImg = (img: HTMLElement) => { img.setAttribute('loading', 'lazy'); img.setAttribute('style', (img.getAttribute('style') || '') + ';max-width:100%;height:auto;background:#dbe4f0;min-height:40px') }
-      if (clone.tagName === 'IMG') stripImg(clone)
-      clone.querySelectorAll?.('img').forEach(x => stripImg(x as HTMLElement))
-      clone.querySelectorAll?.('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(x => x.classList.remove('sel-img', 'active'))
-      if (clone.classList) clone.classList.remove('sel-img', 'sel-anchor', 'sel-multi')
-      unwrapMarks(clone)
-    }
-    pages[pages.length - 1] += clone.nodeType === Node.TEXT_NODE ? escHtml(clone.textContent || '') : clone.outerHTML
-  })
+    clone.querySelectorAll?.('.box-handle,.box-resize,.anchor-handle').forEach(x => x.remove())
+    const stripImg = (img: HTMLElement) => { img.setAttribute('loading', 'lazy'); img.setAttribute('style', (img.getAttribute('style') || '') + ';max-width:100%;height:auto;background:#dbe4f0;min-height:40px') }
+    if (clone.tagName === 'IMG') stripImg(clone)
+    clone.querySelectorAll?.('img').forEach(x => stripImg(x as HTMLElement))
+    clone.querySelectorAll?.('.sel-img,.sel-anchor,.sel-multi,.comment-mark.active').forEach(x => x.classList.remove('sel-img', 'active'))
+    clone.classList?.remove('sel-img', 'sel-anchor', 'sel-multi')
+    unwrapMarks(clone)
+    return clone.outerHTML
+  }).join(''))
   while (pages.length > 1 && !pages[pages.length - 1].trim()) pages.pop()
-  thumbPages.value = pages
+  thumbPages.value = pages.length ? pages : ['']
 }
 function cleanHtml(): string {
   const el = editor(); if (!el) return ''
@@ -3062,6 +3062,10 @@ function paginate() {
     const scrollTopBefore = scrollRef.value?.scrollTop || 0
     const caretRectBefore = (() => { const sel = window.getSelection(); return sel?.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).getBoundingClientRect().top : null })()
     normalizePageBreaks(el)
+    // Ngắt trang thừa ở đầu/cuối (không nội dung trước/sau) không tạo tờ:
+    // giữ nó làm thumbnail lệch một trang so với nội dung chính.
+    while (el.firstElementChild?.classList.contains('page-break')) el.firstElementChild.remove()
+    while (el.lastElementChild?.classList.contains('page-break')) el.lastElementChild.remove()
     // Chữ trực tiếp dưới editor (gõ/dán/import) bọc vào <p> để phân trang/đếm đoạn thấy
     Array.from(el.childNodes).forEach(n => {
       if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) {
@@ -3159,9 +3163,10 @@ function paginate() {
       if(prev?.classList.contains('page-break') || beforeGap?.classList.contains('page-break')) break
       if(caretEmptyBlock && el.lastElementChild === caretEmptyBlock) break
       el.lastElementChild.remove(); if(prev?.classList.contains('auto-gap')){prev.remove(); pages--} else break }
-    pageCount.value = Math.max(1, pages)
-    if (activePage.value > pageCount.value) activePage.value = pageCount.value
     refreshThumb()
+    pageCount.value = Math.max(1, pages, thumbPages.value.length)
+    while (thumbPages.value.length < pageCount.value) thumbPages.value.push('')
+    if (activePage.value > pageCount.value) activePage.value = pageCount.value
     restoreCaret(caret)
     refreshFootnotes()
     updateStats()
@@ -4549,6 +4554,13 @@ onMounted(() => {
     if (sel?.rangeCount && el.contains(sel.anchorNode)) syncSelection()
   })
   document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false; thumbMenu.value = null })
+  document.addEventListener('keydown', ev => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || (ev.key || '').toLowerCase() !== 'z' || !structuralUndo) return
+    const t = ev.target as HTMLElement | null
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+    if (t && el.contains(t)) return // editor tự xử lý, tránh hoàn tác hai lần
+    ev.preventDefault(); undoStructural()
+  })
   onInput(); { const t=el.innerText||''; wordCount.value=t.trim()?t.trim().split(/\s+/).length:0; charCount.value=t.length; charNoSpace.value=t.replace(/\s/g,'').length; paraCount.value=el.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length }
   decorateBoxes(); applyFormLock(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
 })
