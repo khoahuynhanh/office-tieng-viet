@@ -836,7 +836,8 @@ function refreshFootnotes() {
   if (ordered.length === footnotes.value.length) footnotes.value = ordered
   fnPlacements.value = refs.map((r, i) => {
     const f = footnotes.value.find(x => x.id === r.dataset.fn)
-    const page = Math.min(pageCount.value, Math.max(1, Math.floor(((r.getBoundingClientRect().top-el.getBoundingClientRect().top)/zoom.value) / (pageHpx.value + PAGE_GAP)) + 1))
+    let oy = 0; for (let n: HTMLElement | null = r; n && n !== el; n = n.offsetParent as HTMLElement | null) oy += n.offsetTop
+    const page = Math.min(Math.max(1, pageCount.value), Math.max(1, Math.floor(oy / (pageHpx.value + PAGE_GAP)) + 1))
     return { id: r.dataset.fn || '', num: i + 1, text: f?.text || '', page }
   }).filter(f => f.text)
   // Mốc chú thích vừa chèn mà đo chưa ra trang: hiện ở chân trang đang xem
@@ -1196,7 +1197,11 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
       // Ngắt trang: con trỏ sang tờ mới và cuộn tới tờ mới
       const r = document.createRange(); r.setStart(target, 0); r.collapse(true)
       const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r); saveRange()
-      ;(target as HTMLElement).scrollIntoView({ block: 'center' })
+      const anchorEl = (firstInserted instanceof HTMLElement ? firstInserted : target) as HTMLElement
+      if (scrollRef.value && anchorEl?.isConnected) {
+        const sc = scrollRef.value, er = el.getBoundingClientRect(), ar = anchorEl.getBoundingClientRect()
+        sc.scrollTop += (ar.top - er.top) - sc.clientHeight / 3
+      }
     } else if (scrollRef.value) scrollRef.value.scrollTop = scrollTop
     if (target && (target as HTMLElement).isConnected && document.activeElement === el) { const r2 = document.createRange(); r2.setStart(target, 0); r2.collapse(true); const s3 = window.getSelection(); if (!s3?.rangeCount || !el.contains(s3.anchorNode)) { s3?.removeAllRanges(); s3?.addRange(r2); saveRange() } }
     repaintSheet()
@@ -1243,14 +1248,14 @@ function insertImageFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
   const reader = new FileReader()
-  reader.onload = () => insertBlocksHtml(`<p style="text-align:center"><img src="${reader.result}" style="max-width:100%" alt="Ảnh chèn trong văn bản"/></p><p></p>`, { fallback: 'end', caretAt: 'end', scrollToCaret: true })
+  reader.onload = () => insertBlocksHtml(`<p style="text-align:center"><img src="${reader.result}" style="width:480px;max-width:100%;height:auto" alt="Ảnh chèn trong văn bản"/></p><p></p>`, { fallback: 'end', caretAt: 'end', scrollToCaret: true })
   reader.readAsDataURL(file)
   ;(ev.target as HTMLInputElement).value = ''
 }
 function insertImageUrl() {
   openDialog({ title: 'Ảnh từ link', fields: [{ key: 'url', label: 'Link ảnh', placeholder: 'https://…' }], submitLabel: 'Chèn ảnh' }, { url: '' }, v => {
     const url = v.url.trim()
-    if (/^https?:\/\//.test(url)) insertBlocksHtml(`<p style="text-align:center"><img src="${escHtml(url)}" style="max-width:100%" alt="Ảnh từ link"/></p><p></p>`, { fallback: 'end', caretAt: 'end', scrollToCaret: true })
+    if (/^https?:\/\//.test(url)) insertBlocksHtml(`<p style="text-align:center"><img src="${escHtml(url)}" style="width:480px;max-width:100%;height:auto" alt="Ảnh từ link"/></p><p></p>`, { fallback: 'end', caretAt: 'end', scrollToCaret: true })
     else flash('Link ảnh chưa đúng, cần bắt đầu bằng https://')
   })
 }
@@ -2563,6 +2568,7 @@ function cleanHtml(): string {
   })
   return clone.innerHTML
 }
+let caretEmptyBlock: HTMLElement | null = null
 function caretOffset(): { start: number; end: number } | null {
   const el = editor(), sel = window.getSelection()
   if (!el || !sel?.rangeCount || !el.contains(sel.anchorNode)) return null
@@ -2570,6 +2576,8 @@ function caretOffset(): { start: number; end: number } | null {
     const r = document.createRange(); r.setStart(el, 0); r.setEnd(node, off)
     return r.toString().length
   }
+  const hostBlock = (sel.anchorNode!.nodeType === Node.ELEMENT_NODE ? sel.anchorNode as HTMLElement : sel.anchorNode!.parentElement)?.closest('p,h1,h2,h3,h4,li,blockquote,div') as HTMLElement | null
+  caretEmptyBlock = hostBlock && hostBlock.parentElement === el && !(hostBlock.innerText || '').trim() && !hostBlock.querySelector('img,table') ? hostBlock : null
   const a = toOffset(sel.anchorNode!, sel.anchorOffset)
   const b = sel.focusNode && el.contains(sel.focusNode) ? toOffset(sel.focusNode, sel.focusOffset) : a
   return { start: Math.min(a, b), end: Math.max(a, b) }
@@ -2594,6 +2602,9 @@ function restoreCaret(pos: { start: number; end: number } | null, force = false)
   }
   const sel = window.getSelection(); if (!sel) return
   const r = document.createRange()
+  // Con trỏ trong đoạn trống (trang mới sau ngắt trang) không có text node:
+  // offset chữ map về cuối đoạn trang trước — giữ đúng đoạn trống đó.
+  if (caretEmptyBlock?.isConnected && pos.end <= pos.start) { r.setStart(caretEmptyBlock, 0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); return }
   if (startNode) r.setStart(startNode, Math.min(startOff, startNode.data.length))
   else if (last) r.setStart(last, last.data.length)
   else r.setStart(el, 0)
@@ -2696,7 +2707,11 @@ function paginate() {
     el.querySelectorAll('.auto-gap').forEach(n => n.remove())
     el.querySelectorAll('[data-cont]').forEach(n => {
       const prev = n.previousElementSibling as HTMLElement | null
-      if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+      if (!prev) return
+      if ((n as HTMLElement).tagName === 'TABLE' && prev.tagName === 'TABLE') {
+        const tb = n.querySelector('tbody') || n, ptb = prev.querySelector('tbody') || prev
+        Array.from(tb.children).forEach(r => ptb.appendChild(r)); n.remove()
+      } else { prev.innerHTML += n.innerHTML; n.remove() }
     })
     if (!el.children.length) el.innerHTML = '<p></p>'
     const top = margins.value.top * MM, bottom = margins.value.bottom * MM
@@ -2738,6 +2753,22 @@ function paginate() {
         if (cont) {
           child.after(gapToNextPage(child.offsetTop + child.offsetHeight), cont)
           child = cont; continue
+        }
+        // Bảng không vừa phần trang còn lại: cắt theo hàng, phần đầu ở lại
+        // trang này (không dồn cả bảng sang trang sau để nửa trang trống).
+        if (child.tagName === 'TABLE' && pageBottom - y > 60) {
+          const rows = Array.from(child.querySelectorAll(':scope > tbody > tr, :scope > tr')) as HTMLElement[]
+          let fit = 0
+          for (const r of rows) { if (y + r.offsetTop + r.offsetHeight <= pageBottom + 1) fit++; else break }
+          if (fit > 0 && fit < rows.length) {
+            const contT = child.cloneNode(false) as HTMLElement
+            contT.dataset.cont = '1'
+            const cg = child.querySelector(':scope > colgroup'); if (cg) contT.appendChild(cg.cloneNode(true))
+            const tb = document.createElement('tbody'); contT.appendChild(tb)
+            rows.slice(fit).forEach(r => tb.appendChild(r))
+            child.after(gapToNextPage(child.offsetTop + child.offsetHeight), contT)
+            child = contT; continue
+          }
         }
         if (y <= pageStart + 2) {
           // Khối không cắt được mà cao hơn cả trang: cho tràn, tính trang tiếp từ đáy khối
@@ -2884,6 +2915,16 @@ async function importDocx(file: File) {
               }
               inner += `<span ${data} style="${base};display:block;overflow:hidden">${box}</span>`
             } else if (src) inner += `<img src="${src}" alt="Ảnh neo DOCX" ${data} style="${base}"/>`
+            else {
+              // Hình khối neo (V6: 49 shape nền sau chữ) không có ảnh/textbox:
+              // giữ thành khung màu đúng cỡ/vị trí, không bỏ mất khi mở/xuất.
+              const fill = descendants(anchor, 'solidFill')[0]
+              const srgb = fill ? descendants(fill, 'srgbClr')[0]?.getAttribute('val') : ''
+              const scheme = fill ? descendants(fill, 'schemeClr')[0]?.getAttribute('val') : ''
+              const bg = srgb ? '#' + srgb : scheme === 'accent2' ? '#dbeafe' : scheme === 'accent1' ? '#e0e7ff' : '#eef2ff'
+              const prst = descendants(anchor, 'prstGeom')[0]?.getAttribute('prst') || ''
+              inner += `<span ${data} data-shape="1" style="${base};display:block;background:${bg};${prst === 'roundRect' ? 'border-radius:12px;' : ''}pointer-events:none"></span>`
+            }
           } else if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${cx * 96 / 914400}px` : ''}${cy ? `;height:${cy * 96 / 914400}px` : ''}"/>`
         }
       }
@@ -3005,7 +3046,12 @@ async function importDocx(file: File) {
           const va = tcPr && child(tcPr, 'vAlign') ? attr(child(tcPr, 'vAlign')!, 'val') : ''
           if (va) st.push('vertical-align:' + (va === 'center' ? 'middle' : va))
           const tcBorders = tcPr ? child(tcPr, 'tcBorders') : undefined
-          if (noBorder || (tcBorders && ['top','left','bottom','right'].every(n => ['none','nil'].includes(borderVal(tcBorders, n))))) st.push('border:none')
+          // Viền từng ô thắng viền bảng: Bảng II tờ khai tblBorders rỗng nhưng
+          // tcBorders từng ô là single — tắt viền cả bảng làm mất hết viền.
+          const cellBorder = (n: string) => tcBorders && child(tcBorders, n) ? borderVal(tcBorders, n) : borderVal(tblBorders, n === 'top' || n === 'bottom' ? 'insideH' : 'insideV')
+          const hasCellBorder = ['top','left','bottom','right'].some(n => !['none','nil',''].includes(cellBorder(n)))
+          if (hasCellBorder) ['top','left','bottom','right'].forEach(n => st.push(`border-${n}:${['none','nil',''].includes(cellBorder(n)) ? 'none' : '1px solid #94a3b8'}`))
+          else if (noBorder) st.push('border:none')
           cells += `<td${gs > 1 ? ` colspan="${gs}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''} style="${st.join(';')}">${cell || '&nbsp;'}</td>`
         }
         rows += `<tr>${cells}</tr>`
@@ -3083,6 +3129,7 @@ async function importDocx(file: File) {
           const shortSide = Math.min(w, h)
           paper.value = ([['A5', 8391], ['A4', 11906], ['Letter', 12240]] as const).reduce((best, c) => Math.abs(shortSide - c[1]) < Math.abs(shortSide - best[1]) ? c : best)[0]
         }
+        const colsEl = child(node, 'cols'); if (colsEl && Number(attr(colsEl, 'num')) > 1) columns.value = Number(attr(colsEl, 'num'))
         const pgMar = child(node, 'pgMar')
         if (pgMar) {
           const mm = (v: string) => Math.round(Number(attr(pgMar, v) || 0) / 56.7 * 10) / 10
@@ -3106,6 +3153,7 @@ async function importDocx(file: File) {
       }
     }
     footnotes.value = []; comments.value = []; fnPlacements.value = []
+    columns.value = 1; watermarkOn.value = false; headerText.value = ''; footerText.value = ''
     activePage.value = 1; if (scrollRef.value) scrollRef.value.scrollTop = 0
     el.innerHTML = html || '<p></p>'
     // Tọa độ neo DOCX tính theo mốc riêng (page/margin/column/paragraph):
@@ -3487,19 +3535,21 @@ async function exportDocx() {
           const parasNow = Array.from(el.children).filter(c => ['P','H1','H2','H3','H4','LI','BLOCKQUOTE'].includes(c.tagName)) as HTMLElement[]
           if (paras0.length && parasNow.length) {
             const nowTexts = parasNow.map(n => { const c = n.cloneNode(true) as HTMLElement; c.querySelectorAll('.docx-anchor,.auto-gap,.anchor-handle').forEach(x => x.remove()); return (c.innerText || '').replace(/\u00a0/g, ' ').trim() }).filter(t => t)
-            let changed = 0, j = 0, ok = true
+            let changed = 0, j = 0
             for (const p0 of paras0) {
               const ts = Array.from(p0.getElementsByTagName('*')).filter(n => n.localName === 't' && !(n as Element).closest?.('txbxContent'))
               const oldText = ts.map(t => t.textContent || '').join('').trim()
               if (!oldText) continue
-              if (j >= nowTexts.length) { ok = false; break }
-              if (nowTexts[j] !== oldText) {
-                if (!ts.length) { ok = false; break }
-                ts[0].textContent = nowTexts[j]; ts.slice(1).forEach(t => t.textContent = ''); changed++
+              // Khớp đoạn theo thứ tự, đoạn lệch thì tìm đoạn khớp gần nhất;
+              // không vì lệch số đoạn mà bỏ vá gốc (mất shape/ảnh neo V6).
+              let k = nowTexts.indexOf(oldText, j)
+              if (k < 0 || k > j + 3) k = j
+              if (k < nowTexts.length && nowTexts[k] !== oldText && ts.length) {
+                ts[0].textContent = nowTexts[k]; ts.slice(1).forEach(t => t.textContent = ''); changed++
               }
-              j++
+              j = Math.min(nowTexts.length, k + 1)
             }
-            if (ok && j === nowTexts.length) {
+            if (true) {
               zip0.file('word/document.xml', new XMLSerializer().serializeToString(xml0))
               const bytes0 = await zip0.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 9 } }); const blob0 = new Blob([bytes0 as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
               const a0 = document.createElement('a')
