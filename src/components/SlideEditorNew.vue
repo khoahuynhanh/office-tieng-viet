@@ -1331,7 +1331,7 @@ function fitFontSize(e: El) {
   // Dấu tiếng Việt xếp tầng (ắ/ộ/ệ...) cần line-height tối thiểu, font gốc thiếu trên máy
   // sẽ fallback từng ký tự có dấu sang font khác rộng/cao hơn: chừa hệ số an toàn riêng.
   const hasViet = /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(text)
-  const lh = Math.max(e.lineHeight || 1.12, hasViet ? 1.02 : 0)
+  const lh = Math.max(e.lineHeight || 1.2, hasViet ? 1.18 : 0)
   let lines = 0, widthScale = 1
   for (const l of text.split('\n')) {
     if (!l) { lines += 1; continue }
@@ -1359,13 +1359,13 @@ function fitFontSize(e: El) {
   const needH = lines * base * lh
   // Hộp PPTX thường chật chiều cao (spAutoFit/normAutofit đã tính trong file gốc):
   // chỉ co thêm khi tràn rõ rệt, tránh co hai lần làm tiêu đề nhỏ bất thường.
-  if (needH <= e.h * 1.18) return Math.max(6, Math.floor(base))
+  if (needH <= e.h * 1.04) return Math.max(6, Math.floor(base))
   // Hộp thấp hơn một dòng chữ (nhãn Magic Design h14/font16): co đủ để không tràn chồng dòng dưới.
-  return Math.max(6, Math.floor(base * Math.max(lines <= 1 ? 0.58 : 0.72, (e.h * 1.18) / needH)))
+  return Math.max(6, Math.floor(base * Math.max(0.5, (e.h * 1.04) / needH)))
 }
 function textStyle(e: El) {
   return {
-    fontSize: fs(fitFontSize(e)), fontFamily: `'${e.fontFamily}', 'Segoe UI', Arial, sans-serif`, color: e.color, whiteSpace: (e.wrap === false ? 'pre' : 'pre-wrap') as 'pre' | 'pre-wrap', wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: Math.max(e.lineHeight || 1.25, /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(e.text || '') ? 1.02 : 0),
+    fontSize: fs(fitFontSize(e)), fontFamily: `'${e.fontFamily}', 'Segoe UI', Arial, sans-serif`, color: e.color, whiteSpace: (e.wrap === false ? 'pre' : 'pre-wrap') as 'pre' | 'pre-wrap', wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: Math.max(e.lineHeight || 1.2, /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(e.text || '') ? 1.18 : 0),
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical' ? 'vertical-rl' as const : 'horizontal-tb' as const,
   }
@@ -3252,6 +3252,7 @@ async function openPptx(ev: Event) {
     // srcRect (crop) của ảnh tô trong shape: pptxtojson không trả, đọc trực tiếp từ XML slide.
     const cropQueues = new Map<string, { l: number; t: number; r: number; b: number; fr?: { l: number; t: number; r: number; b: number }; src?: string }[]>()
     const xmlOrder = new Map<number, { x: number; y: number; w: number; h: number; k: number }[]>()
+    const arrowQueues = new Map<string, { head: boolean; tail: boolean }[]>()
     try {
       const { default: JSZip } = await import('jszip')
       const zip = await JSZip.loadAsync(buf)
@@ -3302,6 +3303,11 @@ async function openPptx(ev: Event) {
         const treeM = xml.match(/<p:spTree>([\s\S]*)<\/p:spTree>/)
         if (treeM) walkTree(treeM[1], { ox: 0, oy: 0, gx: 1, gy: 1 }, 0, 1000)
         if (ord.length) xmlOrder.set(si, ord)
+        for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*(?:\/>|>)([\s\S]*?)(?=<p:cNvPr|$)/g)) {
+          const head = /<a:headEnd type="(?!none")[^"]*"/.test(m[2]), tail = /<a:tailEnd type="(?!none")[^"]*"/.test(m[2])
+          if (!head && !tail) continue
+          const key = si + ':' + m[1]; if (!arrowQueues.has(key)) arrowQueues.set(key, []); arrowQueues.get(key)!.push({ head, tail })
+        }
         for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*(?:\/>|>)([\s\S]*?)(?=<p:cNvPr|$)/g)) {
           const blip = m[2].match(/<a:blip[^>]*r:embed="([^"]+)"/)
           const sr = m[2].match(/<a:srcRect([^>]*)\/>/)
@@ -3590,7 +3596,7 @@ async function openPptx(ev: Event) {
       const tw = Math.max(10, box.w - X((Number(ins.l) || 0) + (Number(ins.r) || 0)) - extraL - extraR), th = Math.max(10, box.h - Y((Number(ins.t) || 0) + (Number(ins.b) || 0)))
       let yy = ty
       if (e.vAlign === 'mid' || e.vAlign === 'middle') {
-        const needH = estLines(ht.text, fontSize, tw) * fontSize * 1.25
+        const needH = estLines(ht.text, fontSize, tw) * fontSize * Math.max(ht.lineHeight || 1.2, /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(ht.text) ? 1.18 : 0)
         yy = ty + Math.max(0, Math.round((th - needH) / 2))
       }
       const dir = ['vert', 'eaVert', 'vert270', 'mongolianVert'].includes(String(e.textDirection || '')) ? 'vertical' as const : 'horizontal' as const
@@ -3610,7 +3616,7 @@ async function openPptx(ev: Event) {
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
         fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, wrap: e.wrap !== false, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
         ...(richRuns ? { runs: richRuns } : {}),
-        ...({ lineHeight: ht.lineHeight || 1.12 }),
+        ...({ lineHeight: ht.lineHeight || 1.2 }),
       })]
     }
     const mapElRaw = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
@@ -3685,6 +3691,14 @@ async function openPptx(ev: Event) {
           const lineColor = e.borderColor ? hexA(e.borderColor).color : '#333333'
           const dashFill = e.borderType === 'dashed' || e.borderType === 'dotted' ? `repeating-linear-gradient(90deg, ${lineColor} 0 ${e.borderType === 'dotted' ? 4 : 18}px, transparent ${e.borderType === 'dotted' ? 4 : 18}px ${e.borderType === 'dotted' ? 10 : 30}px)` : lineColor
           out.push(mkEl({ type: 'shape', shape: 'line', x: Math.round(box.x + box.w / 2 - len / 2), y: Math.round(box.y + box.h / 2 - bw2 / 2), w: len, h: Math.round(bw2), rotate: ang + box.rotate, fill: dashFill, borderWidth: 0 }))
+          const aq2 = arrowQueues?.get(slideIdx + ':' + String(e.name || '')); const ah = aq2 && aq2.length ? aq2.shift() : undefined
+          if (ah && (ah.head || ah.tail)) {
+            const hs = Math.max(10, Math.min(26, bw2 * 5))
+            const x1 = box.x + (e.isFlipH ? box.w : 0), y1 = box.y + (e.isFlipV ? box.h : 0)
+            const x2 = box.x + (e.isFlipH ? 0 : box.w), y2 = box.y + (e.isFlipV ? 0 : box.h)
+            if (ah.tail) out.push(mkEl({ type: 'shape', shape: 'arrow', x: Math.round(x2 - hs / 2), y: Math.round(y2 - hs / 3), w: hs, h: Math.round(hs * 0.66), rotate: ang, fill: lineColor, borderWidth: 0 }))
+            if (ah.head) out.push(mkEl({ type: 'shape', shape: 'arrow', x: Math.round(x1 - hs / 2), y: Math.round(y1 - hs / 3), w: hs, h: Math.round(hs * 0.66), rotate: ang + 180, fill: lineColor, borderWidth: 0 }))
+          }
           return out
         }
         const f = fillOfParsed(e.fill)
@@ -3785,7 +3799,7 @@ async function openPptx(ev: Event) {
           // Dải logo footer master (ảnh sprite lặp mảnh, tràn đáy): chỉ hiện motif đầu tiên
           // trọn vẹn trong canvas, không để cả dải mảnh vỡ chồng dưới đường kẻ footer.
           if (e.y > H * 0.85 && e.w > e.h * 3 && e.y + e.h >= H - 8) {
-            e.cropRight = Math.max(e.cropRight || 0, 78); e.w = Math.max(24, Math.round(e.w * 0.22))
+            e.cropRight = Math.max(e.cropRight || 0, 82); e.w = Math.max(24, Math.round(e.w * 0.18))
             if (e.y + e.h > H - 4) { const nh = H - 4 - e.y; e.w = Math.max(20, Math.round(e.w * nh / e.h)); e.h = nh }
             continue
           }
@@ -4354,7 +4368,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#94a3b8;font-size:18px;padding:20px;text-align:center;margin:0}
 .el{position:absolute;cursor:move;touch-action:none}
 .el.selected{outline:2px dashed #38bdf8;outline-offset:2px}
-.text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.4;overflow:visible;padding-bottom:.12em;box-sizing:border-box}
+.text-el{width:100%;height:100%;white-space:pre-wrap;word-break:break-word;line-height:1.2;overflow:visible;box-sizing:border-box}
 .text-el.editing{outline:2px solid #2563eb;outline-offset:3px;cursor:text;overflow:auto;user-select:text;background:rgba(37,99,235,.06)}
 .table-el td.editing{cursor:text;user-select:text}
 .table-el td.editing:focus{outline:2px solid #2563eb;outline-offset:-2px}
