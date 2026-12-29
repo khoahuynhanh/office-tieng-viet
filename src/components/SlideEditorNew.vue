@@ -3735,8 +3735,13 @@ async function openPptx(ev: Event) {
     const parsedSlides: any[] = parsed?.slides || []
     parsedSlides.forEach((ps: any, idx: number) => {
       const els: El[] = []
-      for (const le of ps.layoutElements || []) els.push(...mapEl(le, idx))
+      for (const le of ps.layoutElements || []) for (const el of mapEl(le, idx)) { (el as any)._layout = true; els.push(el) }
       for (const e of ps.elements || []) els.push(...mapEl(e, idx))
+      // Chữ layout trùng hệt chữ trên slide (tiêu đề bìa 01 nằm cả ở layout lẫn slide):
+      // bỏ bản layout, giữ bản slide đúng vị trí/cỡ gốc, tránh nhân đôi master trên bìa.
+      const normTxt = (t: string) => t.replace(/\s+/g, '').trim()
+      const slideTexts = new Set(els.filter(e => !(e as any)._layout && e.type === 'text').map(e => normTxt(e.text)).filter(t => t.length >= 4))
+      for (let i = els.length - 1; i >= 0; i--) { const e = els[i]; if ((e as any)._layout && e.type === 'text' && slideTexts.has(normTxt(e.text))) els.splice(i, 1) }
       // Ảnh đã có trong dữ liệu parse (theo đường dẫn media) thì không chèn lại bản khôi phục.
       const parsedRefs = new Set<string>()
       const collectRefs = (e: any) => {
@@ -3767,6 +3772,16 @@ async function openPptx(ev: Event) {
       // giữ nguyên kích thước/tỉ lệ để không bị canvas cắt đáy/đỉnh, không bóp méo.
       for (const e of els) {
         if (e.rotate) continue
+        // Ảnh tràn mép ít (logo header/footer master): thu nhỏ tại chỗ cho trọn trong slide,
+        // giữ nguyên vị trí neo. Dịch cả ảnh lên sẽ cắt qua đường kẻ footer/header,
+        // để lại mảnh logo vỡ dưới đường kẻ; thu tại chỗ thì dải logo hiện trọn.
+        if (e.type === 'image') {
+          const bleedB = e.y + e.h - H, bleedT = -e.y, bleedR = e.x + e.w - W, bleedL = -e.x
+          if (bleedB > 0 && bleedB <= e.h * 0.25 && e.y > 0) { const nh = H - e.y; e.w = Math.max(4, Math.round(e.w * nh / e.h)); e.h = nh; continue }
+          if (bleedT > 0 && bleedT <= e.h * 0.25) { const nh = e.h - bleedT; e.w = Math.max(4, Math.round(e.w * nh / e.h)); e.h = nh; e.y = 0; continue }
+          if (bleedR > 0 && bleedR <= e.w * 0.25 && e.x > 0) { const nw = W - e.x; e.h = Math.max(4, Math.round(e.h * nw / e.w)); e.w = nw; continue }
+          if (bleedL > 0 && bleedL <= e.w * 0.25) { const nw = e.w - bleedL; e.h = Math.max(4, Math.round(e.h * nw / e.w)); e.w = nw; e.x = 0; continue }
+        }
         // Phần tử master/footer tràn mép ít (bleed theo thiết kế gốc): dịch trọn vào slide,
         // không để thò ra ngoài canvas. Áp mọi loại (ảnh/chữ/hình), tràn tới 40% kích thước.
         if (e.y < 0 && -e.y <= Math.max(24, e.h * 0.9)) e.y = 3
@@ -3783,7 +3798,10 @@ async function openPptx(ev: Event) {
       // nâng chữ lên ngay trên hình che, giữ nguyên vị trí/kích thước.
       for (let i = 0; i < els.length; i++) {
         const t = els[i]
-        if (t.type !== 'text' || !t.text.trim()) continue
+        // Chữ layout/master bị nền bìa che là đúng thiết kế (bìa không hiện header/footer),
+        // nâng lên sẽ nhân đôi/chồng bìa. Chữ trùng hệt chữ khác phía trên cũng không nâng.
+        if (t.type !== 'text' || !t.text.trim() || (t as any)._layout) continue
+        if (els.some((o, j) => j > i && o.type === 'text' && o.text.replace(/\s+/g, '') === t.text.replace(/\s+/g, ''))) continue
         let cover = -1
         for (let j = i + 1; j < els.length; j++) {
           const c = els[j]
@@ -3795,7 +3813,7 @@ async function openPptx(ev: Event) {
         }
         if (cover > i) { els.splice(i, 1); els.splice(cover, 0, t); i-- }
       }
-      for (const e of els) delete (e as any)._ord
+      for (const e of els) { delete (e as any)._ord; delete (e as any)._layout }
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
       const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
