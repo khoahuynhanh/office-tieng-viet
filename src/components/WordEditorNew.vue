@@ -2,6 +2,7 @@
   Office Tiếng Việt — Super Word
   Mã nguồn tự viết cho Huỳnh Anh Khoa. Không sao chép mã nguồn của bên thứ ba;
   chỉ dùng API trình duyệt và thư viện được khai báo rõ trong từng tính năng.
+  Bản 29/12/2026: đổi tên chunk build chống cache trình duyệt giữ bản cũ.
 -->
 <template>
   <div class="word-app">
