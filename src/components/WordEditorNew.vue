@@ -421,7 +421,7 @@
         <button class="panel-btn" :disabled="aiBusy || !aiPrompt.trim()" @click="aiWrite"><span class="ms" aria-hidden="true">auto_awesome</span> {{ aiBusy ? 'AI đang viết…' : 'AI viết và chèn vào văn bản' }}</button>
 
         <h4>KIỂM TRA CHÍNH TẢ</h4>
-        <button class="panel-btn" :disabled="spellBusy" @click="spellCheck"><span class="ms" aria-hidden="true">spellcheck</span> {{ spellBusy ? 'Đang kiểm tra…' : 'Kiểm tra lỗi chính tả tiếng Việt' }}</button>
+        <button class="panel-btn" :disabled="spellBusy" @click="spellCheck"><span class="ms" aria-hidden="true">spellcheck</span> {{ spellBusy ? 'Đang kiểm tra…' : 'Kiểm tra chính tả' }}</button>
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
@@ -1393,9 +1393,31 @@ function pageGroups(el: HTMLElement): HTMLElement[][] {
   while (groups.length > 1 && !groups[groups.length - 1].length) groups.pop()
   return groups
 }
+// Hình khối/hộp chữ (.float-box) và hình neo trước/sau chữ (img absolute)
+// neo theo tọa độ tuyệt đối của TOÀN văn bản (style.top px), không chảy theo
+// chữ: dời/thêm/xóa trang mà không dịch top thì hình ở lại trang cũ trong khi
+// chữ đã sang trang khác. Dịch top theo đúng số tờ trang thay đổi, vị trí
+// tương đối trong tờ giữ nguyên. .docx-anchor neo theo đoạn (top mm) nên tự
+// đi theo đoạn, không dịch ở đây.
+function sheetAbsoluteNodes(el: HTMLElement): HTMLElement[] {
+  return Array.from(el.querySelectorAll('.float-box, img')).filter(n => {
+    const h = n as HTMLElement
+    return !h.classList.contains('docx-anchor') && (h.classList.contains('float-box') || h.style.position === 'absolute')
+  }) as HTMLElement[]
+}
+function shiftAbsoluteByPage(el: HTMLElement, mapPage: (oldPage: number) => number) {
+  const stride = pageHpx.value + PAGE_GAP
+  sheetAbsoluteNodes(el).forEach(h => {
+    const top = Number.parseFloat(h.style.top || '0') || 0
+    const oldPage = Math.max(1, Math.floor(Math.max(0, top) / stride) + 1)
+    const delta = (mapPage(oldPage) - oldPage) * stride
+    if (delta) h.style.top = Math.round(top + delta) + 'px'
+  })
+}
 function addBlankPage(afterPage: number) {
   const el = editor(); if (!el) return
   pushStructuralUndo('thêm trang trống')
+  shiftAbsoluteByPage(el, p => p > afterPage ? p + 1 : p)
   const groups = pageGroups(el)
   const nextGroup = groups[afterPage] // nhóm của trang kế tiếp (afterPage là số trang 1-based đang chọn)
   const ref = nextGroup && nextGroup.length ? nextGroup[0] : null
@@ -1427,6 +1449,13 @@ function movePage(from: number, to: number) {
   pushStructuralUndo('dời trang')
   const groups = pageGroups(el)
   if (from > groups.length || to > groups.length) { flash('Chưa dời được trang, thử kéo lại giúp em.'); return }
+  // Hình neo tuyệt đối phải đi theo trang của nó (trang bị dời và các trang
+  // nằm giữa đều đổi vị trí), nếu không chữ xuống trang mới còn hình ở lại.
+  const order = groups.map((_, i) => i + 1)
+  const [movedPage] = order.splice(from - 1, 1)
+  order.splice(to - 1, 0, movedPage)
+  const newPos = new Map(order.map((oldPage, i) => [oldPage, i + 1]))
+  shiftAbsoluteByPage(el, p => newPos.get(p) || p)
   const [moved] = groups.splice(from - 1, 1)
   groups.splice(to - 1, 0, moved)
   rebuildPageGroups(el, groups)
@@ -1448,6 +1477,7 @@ function deletePage(n: number) {
   const hasContent = group.some(h => (h.innerText || '').trim() || h.querySelector('img,table'))
   const doDelete = () => {
     pushStructuralUndo('xóa trang ' + n)
+    shiftAbsoluteByPage(el, p => p > n ? p - 1 : p)
     const gs = pageGroups(el)
     gs.splice(n - 1, 1)
     rebuildPageGroups(el, gs)
@@ -2933,8 +2963,12 @@ function refreshThumb() {
   // Thumbnail lấy đúng nhóm trang của nội dung chính (pageGroups) để
   // thumbnail 01 luôn là trang 1 thật, không lệch do ngắt trang đầu văn bản.
   const el = editor(); if (!el) { thumbPages.value = []; return }
-  const pages = pageGroups(el).map(group => group.map(node => {
+  const pages = pageGroups(el).map((group, gi) => group.map(node => {
     const clone = node.cloneNode(true) as HTMLElement
+    // Hình neo tuyệt đối mang top của toàn văn bản: trừ mốc đầu tờ của trang
+    // này để thumbnail hiện hình đúng tờ (không trôi xuống dưới tờ).
+    const normAbs = (h: HTMLElement) => { if (!h.classList.contains('docx-anchor') && (h.classList.contains('float-box') || h.style.position === 'absolute')) h.style.top = Math.round((Number.parseFloat(h.style.top || '0') || 0) - pageTop(gi + 1)) + 'px' }
+    normAbs(clone); clone.querySelectorAll?.('.float-box, img').forEach(x => normAbs(x as HTMLElement))
     clone.querySelectorAll?.('.box-handle,.box-resize,.anchor-handle').forEach(x => x.remove())
     const stripImg = (img: HTMLElement) => { img.setAttribute('loading', 'lazy'); img.setAttribute('style', (img.getAttribute('style') || '') + ';max-width:100%;height:auto;background:#dbe4f0;min-height:40px') }
     if (clone.tagName === 'IMG') stripImg(clone)
