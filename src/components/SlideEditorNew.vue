@@ -3278,7 +3278,7 @@ async function openPptx(ev: Event) {
         const treeM = xml.match(/<p:spTree>([\s\S]*)<\/p:spTree>/)
         if (treeM) walkTree(treeM[1], { ox: 0, oy: 0, gx: 1, gy: 1 }, 0, 1000)
         if (ord.length) xmlOrder.set(si, ord)
-        for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*\/>([\s\S]*?)(?=<p:cNvPr|$)/g)) {
+        for (const m of xml.matchAll(/<p:cNvPr[^>]*name="([^"]*)"[^>]*(?:\/>|>)([\s\S]*?)(?=<p:cNvPr|$)/g)) {
           const blip = m[2].match(/<a:blip[^>]*r:embed="([^"]+)"/)
           const sr = m[2].match(/<a:srcRect([^>]*)\/>/)
           if (!sr && !blip) continue
@@ -3301,7 +3301,7 @@ async function openPptx(ev: Event) {
     } catch { /* không đọc được crop thì bỏ qua */ }
     const takeCrop = (slideIdx: number, name: string) => { const q = cropQueues.get(slideIdx + ':' + name); return q && q.length ? q.shift() : undefined }
     // Ảnh SVG (logo master) mà pptxtojson bỏ qua: tự đọc <p:pic> từ master/layout/slide.
-    interface PicInfo { x: number; y: number; w: number; h: number; src: string; layout: boolean; parts: string[]; frac: number }
+    interface PicInfo { x: number; y: number; w: number; h: number; src: string; layout: boolean; parts: string[]; frac: number; crop?: { l: number; t: number; r: number; b: number } }
     const recoveredPics = new Map<number, PicInfo[]>()
     try {
       const { default: JSZip } = await import('jszip')
@@ -3359,7 +3359,10 @@ async function openPptx(ev: Event) {
               const extn = imgPart.split('.').pop()?.toLowerCase() || 'png'
               if (['wmf', 'emf', 'wdp'].includes(extn)) continue
               const mime = extn === 'svg' ? 'image/svg+xml' : extn === 'jpg' || extn === 'jpeg' ? 'image/jpeg' : extn === 'gif' ? 'image/gif' : extn === 'webp' ? 'image/webp' : 'image/png'
+              const srEl = firstDesc(kid, 'srcRect')
+              const srN = (k: string) => (Number(srEl?.getAttribute(k)) || 0) / 1000
               out.push({
+                crop: srEl ? { l: srN('l'), t: srN('t'), r: srN('r'), b: srN('b') } : undefined,
                 x: tr.ox + Number(off.getAttribute('x')) / 12700 * tr.gx, y: tr.oy + Number(off.getAttribute('y')) / 12700 * tr.gy,
                 w: Number(ext.getAttribute('cx')) / 12700 * tr.gx, h: Number(ext.getAttribute('cy')) / 12700 * tr.gy,
                 src: `data:${mime};base64,${b64}`, layout: isLayout,
@@ -3607,13 +3610,16 @@ async function openPptx(ev: Event) {
         return kids.flatMap(k => mapEl(k, slideIdx, ntr)).map(el => ({ ...el, groupId: gid, rotate: el.rotate + Math.round(Number(e.rotate) || 0) }))
       }
       if (e.type === 'image') {
-        const q = takeCrop(slideIdx, String(e.name || ''))
+        const q = e.name ? takeCrop(slideIdx, String(e.name)) : undefined
         const src = String(e.base64 || q?.src || '')
         if (!src) { unsupported++; return [] }
         const r = e.rect || {}
+        const hasRect = ['l', 'r', 't', 'b'].some(k => Number(r[k]))
         const fr = q?.fr
         const box2 = fr ? { ...box, x: Math.round(box.x + fr.l * box.w), y: Math.round(box.y + fr.t * box.h), w: Math.max(4, Math.round(box.w * (1 - fr.l - fr.r))), h: Math.max(4, Math.round(box.h * (1 - fr.t - fr.b))) } : box
-        return [mkEl({ type: 'image', src, ...box2, stretchImg: true, ...borderOf(e), cropLeft: clampCropN((Number(r.l) || 0) * 100), cropRight: clampCropN((Number(r.r) || 0) * 100), cropTop: clampCropN((Number(r.t) || 0) * 100), cropBottom: clampCropN((Number(r.b) || 0) * 100), link: String(e.link || '') })]
+        // rect của pptxtojson đã là % (vd l=23.3); srcRect XML trong q là phân số (0.233).
+        const cropPct = (rectV: any, qV: number | undefined) => clampCropN(hasRect ? (Number(rectV) || 0) : (qV || 0) * 100)
+        return [mkEl({ type: 'image', src, ...box2, stretchImg: true, ...borderOf(e), cropLeft: cropPct(r.l, q?.l), cropRight: cropPct(r.r, q?.r), cropTop: cropPct(r.t, q?.t), cropBottom: cropPct(r.b, q?.b), link: String(e.link || '') })]
       }
       if (e.type === 'math') {
         if (e.picBase64) return [mkEl({ type: 'image', src: String(e.picBase64), ...box, stretchImg: true })]
@@ -3666,7 +3672,7 @@ async function openPptx(ev: Event) {
         if (shapeName === 'trapezoid' && e.isFlipV) shapeName = 'trapezoid2'
         const hasFill = !!f.fillSrc || (e.fill && e.fill.type !== 'color') || (e.fill?.type === 'color' && String(e.fill.value || '').toLowerCase() !== '#ffffff00' && String(e.fill.value || '') !== '')
         const bw = Number(e.borderWidth) || 0
-        const crop = takeCrop(slideIdx, String(e.name || ''))
+        const crop = e.name ? takeCrop(slideIdx, String(e.name)) : undefined
         const fillSrc = f.fillSrc || crop?.src || ''
         const fr = crop?.fr
         if (!isTextOnly && fillSrc && ['rect', 'round'].includes(shapeName) && !pts) {
@@ -3726,9 +3732,23 @@ async function openPptx(ev: Event) {
         const px = X(pic.x), py = Y(pic.y), pw = SW(pic.w), ph = SH(pic.h)
         const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 6 && Math.abs(e.y - py) < 6 && Math.abs(e.w - pw) < 10 && Math.abs(e.h - ph) < 10)
         if (dup) continue
-        const el = mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true })
+        const el = mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true, cropLeft: pic.crop?.l || 0, cropRight: pic.crop?.r || 0, cropTop: pic.crop?.t || 0, cropBottom: pic.crop?.b || 0 })
         ;(el as any)._ord = pic.layout ? -1e9 + pic.frac : ordMin + pic.frac * Math.max(1, ordMax - ordMin)
         els.push(el)
+      }
+      const seenImg = new Set<string>()
+      for (let i = els.length - 1; i >= 0; i--) {
+        const e = els[i]
+        if (e.type !== 'image' || !e.src) continue
+        const key = [e.x, e.y, e.w, e.h, e.rotate, e.src.length, e.src.slice(0, 64)].join('|')
+        if (seenImg.has(key)) els.splice(i, 1); else seenImg.add(key)
+      }
+      for (const e of els) {
+        if (e.type !== 'image' || e.rotate) continue
+        if (e.y < 0 && -e.y <= e.h * 0.12) { e.h += e.y; e.y = 0 }
+        if (e.y + e.h > H && e.y + e.h - H <= e.h * 0.12) e.h = H - e.y
+        if (e.x < 0 && -e.x <= e.w * 0.12) { e.w += e.x; e.x = 0 }
+        if (e.x + e.w > W && e.x + e.w - W <= e.w * 0.12) e.w = W - e.x
       }
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
@@ -3784,6 +3804,7 @@ async function openPptx(ev: Event) {
     const keptOld = openInNewTab(file.name.replace(/\.pptx$/i, ''))
     slides.value = out; cur.value = 0; selId.value = ''
     resetMasters()
+    slides.value.forEach(s => { s.hideMaster = true })
     deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = buf; origPptxSnap = JSON.stringify(slides.value)
     syncTab()
     const r = sizeW / sizeH
