@@ -1327,14 +1327,17 @@ function fitFontSize(e: El) {
   const text = String(e.text || '')
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-  const availW = Math.max(12, e.w - (e.wrap === false ? 28 : 6))
+  const availW = Math.max(12, e.w - (e.wrap === false ? Math.max(36, e.w * 0.09) : 6))
   const lh = e.lineHeight || 1.12
   let lines = 0, widthScale = 1
   for (const l of text.split('\n')) {
     if (!l) { lines += 1; continue }
     let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold || !!(e.runs || []).some(r => r.bold), !!e.italic)
-    if (!(mw > 0)) { let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52; mw = units * e.fontSize }
-    mw *= e.wrap === false ? 1.1 : 1.03
+    // Font CJK gốc (Meiryo/Yu Gothic) thường không có trên máy: canvas đo bằng font dự phòng
+    // hẹp hơn lúc vẽ thật. Lấy max với ước lượng đơn vị CJK để không tràn khung (callout).
+    let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.04 : 0.54
+    mw = Math.max(mw, units * e.fontSize)
+    mw *= e.wrap === false ? 1.18 : 1.03
     if (mw <= availW) { lines += 1; continue }
     const ratio = mw / availW
     if (e.wrap === false || ratio <= 1.38) {
@@ -3766,9 +3769,9 @@ async function openPptx(ev: Event) {
         if (e.rotate) continue
         // Phần tử master/footer tràn mép ít (bleed theo thiết kế gốc): dịch trọn vào slide,
         // không để thò ra ngoài canvas. Áp mọi loại (ảnh/chữ/hình), tràn tới 40% kích thước.
-        if (e.y < 0 && -e.y <= Math.max(24, e.h * 0.9)) e.y = 0
-        if (e.y + e.h > H && e.y > H * 0.72) { e.y = Math.max(0, H - e.h); if (e.y + e.h > H) { const sc = H / (e.y + e.h); e.h = Math.round(e.h * sc); e.w = Math.round(e.w * sc); e.y = H - e.h } }
-        else if (e.y + e.h > H && e.y + e.h - H <= Math.max(24, e.h * 0.9)) e.y = Math.max(0, H - e.h)
+        if (e.y < 0 && -e.y <= Math.max(24, e.h * 0.9)) e.y = 3
+        if (e.y + e.h > H && e.y > H * 0.72) { e.y = Math.max(0, H - e.h - 6); if (e.y + e.h > H - 6) { const sc = (H - 6) / (e.y + e.h); e.h = Math.round(e.h * sc); e.w = Math.round(e.w * sc); e.y = H - e.h - 6 } }
+        else if (e.y + e.h > H && e.y + e.h - H <= Math.max(24, e.h * 0.9)) e.y = Math.max(0, H - e.h - 6)
         if (e.x < 0 && -e.x <= Math.max(24, e.w * 0.9)) e.x = 0
         if (e.x + e.w > W && e.x + e.w - W <= Math.max(24, e.w * 0.9)) e.x = Math.max(0, W - e.w)
       }
@@ -3776,6 +3779,22 @@ async function openPptx(ev: Event) {
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
       keyed.sort((a, b) => a.k - b.k || a.i - b.i)
       els.splice(0, els.length, ...keyed.map(t => t.e))
+      // Chữ bị hình/ảnh đặc vẽ sau che gần hết (vd nhãn R&D trong nhóm LAB slide 4):
+      // nâng chữ lên ngay trên hình che, giữ nguyên vị trí/kích thước.
+      for (let i = 0; i < els.length; i++) {
+        const t = els[i]
+        if (t.type !== 'text' || !t.text.trim()) continue
+        let cover = -1
+        for (let j = i + 1; j < els.length; j++) {
+          const c = els[j]
+          if ((c.type !== 'shape' && c.type !== 'image') || c.rotate || (c.opacity ?? 1) < 0.92) continue
+          if (c.type === 'shape' && (!c.fill || c.fill === 'transparent' || /00$/.test(c.fill))) continue
+          const ix = Math.max(0, Math.min(t.x + t.w, c.x + c.w) - Math.max(t.x, c.x))
+          const iy = Math.max(0, Math.min(t.y + t.h, c.y + c.h) - Math.max(t.y, c.y))
+          if (ix * iy >= t.w * t.h * 0.8) cover = j
+        }
+        if (cover > i) { els.splice(i, 1); els.splice(cover, 0, t); i-- }
+      }
       for (const e of els) delete (e as any)._ord
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
