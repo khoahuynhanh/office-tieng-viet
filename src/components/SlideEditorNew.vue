@@ -679,7 +679,7 @@ interface El {
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
-  parts?: El[]; groupId?: string; runs?: { text: string; color?: string; fontSize?: number; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string }[]; lineHeight?: number; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number; stretchImg?: boolean; letterSpacing?: number
+  parts?: El[]; groupId?: string; runs?: { text: string; color?: string; fontSize?: number; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string }[]; lineHeight?: number; fillSrc?: string; fillZoom?: number; fillZoomY?: number; fillX?: number; fillY?: number; stretchImg?: boolean; letterSpacing?: number; wrap?: boolean
 }
 type Transition = string
 interface Slide { id: string; title: string; bg: string; bgImage?: string; notes: string; transition: Transition; els: El[]; section?: string; layoutId?: string; hideMaster?: boolean }
@@ -1343,7 +1343,7 @@ function fitFontSize(e: El) {
 }
 function textStyle(e: El) {
   return {
-    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: e.lineHeight || 1.25,
+    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: (e.wrap === false ? 'pre' : 'pre-wrap') as 'pre' | 'pre-wrap', wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: e.lineHeight || 1.25,
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical' ? 'vertical-rl' as const : 'horizontal-tb' as const,
   }
@@ -3296,7 +3296,7 @@ async function openPptx(ev: Event) {
     } catch { /* không đọc được crop thì bỏ qua */ }
     const takeCrop = (slideIdx: number, name: string) => { const q = cropQueues.get(slideIdx + ':' + name); return q && q.length ? q.shift() : undefined }
     // Ảnh SVG (logo master) mà pptxtojson bỏ qua: tự đọc <p:pic> từ master/layout/slide.
-    interface PicInfo { x: number; y: number; w: number; h: number; src: string; layout: boolean }
+    interface PicInfo { x: number; y: number; w: number; h: number; src: string; layout: boolean; parts: string[]; frac: number }
     const recoveredPics = new Map<number, PicInfo[]>()
     try {
       const { default: JSZip } = await import('jszip')
@@ -3320,24 +3320,52 @@ async function openPptx(ev: Event) {
         const xml = await zip.file(part)?.async('string')
         if (!xml) return []
         const rels = await relsOf(part)
+        const doc = new DOMParser().parseFromString(xml, 'application/xml')
+        const tree = desc(doc, 'spTree')[0]
+        if (!tree) return []
+        const topKids = kids(tree).filter(k => ['pic', 'sp', 'grpSp', 'graphicFrame', 'cxnSp'].includes(localName(k)))
         const out: PicInfo[] = []
-        for (const m of xml.matchAll(/<p:pic>([\s\S]*?)<\/p:pic>/g)) {
-          const blk = m[1]
-          const off = blk.match(/<a:off x="(-?\d+)" y="(-?\d+)"/), ext = blk.match(/<a:ext cx="(\d+)" cy="(\d+)"/)
-          if (!off || !ext) continue
-          const svgId = blk.match(/svgBlip[^>]*r:embed="([^"]+)"/)?.[1]
-          const blipId = blk.match(/<a:blip[^>]*r:embed="([^"]+)"/)?.[1]
-          const rid = svgId || blipId
-          if (!rid) continue
-          const target = rels.get(rid)
-          if (!target) continue
-          const imgPart = resolvePart(part, target)
-          const b64 = await zip.file(imgPart)?.async('base64')
-          if (!b64) continue
-          const extn = imgPart.split('.').pop()?.toLowerCase() || 'png'
-          if (['wmf', 'emf', 'wdp'].includes(extn)) continue
-          const mime = extn === 'svg' ? 'image/svg+xml' : extn === 'jpg' || extn === 'jpeg' ? 'image/jpeg' : extn === 'gif' ? 'image/gif' : extn === 'webp' ? 'image/webp' : 'image/png'
-          out.push({ x: Number(off[1]) / 12700, y: Number(off[2]) / 12700, w: Number(ext[1]) / 12700, h: Number(ext[2]) / 12700, src: `data:${mime};base64,${b64}`, layout: isLayout })
+        const walk = async (node: Element, tr: { ox: number; oy: number; gx: number; gy: number }, frac: number): Promise<void> => {
+          for (const kid of kids(node)) {
+            const tag = localName(kid)
+            if (tag === 'grpSp') {
+              const xf = childPath(kid, 'grpSpPr', 'xfrm')
+              const off = xf ? kids(xf, 'off')[0] : null, ext = xf ? kids(xf, 'ext')[0] : null
+              const cho = xf ? kids(xf, 'chOff')[0] : null, che = xf ? kids(xf, 'chExt')[0] : null
+              const gx = ext && che && Number(che.getAttribute('cx')) ? Number(ext.getAttribute('cx')) / Number(che.getAttribute('cx')) : 1
+              const gy = ext && che && Number(che.getAttribute('cy')) ? Number(ext.getAttribute('cy')) / Number(che.getAttribute('cy')) : 1
+              await walk(kid, {
+                ox: tr.ox + ((Number(off?.getAttribute('x')) || 0) - (Number(cho?.getAttribute('x')) || 0) * gx) / 12700 * tr.gx,
+                oy: tr.oy + ((Number(off?.getAttribute('y')) || 0) - (Number(cho?.getAttribute('y')) || 0) * gy) / 12700 * tr.gy,
+                gx: gx * tr.gx, gy: gy * tr.gy,
+              }, frac)
+            } else if (tag === 'pic') {
+              const xf = childPath(kid, 'spPr', 'xfrm')
+              const off = xf ? kids(xf, 'off')[0] : null, ext = xf ? kids(xf, 'ext')[0] : null
+              if (!off || !ext) continue
+              const ridOf = (el: Element | null) => el?.getAttribute('r:embed') || el?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed') || ''
+              const blipId = ridOf(firstDesc(kid, 'blip')), svgId = ridOf(desc(kid, 'svgBlip')[0] || null)
+              const blipPart = blipId && rels.get(blipId) ? resolvePart(part, rels.get(blipId)!) : ''
+              const svgPart = svgId && rels.get(svgId) ? resolvePart(part, rels.get(svgId)!) : ''
+              const imgPart = svgPart || blipPart
+              if (!imgPart) continue
+              const b64 = await zip.file(imgPart)?.async('base64')
+              if (!b64) continue
+              const extn = imgPart.split('.').pop()?.toLowerCase() || 'png'
+              if (['wmf', 'emf', 'wdp'].includes(extn)) continue
+              const mime = extn === 'svg' ? 'image/svg+xml' : extn === 'jpg' || extn === 'jpeg' ? 'image/jpeg' : extn === 'gif' ? 'image/gif' : extn === 'webp' ? 'image/webp' : 'image/png'
+              out.push({
+                x: tr.ox + Number(off.getAttribute('x')) / 12700 * tr.gx, y: tr.oy + Number(off.getAttribute('y')) / 12700 * tr.gy,
+                w: Number(ext.getAttribute('cx')) / 12700 * tr.gx, h: Number(ext.getAttribute('cy')) / 12700 * tr.gy,
+                src: `data:${mime};base64,${b64}`, layout: isLayout,
+                parts: [blipPart, svgPart].filter(Boolean), frac,
+              })
+            }
+          }
+        }
+        for (let i = 0; i < topKids.length; i++) {
+          const frac = topKids.length > 1 ? i / (topKids.length - 1) : 0
+          await walk({ childNodes: [topKids[i]] } as unknown as Element, { ox: 0, oy: 0, gx: 1, gy: 1 }, frac)
         }
         return out
       }
@@ -3512,8 +3540,10 @@ async function openPptx(ev: Event) {
       borderWidth: Math.max(0, Math.round((Number(e.borderWidth) || 0) * sx * 10) / 10),
       borderStyle: e.borderType === 'dashed' ? 'dashed' : e.borderType === 'dotted' ? 'dotted' : 'solid',
     })
-    const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }): El[] => {
+    const textElOf = (e: any, box: ReturnType<typeof boxOf>, tr?: { gx: number; gy: number }, slideIdx = 0): El[] => {
       const ht = htmlText(String(e.content || ''))
+      ht.text = ht.text.replace(/‹#›|<#>/g, String(slideIdx + 1))
+      for (const r of ht.runs) r.text = r.text.replace(/‹#›|<#>/g, String(slideIdx + 1))
       if (!ht.text.trim()) return []
       if (!ht.fontSize) ht.fontSize = Math.max(0, ...ht.runs.map(r => r.fontSize || 0))
       if (ht.lineHeight > 3) ht.lineHeight = ht.fontSize ? Math.min(2.2, Math.max(0.85, ht.lineHeight / ht.fontSize)) : 0
@@ -3542,22 +3572,29 @@ async function openPptx(ev: Event) {
         fontSize, color: ht.color ? hexA(ht.color).color : '#1a1b23',
         opacity: (() => { const m = String(e.content || '').match(/color:\s*#([0-9a-f]{6})([0-9a-f]{2})/i); return m ? Math.max(0.05, parseInt(m[2], 16) / 255) : (ht.color ? hexA(ht.color).opacity : 1) })(),
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
-        fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
+        fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, wrap: e.wrap !== false, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
         ...(richRuns ? { runs: richRuns } : {}),
         ...(ht.lineHeight ? { lineHeight: ht.lineHeight } : {}),
       })]
     }
-    const mapEl = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
+    const mapElRaw = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
       const box = boxOf(e, tr)
       if (e.type === 'group' || e.type === 'diagram') {
         const kids: any[] = e.elements || []
         if (!kids.length) return []
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-        for (const k of kids) { minX = Math.min(minX, Number(k.left) || 0); minY = Math.min(minY, Number(k.top) || 0); maxX = Math.max(maxX, (Number(k.left) || 0) + (Number(k.width) || 0)); maxY = Math.max(maxY, (Number(k.top) || 0) + (Number(k.height) || 0)) }
-        const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY)
-        const gx = (Number(e.width) || bw) / bw, gy = (Number(e.height) || bh) / bh
         const gid = uid()
-        const ntr = { ox: (tr?.ox ?? 0) + (Number(e.left) || 0) * (tr?.gx ?? 1) - minX * gx * (tr?.gx ?? 1), oy: (tr?.oy ?? 0) + (Number(e.top) || 0) * (tr?.gy ?? 1) - minY * gy * (tr?.gy ?? 1), gx: gx * (tr?.gx ?? 1), gy: gy * (tr?.gy ?? 1) }
+        // pptxtojson trả tọa độ con đã quy về hệ tọa độ của nhóm (bbox con = kích thước nhóm),
+        // trừ hình xoay thò ra ngoài bbox. Co giãn theo bbox con sẽ bóp méo hình xoay (mũi tên che tiêu đề).
+        let ntr: { ox: number; oy: number; gx: number; gy: number }
+        if (e.type === 'diagram') {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+          for (const k of kids) { minX = Math.min(minX, Number(k.left) || 0); minY = Math.min(minY, Number(k.top) || 0); maxX = Math.max(maxX, (Number(k.left) || 0) + (Number(k.width) || 0)); maxY = Math.max(maxY, (Number(k.top) || 0) + (Number(k.height) || 0)) }
+          const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY)
+          const gx = (Number(e.width) || bw) / bw, gy = (Number(e.height) || bh) / bh
+          ntr = { ox: (tr?.ox ?? 0) + (Number(e.left) || 0) * (tr?.gx ?? 1) - minX * gx * (tr?.gx ?? 1), oy: (tr?.oy ?? 0) + (Number(e.top) || 0) * (tr?.gy ?? 1) - minY * gy * (tr?.gy ?? 1), gx: gx * (tr?.gx ?? 1), gy: gy * (tr?.gy ?? 1) }
+        } else {
+          ntr = { ox: (tr?.ox ?? 0) + (Number(e.left) || 0) * (tr?.gx ?? 1), oy: (tr?.oy ?? 0) + (Number(e.top) || 0) * (tr?.gy ?? 1), gx: tr?.gx ?? 1, gy: tr?.gy ?? 1 }
+        }
         return kids.flatMap(k => mapEl(k, slideIdx, ntr)).map(el => ({ ...el, groupId: gid, rotate: el.rotate + Math.round(Number(e.rotate) || 0) }))
       }
       if (e.type === 'image') {
@@ -3592,7 +3629,9 @@ async function openPptx(ev: Event) {
           const bw2 = Math.max(1.5, (Number(e.borderWidth) || 1.5) * sx)
           const len = Math.round(Math.hypot(box.w, box.h))
           const ang = Math.round(Math.atan2((e.isFlipV ? -box.h : box.h), (e.isFlipH ? -box.w : box.w)) * 180 / Math.PI)
-          out.push(mkEl({ type: 'shape', shape: 'line', x: Math.round(box.x + box.w / 2 - len / 2), y: Math.round(box.y + box.h / 2 - bw2 / 2), w: len, h: Math.round(bw2), rotate: ang + box.rotate, fill: e.borderColor ? hexA(e.borderColor).color : '#333333', borderWidth: 0 }))
+          const lineColor = e.borderColor ? hexA(e.borderColor).color : '#333333'
+          const dashFill = e.borderType === 'dashed' || e.borderType === 'dotted' ? `repeating-linear-gradient(90deg, ${lineColor} 0 ${e.borderType === 'dotted' ? 4 : 18}px, transparent ${e.borderType === 'dotted' ? 4 : 18}px ${e.borderType === 'dotted' ? 10 : 30}px)` : lineColor
+          out.push(mkEl({ type: 'shape', shape: 'line', x: Math.round(box.x + box.w / 2 - len / 2), y: Math.round(box.y + box.h / 2 - bw2 / 2), w: len, h: Math.round(bw2), rotate: ang + box.rotate, fill: dashFill, borderWidth: 0 }))
           return out
         }
         const f = fillOfParsed(e.fill)
@@ -3620,7 +3659,7 @@ async function openPptx(ev: Event) {
           const fy = Math.abs(1 - sizeY) > 0.001 ? Math.round(offY / (1 - sizeY) * 100) : 50
           out.push(mkEl({ type: 'shape', shape: shapeName, ...(pts ? { pts } : {}), ...box, fill: f.fill, fillSrc, fillZoom: zx, fillZoomY: zy, fillX: fx, fillY: fy, opacity: f.opacity, ...borderOf(e), shadow: !!e.shadow, link: String(e.link || '') }))
         }
-        const tEls = textElOf(e, box, tr)
+        const tEls = textElOf(e, box, tr, slideIdx)
         if (isTextOnly && e.fill?.type === 'color' && String(e.fill.value || '') !== '' && !/#ffffff00$/i.test(String(e.fill.value))) {
           for (const te of tEls) te.highlight = f.fill
         }
@@ -3631,6 +3670,12 @@ async function openPptx(ev: Event) {
       }
       unsupported++
       return []
+    }
+    const mapEl = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
+      const els = mapElRaw(e, slideIdx, tr)
+      const ord = Number(e?.order)
+      if (Number.isFinite(ord)) els.forEach((el, i) => { if ((el as any)._ord === undefined) (el as any)._ord = ord + i * 0.001 })
+      return els
     }
     const transMap = (t: any): Transition => {
       const v = String(t?.type || '').toLowerCase()
@@ -3643,26 +3688,30 @@ async function openPptx(ev: Event) {
       const els: El[] = []
       for (const le of ps.layoutElements || []) els.push(...mapEl(le, idx))
       for (const e of ps.elements || []) els.push(...mapEl(e, idx))
+      // Ảnh đã có trong dữ liệu parse (theo đường dẫn media) thì không chèn lại bản khôi phục.
+      const parsedRefs = new Set<string>()
+      const collectRefs = (e: any) => {
+        if (e?.ref) parsedRefs.add(String(e.ref))
+        if (e?.fill?.value?.ref) parsedRefs.add(String(e.fill.value.ref))
+        for (const k of e?.elements || []) collectRefs(k)
+      }
+      for (const e of [...(ps.layoutElements || []), ...(ps.elements || [])]) collectRefs(e)
+      const slideOrds = els.map(e => (e as any)._ord).filter((v: any) => typeof v === 'number' && v >= 0)
+      const ordMin = slideOrds.length ? Math.min(...slideOrds) : 0, ordMax = slideOrds.length ? Math.max(...slideOrds) : 0
       for (const pic of recoveredPics.get(idx) || []) {
+        if (pic.parts.some(part => parsedRefs.has(part))) continue
         const px = X(pic.x), py = Y(pic.y), pw = SW(pic.w), ph = SH(pic.h)
-        const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 5 && Math.abs(e.y - py) < 5 && Math.abs(e.w - pw) < 8 && Math.abs(e.h - ph) < 8)
-        if (!dup) els.splice(pic.layout ? Math.min(els.length, (ps.layoutElements || []).length) : els.length, 0, mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true }))
+        const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 6 && Math.abs(e.y - py) < 6 && Math.abs(e.w - pw) < 10 && Math.abs(e.h - ph) < 10)
+        if (dup) continue
+        const el = mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true })
+        ;(el as any)._ord = pic.layout ? -1e9 + pic.frac : ordMin + pic.frac * Math.max(1, ordMax - ordMin)
+        els.push(el)
       }
-      const ord = xmlOrder.get(idx)
-      if (ord && ord.length > 1) {
-        const used = new Set<number>()
-        const keyOf = (e: El) => {
-          let best = -1, bestD = 1e9
-          ord.forEach((o, oi) => { if (used.has(oi)) return; const d = Math.abs(X(o.x) - e.x) + Math.abs(Y(o.y) - e.y) + Math.abs(SW(o.w) - e.w) * 0.3 + Math.abs(SH(o.h) - e.h) * 0.3; if (d < bestD) { bestD = d; best = oi } })
-          if (best >= 0 && bestD < 40) { used.add(best); return ord[best].k }
-          return 10000
-        }
-        const layCount = (ps.layoutElements || []).length
-        const head = els.slice(0, Math.min(layCount, els.length)), tail = els.slice(head.length)
-        const keyed = tail.map((e, i) => ({ e, k: keyOf(e), i }))
-        keyed.sort((a, b) => a.k - b.k || a.i - b.i)
-        els.splice(0, els.length, ...head, ...keyed.map(t => t.e))
-      }
+      // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
+      const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
+      keyed.sort((a, b) => a.k - b.k || a.i - b.i)
+      els.splice(0, els.length, ...keyed.map(t => t.e))
+      for (const e of els) delete (e as any)._ord
       const bgF = fillOfParsed(ps.fill)
       const titleElFound = els.find(e => e.type === 'text' && e.text.trim() && e.fontSize >= 24)
       const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
