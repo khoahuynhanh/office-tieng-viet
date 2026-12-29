@@ -10,14 +10,14 @@
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
-      <button class="btn" @click="newDocument">📄 Mới</button>
-      <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
-      <button class="btn" @click="save(true)">💾 Lưu</button>
-      <button class="btn" @click="versionsOpen = true">🕘 Lịch sử</button>
-      <button class="btn" @mousedown="saveRange" @click="toggleFindPanel" title="Tìm & thay (Ctrl+F / Ctrl+H)">🔍 Tìm &amp; thay</button>
-      <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
-      <button class="btn" :disabled="pdfChecking" @click="printPdf">{{ pdfChecking ? 'Đang kiểm tra PDF…' : '🖨 In / PDF' }}</button>
-      <button class="btn" title="Tải bản chữ thuần" @click="downloadText">⬇ TXT</button>
+      <button class="btn" @click="newDocument"><span class="ms" aria-hidden="true">note_add</span> Mới</button>
+      <label class="btn"><span class="ms" aria-hidden="true">folder_open</span> Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
+      <button class="btn" @click="save(true)"><span class="ms" aria-hidden="true">save</span> Lưu</button>
+      <button class="btn" @click="versionsOpen = true"><span class="ms" aria-hidden="true">history</span> Lịch sử</button>
+      <button class="btn" @mousedown="saveRange" @click="toggleFindPanel" title="Tìm & thay (Ctrl+F / Ctrl+H)"><span class="ms" aria-hidden="true">search</span> Tìm &amp; thay</button>
+      <button class="btn primary" :disabled="docxBusy" @click="exportDocx"><span class="ms" aria-hidden="true">download</span>{{ docxBusy ? 'Đang xuất…' : 'Tải DOCX' }}</button>
+      <button class="btn" :disabled="pdfChecking" @click="printPdf"><span class="ms" aria-hidden="true">print</span>{{ pdfChecking ? 'Đang kiểm tra PDF…' : 'In / PDF' }}</button>
+      <button class="btn" title="Tải bản chữ thuần" @click="downloadText"><span class="ms" aria-hidden="true">description</span> TXT</button>
     </header>
 
     <div class="word-tabs" role="tablist" aria-label="Các file Word đang mở">
@@ -43,16 +43,16 @@
         <button title="Cách đều theo ngang (chọn từ 3 đối tượng)" aria-label="Cách đều theo ngang" :disabled="multiSel.length < 3" @click="alignSelected('distH')"><svg viewBox="0 0 20 20"><path d="M3 4v12M10 4v12M17 4v12M3 10h14" /></svg></button>
         <button title="Cách đều theo dọc (chọn từ 3 đối tượng)" aria-label="Cách đều theo dọc" :disabled="multiSel.length < 3" @click="alignSelected('distV')"><svg viewBox="0 0 20 20"><path d="M4 3h12M4 10h12M4 17h12M10 3v14" /></svg></button>
       </span>
-      <button @click="moveAnchorLayer(1)">⬆ Lên lớp trên</button>
-      <button @click="moveAnchorLayer(-1)">⬇ Xuống lớp dưới</button>
+      <button @click="moveAnchorLayer(1)"><span class="ms" aria-hidden="true">arrow_upward</span> Lên lớp trên</button>
+      <button @click="moveAnchorLayer(-1)"><span class="ms" aria-hidden="true">arrow_downward</span> Xuống lớp dưới</button>
       <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
       <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
-      <button v-if="selectedAnchor?.tagName === 'IMG' || selectedImg" title="Xóa nền trắng/sáng của ảnh đang chọn, giữ lại nét/khung/chữ ký" @click="removeBgSelected()">🪄 Xóa nền</button>
+      <button v-if="selectedAnchor?.tagName === 'IMG' || selectedImg" title="Xóa nền trắng/sáng của ảnh đang chọn, giữ lại nét/khung/chữ ký" @click="removeBgSelected()"><span class="ms" aria-hidden="true">auto_fix_high</span> Xóa nền</button>
       <button v-if="(selectedAnchor as any)?.dataset?.origSrc || (selectedImg as any)?.dataset?.origSrc" title="Khôi phục ảnh gốc trước khi xóa nền" @click="restoreBgSelected()">Khôi phục nền</button>
-      <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()">⛓ Nhóm (Ctrl+G)</button>
+      <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()"><span class="ms" aria-hidden="true">group_work</span> Nhóm (Ctrl+G)</button>
       <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
       <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
-      <button v-if="selectedAnchor" @click="toggleLock(selectedAnchor)">{{ selectedAnchor.dataset.locked ? '🔓 Mở khóa' : '🔒 Khóa' }}</button>
+      <button v-if="selectedAnchor" @click="toggleLock(selectedAnchor)"><span class="ms" aria-hidden="true">{{ selectedAnchor.dataset.locked ? 'lock_open' : 'lock' }}</span> {{ selectedAnchor.dataset.locked ? 'Mở khóa' : 'Khóa' }}</button>
       <button @click="clearMultiSel()">Bỏ chọn</button>
     </div>
     <div class="ribbon-tabs">
@@ -78,8 +78,8 @@
           </select>
           <button class="sz" title="Tăng cỡ chữ" @mousedown.prevent @click="bumpSize(2)">A⁺</button>
           <button class="sz" title="Giảm cỡ chữ" @mousedown.prevent @click="bumpSize(-2)">A⁻</button>
-          <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')">A⌫</button>
-          <button :class="{on:formatPainterArmed}" title="Sao chép định dạng: bấm rồi bôi đen đoạn đích" @mousedown.prevent @click="toggleFormatPainter">🖌</button>
+          <button title="Xóa định dạng" @mousedown.prevent @click="exec('removeFormat')"><span class="ms" aria-hidden="true">format_clear</span></button>
+          <button :class="{on:formatPainterArmed}" title="Sao chép định dạng: bấm rồi bôi đen đoạn đích" @mousedown.prevent @click="toggleFormatPainter"><span class="ms" aria-hidden="true">format_paint</span></button>
           <select v-model="caseMode" @mousedown="saveRange" @change="changeCase" aria-label="Đổi hoa thường" title="Đổi hoa/thường đoạn chọn">
             <option value="">Aa</option><option value="upper">CHỮ HOA</option><option value="lower">chữ thường</option>
             <option value="title">Hoa Đầu Từ</option><option value="sentence">Hoa đầu câu</option>
@@ -99,10 +99,10 @@
       </div>
       <div class="ribbon-group">
         <div class="ribbon-row">
-          <button title="Danh sách dấu chấm" @mousedown.prevent @click="exec('insertUnorderedList')">☰•</button>
-          <button title="Danh sách đánh số" @mousedown.prevent @click="exec('insertOrderedList')">☰1</button>
-          <button title="Giảm thụt lề" @mousedown.prevent @click="exec('outdent')">⇤</button>
-          <button title="Tăng thụt lề" @mousedown.prevent @click="exec('indent')">⇥</button>
+          <button title="Danh sách dấu chấm" @mousedown.prevent @click="exec('insertUnorderedList')"><span class="ms" aria-hidden="true">format_list_bulleted</span></button>
+          <button title="Danh sách đánh số" @mousedown.prevent @click="exec('insertOrderedList')"><span class="ms" aria-hidden="true">format_list_numbered</span></button>
+          <button title="Giảm thụt lề" @mousedown.prevent @click="exec('outdent')"><span class="ms" aria-hidden="true">format_indent_decrease</span></button>
+          <button title="Tăng thụt lề" @mousedown.prevent @click="exec('indent')"><span class="ms" aria-hidden="true">format_indent_increase</span></button>
           <select v-model="heading" @change="applyHeading" aria-label="Kiểu đoạn">
             <option value="p">Đoạn thường</option><option value="h1">Tiêu đề 1</option>
             <option value="h2">Tiêu đề 2</option><option value="h3">Tiêu đề 3</option>
@@ -120,8 +120,8 @@
               <option :value="1.5">1.5</option><option :value="2">2.0</option>
             </select>
           </label>
-          <button title="Hoàn tác" @mousedown.prevent @click="exec('undo')">↶</button>
-          <button title="Làm lại" @mousedown.prevent @click="exec('redo')">↷</button>
+          <button title="Hoàn tác" @mousedown.prevent @click="exec('undo')"><span class="ms" aria-hidden="true">undo</span></button>
+          <button title="Làm lại" @mousedown.prevent @click="exec('redo')"><span class="ms" aria-hidden="true">redo</span></button>
           <button :class="{ on: paraPop }" title="Giãn đoạn, thụt dòng đầu, kiểu danh sách" @mousedown.prevent @click.stop="toggleParaPop">Đoạn văn ▾</button>
         </div>
         <div class="ribbon-label">Đoạn văn</div>
@@ -166,24 +166,24 @@
 
     <div class="ribbon" v-if="ribbonTab === 'insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="tablePicker=!tablePicker"><b>▦</b><span>Bảng</span></button>
-        <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
-        <button @click="insertImageUrl"><b>🔗</b><span>Ảnh từ link</span></button>
-        <button @click="insertLink"><b>⛓</b><span>Liên kết</span></button>
-        <button @click="insertBlocksHtml('<hr/><p></p>')"><b>─</b><span>Đường kẻ</span></button>
-        <button @click="insertPageBreak"><b>↵</b><span>Ngắt trang</span></button>
-        <button @click="insertDate"><b>📅</b><span>Ngày tháng</span></button>
-        <button @click="insertSignature"><b>✒</b><span>Ký tên</span></button>
-        <button @click="openSpecialChars"><b>Ω</b><span>Ký tự đặc biệt</span></button>
+        <button @click="tablePicker=!tablePicker"><span class="ms" aria-hidden="true">table_chart</span><span>Bảng</span></button>
+        <label class="big-btn"><span class="ms" aria-hidden="true">image</span><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImageFile" /></label>
+        <button @click="insertImageUrl"><span class="ms" aria-hidden="true">add_photo_alternate</span><span>Ảnh từ link</span></button>
+        <button @click="insertLink"><span class="ms" aria-hidden="true">link</span><span>Liên kết</span></button>
+        <button @click="insertBlocksHtml('<hr/><p></p>')"><span class="ms" aria-hidden="true">horizontal_rule</span><span>Đường kẻ</span></button>
+        <button @click="insertPageBreak"><span class="ms" aria-hidden="true">insert_page_break</span><span>Ngắt trang</span></button>
+        <button @click="insertDate"><span class="ms" aria-hidden="true">calendar_month</span><span>Ngày tháng</span></button>
+        <button @click="insertSignature"><span class="ms" aria-hidden="true">draw</span><span>Ký tên</span></button>
+        <button @click="openSpecialChars"><span class="ms" aria-hidden="true">emoji_symbols</span><span>Ký tự đặc biệt</span></button>
       </div>
       <div class="ribbon-label">Chèn</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="insertTextbox"><b>▭</b><span>Hộp chữ</span></button>
-        <button @click="insertShape('rect')"><b>▬</b><span>Chữ nhật</span></button>
-        <button @click="insertShape('ellipse')"><b>⬭</b><span>Elip</span></button>
-        <button @click="insertShape('round')"><b>▢</b><span>Bo góc</span></button>
-        <button @click="editLink"><b>✎⛓</b><span>Sửa link</span></button>
-        <button @click="removeLink"><b>⛓✕</b><span>Xóa link</span></button>
+        <button @click="insertTextbox"><span class="ms" aria-hidden="true">text_fields</span><span>Hộp chữ</span></button>
+        <button @click="insertShape('rect')"><span class="ms" aria-hidden="true">rectangle</span><span>Chữ nhật</span></button>
+        <button @click="insertShape('ellipse')"><span class="ms" aria-hidden="true">circle</span><span>Elip</span></button>
+        <button @click="insertShape('round')"><span class="ms" aria-hidden="true">rounded_corner</span><span>Bo góc</span></button>
+        <button @click="editLink"><span class="ms" aria-hidden="true">edit</span><span>Sửa link</span></button>
+        <button @click="removeLink"><span class="ms" aria-hidden="true">link_off</span><span>Xóa link</span></button>
       </div><div class="ribbon-label">Hộp chữ · Hình khối · Liên kết</div></div>
       <div class="ribbon-group">
         <div class="ribbon-row">
@@ -242,9 +242,9 @@
         </label>
       </div><div class="ribbon-label">Thiết lập trang</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button :class="{ on: columns === 1 }" @click="columns = 1"><b>▯</b><span>1 cột</span></button>
-        <button :class="{ on: columns === 2 }" @click="columns = 2"><b>▯▯</b><span>2 cột</span></button>
-        <button :class="{ on: columns === 3 }" @click="columns = 3"><b>▯▯▯</b><span>3 cột</span></button>
+        <button :class="{ on: columns === 1 }" @click="columns = 1"><span class="ms" aria-hidden="true">crop_portrait</span><span>1 cột</span></button>
+        <button :class="{ on: columns === 2 }" @click="columns = 2"><span class="ms" aria-hidden="true">view_column_2</span><span>2 cột</span></button>
+        <button :class="{ on: columns === 3 }" @click="columns = 3"><span class="ms" aria-hidden="true">view_week</span><span>3 cột</span></button>
       </div><div class="ribbon-label">Cột báo</div></div>
       <div class="ribbon-group">
         <div class="ribbon-row">
@@ -260,15 +260,15 @@
 
     <div class="ribbon" v-if="ribbonTab === 'refs'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="insertToc"><b>☰</b><span>Mục lục</span></button>
-        <button @click="updateToc"><b>↻</b><span>Cập nhật mục lục</span></button>
-        <button @click="insertFootnote"><b>¹</b><span>Chú thích chân trang</span></button>
-        <button @click="insertBookmark"><b>🔖</b><span>Dấu trang</span></button>
+        <button @click="insertToc"><span class="ms" aria-hidden="true">toc</span><span>Mục lục</span></button>
+        <button @click="updateToc"><span class="ms" aria-hidden="true">sync</span><span>Cập nhật mục lục</span></button>
+        <button @click="insertFootnote"><span class="ms" aria-hidden="true">sticky_note_2</span><span>Chú thích chân trang</span></button>
+        <button @click="insertBookmark"><span class="ms" aria-hidden="true">bookmark</span><span>Dấu trang</span></button>
       </div><div class="ribbon-label">Mục lục · Chú thích · Dấu trang</div></div>
       <div class="ribbon-group">
         <div class="ribbon-row"><span class="hint hint-box">Mục lục từ Tiêu đề 1–3<br/>Chú thích ở cuối tờ chứa dấu</span></div>
         <div class="ribbon-row">
-          <button v-for="b in bookmarks" :key="b" @click="goBookmark(b)">🔖 {{ b }}</button>
+          <button v-for="b in bookmarks" :key="b" @click="goBookmark(b)"><span class="ms" aria-hidden="true">bookmark</span> {{ b }}</button>
           <span class="hint" v-if="!bookmarks.length">Chưa có dấu trang</span>
         </div>
         <div class="ribbon-label">Nhảy tới dấu trang</div>
@@ -290,7 +290,7 @@
         <button @mousedown.prevent @click="tableOp('alignLeft')">Căn trái ô</button>
         <button @mousedown.prevent @click="tableOp('alignCenter')">Giữa ô</button>
         <button @mousedown.prevent @click="tableOp('alignRight')">Phải ô</button>
-        <label class="color-btn" title="Màu nền ô">▦<input type="color" v-model="cellColor" @input="tableOp('shade')" /></label>
+        <label class="color-btn" title="Màu nền ô"><span class="ms" aria-hidden="true">format_color_fill</span><input type="color" v-model="cellColor" @input="tableOp('shade')" /></label>
         <label class="inline">Rộng cột<input class="mini-num" type="number" min="30" max="600" v-model.number="colWidth" @change="tableOp('colWidth')" />px</label>
         <button @mousedown.prevent @click="tableOp('headerRow')">Hàng đầu là tiêu đề</button>
         <button @mousedown.prevent @click="tableOp('sortAsc')">Sắp xếp cột A→Z</button>
@@ -307,9 +307,9 @@
         </label>
       </div><div class="ribbon-label">Hiển thị</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="addComment"><b>💬</b><span>Bình luận đoạn chọn</span></button>
-        <button @click="readAloud"><b>{{ speaking ? '⏸' : '🔊' }}</b><span>{{ speaking ? 'Tạm dừng đọc' : 'Đọc to' }}</span></button>
-        <button @click="stopRead"><b>⏹</b><span>Dừng đọc</span></button>
+        <button @click="addComment"><span class="ms" aria-hidden="true">comment</span><span>Bình luận đoạn chọn</span></button>
+        <button @click="readAloud"><span class="ms" aria-hidden="true">{{ speaking ? 'pause' : 'volume_up' }}</span><span>{{ speaking ? 'Tạm dừng đọc' : 'Đọc to' }}</span></button>
+        <button @click="stopRead"><span class="ms" aria-hidden="true">stop</span><span>Dừng đọc</span></button>
       </div><div class="ribbon-label">Bình luận · Đọc to</div></div>
       <div class="ribbon-group">
         <div class="ribbon-row"><span class="hint">{{ wordCount }} từ · {{ charCount }} ký tự ({{ charNoSpace }} không khoảng trắng) · {{ paraCount }} đoạn · {{ pageCount }} trang</span></div>
@@ -326,25 +326,25 @@
             <option value="translate-en">Dịch sang tiếng Anh</option><option value="translate-vi">Dịch sang tiếng Việt</option>
             <option value="grammar">Sửa chính tả/ngữ pháp</option><option value="tone">Đổi giọng trang trọng</option>
           </select>
-          <button class="btn primary" title="AI xử lý đoạn chọn hoặc toàn bài" :disabled="aiToolBusy" @click="runAiTool">{{ aiToolBusy ? 'AI đang làm…' : '✦ AI xử lý' }}</button>
+          <button class="btn primary" title="AI xử lý đoạn chọn hoặc toàn bài" :disabled="aiToolBusy" @click="runAiTool"><span class="ms" aria-hidden="true">auto_awesome</span>{{ aiToolBusy ? 'AI đang làm…' : 'AI xử lý' }}</button>
         </div>
         <div class="ribbon-label">AI trên văn bản</div>
       </div>
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="toggleDictation"><b>🎙</b><span>{{ dictating ? 'Dừng đọc' : 'Giọng nói → chữ' }}</span></button>
-        <label class="big-btn"><b>🔎</b><span>Ảnh → chữ (OCR)</span><input type="file" accept="image/*" hidden @change="ocrImage" /></label>
-        <label class="big-btn"><b>📄</b><span>PDF → chữ</span><input type="file" accept="application/pdf,.pdf" hidden @change="pdfToText" /></label>
-        <button @click="openCsvTable"><b>▦</b><span>Bảng từ CSV</span></button>
-        <button @click="openChart"><b>📊</b><span>Biểu đồ</span></button>
+        <button @click="toggleDictation"><span class="ms" aria-hidden="true">mic</span><span>{{ dictating ? 'Dừng đọc' : 'Giọng nói → chữ' }}</span></button>
+        <label class="big-btn"><span class="ms" aria-hidden="true">document_scanner</span><span>Ảnh → chữ (OCR)</span><input type="file" accept="image/*" hidden @change="ocrImage" /></label>
+        <label class="big-btn"><span class="ms" aria-hidden="true">picture_as_pdf</span><span>PDF → chữ</span><input type="file" accept="application/pdf,.pdf" hidden @change="pdfToText" /></label>
+        <button @click="openCsvTable"><span class="ms" aria-hidden="true">table_chart</span><span>Bảng từ CSV</span></button>
+        <button @click="openChart"><span class="ms" aria-hidden="true">bar_chart</span><span>Biểu đồ</span></button>
       </div><div class="ribbon-label">Nhập liệu thông minh</div></div>
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="openMailMerge"><b>✉</b><span>Trộn thư</span></button>
-        <button @click="openFormField"><b>☑</b><span>Biểu mẫu</span></button>
-        <button @click="toggleFormLock"><b>{{ formLocked ? '🔒' : '🔓' }}</b><span>{{ formLocked ? 'Đang khóa điền' : 'Khóa điền form' }}</span></button>
-        <button @click="openSignature"><b>✍</b><span>Chữ ký</span></button>
-        <button @click="openQr"><b>▩</b><span>Mã QR</span></button>
-        <button @click="openMath"><b>∑</b><span>Công thức</span></button>
-        <button @click="openCompare"><b>⇄</b><span>So sánh bản</span></button>
+        <button @click="openMailMerge"><span class="ms" aria-hidden="true">mail</span><span>Trộn thư</span></button>
+        <button @click="openFormField"><span class="ms" aria-hidden="true">checklist</span><span>Biểu mẫu</span></button>
+        <button @click="toggleFormLock"><span class="ms" aria-hidden="true">{{ formLocked ? 'lock' : 'lock_open' }}</span><span>{{ formLocked ? 'Đang khóa điền' : 'Khóa điền form' }}</span></button>
+        <button @click="openSignature"><span class="ms" aria-hidden="true">gesture</span><span>Chữ ký</span></button>
+        <button @click="openQr"><span class="ms" aria-hidden="true">qr_code_2</span><span>Mã QR</span></button>
+        <button @click="openMath"><span class="ms" aria-hidden="true">functions</span><span>Công thức</span></button>
+        <button @click="openCompare"><span class="ms" aria-hidden="true">difference</span><span>So sánh bản</span></button>
       </div><div class="ribbon-label">Super Word</div></div>
     </div>
     <div v-if="ribbonTab === 'super' && aiPreview" class="ai-preview">
@@ -410,10 +410,10 @@
       <aside class="word-panel">
         <h4>AI VIẾT VĂN BẢN</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Ví dụ: viết đơn xin nghỉ phép 2 ngày vì việc gia đình"></textarea>
-        <button class="panel-btn" :disabled="aiBusy || !aiPrompt.trim()" @click="aiWrite">{{ aiBusy ? 'AI đang viết…' : '✦ AI viết và chèn vào văn bản' }}</button>
+        <button class="panel-btn" :disabled="aiBusy || !aiPrompt.trim()" @click="aiWrite"><span class="ms" aria-hidden="true">auto_awesome</span> {{ aiBusy ? 'AI đang viết…' : 'AI viết và chèn vào văn bản' }}</button>
 
         <h4>KIỂM TRA CHÍNH TẢ</h4>
-        <button class="panel-btn" :disabled="spellBusy" @click="spellCheck">{{ spellBusy ? 'Đang kiểm tra…' : '✓ Kiểm tra lỗi chính tả tiếng Việt' }}</button>
+        <button class="panel-btn" :disabled="spellBusy" @click="spellCheck"><span class="ms" aria-hidden="true">spellcheck</span> {{ spellBusy ? 'Đang kiểm tra…' : 'Kiểm tra lỗi chính tả tiếng Việt' }}</button>
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
@@ -448,7 +448,7 @@
       <span>Office Tiếng Việt — Văn bản tự viết</span>
     </footer>
     <div v-if="ctxMenu" class="ctx-menu" :style="{left:ctxMenu.x+'px',top:ctxMenu.y+'px'}" @click.stop>
-      <button v-if="ctxTarget" @click="toggleLock(ctxTarget)">{{ ctxTarget.dataset.locked ? '🔓 Mở khóa đối tượng' : '🔒 Khóa đối tượng (khỏi di chuyển)' }}</button>
+      <button v-if="ctxTarget" @click="toggleLock(ctxTarget)"><span class="ms" aria-hidden="true">{{ ctxTarget.dataset.locked ? 'lock_open' : 'lock' }}</span> {{ ctxTarget.dataset.locked ? 'Mở khóa đối tượng' : 'Khóa đối tượng (khỏi di chuyển)' }}</button>
       <button @click="qrFromSelection">▩ Tạo QR từ nội dung đã chọn</button><button v-for="item in ctxItems" :key="item.op" v-show="ctxInTable" @click="ctxAction(item.op)">{{ item.label }}</button>
     </div>
     <div v-if="dialog" class="dialog-backdrop" @click.self="closeDialog">
@@ -4336,6 +4336,12 @@ onMounted(() => {
 .ribbon-row select{padding:3px 5px;border:1px solid #d7dde8;border-radius:6px;font-size:13px;max-width:150px}
 .ribbon-row.big button,.ribbon-row.big .big-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px;font-size:12px}
 .ribbon-row.big b{font-size:17px;line-height:1.15}
+.ms{font-family:'Material Symbols Outlined';font-weight:400;font-style:normal;font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;vertical-align:-4px}
+.ribbon-row.big .ms{font-size:24px;color:#334155}
+.ribbon-row.big button:hover .ms,.ribbon-row.big .big-btn:hover .ms{color:#0037b0}
+.ribbon-row button .ms{font-size:19px}
+.word-bar .btn .ms,.layer-bar button .ms,.panel-btn .ms{font-size:18px;margin-right:2px}
+.btn{display:inline-flex;align-items:center;gap:4px}
 .ribbon-label{text-align:center;font-size:10.5px;line-height:1.35;color:#64748b;padding:2px 2px 3px;letter-spacing:.03em;margin-top:auto;white-space:nowrap;flex:none}
 .b{font-weight:800}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}.sz{color:#2b579a;font-weight:700}
 .color-btn{position:relative;padding:4px 8px;border-radius:7px;cursor:pointer;font-weight:800;border-bottom:4px solid #dc2626}
