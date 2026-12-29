@@ -2,7 +2,7 @@
   Office Tiếng Việt — Super Word
   Mã nguồn tự viết cho Huỳnh Anh Khoa. Không sao chép mã nguồn của bên thứ ba;
   chỉ dùng API trình duyệt và thư viện được khai báo rõ trong từng tính năng.
-  Bản 29/12/2026: đổi tên chunk build chống cache trình duyệt giữ bản cũ.
+  Bản 29/12/2026: đổi tên chunk build chống cache; nút chính tả một dòng, dropdown mẫu nổi không nhảy layout.
 -->
 <template>
   <div class="word-app">
@@ -4753,11 +4753,11 @@ onMounted(() => {
 .sheet :deep(.auto-gap){margin:0;padding:0;user-select:none}
 .sheet :deep(img){max-width:100%}
 .sheet :deep(img.docx-anchor){max-width:none}
-.word-panel{width:264px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow:auto;overflow-wrap:break-word;word-break:normal}
+.word-panel{width:264px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:14px;overflow-y:scroll;scrollbar-gutter:stable;overflow-wrap:break-word;word-break:normal}
 .word-panel h4{margin:18px 0 9px;font-size:13px;color:#0037b0;letter-spacing:.03em}
 .word-panel h4:first-child{margin-top:0}
 .word-panel textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d7dde8;border-radius:9px;font:inherit;resize:vertical}
-.panel-btn{width:100%;margin-top:8px;padding:10px;border:none;border-radius:9px;background:#091540;color:#7dd3fc;font-weight:700;cursor:pointer}
+.panel-btn{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 8px;border:none;border-radius:9px;background:#091540;color:#7dd3fc;font-weight:700;font-size:13.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
 .panel-btn:disabled{opacity:1;background:#1e293b;color:#bae6fd;cursor:not-allowed}
 .spell-result{margin-top:9px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;font-size:13px;white-space:pre-wrap;line-height:1.5}
 .tpl{display:block;width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;border:1px solid #d7dde8;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:14px}
@@ -4767,7 +4767,7 @@ onMounted(() => {
 .tpl-box-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tpl-arrow{flex:none;color:#475569;transition:transform .15s}
 .tpl-box.open .tpl-arrow{transform:rotate(180deg)}
-.tpl-dropdown{margin-top:6px;padding:8px;border:1px solid #d7dde8;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:340px;overflow-y:auto}
+.tpl-dropdown{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;padding:8px;border:1px solid #d7dde8;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:340px;overflow-y:auto}
 .tpl-dropdown .tpl{margin-bottom:5px}
 .tpl-dropdown .tpl:last-child{margin-bottom:0}
 .find.wide.tpl-search{width:100%;margin-bottom:7px;box-sizing:border-box}
