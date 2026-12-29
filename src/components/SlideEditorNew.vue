@@ -1365,7 +1365,9 @@ function imgStyle(e: El) {
   const t = clampCropN(e.cropTop), r = clampCropN(e.cropRight), b = clampCropN(e.cropBottom), l = clampCropN(e.cropLeft)
   if (!e.stretchImg) return (t || r || b || l) ? { clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` } : undefined
   const sxv = Math.max(0.05, 1 - (l + r) / 100), syv = Math.max(0.05, 1 - (t + b) / 100)
-  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l * sxv}%, ${-t * syv}%)`, clipPath: `inset(${Math.max(0, t * syv)}% ${Math.max(0, r * sxv)}% ${Math.max(0, b * syv)}% ${Math.max(0, l * sxv)}%)` }
+  // Crop PPTX: ảnh phóng 1/(phần còn lại), dịch đúng % crop của chính ảnh, clip đúng % crop.
+  // Nhân thêm sxv/syv sẽ dịch/clip thiếu, ảnh tràn khỏi khung (logo footer lặp/cắt).
+  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l}%, ${-t}%)`, clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` }
 }
 function tableCellStyle(e: El, r: number, c: number) {
   return { background: e.cellFills?.[r]?.[c] || (r === 0 ? e.fill : '#fff'), color: e.cellColors?.[r]?.[c] || (r === 0 ? '#fff' : e.color), textAlign: (e.cellAligns?.[r]?.[c] || 'left') as 'left'|'center'|'right', fontWeight: e.cellBold?.[r]?.[c] || r === 0 ? '700' : '400' }
@@ -3743,13 +3745,8 @@ async function openPptx(ev: Event) {
         const key = [e.x, e.y, e.w, e.h, e.rotate, e.src.length, e.src.slice(0, 64)].join('|')
         if (seenImg.has(key)) els.splice(i, 1); else seenImg.add(key)
       }
-      for (const e of els) {
-        if (e.type !== 'image' || e.rotate) continue
-        if (e.y < 0 && -e.y <= e.h * 0.12) { e.h += e.y; e.y = 0 }
-        if (e.y + e.h > H && e.y + e.h - H <= e.h * 0.12) e.h = H - e.y
-        if (e.x < 0 && -e.x <= e.w * 0.12) { e.w += e.x; e.x = 0 }
-        if (e.x + e.w > W && e.x + e.w - W <= e.w * 0.12) e.w = W - e.x
-      }
+      // Ảnh sát mép slide giữ nguyên kích thước gốc, canvas overflow:hidden tự cắt như PowerPoint.
+      // Thu nhỏ khung cho vừa mép sẽ bóp méo logo header/footer.
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
       keyed.sort((a, b) => a.k - b.k || a.i - b.i)
@@ -4268,7 +4265,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .merged-part{position:absolute;overflow:visible}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
-.img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
+.img-el{width:100%;height:100%;object-fit:cover;border-radius:0;display:block}
 .table-el{width:100%;height:100%;border-collapse:collapse;background:#fff;table-layout:fixed}
 .table-el td{border:1px solid #cbd5e1;padding:.16em .4em;vertical-align:middle;overflow:hidden;word-break:break-word;line-height:1.15}
 .table-el td.head{font-weight:700}
