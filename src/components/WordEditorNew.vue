@@ -1431,7 +1431,7 @@ function addBlankPage(afterPage: number) {
   // Nhóm lấy trước khi dịch hình neo để hình giữ đúng trang của nó.
   const groups = pageGroups(el)
   shiftAbsoluteByPage(el, p => p > afterPage ? p + 1 : p)
-  const empty = document.createElement('p'); empty.innerHTML = '<br/>'
+  const empty = document.createElement('p'); empty.innerHTML = '<br/>'; empty.dataset.blankPage = '1'
   groups.splice(Math.max(0, Math.min(afterPage, groups.length)), 0, [empty])
   rebuildPageGroups(el, groups)
   activePage.value = afterPage + 1
@@ -1448,8 +1448,13 @@ function rebuildPageGroups(el: HTMLElement, groups: HTMLElement[][]) {
   el.innerHTML = ''
   kept.forEach((g, i) => {
     if (i > 0) { const b = document.createElement('div'); b.className = 'page-break'; el.appendChild(b) }
-    if (g.length) g.forEach(h => el.appendChild(h))
-    else { const p = document.createElement('p'); p.innerHTML = '<br/>'; el.appendChild(p) }
+    if (g.length) {
+      // Nhóm chỉ có đoạn rỗng = trang trống thật (thêm trang/dời trang trống
+      // lên đầu): đánh dấu để paginate chèn đệm, nếu không chữ trang sau
+      // chảy lên trang 1 còn shape neo tuyệt đối ở trang 2 (tách nhau).
+      if (!g.some(h => (h.innerText || '').trim() || h.querySelector('img,table') || h.classList.contains('float-box'))) g[0].dataset.blankPage = '1'
+      g.forEach(h => el.appendChild(h))
+    } else { const p = document.createElement('p'); p.innerHTML = '<br/>'; p.dataset.blankPage = '1'; el.appendChild(p) }
   })
   if (!el.children.length) el.innerHTML = '<p></p>'
 }
@@ -2538,7 +2543,7 @@ function paginateColumns(el: HTMLElement, caret: { start: number; end: number } 
   children.forEach((child, i) => {
     if (child.classList.contains('float-box')) return
     if (child.classList.contains('page-break')) {
-      if (acc > 0 || pages > 1) { insertGap(child.nextElementSibling as HTMLElement | null, acc); acc = 0 }
+      if (acc > 0 || pages > 1 || (child.previousElementSibling as HTMLElement | null)?.dataset?.blankPage) { insertGap(child.nextElementSibling as HTMLElement | null, acc); acc = 0 }
       return
     }
     const h = heights[i]
@@ -3181,7 +3186,7 @@ function paginate() {
         // tránh tờ trắng thừa) — các ngắt trang liên tiếp vẫn tạo trang trắng.
         let hasBefore = false
         for (let p = child.previousElementSibling as HTMLElement | null; p; p = p.previousElementSibling as HTMLElement | null) {
-          if (p.classList.contains('page-break') || p.classList.contains('auto-gap') || p.innerText?.trim() || p.querySelector('img,table')) { hasBefore = true; break }
+          if (p.classList.contains('page-break') || p.classList.contains('auto-gap') || p.dataset?.blankPage || p.classList.contains('float-box') || p.innerText?.trim() || p.querySelector('img,table')) { hasBefore = true; break }
         }
         // Chỉ khối rỗng đứng trước ngắt trang thì không tạo tờ trắng thừa,
         // dù các khối rỗng đó có chiều cao đẩy y xuống dưới đầu trang.
@@ -4751,6 +4756,10 @@ onMounted(() => {
 .thumb-inner :deep(ul),.thumb-inner :deep(ol){margin:0 0 6pt;padding-left:28px}
 .thumb-inner :deep(li){margin:0 0 3pt}
 .thumb-inner :deep(img){max-width:100%}
+.thumb-inner :deep(.float-box){position:absolute;border:1.5px solid #64748b;background:#f8fafc;padding:16px 14px 14px;box-sizing:border-box;overflow:hidden}
+.thumb-inner :deep(.shape-ellipse){border-radius:50%;text-align:center;padding:28px 34px}
+.thumb-inner :deep(.shape-round){border-radius:22px}
+.thumb-inner :deep(.shape-rect){background:#dbeafe}
 .thumb-inner :deep(.col-gap){column-span:all}
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
