@@ -1327,19 +1327,31 @@ function fitFontSize(e: El) {
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
   const availW = Math.max(12, e.w - 6)
+  const lh = e.lineHeight || 1.12
   let lines = 0, widthScale = 1
   for (const l of text.split('\n')) {
     if (!l) { lines += 1; continue }
     let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
     if (!(mw > 0)) { let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52; mw = units * e.fontSize }
-    mw *= 1.06
-    if (mw > availW && mw < availW * 1.3) widthScale = Math.min(widthScale, availW / mw)
-    lines += Math.max(1, Math.ceil(mw / availW - 0.08))
+    mw *= 1.03
+    if (mw <= availW) { lines += 1; continue }
+    const ratio = mw / availW
+    if (e.wrap === false || ratio <= 1.38) {
+      // Dòng gốc trong PPTX gần vừa khung: co nhẹ cho vừa một dòng, không để trình duyệt
+      // tự xuống dòng thêm rồi chồng lên phần tử dưới (slogan header, callout).
+      widthScale = Math.min(widthScale, Math.max(0.72, availW / mw))
+      lines += 1
+    } else {
+      // Văn bản dài thật sự phải xuống dòng: đếm dòng ước lượng, không co theo chiều ngang.
+      lines += Math.max(1, Math.ceil(ratio - 0.08))
+    }
   }
   const base = e.fontSize * widthScale
-  const needH = lines * base * (e.lineHeight || 1.3)
-  if (needH <= e.h * 1.02) return Math.max(6, Math.floor(base))
-  return Math.max(6, Math.floor(base * (e.h / needH)))
+  const needH = lines * base * lh
+  // Hộp PPTX thường chật chiều cao (spAutoFit/normAutofit đã tính trong file gốc):
+  // chỉ co thêm khi tràn rõ rệt, tránh co hai lần làm tiêu đề nhỏ bất thường.
+  if (needH <= e.h * 1.18) return Math.max(6, Math.floor(base))
+  return Math.max(6, Math.floor(base * Math.max(0.78, (e.h * 1.18) / needH)))
 }
 function textStyle(e: El) {
   return {
