@@ -3704,7 +3704,9 @@ async function openPptx(ev: Event) {
         }
         const tEls = textElOf(e, box, tr, slideIdx)
         if (isTextOnly && e.fill?.type === 'color' && String(e.fill.value || '') !== '' && !/#ffffff00$/i.test(String(e.fill.value))) {
-          for (const te of tEls) te.highlight = f.fill
+          // Textbox có nền màu (thanh tiêu đề): vẽ nền đủ khung gốc sau chữ,
+          // tô highlight phần inset sẽ làm thanh ngắn/thấp hơn bản gốc.
+          out.push(mkEl({ type: 'shape', shape: shapeName || 'rect', ...box, fill: f.fill, opacity: f.opacity, ...borderOf(e), link: String(e.link || '') }))
         }
         if (tEls.length) out.push(...tEls)
         else if (/slide number/i.test(String(e.name || ''))) out.push(mkEl({ type: 'text', text: String(slideIdx + 1), ...box, fontSize: Math.max(8, Math.round(12 * sx)), color: '#666666', align: 'right' }))
