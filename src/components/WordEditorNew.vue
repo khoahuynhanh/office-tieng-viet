@@ -212,7 +212,7 @@
           <button @mousedown.prevent @click="alignImage('center')">Giữa</button>
           <button @mousedown.prevent @click="alignImage('right')">Phải</button>
           <label class="inline">Quấn chữ
-            <select v-model="imgWrap" @change="applyImgWrap"><option value="block">Trên/dưới</option><option value="left">Chữ quấn phải</option><option value="right">Chữ quấn trái</option></select>
+            <select v-model="imgWrap" @change="applyImgWrap" title="Vị trí hình so với chữ"><option value="block">Trên/dưới chữ</option><option value="left">Giữa — chữ chạy quanh (hình trái)</option><option value="right">Giữa — chữ chạy quanh (hình phải)</option><option value="front">Trước chữ</option><option value="behind">Sau chữ</option></select>
           </label>
         </div>
         <div class="ribbon-label">Ảnh</div>
@@ -582,7 +582,7 @@ const anchorZ = ref(0)
 const anchorLabel = ref('')
 const multiSel = ref<HTMLElement[]>([])
 const imgWidth = ref(480)
-const imgWrap = ref<'block' | 'left' | 'right'>('block')
+const imgWrap = ref<'block' | 'left' | 'right' | 'front' | 'behind'>('block')
 interface CommentItem { id: string; quote: string; text: string }
 interface FootnoteItem { id: string; text: string }
 const comments = ref<CommentItem[]>([])
@@ -830,8 +830,24 @@ function footnotesOnPage(n: number) {
   if (!fnPlacements.value.length && n === 1) return footnotes.value.map((f, i) => ({ id: f.id, num: i + 1, text: f.text, page: 1 }))
   return placed
 }
+function dedupeFnRefs() {
+  // Enter ngay sau mốc chú thích: trình duyệt nhân bản <sup class=fn-ref>
+  // sang đoạn mới (mốc 2 cùng nội dung). Giữ mốc đầu, bỏ bản nhân bản.
+  const el = editor(); if (!el) return
+  const seen = new Set<string>()
+  el.querySelectorAll('.fn-ref').forEach(n => {
+    const r = n as HTMLElement, id = r.dataset.fn || ''
+    if (!id || !seen.has(id)) { seen.add(id); return }
+    const sel = window.getSelection()
+    const caretInside = !!(sel?.rangeCount && r.contains(sel.anchorNode))
+    const parent = r.parentElement
+    r.remove()
+    if (caretInside && parent?.isConnected) placeCaretIn(parent, false)
+  })
+}
 function refreshFootnotes() {
   const el = editor(); if (!el) { fnPlacements.value = []; return }
+  dedupeFnRefs()
   const refs = Array.from(el.querySelectorAll('.fn-ref')) as HTMLElement[]
   // Đánh số lại theo thứ tự xuất hiện
   const ordered: FootnoteItem[] = []
@@ -1704,18 +1720,39 @@ function tableOp(op: string) {
     const parent = head?.parentElement || table.tBodies[0] || table
     rows.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
   }
-  onInput(); paginate(); if (scrollRef.value) scrollRef.value.scrollTop = stOpBefore; if (cell.isConnected) placeCaretIn(cell, false); repaintSheet()
-  requestAnimationFrame(() => { if (scrollRef.value) scrollRef.value.scrollTop = stOpBefore })
+  onInput(); paginate(); window.clearTimeout(paginateTimer)
+  if (cell.isConnected) placeCaretIn(cell, false); repaintSheet()
+  // Ghim vị trí nhìn một lúc: paginate hẹn giờ/khôi phục con trỏ theo offset
+  // sau sắp xếp từng kéo view xuống chân trang mất bảng. Người dùng cuộn
+  // thật (wheel) thì nhả ghim ngay.
+  const sc = scrollRef.value
+  if (sc) {
+    sc.scrollTop = stOpBefore
+    let pin = window.setInterval(() => { sc.scrollTop = stOpBefore }, 50)
+    const release = () => { window.clearInterval(pin); sc.removeEventListener('wheel', release) }
+    sc.addEventListener('wheel', release, { passive: true })
+    window.setTimeout(release, 700)
+  }
 }
 
 // --- Ảnh chọn / đổi cỡ / căn / quấn chữ ---
+function imgWrapOf(img: HTMLImageElement) {
+  const w = img.dataset.wrap
+  if (w === 'left' || w === 'right' || w === 'front' || w === 'behind' || w === 'block') return w
+  if (img.style.float === 'left') return 'left'
+  if (img.style.float === 'right') return 'right'
+  if (img.style.position === 'absolute') return (Number.parseInt(img.style.zIndex || '0', 10) || 0) < 0 ? 'behind' : 'front'
+  return 'block'
+}
 function selectImage(img: HTMLImageElement | null) {
   editor()?.querySelectorAll('img.sel-img').forEach(i => i.classList.remove('sel-img'))
   selectedImg.value = img
   if (img) {
     img.classList.add('sel-img')
     imgWidth.value = Math.round(img.clientWidth || img.naturalWidth || 480)
-    imgWrap.value = img.style.float === 'left' ? 'left' : img.style.float === 'right' ? 'right' : 'block'
+    imgWrap.value = imgWrapOf(img)
+    // Bấm hình là hiện ngay lựa chọn quấn chữ (nhóm Ảnh ở tab Chèn)
+    ribbonTab.value = 'insert'
   }
 }
 function applyImgWidth() {
@@ -1727,7 +1764,7 @@ function applyImgWidth() {
 function alignImage(align: string) {
   const img = selectedImg.value
   if (!img) { flash('Bấm vào ảnh để chọn trước.'); return }
-  img.style.float = ''
+  img.style.float = ''; img.style.position = ''; img.style.zIndex = ''; img.style.left = ''; img.style.top = ''; delete img.dataset.wrap
   const parent = img.closest('p,div') as HTMLElement | null
   if (parent && parent !== editor()) parent.style.textAlign = align
   else { img.style.display = 'block'; img.style.marginLeft = align === 'left' ? '0' : 'auto'; img.style.marginRight = align === 'right' ? '0' : 'auto' }
@@ -1735,13 +1772,33 @@ function alignImage(align: string) {
   onInput()
 }
 function applyImgWrap() {
-  const img = selectedImg.value
+  const img = selectedImg.value || (selectedAnchor.value?.tagName === 'IMG' ? selectedAnchor.value as HTMLImageElement : null)
   if (!img) { flash('Bấm vào ảnh để chọn trước.'); return }
-  if (imgWrap.value === 'block') { img.style.float = ''; img.style.margin = '' }
-  else {
-    img.style.float = imgWrap.value
-    img.style.margin = imgWrap.value === 'left' ? '4px 14px 8px 0' : '4px 0 8px 14px'
+  const el = editor(); if (!el) return
+  const mode = imgWrap.value
+  img.dataset.wrap = mode
+  if (mode === 'block') {
+    // Trên/dưới chữ: hình chiếm một hàng riêng, chữ không chạy quanh
+    img.style.float = ''; img.style.position = ''; img.style.zIndex = ''; img.style.left = ''; img.style.top = ''
+    img.style.display = 'block'; img.style.margin = '8px auto'
+    flash('Hình nằm trên/dưới chữ.')
+  } else if (mode === 'left' || mode === 'right') {
+    // Giữa chữ: chữ chạy xung quanh hình
+    img.style.position = ''; img.style.zIndex = ''; img.style.left = ''; img.style.top = ''
+    img.style.display = 'block'; img.style.float = mode
+    img.style.margin = mode === 'left' ? '4px 14px 8px 0' : '4px 0 8px 14px'
+    flash(mode === 'left' ? 'Hình ở giữa, chữ chạy quanh bên phải.' : 'Hình ở giữa, chữ chạy quanh bên trái.')
+  } else {
+    // Trước/sau chữ: hình neo tự do tại đúng vị trí hiện tại, chữ chạy dưới/trên
+    const ir = img.getBoundingClientRect(), er = el.getBoundingClientRect(), z = zoom.value || 1
+    img.style.float = ''; img.style.margin = '0'; img.style.display = 'block'
+    img.style.position = 'absolute'
+    img.style.left = Math.round((ir.left - er.left) / z) + 'px'
+    img.style.top = Math.round((ir.top - er.top) / z) + 'px'
+    img.style.zIndex = mode === 'front' ? '6' : '-1'
+    flash(mode === 'front' ? 'Hình nằm trước chữ — kéo để dời vị trí.' : 'Hình nằm sau chữ — kéo để dời vị trí.')
   }
+  selectedImg.value = img
   onInput(); requestAnimationFrame(() => paginate())
 }
 function onEditorMousedown(ev: MouseEvent) {
@@ -1983,6 +2040,7 @@ function selectAnchor(a: HTMLElement | null) {
     a.classList.add('sel-anchor')
     anchorZ.value = Number.parseInt(a.style.zIndex || '0', 10) || 0
     anchorLabel.value = a.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (a.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Hộp chữ'
+    if (a.tagName === 'IMG') selectImage(a as HTMLImageElement)
   }
 }
 function moveAnchorLayer(dir: number) {
@@ -2477,6 +2535,7 @@ function repaintSheet() {
   requestAnimationFrame(() => { el.style.transform = '' })
 }
 function onInput() {
+  dedupeFnRefs()
   updateStats()
   schedulePaginate()
   // Đang tô vàng kết quả tìm thì tô lại sau khi sửa văn bản
@@ -3081,7 +3140,7 @@ async function importDocx(file: File) {
             if (node.localName === 'p') cell += await paraHtml(node)
             else if (node.localName === 'tbl') cell += await tableHtml(node)
           }
-          const st: string[] = [`padding:2pt ${Math.max(1, marR / 20)}pt 2pt ${Math.max(1, marL / 20)}pt`]
+          const st: string[] = [`padding:3pt ${Math.max(1, marR / 20)}pt 3pt ${Math.max(1, marL / 20)}pt`]
           const shd = tcPr ? child(tcPr, 'shd') : undefined
           const fill = shd ? attr(shd, 'fill') : ''
           if (fill && fill !== 'auto' && fill.toUpperCase() !== 'FFFFFF') st.push('background:#' + fill)
@@ -3485,7 +3544,19 @@ function runsXml(node: Node, style: RunStyle): string {
     const info = exportImages.get(el as HTMLImageElement)
     if (!info) return ''
     const cx = Math.round(info.w * 9525), cy = Math.round(info.h * 9525)
-    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${info.rid.replace(/\D/g, '')}" name="Ảnh"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${info.rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+    const graphic = `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${info.rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>`
+    const wrap = (el as HTMLImageElement).dataset.wrap || (el.style.float === 'left' ? 'left' : el.style.float === 'right' ? 'right' : '')
+    if (wrap === 'left' || wrap === 'right' || wrap === 'front' || wrap === 'behind') {
+      // Giữ quấn chữ khi xuất: neo wp:anchor — giữa thì wrapSquare chữ chạy
+      // quanh, trước/sau thì wrapNone + behindDoc.
+      const behind = wrap === 'behind' ? '1' : '0'
+      const posH = wrap === 'right' ? '<wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH>'
+        : wrap === 'left' ? '<wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+        : `<wp:positionH relativeFrom="column"><wp:posOffset>${Math.max(0, Math.round(((Number.parseFloat(el.style.left || '0') || 0) - margins.value.left * MM) * 9525))}</wp:posOffset></wp:positionH>`
+      const wrapXml = wrap === 'left' || wrap === 'right' ? '<wp:wrapSquare wrapText="bothSides"/>' : '<wp:wrapNone/>'
+      return `<w:r><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" simplePos="0" relativeHeight="${wrap === 'front' ? 251659264 : 0}" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>${posH}<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>${wrapXml}<wp:docPr id="${info.rid.replace(/\D/g, '')}" name="Ảnh"/>${graphic}</wp:anchor></w:drawing></w:r>`
+    }
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${info.rid.replace(/\D/g, '')}" name="Ảnh"/>${graphic}</wp:inline></w:drawing></w:r>`
   }
   if (tag === 'a') {
     const href = el.getAttribute('href') || ''
@@ -3581,7 +3652,7 @@ async function exportDocx() {
     const shapeCount = el.querySelectorAll('[data-shape]').length
     const nowImgCount = el.querySelectorAll('img').length
     const nowTblCount = Array.from(el.querySelectorAll('table')).filter(t => !(t as HTMLElement).dataset.cont).length
-    if (origDocxBuf && !footnotes.value.length && !comments.value.length && nowImgCount <= origImgCount && nowTblCount <= origTblCount) {
+    if (origDocxBuf && !footnotes.value.length && !comments.value.length && nowImgCount <= origImgCount && nowTblCount <= origTblCount && !el.querySelector('img[data-wrap]')) {
       try {
         const zip0 = await JSZip.loadAsync(origDocxBuf)
         const doc0 = zip0.file('word/document.xml')
@@ -4324,11 +4395,15 @@ onMounted(() => {
 .ruler-v::after{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;pointer-events:none;background-image:repeating-linear-gradient(0deg,#666 0 1px,transparent 1px 10mm),repeating-linear-gradient(0deg,#999 0 1px,transparent 1px 5mm),repeating-linear-gradient(0deg,#c4c4c4 0 1px,transparent 1px 1mm);background-size:100% 10mm,100% 5mm,100% 1mm;background-repeat:repeat-y}
 .sheet-wrap{transform-origin:top center;margin-top:6px}
 .sheet{text-align:left;background-color:transparent;font-size:13pt;color:#111;outline:none;box-sizing:border-box}
-.sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
+.sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.sheet :deep(li){overflow-wrap:anywhere}
+.sheet :deep(.doc-table td){overflow-wrap:anywhere}
+.sheet :deep(.doc-table tr:nth-child(-n+3) td){padding-top:5pt!important}
+.sheet :deep(.doc-table tr:nth-child(-n+3) td p){line-height:1.35!important}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:2pt 0}
 .sheet :deep(.doc-table td){border:1px solid #475569;padding:3pt 5pt;vertical-align:top;box-sizing:border-box;overflow-wrap:break-word}
-.sheet :deep(.doc-table td p){margin:0!important;line-height:1.15}
+.sheet :deep(.doc-table td p){margin:0!important;line-height:1.28}
 .sheet :deep(.sign-table td p){margin-top:0!important}
 .sheet :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
 .sheet :deep(.sign-table td){vertical-align:top}
