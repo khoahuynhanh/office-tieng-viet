@@ -822,7 +822,14 @@ const numStyle = (n: number) => {
   return { top: top + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm', textAlign: align as any }
 }
 const fnStyle = (n: number) => ({ top: (pageTop(n) + pageHpx.value - margins.value.bottom * MM - 68) + 'px', left: margins.value.left + 'mm', right: margins.value.right + 'mm' })
-function footnotesOnPage(n: number) { return fnPlacements.value.filter(f => f.page === n) }
+function footnotesOnPage(n: number) {
+  const placed = fnPlacements.value.filter(f => f.page === n)
+  if (placed.length) return placed
+  // Dự phòng: mốc đo chưa ra trang (DOM vừa đổi) vẫn hiện chân trang 1,
+  // không để chú thích chỉ nằm ở panel phải.
+  if (!fnPlacements.value.length && n === 1) return footnotes.value.map((f, i) => ({ id: f.id, num: i + 1, text: f.text, page: 1 }))
+  return placed
+}
 function refreshFootnotes() {
   const el = editor(); if (!el) { fnPlacements.value = []; return }
   const refs = Array.from(el.querySelectorAll('.fn-ref')) as HTMLElement[]
@@ -1575,7 +1582,7 @@ function insertFootnote() {
     const id = uid()
     footnotes.value.push({ id, text })
     insertHtml(`<sup class="fn-ref" data-fn="${id}" title="Chú thích: ${escHtml(text)}">${footnotes.value.length}</sup>`)
-    requestAnimationFrame(() => requestAnimationFrame(() => { paginate(); refreshFootnotes(); repaintSheet() })); setTimeout(() => { refreshFootnotes(); repaintSheet() }, 350)
+    requestAnimationFrame(() => requestAnimationFrame(() => { paginate(); refreshFootnotes(); repaintSheet() })); [120, 400, 900].forEach(ms => setTimeout(() => { refreshFootnotes(); repaintSheet() }, ms))
   })
 }
 function editFootnote(id: string) {
@@ -2382,7 +2389,7 @@ function newDocument() {
   openDialog({title:'Tạo văn bản mới?',note:'Văn bản hiện tại sẽ được sao lưu trên trình duyệt trước khi tạo mới.',fields:[],submitLabel:'Tạo mới'}, {}, ()=>{
     backupCurrent(); const el=editor(); if(!el)return
     el.innerHTML='<p><br/></p>'; docTitle.value='Văn bản chưa đặt tên'; savedRange=null; savedOffset=null; lastTableCell=null; pageCount.value=1; activePage.value=1; comments.value=[];footnotes.value=[];fnPlacements.value=[];headerText.value='';footerText.value=''
-    selectedAnchor.value=null; selectedImg.value=null; multiSel.value=[]; origDocxBuf=null; origDocxName=''; docxMargins.value=null; paper.value='A4'; orientation.value='portrait'; columns.value=1; watermarkOn.value=false
+    selectedAnchor.value=null; selectedImg.value=null; multiSel.value=[]; origDocxBuf=null; origDocxName=''; docxMargins.value=null; paper.value='A4'; orientation.value='portrait'; columns.value=1; watermarkOn.value=false; fontName.value='Times New Roman'; baseFontPt.value=13; fontPt.value=13; lineHeight.value=1.5; if(scrollRef.value) scrollRef.value.scrollTop=0
     onInput(); nextTick(()=>{paginate(); focusEditor(); const p=el.querySelector('p'); if(p) placeCaretIn(p as HTMLElement,false); refreshThumb()}); flash('Đã tạo văn bản mới. Bản trước đã sao lưu trên trình duyệt.')
   })
 }
@@ -2739,6 +2746,9 @@ function paginate() {
       pages++
       return g
     }
+    // Sau khi chèn đệm, mốc trang lấy theo vị trí thật của khối kế tiếp
+    // (margin collapse/bảng float làm lệch công thức, trôi mốc nửa trang).
+    const syncPageStart = (node: HTMLElement | null) => { if (node?.isConnected) pageStart = node.offsetTop }
     let child = el.firstElementChild as HTMLElement | null
     let guard = 0
     while (child && guard++ < 3000) {
@@ -2754,7 +2764,7 @@ function paginate() {
         }
         // Chỉ khối rỗng đứng trước ngắt trang thì không tạo tờ trắng thừa,
         // dù các khối rỗng đó có chiều cao đẩy y xuống dưới đầu trang.
-        if (hasBefore) child.after(gapToNextPage(y))
+        if (hasBefore) { child.after(gapToNextPage(y)); syncPageStart(next) }
         child = next; continue
       }
       if (child.classList.contains('float-box')) { child = next; continue }
@@ -2765,6 +2775,7 @@ function paginate() {
         const cont = splittable && pageBottom - y > 30 ? splitBlock(child, pageBottom) : null
         if (cont) {
           child.after(gapToNextPage(child.offsetTop + child.offsetHeight), cont)
+          syncPageStart(cont)
           child = cont; continue
         }
         // Bảng không vừa phần trang còn lại: cắt theo hàng, phần đầu ở lại
@@ -2774,13 +2785,14 @@ function paginate() {
           const elTopPx = el.getBoundingClientRect().top
           let fit = 0
           for (const r of rows) { const rb = (r.getBoundingClientRect().bottom - elTopPx) / (zoom.value || 1); if (rb <= pageBottom + 1) fit++; else break }
-          if (fit > 0 && fit < rows.length) {
+          if (fit >= Math.min(3, rows.length) && fit < rows.length) {
             const contT = child.cloneNode(false) as HTMLElement
             contT.dataset.cont = '1'
             const cg = child.querySelector(':scope > colgroup'); if (cg) contT.appendChild(cg.cloneNode(true))
             const tb = document.createElement('tbody'); contT.appendChild(tb)
             rows.slice(fit).forEach(r => tb.appendChild(r))
             child.after(gapToNextPage(child.offsetTop + child.offsetHeight), contT)
+            syncPageStart(contT)
             child = contT; continue
           }
         }
@@ -2790,7 +2802,7 @@ function paginate() {
           pages += extra; pageStart += extra * (contentH + bottom + PAGE_GAP + top)
           child = next; continue
         }
-        child.before(gapToNextPage(y))
+        child.before(gapToNextPage(y)); syncPageStart(child)
         if (child.tagName === 'TABLE' && child.offsetHeight > contentH) { continue }
         // Khối cao hơn cả 1 trang: cho tràn, các trang sau tính tiếp từ đáy khối
         if (child.offsetHeight > contentH) {
@@ -2837,7 +2849,7 @@ function onScroll() {
 }
 function goPage(n: number) {
   activePage.value = n
-  scrollRef.value?.scrollTo({ top: Math.max(0, (n - 1) * (pageHpx.value + PAGE_GAP) * zoom.value - 6), behavior: 'smooth' })
+  scrollRef.value?.scrollTo({ top: Math.max(0, (n - 1) * (pageHpx.value + PAGE_GAP) * zoom.value - 40), behavior: 'smooth' })
 }
 async function openTextFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
@@ -3103,6 +3115,7 @@ async function importDocx(file: File) {
       const floatCss = tblp ? ';float:right;margin-left:4mm' : ''
       return `<table class="doc-table" style="${widthCss};table-layout:fixed${indCss}${floatCss}">${colgroup}<tbody>${rows}</tbody></table>${tblp ? '' : '<p></p>'}`
     }
+    docxMargins.value = null; baseFontPt.value = 11; fontPt.value = 11; lineHeight.value = 1.15; fontName.value = 'Times New Roman'
     // Khổ giấy/hướng/lề đọc trước (sectPr cuối body) để bảng tính bề rộng đúng
     let contentWmm = 170
     const bodyEl0 = descendants(xml.documentElement, 'body')[0]
@@ -3198,7 +3211,7 @@ async function importDocx(file: File) {
       const offX = Number(a.dataset.emuX || 0) / 36000, offY = Number(a.dataset.emuY || 0) / 36000
       const awRaw = Number(a.dataset.emuCx || 0) / 36000
       const contentMm = Math.max(60, paperSize.value[0] - margins.value.left - margins.value.right)
-      const aw = Math.min(awRaw, contentMm + 8)
+      const aw = Math.min(awRaw, contentMm)
       if (aw) { a.style.width = aw + 'mm'; a.style.height = Number(a.dataset.emuCy || 0) / 36000 + 'mm' }
       const marL = marginPx.left * 25.4 / 96, marT = marginPx.top * 25.4 / 96
       if (para) {
@@ -4286,7 +4299,8 @@ onMounted(() => {
 .thumb-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-32deg);font-weight:800;color:#64748b33;font-size:15px;pointer-events:none}
 .thumb-pgnum{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#475569;pointer-events:none}
 .word-stage{flex:1;min-width:0;display:flex;flex-direction:column}
-.word-scroll{flex:1;min-height:0;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center;overflow-anchor:none}
+.word-scroll{flex:1;min-height:0;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:flex-start;overflow-anchor:none;scroll-padding-top:40px}
+.ruler-bar,.sheet-wrap{margin-left:auto;margin-right:auto;flex:none}
 .sheet{overflow-anchor:none}
 /* top:-22px để thước dính sát mép trên khung cuộn (bù padding-top 22px của .word-scroll — sticky top:0 dính ở mép content-box, cách mép trên 22px) */
 .ruler-bar{position:sticky;top:-22px;z-index:30;height:26px;flex:none}
@@ -4308,13 +4322,14 @@ onMounted(() => {
 .ruler-v{position:absolute;left:-20px;top:0;width:18px;height:100%;background:#ececec;border:1px solid #b8b8b8;font-size:9px;color:#555;box-sizing:border-box;overflow:hidden}
 .ruler-v span{position:absolute;left:2px;transform:translateY(-50%)}
 .ruler-v::after{content:'';position:absolute;right:0;top:0;bottom:0;width:6px;pointer-events:none;background-image:repeating-linear-gradient(0deg,#666 0 1px,transparent 1px 10mm),repeating-linear-gradient(0deg,#999 0 1px,transparent 1px 5mm),repeating-linear-gradient(0deg,#c4c4c4 0 1px,transparent 1px 1mm);background-size:100% 10mm,100% 5mm,100% 1mm;background-repeat:repeat-y}
-.sheet-wrap{transform-origin:top center}
+.sheet-wrap{transform-origin:top center;margin-top:6px}
 .sheet{text-align:left;background-color:transparent;font-size:13pt;color:#111;outline:none;box-sizing:border-box}
 .sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:2pt 0}
 .sheet :deep(.doc-table td){border:1px solid #475569;padding:3pt 5pt;vertical-align:top;box-sizing:border-box;overflow-wrap:break-word}
-.sheet :deep(.doc-table td p){margin:0;line-height:1.25}
+.sheet :deep(.doc-table td p){margin:0!important;line-height:1.15}
+.sheet :deep(.sign-table td p){margin-top:0!important}
 .sheet :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
 .sheet :deep(.sign-table td){vertical-align:top}
 .sheet :deep(.page-break){height:0;margin:0;page-break-after:always}
@@ -4348,11 +4363,11 @@ onMounted(() => {
 .comment-card.active{background:#fefce8;border-color:#facc15}
 .comment-card p{margin:5px 0 8px;white-space:pre-wrap}
 .sheet-wrap{position:relative}
-.sheet{position:relative}
+.sheet{position:relative;z-index:0;isolation:isolate}
 .page-overlay{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none;z-index:20}
 .pg-head,.pg-foot{position:absolute;text-align:center;font-size:11pt;color:#555;font-family:'Times New Roman',serif}
 .pg-num{position:absolute;font-size:12pt;color:#333;font-family:'Times New Roman',serif}
-.pg-fn{position:absolute;z-index:10;background:#fff;border-top:1.5px solid #475569;padding:4px 2px 2px;min-height:22px;max-height:64px;overflow:hidden;font-size:10.5pt;color:#111;font-family:'Times New Roman',serif;line-height:1.35}
+.pg-fn{position:absolute;z-index:50;background:#fff;border-top:1.5px solid #475569;padding:4px 2px 2px;min-height:22px;max-height:64px;overflow:hidden;font-size:10.5pt;color:#111;font-family:'Times New Roman',serif;line-height:1.35}
 .wm{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:64pt;font-weight:800;color:#64748b;white-space:nowrap;letter-spacing:.04em;font-family:'Segoe UI',Arial,sans-serif}
 .sheet :deep(.col-gap){column-span:all}
 .sheet :deep(.toc){border:1px solid #e2e8f0;border-radius:8px;padding:14px 20px;margin:0 0 12pt;background:#fff}
