@@ -362,7 +362,7 @@
       <aside class="word-pages">
         <div class="pages-head">Trang</div>
         <button class="add-page-btn" title="Thêm một tờ trắng sau trang đang chọn (khác Ngắt trang: không đẩy nội dung cũ)" @click="addBlankPage(activePage)"><span class="ms" aria-hidden="true">note_add</span> Thêm trang trống</button>
-        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage, dragging: dragPage === n, 'drag-over': dragOverPage === n && dragPage !== n }" draggable="true" title="Bấm để tới trang · Kéo thả để đổi thứ tự trang · Chuột phải: thêm/xóa trang" @click="goPage(n)" @contextmenu.prevent="thumbMenu = { n, x: $event.clientX, y: $event.clientY }" @dragstart="dragPage = n" @dragover.prevent="dragOverPage = n" @drop.prevent="dropPage(n)" @dragend="dragPage = 0; dragOverPage = 0">
+        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage, dragging: dragPage === n, 'drag-over': dragOverPage === n && dragPage !== n }" draggable="true" title="Bấm để tới trang · Kéo thả để đổi thứ tự trang · Chuột phải: thêm/xóa trang" @click="goPage(n)" @contextmenu.prevent="thumbMenu = { n, x: $event.clientX, y: $event.clientY }" @dragstart="dragPage = n; $event.dataTransfer?.setData('text/plain', String(n)); if ($event.dataTransfer) $event.dataTransfer.effectAllowed = 'move'" @dragover.prevent="dragOverPage = n" @drop.prevent="dropPage(n)" @dragend="dragPage = 0; dragOverPage = 0">
           <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
           <div class="page-sheet" :style="thumbSheetStyle">
             <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbPages[n-1] || ''"></div>
@@ -1355,13 +1355,28 @@ function undoStructural(): boolean {
   flash('Đã hoàn tác: ' + label + '. Nội dung đã khôi phục.')
   return true
 }
+// Ranh giới trang: phân trang chèn .auto-gap NGAY SAU .page-break, nên cặp
+// page-break+auto-gap chỉ là MỘT ranh giới. Đếm cả hai từng sinh nhóm trang
+// rỗng ma: kéo thumbnail chỉ dời nhóm rỗng (thứ tự nội dung không đổi),
+// kéo ngược lại còn sinh thêm trang thừa. auto-gap đứng một mình = tràn
+// trang tự nhiên; page-break không có auto-gap kề sau (chưa phân trang lại)
+// vẫn là ranh giới; hai page-break liên tiếp vẫn tạo trang trắng thật.
+function isPageSeparator(h: HTMLElement): boolean {
+  if (h.classList.contains('auto-gap')) return true
+  if (!h.classList.contains('page-break')) return false
+  const next = h.nextElementSibling as HTMLElement | null
+  return !(next && next.classList.contains('auto-gap'))
+}
 function pageGroups(el: HTMLElement): HTMLElement[][] {
   const groups: HTMLElement[][] = [[]]
   Array.from(el.children).forEach(c => {
     const h = c as HTMLElement
-    if (h.classList.contains('auto-gap') || h.classList.contains('page-break')) groups.push([])
-    else groups[groups.length - 1].push(h)
+    if (h.classList.contains('auto-gap') || h.classList.contains('page-break')) {
+      if (isPageSeparator(h)) groups.push([])
+    } else groups[groups.length - 1].push(h)
   })
+  // Nhóm rỗng ở cuối (ngắt trang cuối văn bản) không phải trang thật
+  while (groups.length > 1 && !groups[groups.length - 1].length) groups.pop()
   return groups
 }
 function addBlankPage(afterPage: number) {
@@ -1397,7 +1412,7 @@ function movePage(from: number, to: number) {
   const el = editor(); if (!el || from === to || from < 1 || to < 1) return
   pushStructuralUndo('dời trang')
   const groups = pageGroups(el)
-  if (from > groups.length || to > groups.length) return
+  if (from > groups.length || to > groups.length) { flash('Chưa dời được trang, thử kéo lại giúp em.'); return }
   const [moved] = groups.splice(from - 1, 1)
   groups.splice(to - 1, 0, moved)
   rebuildPageGroups(el, groups)
@@ -2880,7 +2895,7 @@ function refreshThumb() {
   const pages: string[] = ['']
   Array.from(el.childNodes).forEach(node => {
     const n = node as HTMLElement
-    if (n.nodeType === Node.ELEMENT_NODE && (n.classList.contains('auto-gap') || n.classList.contains('page-break'))) { pages.push(''); return }
+    if (n.nodeType === Node.ELEMENT_NODE && (n.classList.contains('auto-gap') || n.classList.contains('page-break'))) { if (isPageSeparator(n)) pages.push(''); return }
     const clone = node.cloneNode(true) as HTMLElement
     if (clone.nodeType === Node.ELEMENT_NODE) {
       clone.querySelectorAll?.('.box-handle,.box-resize,.anchor-handle').forEach(x => x.remove())
