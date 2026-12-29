@@ -45,15 +45,15 @@
       </span>
       <button @click="moveAnchorLayer(1)"><span class="ms" aria-hidden="true">arrow_upward</span> Lên lớp trên</button>
       <button @click="moveAnchorLayer(-1)"><span class="ms" aria-hidden="true">arrow_downward</span> Xuống lớp dưới</button>
-      <button @click="moveAnchorLayer(99)">Lên trên cùng</button>
-      <button @click="moveAnchorLayer(-99)">Xuống dưới cùng</button>
+      <button @click="moveAnchorLayer(99)"><span class="ms" aria-hidden="true">vertical_align_top</span> Lên trên cùng</button>
+      <button @click="moveAnchorLayer(-99)"><span class="ms" aria-hidden="true">vertical_align_bottom</span> Xuống dưới cùng</button>
       <button v-if="selectedAnchor?.tagName === 'IMG' || selectedImg" title="Xóa nền trắng/sáng của ảnh đang chọn, giữ lại nét/khung/chữ ký" @click="removeBgSelected()"><span class="ms" aria-hidden="true">auto_fix_high</span> Xóa nền</button>
-      <button v-if="(selectedAnchor as any)?.dataset?.origSrc || (selectedImg as any)?.dataset?.origSrc" title="Khôi phục ảnh gốc trước khi xóa nền" @click="restoreBgSelected()">Khôi phục nền</button>
+      <button v-if="(selectedAnchor as any)?.dataset?.origSrc || (selectedImg as any)?.dataset?.origSrc" title="Khôi phục ảnh gốc trước khi xóa nền" @click="restoreBgSelected()"><span class="ms" aria-hidden="true">image</span> Khôi phục nền</button>
       <button v-if="multiSel.length > 1" title="Nhóm các đối tượng đã chọn (Ctrl+G)" @click="groupSelected()"><span class="ms" aria-hidden="true">group_work</span> Nhóm (Ctrl+G)</button>
-      <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()">Rã nhóm</button>
+      <button v-if="multiSel.some(n => n.dataset.group)" title="Rã nhóm (Ctrl+Shift+G)" @click="ungroupSelected()"><span class="ms" aria-hidden="true">group_off</span> Rã nhóm</button>
       <span class="hint">Shift+bấm chọn thêm · Ctrl+G nhóm · Bấm ra ngoài bỏ chọn</span>
       <button v-if="selectedAnchor" @click="toggleLock(selectedAnchor)"><span class="ms" aria-hidden="true">{{ selectedAnchor.dataset.locked ? 'lock_open' : 'lock' }}</span> {{ selectedAnchor.dataset.locked ? 'Mở khóa' : 'Khóa' }}</button>
-      <button @click="clearMultiSel()">Bỏ chọn</button>
+      <button @click="clearMultiSel()"><span class="ms" aria-hidden="true">close</span> Bỏ chọn</button>
     </div>
     <div class="ribbon-tabs">
       <span :class="{ active: ribbonTab === 'home' }" @mousedown="saveRange" @click="ribbonTab = 'home'">Trang chủ</span>
@@ -171,7 +171,7 @@
         <button @click="insertImageUrl"><span class="ms" aria-hidden="true">add_photo_alternate</span><span>Ảnh từ link</span></button>
         <button @click="insertLink"><span class="ms" aria-hidden="true">link</span><span>Liên kết</span></button>
         <button @click="insertBlocksHtml('<hr/><p></p>')"><span class="ms" aria-hidden="true">horizontal_rule</span><span>Đường kẻ</span></button>
-        <button @click="insertPageBreak"><span class="ms" aria-hidden="true">insert_page_break</span><span>Ngắt trang</span></button>
+        <button @mousedown="saveRange" @click="insertPageBreak"><span class="ms" aria-hidden="true">insert_page_break</span><span>Ngắt trang</span></button>
         <button @click="insertDate"><span class="ms" aria-hidden="true">calendar_month</span><span>Ngày tháng</span></button>
         <button @click="insertSignature"><span class="ms" aria-hidden="true">draw</span><span>Ký tên</span></button>
         <button @click="openSpecialChars"><span class="ms" aria-hidden="true">emoji_symbols</span><span>Ký tự đặc biệt</span></button>
@@ -228,13 +228,13 @@
 
     <div class="ribbon" v-if="ribbonTab === 'layout'">
       <div class="ribbon-group"><div class="ribbon-row">
-        <label class="inline">Khổ giấy
+        <label class="inline"><span class="ms" aria-hidden="true">description</span> Khổ giấy
           <select v-model="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="Letter">Letter</option></select>
         </label>
-        <label class="inline">Hướng
+        <label class="inline"><span class="ms" aria-hidden="true">screen_rotation</span> Hướng
           <select v-model="orientation"><option value="portrait">Dọc</option><option value="landscape">Ngang</option></select>
         </label>
-        <label class="inline">Lề
+        <label class="inline"><span class="ms" aria-hidden="true">crop</span> Lề
           <select v-model="marginPreset">
             <option value="admin">Hành chính VN</option><option value="normal">Thường</option>
             <option value="narrow">Hẹp</option><option value="wide">Rộng</option>
@@ -248,11 +248,11 @@
       </div><div class="ribbon-label">Cột báo</div></div>
       <div class="ribbon-group">
         <div class="ribbon-row">
-          <label class="inline"><input type="checkbox" v-model="watermarkOn" /> Hình mờ chữ</label>
+          <label class="inline"><span class="ms" aria-hidden="true">opacity</span><input type="checkbox" v-model="watermarkOn" /> Hình mờ chữ</label>
           <input class="find wide" v-model="watermarkText" placeholder="Ví dụ: BẢN NHÁP" aria-label="Chữ hình mờ" />
         </div>
         <div class="ribbon-row">
-          <label class="inline">Độ mờ<input type="range" min="4" max="35" v-model.number="watermarkOpacity" />{{ watermarkOpacity }}%</label>
+          <label class="inline"><span class="ms" aria-hidden="true">tune</span> Độ mờ<input type="range" min="4" max="35" v-model.number="watermarkOpacity" />{{ watermarkOpacity }}%</label>
         </div>
         <div class="ribbon-label">Hình mờ (watermark)</div>
       </div>
@@ -277,32 +277,32 @@
 
     <div class="ribbon" v-if="ribbonTab === 'table'">
       <div class="ribbon-group"><div class="ribbon-row">
-        <button @mousedown.prevent @click="tableOp('rowAbove')">+ Hàng trên</button>
-        <button @mousedown.prevent @click="tableOp('rowBelow')">+ Hàng dưới</button>
-        <button @mousedown.prevent @click="tableOp('colLeft')">+ Cột trái</button>
-        <button @mousedown.prevent @click="tableOp('colRight')">+ Cột phải</button>
-        <button @mousedown.prevent @click="tableOp('delRow')">Xóa hàng</button>
-        <button @mousedown.prevent @click="tableOp('delCol')">Xóa cột</button>
+        <button @mousedown.prevent @click="tableOp('rowAbove')"><span class="ms" aria-hidden="true">add_row_above</span> Hàng trên</button>
+        <button @mousedown.prevent @click="tableOp('rowBelow')"><span class="ms" aria-hidden="true">add_row_below</span> Hàng dưới</button>
+        <button @mousedown.prevent @click="tableOp('colLeft')"><span class="ms" aria-hidden="true">add_column_left</span> Cột trái</button>
+        <button @mousedown.prevent @click="tableOp('colRight')"><span class="ms" aria-hidden="true">add_column_right</span> Cột phải</button>
+        <button @mousedown.prevent @click="tableOp('delRow')"><span class="ms" aria-hidden="true">delete</span> Xóa hàng</button>
+        <button @mousedown.prevent @click="tableOp('delCol')"><span class="ms" aria-hidden="true">delete</span> Xóa cột</button>
       </div><div class="ribbon-row">
-        <button @mousedown.prevent @click="tableOp('mergeRight')">Gộp ô phải</button>
-        <button @mousedown.prevent @click="tableOp('mergeDown')">Gộp ô dưới</button>
-        <button @mousedown.prevent @click="tableOp('split')">Tách ô</button>
-        <button @mousedown.prevent @click="tableOp('alignLeft')">Căn trái ô</button>
-        <button @mousedown.prevent @click="tableOp('alignCenter')">Giữa ô</button>
-        <button @mousedown.prevent @click="tableOp('alignRight')">Phải ô</button>
+        <button @mousedown.prevent @click="tableOp('mergeRight')"><span class="ms" aria-hidden="true">call_merge</span> Gộp ô phải</button>
+        <button @mousedown.prevent @click="tableOp('mergeDown')"><span class="ms" aria-hidden="true">call_merge</span> Gộp ô dưới</button>
+        <button @mousedown.prevent @click="tableOp('split')"><span class="ms" aria-hidden="true">call_split</span> Tách ô</button>
+        <button @mousedown.prevent @click="tableOp('alignLeft')"><span class="ms" aria-hidden="true">format_align_left</span> Căn trái ô</button>
+        <button @mousedown.prevent @click="tableOp('alignCenter')"><span class="ms" aria-hidden="true">format_align_center</span> Giữa ô</button>
+        <button @mousedown.prevent @click="tableOp('alignRight')"><span class="ms" aria-hidden="true">format_align_right</span> Phải ô</button>
         <label class="color-btn" title="Màu nền ô"><span class="ms" aria-hidden="true">format_color_fill</span><input type="color" v-model="cellColor" @input="tableOp('shade')" /></label>
-        <label class="inline">Rộng cột<input class="mini-num" type="number" min="30" max="600" v-model.number="colWidth" @change="tableOp('colWidth')" />px</label>
-        <button @mousedown.prevent @click="tableOp('headerRow')">Hàng đầu là tiêu đề</button>
-        <button @mousedown.prevent @click="tableOp('sortAsc')">Sắp xếp cột A→Z</button>
-        <button @mousedown.prevent @click="tableOp('sortDesc')">Sắp xếp cột Z→A</button>
-        <button @mousedown.prevent @click="tableOp('delTable')">Xóa bảng</button>
+        <label class="inline"><span class="ms" aria-hidden="true">swap_horiz</span> Rộng cột<input class="mini-num" type="number" min="30" max="600" v-model.number="colWidth" @change="tableOp('colWidth')" />px</label>
+        <button @mousedown.prevent @click="tableOp('headerRow')"><span class="ms" aria-hidden="true">table_rows</span> Hàng đầu là tiêu đề</button>
+        <button @mousedown.prevent @click="tableOp('sortAsc')"><span class="ms" aria-hidden="true">sort_by_alpha</span> Sắp xếp cột A→Z</button>
+        <button @mousedown.prevent @click="tableOp('sortDesc')"><span class="ms" aria-hidden="true">sort</span> Sắp xếp cột Z→A</button>
+        <button @mousedown.prevent @click="tableOp('delTable')"><span class="ms" aria-hidden="true">delete_forever</span> Xóa bảng</button>
       </div><div class="ribbon-label">Bảng (đặt con trỏ vào ô cần sửa)</div></div>
     </div>
 
     <div class="ribbon" v-if="ribbonTab === 'view'">
       <div class="ribbon-group"><div class="ribbon-row">
-        <label class="inline"><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
-        <label class="inline">Thu phóng
+        <label class="inline"><span class="ms" aria-hidden="true">straighten</span><input type="checkbox" v-model="showRuler" /> Thước kẻ</label>
+        <label class="inline"><span class="ms" aria-hidden="true">zoom_in</span> Thu phóng
           <select v-model.number="zoom"><option :value="0.7">70%</option><option :value="0.85">85%</option><option :value="1">100%</option><option :value="1.2">120%</option></select>
         </label>
       </div><div class="ribbon-label">Hiển thị</div></div>
@@ -361,7 +361,8 @@
     <div class="word-main">
       <aside class="word-pages">
         <div class="pages-head">Trang</div>
-        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage }" @click="goPage(n)">
+        <button class="add-page-btn" title="Thêm một tờ trắng sau trang đang chọn (khác Ngắt trang: không đẩy nội dung cũ)" @click="addBlankPage(activePage)"><span class="ms" aria-hidden="true">note_add</span> Thêm trang trống</button>
+        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage, dragging: dragPage === n, 'drag-over': dragOverPage === n && dragPage !== n }" draggable="true" title="Bấm để tới trang · Kéo thả để đổi thứ tự trang · Chuột phải: thêm/xóa trang" @click="goPage(n)" @contextmenu.prevent="thumbMenu = { n, x: $event.clientX, y: $event.clientY }" @dragstart="dragPage = n" @dragover.prevent="dragOverPage = n" @drop.prevent="dropPage(n)" @dragend="dragPage = 0; dragOverPage = 0">
           <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
           <div class="page-sheet" :style="thumbSheetStyle">
             <div class="thumb-inner" :style="thumbInnerStyle(n)" v-html="thumbPages[n-1] || ''"></div>
@@ -369,7 +370,13 @@
             <div v-if="pageNumOn && !(firstPageDifferent && n===1)" class="thumb-pgnum">{{ n }}</div>
           </div>
         </div>
+        <button class="add-page-btn" title="Thêm một tờ trắng sau trang cuối" @click="addBlankPage(pageCount)"><span class="ms" aria-hidden="true">add</span> Thêm trang trống</button>
       </aside>
+      <div v-if="thumbMenu" class="thumb-menu" :style="{ left: thumbMenu.x + 'px', top: thumbMenu.y + 'px' }" @click.stop>
+        <button @click="addBlankPage(thumbMenu.n - 1); thumbMenu = null"><span class="ms" aria-hidden="true">note_add</span> Thêm trang trống trước trang {{ thumbMenu.n }}</button>
+        <button @click="addBlankPage(thumbMenu.n); thumbMenu = null"><span class="ms" aria-hidden="true">note_add</span> Thêm trang trống sau trang {{ thumbMenu.n }}</button>
+        <button @click="deletePage(thumbMenu.n); thumbMenu = null"><span class="ms" aria-hidden="true">delete</span> Xóa trang {{ thumbMenu.n }}</button>
+      </div>
 
       <section class="word-stage">
         <div class="notice-slot"><p v-if="notice" class="notice">{{ notice }}</p></div>
@@ -523,10 +530,24 @@ const editorRef = ref<HTMLElement | null>(null)
 const scrollRef = ref<HTMLElement | null>(null)
 const ribbonTab = ref<'home' | 'insert' | 'layout' | 'refs' | 'table' | 'view' | 'super'>('home')
 const docTitle = ref('Văn bản chưa đặt tên')
-interface WordTab { id: number; title: string; html: string }
+interface WordTab {
+  id: number; title: string; html: string
+  paper?: 'A4' | 'A5' | 'Letter'; orientation?: 'portrait' | 'landscape'
+  marginPreset?: 'admin' | 'normal' | 'narrow' | 'wide'
+  docxMargins?: { top: number; right: number; bottom: number; left: number } | null
+  columns?: number; watermarkOn?: boolean; watermarkText?: string; watermarkOpacity?: number
+  headerText?: string; footerText?: string
+  fontName?: string; baseFontPt?: number; fontPt?: number; lineHeight?: number
+  comments?: CommentItem[]; footnotes?: FootnoteItem[]; bookmarks?: string[]
+  origDocxBuf?: ArrayBuffer | null; origDocxName?: string; origImgCount?: number; origTblCount?: number
+  scrollTop?: number
+}
 const wordTabs = ref<WordTab[]>([{ id: 1, title: 'Văn bản 1', html: '' }])
 const activeWordTab = ref(1)
 let nextWordTabId = 2
+let origDocxBuf: ArrayBuffer | null = null // byte DOCX gốc của tab đang mở, để lưu giữ nguyên chỉ vá phần sửa
+let origDocxName = ''
+let origImgCount = 0, origTblCount = 0
 const savedAt = ref('')
 const notice = ref('')
 const fontName = ref('Times New Roman')
@@ -633,6 +654,9 @@ function toggleParaPop(ev: MouseEvent) {
 }
 const pickerHover = ref({ r: 0, c: 0 })
 const thumbPages = ref<string[]>([])
+const thumbMenu = ref<{ n: number; x: number; y: number } | null>(null)
+const dragPage = ref(0)
+const dragOverPage = ref(0)
 const aiAction = ref('summary')
 const aiToolBusy = ref(false)
 const aiPreview = ref('')
@@ -1123,7 +1147,7 @@ function syncSelection() {
     const sel = window.getSelection()
     const node = sel?.anchorNode
     const host = node?.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node?.parentElement
-    if (host) {
+    if (host && host.isConnected) {
       // queryCommandState ở ranh giới đầu vùng chọn có thể báo sai: bổ sung
       // bằng kiểu chữ thật đang hiển thị để nút B/I/U sáng đúng.
       const cs = getComputedStyle(host)
@@ -1227,7 +1251,7 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
       // Ngắt trang: con trỏ sang tờ mới và cuộn tới tờ mới
       const r = document.createRange(); r.setStart(target, 0); r.collapse(true)
       const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r); saveRange()
-      const anchorEl = (firstInserted instanceof HTMLElement ? firstInserted : target) as HTMLElement
+      const anchorEl = ((firstInserted as HTMLElement | null)?.classList?.contains('page-break') ? target : firstInserted instanceof HTMLElement ? firstInserted : target) as HTMLElement
       if (scrollRef.value && anchorEl?.isConnected) {
         const sc = scrollRef.value, scr = sc.getBoundingClientRect(), ar = anchorEl.getBoundingClientRect()
         sc.scrollTop += (ar.top - scr.top) - 110
@@ -1301,7 +1325,178 @@ function insertLink() {
     else insertHtml(`<a href="${escHtml(url)}">${escHtml(url)}</a>&nbsp;`)
   })
 }
-function insertPageBreak() { restoreRange(); try { insertBlocksHtml('<div class="page-break"></div><p><br/></p>', { fallback: 'end', caretAt: 'end', scrollToCaret: true }) } catch { const el=editor(); if(el){ const d=document.createElement('div'); d.className='page-break'; el.appendChild(d); const p=document.createElement('p'); p.innerHTML='<br/>'; el.appendChild(p); onInput(); paginate() } } }
+// Thêm trang trống (như thêm slide trắng): tờ trắng mới sau trang đang chọn,
+// nội dung cũ giữ nguyên, con trỏ sang tờ mới gõ được. Khác Ngắt trang
+// (Ngắt trang cắt nội dung tại con trỏ sang tờ sau).
+function pageGroups(el: HTMLElement): HTMLElement[][] {
+  const groups: HTMLElement[][] = [[]]
+  Array.from(el.children).forEach(c => {
+    const h = c as HTMLElement
+    if (h.classList.contains('auto-gap') || h.classList.contains('page-break')) groups.push([])
+    else groups[groups.length - 1].push(h)
+  })
+  return groups
+}
+function addBlankPage(afterPage: number) {
+  const el = editor(); if (!el) return
+  const groups = pageGroups(el)
+  const nextGroup = groups[afterPage] // nhóm của trang kế tiếp (afterPage là số trang 1-based đang chọn)
+  const ref = nextGroup && nextGroup.length ? nextGroup[0] : null
+  const mk = (cls: string) => { const d = document.createElement('div'); d.className = cls; return d }
+  const empty = document.createElement('p'); empty.innerHTML = '<br/>'
+  const nodes: HTMLElement[] = ref ? [mk('page-break'), empty, mk('page-break')] : [mk('page-break'), empty]
+  nodes.forEach(n => el.insertBefore(n, ref))
+  activePage.value = afterPage + 1
+  onInput(); paginate()
+  nextTick(() => {
+    if (empty.isConnected) { focusEditor(); placeCaretIn(empty, false) }
+    goPage(afterPage + 1)
+    requestAnimationFrame(() => { if (empty.isConnected) placeCaretIn(empty, false) })
+  })
+  flash(afterPage > 0 ? 'Đã thêm trang trống sau trang ' + afterPage + '. Gõ nội dung vào tờ trắng mới.' : 'Đã thêm trang trống ở đầu văn bản. Gõ nội dung vào tờ trắng mới.')
+}
+function rebuildPageGroups(el: HTMLElement, groups: HTMLElement[][]) {
+  const kept = groups.filter((g, i) => g.length || i < groups.length - 1)
+  el.innerHTML = ''
+  kept.forEach((g, i) => {
+    if (i > 0) { const b = document.createElement('div'); b.className = 'page-break'; el.appendChild(b) }
+    if (g.length) g.forEach(h => el.appendChild(h))
+    else { const p = document.createElement('p'); p.innerHTML = '<br/>'; el.appendChild(p) }
+  })
+  if (!el.children.length) el.innerHTML = '<p></p>'
+}
+function movePage(from: number, to: number) {
+  const el = editor(); if (!el || from === to || from < 1 || to < 1) return
+  const groups = pageGroups(el)
+  if (from > groups.length || to > groups.length) return
+  const [moved] = groups.splice(from - 1, 1)
+  groups.splice(to - 1, 0, moved)
+  rebuildPageGroups(el, groups)
+  activePage.value = to
+  onInput(); paginate(); nextTick(() => goPage(to))
+  flash('Đã dời trang ' + from + ' tới vị trí ' + to + '.')
+}
+function dropPage(to: number) {
+  const from = dragPage.value
+  dragPage.value = 0; dragOverPage.value = 0
+  if (from && from !== to) movePage(from, to)
+}
+function deletePage(n: number) {
+  const el = editor(); if (!el) return
+  const groups = pageGroups(el)
+  const group = groups[n - 1]
+  if (!group) return
+  if (pageCount.value <= 1) { flash('Văn bản chỉ còn một trang.'); return }
+  const hasContent = group.some(h => (h.innerText || '').trim() || h.querySelector('img,table'))
+  const doDelete = () => {
+    const gs = pageGroups(el)
+    gs.splice(n - 1, 1)
+    rebuildPageGroups(el, gs)
+    activePage.value = Math.max(1, Math.min(n, pageCount.value - 1))
+    onInput(); paginate(); nextTick(() => goPage(activePage.value))
+    flash('Đã xóa trang ' + n + '.')
+  }
+  if (!hasContent) { doDelete(); return }
+  openDialog({ title: 'Xóa trang ' + n + '?', note: 'Trang này có nội dung. Xóa trang sẽ xóa luôn nội dung trên trang đó.', fields: [], submitLabel: 'Xóa trang' }, {}, doDelete)
+}
+function deleteBlankPage(n: number) {
+  const el = editor(); if (!el) return
+  const groups = pageGroups(el)
+  const group = groups[n - 1]
+  if (!group) return
+  const hasContent = group.some(h => (h.innerText || '').trim() || h.querySelector('img,table'))
+  if (hasContent) { flash('Trang ' + n + ' có nội dung nên không xóa. Chỉ xóa được trang trống.'); return }
+  if (pageCount.value <= 1) { flash('Văn bản chỉ còn một trang.'); return }
+  group.forEach(h => h.remove())
+  // Bỏ một ngắt trang kề bên để số trang giảm đúng một tờ
+  const breaks = Array.from(el.children).filter(c => (c as HTMLElement).classList.contains('page-break')) as HTMLElement[]
+  const target = breaks[Math.min(n - 1, breaks.length - 1)]
+  if (target) target.remove()
+  if (!el.children.length) el.innerHTML = '<p></p>'
+  activePage.value = Math.max(1, Math.min(n, pageCount.value - 1))
+  onInput(); paginate(); nextTick(() => goPage(activePage.value))
+  flash('Đã xóa trang trống ' + n + '.')
+}
+function insertPageBreak() {
+  // Ngắt trang đúng tại con trỏ: phần sau sang tờ mới, con trỏ + view ở tờ
+  // mới (không nhảy về trang đầu). Viết riêng thay vì insertBlocksHtml vì
+  // khối rỗng + cuộn theo div ngắt từng làm view/con trỏ lạc trang.
+  const el = editor(); if (!el) return
+  const sel0 = window.getSelection()
+  if (!(sel0?.rangeCount && sel0.anchorNode && el.contains(sel0.anchorNode))) restoreRange()
+  const sel = window.getSelection()
+  const hasCaret = !!(sel?.rangeCount && sel.anchorNode && el.contains(sel.anchorNode))
+  const brk = document.createElement('div'); brk.className = 'page-break'
+  const empty = document.createElement('p'); empty.innerHTML = '<br/>'
+  let target: HTMLElement = empty
+  if (!hasCaret) {
+    el.append(brk, empty)
+  } else {
+    const range = sel!.getRangeAt(0)
+    if (!range.collapsed) range.deleteContents()
+    if (range.startContainer === el) {
+      const ref = el.childNodes[range.startOffset] || null
+      el.insertBefore(brk, ref); el.insertBefore(empty, ref)
+    } else {
+      let top: Node = range.startContainer
+      while (top.parentNode && top.parentNode !== el) top = top.parentNode
+      if (top.parentNode !== el || (top as HTMLElement).tagName === 'TABLE' || (top as HTMLElement).classList?.contains('auto-gap') || (top as HTMLElement).classList?.contains('float-box') || (top as HTMLElement).classList?.contains('toc')) {
+        // Con trỏ trong bảng/khối đặc biệt: ngắt sau khối đó, không cắt bảng
+        const ref = top.nextSibling
+        el.insertBefore(brk, ref); el.insertBefore(empty, ref)
+      } else {
+        const topEl = top as HTMLElement
+        const beforeRange = document.createRange()
+        beforeRange.setStart(topEl, 0); beforeRange.setEnd(range.startContainer, range.startOffset)
+        const afterRange = document.createRange()
+        afterRange.setStart(range.startContainer, range.startOffset); afterRange.setEnd(topEl, topEl.childNodes.length)
+        const mkPart = (frag: DocumentFragment) => {
+          const c = topEl.cloneNode(false) as HTMLElement
+          c.appendChild(frag)
+          return (c.innerText?.trim() || c.querySelector('img,table')) ? c : null
+        }
+        const beforeNode = mkPart(beforeRange.cloneContents())
+        const afterNode = mkPart(afterRange.cloneContents())
+        const anchor = topEl.nextSibling
+        topEl.remove()
+        if (beforeNode) el.insertBefore(beforeNode, anchor)
+        el.insertBefore(brk, anchor)
+        if (afterNode) { el.insertBefore(afterNode, anchor); target = afterNode }
+        else el.insertBefore(empty, anchor)
+      }
+    }
+  }
+  focusEditor()
+  const placeCaret = () => {
+    if (!target.isConnected) return
+    const r = document.createRange(); r.setStart(target, 0); r.collapse(true)
+    const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r); saveRange()
+  }
+  placeCaret()
+  keepCaretVisibleUntil = Date.now() + 1400
+  keepCaretBlock = target
+  onInput()
+  requestAnimationFrame(() => {
+    paginate()
+    placeCaret()
+    const sc = scrollRef.value
+    if (sc && target.isConnected) {
+      const scr = sc.getBoundingClientRect(), tr = target.getBoundingClientRect()
+      sc.scrollTop += (tr.top - scr.top) - 110
+      // Ghim view ở tờ mới một lúc: paginate hẹn giờ khôi phục scroll theo
+      // offset cũ từng kéo view nhảy về trang đầu. Cuộn thật thì nhả ghim.
+      const pinned = sc.scrollTop
+      let pin = window.setInterval(() => { if (Math.abs(sc.scrollTop - pinned) > 2) sc.scrollTop = pinned }, 50)
+      const release = () => { window.clearInterval(pin); sc.removeEventListener('wheel', release) }
+      sc.addEventListener('wheel', release, { passive: true })
+      window.setTimeout(release, 900)
+    }
+    const groups = pageGroups(el)
+    const gi = groups.findIndex(g => g.includes(target))
+    if (gi >= 0) activePage.value = gi + 1
+    repaintSheet()
+  })
+}
 function insertDate() {
   const d = new Date()
   // Thêm khoảng cách nếu chữ ngay trước con trỏ chưa có khoảng trắng
@@ -1712,13 +1907,31 @@ function tableOp(op: string) {
     if (first) Array.from(first.cells).forEach(c => { c.style.fontWeight='700'; c.style.background='#eef2ff' })
     table.dataset.headerRow = '1'; flash('Đã đánh dấu hàng đầu là tiêu đề bảng.')
   } else if (op === 'sortAsc' || op === 'sortDesc') {
+    // Chỉ xếp hàng dữ liệu: hàng tiêu đề (th/đậm/hàng đầu đã đánh dấu),
+    // hàng đánh số cột (1)(2)… và hàng trống giữ nguyên vị trí, không bị
+    // xếp lẫn vào dữ liệu làm tách header khỏi bảng (tờ khai Bảng I/II).
     const rows = Array.from(table.rows)
-    const head = rows.length>1 ? rows.shift() : undefined
+    const cellText = (c: HTMLTableCellElement) => (c.innerText || '').trim()
+    const isNumbering = (r: HTMLTableRowElement) => { const ts = Array.from(r.cells).map(cellText).filter(Boolean); return ts.length >= 2 && ts.every(t => /^\(?\d+\)?$/.test(t)) }
+    const isHeader = (r: HTMLTableRowElement, i: number) => {
+      if (i === 0 && table.dataset.headerRow) return true
+      const cells = Array.from(r.cells), filled = cells.filter(c => cellText(c))
+      if (!filled.length) return false
+      if (cells.some(c => c.tagName === 'TH')) return true
+      const bold = filled.filter(c => c.style.fontWeight === '700' || c.style.fontWeight === 'bold' || !!c.querySelector('b,strong'))
+      return bold.length >= Math.ceil(filled.length / 2)
+    }
+    let headCount = 0
+    while (headCount < rows.length - 1 && (isHeader(rows[headCount], headCount) || isNumbering(rows[headCount]))) headCount++
     const val = (r: HTMLTableRowElement) => (r.cells[Math.min(ci, r.cells.length-1)]?.innerText || '').trim()
     const num = (t:string) => Number(t.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))
-    rows.sort((a,b)=>{ const x=val(a),y=val(b),nx=num(x),ny=num(y); const c=(!Number.isNaN(nx)&&!Number.isNaN(ny)&&/\d/.test(x)&&/\d/.test(y))?nx-ny:x.localeCompare(y,'vi'); return op==='sortAsc'?c:-c })
-    const parent = head?.parentElement || table.tBodies[0] || table
-    rows.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
+    const slots: number[] = [], data: HTMLTableRowElement[] = []
+    rows.forEach((r, i) => { if (i >= headCount && (r.innerText || '').trim()) { slots.push(i); data.push(r) } })
+    data.sort((a,b)=>{ const x=val(a),y=val(b),nx=num(x),ny=num(y); const c=(!Number.isNaN(nx)&&!Number.isNaN(ny)&&/\d/.test(x)&&/\d/.test(y))?nx-ny:x.localeCompare(y,'vi'); return op==='sortAsc'?c:-c })
+    const parent = rows[0]?.parentElement || table.tBodies[0] || table
+    const ordered = [...rows]
+    slots.forEach((slot, k) => { ordered[slot] = data[k] })
+    ordered.forEach(r=>parent.appendChild(r)); flash('Đã sắp xếp cột theo '+(op==='sortAsc'?'A→Z.':'Z→A.'))
   }
   onInput(); paginate(); window.clearTimeout(paginateTimer)
   if (cell.isConnected) placeCaretIn(cell, false); repaintSheet()
@@ -1961,8 +2174,8 @@ function setMultiSel(items: HTMLElement[]) {
   items.forEach(n => n.classList.add('sel-anchor', 'sel-multi'))
   if (items.length) {
     selectedAnchor.value = items[items.length - 1]
-    anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0
-    anchorLabel.value = selectedAnchor.value.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (selectedAnchor.value.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40)
+    anchorZ.value = Number.parseInt(selectedAnchor.value?.style?.zIndex || '0', 10) || 0
+    anchorLabel.value = selectedAnchor.value?.tagName === 'IMG' ? 'Ảnh/chữ ký/khung' : (selectedAnchor.value?.innerText || 'Hộp chữ').replace(/\s+/g, ' ').trim().slice(0, 40)
   }
 }
 function clearMultiSel() {
@@ -1975,7 +2188,7 @@ function toggleMultiSel(el: HTMLElement) {
   if (i >= 0) { multiSel.value.splice(i, 1); el.classList.remove('sel-anchor', 'sel-multi') }
   else { multiSel.value.push(el); el.classList.add('sel-anchor', 'sel-multi') }
   if (multiSel.value.length === 1 && multiSel.value[0].classList.contains('docx-anchor')) selectAnchor(multiSel.value[0])
-  else if (multiSel.value.length) { selectedAnchor.value = multiSel.value[multiSel.value.length - 1]; anchorZ.value = Number.parseInt(selectedAnchor.value.style.zIndex || '0', 10) || 0 }
+  else if (multiSel.value.length) { selectedAnchor.value = multiSel.value[multiSel.value.length - 1]; anchorZ.value = Number.parseInt(selectedAnchor.value?.style?.zIndex || '0', 10) || 0 }
   flash('Đã chọn ' + multiSel.value.length + ' đối tượng/đoạn. Bấm icon canh trên thanh công cụ.')
 }
 function moveSelectedEl(el: HTMLElement, dx: number, dy: number) {
@@ -2408,15 +2621,48 @@ function backupCurrent() {
 }
 function snapshotWordTab() {
   const t = wordTabs.value.find(x => x.id === activeWordTab.value)
-  if (t) { t.title = docTitle.value || t.title; t.html = cleanHtml() }
+  if (!t) return
+  t.title = docTitle.value || t.title; t.html = cleanHtml()
+  // Khổ/hướng/lề… là của từng tài liệu: chụp theo tab, không rò sang file khác
+  t.paper = paper.value; t.orientation = orientation.value; t.marginPreset = marginPreset.value
+  t.docxMargins = docxMargins.value ? { ...docxMargins.value } : null
+  t.columns = columns.value; t.watermarkOn = watermarkOn.value; t.watermarkText = watermarkText.value; t.watermarkOpacity = watermarkOpacity.value
+  t.headerText = headerText.value; t.footerText = footerText.value
+  t.fontName = fontName.value; t.baseFontPt = baseFontPt.value; t.fontPt = fontPt.value; t.lineHeight = lineHeight.value
+  t.comments = [...comments.value]; t.footnotes = [...footnotes.value]; t.bookmarks = [...bookmarks.value]
+  t.origDocxBuf = origDocxBuf; t.origDocxName = origDocxName; t.origImgCount = origImgCount; t.origTblCount = origTblCount
+  t.scrollTop = scrollRef.value?.scrollTop || 0
 }
 function loadWordTab(t: WordTab) {
   const el = editor(); if (!el) return
   selectedAnchor.value = null; selectedImg.value = null; multiSel.value = []; lastTableCell = null; savedRange = null; savedOffset = null
   activeWordTab.value = t.id
   docTitle.value = t.title
+  // Khôi phục thiết lập trang riêng của tab này (mặc định nếu tab mới)
+  paper.value = t.paper || 'A4'; orientation.value = t.orientation || 'portrait'; marginPreset.value = t.marginPreset || 'admin'
+  docxMargins.value = t.docxMargins ? { ...t.docxMargins } : null
+  columns.value = t.columns || 1; watermarkOn.value = !!t.watermarkOn; watermarkText.value = t.watermarkText || 'BẢN NHÁP'; watermarkOpacity.value = t.watermarkOpacity || 12
+  headerText.value = t.headerText || ''; footerText.value = t.footerText || ''
+  fontName.value = t.fontName || 'Times New Roman'; baseFontPt.value = t.baseFontPt || 13; fontPt.value = t.fontPt || 13; lineHeight.value = t.lineHeight || 1.5
+  comments.value = t.comments ? [...t.comments] : []; footnotes.value = t.footnotes ? [...t.footnotes] : []; bookmarks.value = t.bookmarks ? [...t.bookmarks] : []
+  fnPlacements.value = []
+  origDocxBuf = t.origDocxBuf || null; origDocxName = t.origDocxName || ''; origImgCount = t.origImgCount || 0; origTblCount = t.origTblCount || 0
   el.innerHTML = t.html || '<p></p>'
-  onInput(); nextTick(() => { decorateBoxes(); paginate(); focusEditor() })
+  onInput(); nextTick(() => { decorateBoxes(); paginate(); if (scrollRef.value) scrollRef.value.scrollTop = t.scrollTop || 0; focusEditor() })
+}
+// Mở file mới: tài liệu đang mở có nội dung thì mở tab mới bên cạnh,
+// không thay/mất tab cũ. Tab trống/mẫu khởi đầu thì dùng luôn tab hiện tại.
+function prepareTabForOpen(fileName: string) {
+  const el = editor(); if (!el) return
+  const base = fileName.replace(/\.[^.]+$/, '')
+  if (docTitle.value === base) return
+  const text = (el.innerText || '').trim()
+  const starter = text.startsWith('VĂN BẢN MỚI') && !el.querySelector('table,img')
+  if (!text || starter) return
+  snapshotWordTab()
+  const t: WordTab = { id: nextWordTabId++, title: base, html: '<p></p>' }
+  wordTabs.value.push(t)
+  loadWordTab(t)
 }
 function newWordTab() {
   snapshotWordTab()
@@ -2448,7 +2694,7 @@ function newDocument() {
     backupCurrent(); const el=editor(); if(!el)return
     el.innerHTML='<p><br/></p>'; docTitle.value='Văn bản chưa đặt tên'; savedRange=null; savedOffset=null; lastTableCell=null; pageCount.value=1; activePage.value=1; comments.value=[];footnotes.value=[];fnPlacements.value=[];headerText.value='';footerText.value=''
     selectedAnchor.value=null; selectedImg.value=null; multiSel.value=[]; origDocxBuf=null; origDocxName=''; docxMargins.value=null; paper.value='A4'; orientation.value='portrait'; columns.value=1; watermarkOn.value=false; fontName.value='Times New Roman'; baseFontPt.value=13; fontPt.value=13; lineHeight.value=1.5; if(scrollRef.value) scrollRef.value.scrollTop=0
-    onInput(); nextTick(()=>{paginate(); focusEditor(); const p=el.querySelector('p'); if(p) placeCaretIn(p as HTMLElement,false); refreshThumb()}); flash('Đã tạo văn bản mới. Bản trước đã sao lưu trên trình duyệt.')
+    onInput(); snapshotWordTab(); nextTick(()=>{paginate(); focusEditor(); const p=el.querySelector('p'); if(p) placeCaretIn(p as HTMLElement,false); refreshThumb()}); flash('Đã tạo văn bản mới. Bản trước đã sao lưu trên trình duyệt.')
   })
 }
 function downloadText() {
@@ -2532,7 +2778,7 @@ function repaintSheet() {
   const el = editor(); if (!el) return
   el.style.transform = 'translateZ(0)'
   void el.offsetHeight
-  requestAnimationFrame(() => { el.style.transform = '' })
+  requestAnimationFrame(() => { if (el.isConnected) el.style.transform = '' })
 }
 function onInput() {
   dedupeFnRefs()
@@ -2640,8 +2886,9 @@ function cleanHtml(): string {
   unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
   clone.querySelectorAll('[data-cont]').forEach(n => {
-    const prev = n.previousElementSibling
-    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
+    const prev = n.previousElementSibling as HTMLElement | null
+    if (prev && !prev.classList.contains('page-break') && !prev.classList.contains('auto-gap')) { prev.innerHTML += n.innerHTML; n.remove() }
+    else n.removeAttribute('data-cont')
   })
   return clone.innerHTML
 }
@@ -2786,7 +3033,7 @@ function paginate() {
     el.querySelectorAll('.auto-gap').forEach(n => n.remove())
     el.querySelectorAll('[data-cont]').forEach(n => {
       const prev = n.previousElementSibling as HTMLElement | null
-      if (!prev) return
+      if (!prev || prev.classList.contains('page-break') || prev.classList.contains('auto-gap')) { (n as HTMLElement).removeAttribute('data-cont'); return }
       if ((n as HTMLElement).tagName === 'TABLE' && prev.tagName === 'TABLE') {
         const tb = n.querySelector('tbody') || n, ptb = prev.querySelector('tbody') || prev
         Array.from(tb.children).forEach(r => ptb.appendChild(r)); n.remove()
@@ -2844,7 +3091,7 @@ function paginate() {
           const elTopPx = el.getBoundingClientRect().top
           let fit = 0
           for (const r of rows) { const rb = (r.getBoundingClientRect().bottom - elTopPx) / (zoom.value || 1); if (rb <= pageBottom + 1) fit++; else break }
-          if (fit >= Math.min(3, rows.length) && fit < rows.length) {
+          if (fit >= Math.min(2, rows.length) && fit < rows.length) {
             const contT = child.cloneNode(false) as HTMLElement
             contT.dataset.cont = '1'
             const cg = child.querySelector(':scope > colgroup'); if (cg) contT.appendChild(cg.cloneNode(true))
@@ -2915,6 +3162,7 @@ async function openTextFile(ev: Event) {
   ;(ev.target as HTMLInputElement).value = ''
   if (!file) return
   backupCurrent()
+  prepareTabForOpen(file.name)
   if (/\.docx$/i.test(file.name)) { await importDocx(file); return }
   file.text().then(text => {
     const el = editor()
@@ -2927,9 +3175,6 @@ async function openTextFile(ev: Event) {
 }
 
 // --- Mở DOCX thật: tự đọc OOXML bằng JSZip ---
-let origDocxBuf: ArrayBuffer | null = null // byte DOCX gốc để lưu giữ nguyên, chỉ vá phần sửa
-let origDocxName = ''
-let origImgCount = 0, origTblCount = 0
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 async function importDocx(file: File) {
   const el = editor(); if (!el) return
@@ -3140,7 +3385,7 @@ async function importDocx(file: File) {
             if (node.localName === 'p') cell += await paraHtml(node)
             else if (node.localName === 'tbl') cell += await tableHtml(node)
           }
-          const st: string[] = [`padding:3pt ${Math.max(1, marR / 20)}pt 3pt ${Math.max(1, marL / 20)}pt`]
+          const st: string[] = [`padding:1.5pt ${Math.max(1, marR / 20)}pt 1.5pt ${Math.max(1, marL / 20)}pt`]
           const shd = tcPr ? child(tcPr, 'shd') : undefined
           const fill = shd ? attr(shd, 'fill') : ''
           if (fill && fill !== 'auto' && fill.toUpperCase() !== 'FFFFFF') st.push('background:#' + fill)
@@ -4270,7 +4515,7 @@ onMounted(() => {
     const sel = window.getSelection()
     if (sel?.rangeCount && el.contains(sel.anchorNode)) syncSelection()
   })
-  document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false })
+  document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false; thumbMenu.value = null })
   onInput(); { const t=el.innerText||''; wordCount.value=t.trim()?t.trim().split(/\s+/).length:0; charCount.value=t.length; charNoSpace.value=t.replace(/\s/g,'').length; paraCount.value=el.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length }
   decorateBoxes(); applyFormLock(); nextTick(() => { insertBreaksBeforeQuocHieu(); paginate(); refreshFootnotes() })
 })
@@ -4297,7 +4542,7 @@ onMounted(() => {
 .tab-add:hover{background:#eef3fb;color:#4182e0}
 /* Thanh điều khiển lớp cho khung/chữ ký/hộp tên neo DOCX */
 .ribbon-wrap{position:relative;flex:none}
-.layer-bar{position:absolute;right:12px;top:46px;z-index:40;max-width:min(58%,980px);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:transparent;border:none;border-left:1px solid #d7dde8;box-shadow:none;padding:6px 2px 6px 14px;font-size:13px;color:#7c2d12}
+.layer-bar{position:relative;z-index:5;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-start;background:#fff7ed;border-bottom:1px solid #fed7aa;box-shadow:none;padding:6px 12px;font-size:13px;color:#7c2d12}
 .layer-bar button{padding:5px 10px;border:1px solid #fdba74;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .layer-bar button:hover{background:#ffedd5;border-color:#f97316}
 .align-tools{display:inline-flex;gap:2px;background:#fff;border:1px solid #fdba74;border-radius:9px;padding:2px}
@@ -4356,8 +4601,18 @@ onMounted(() => {
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:118px;background:#f8fafc;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
 .pages-head{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:10px}
+.add-page-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 4px;margin-bottom:10px;border:1.5px dashed #93c5fd;border-radius:10px;background:#eff6ff;color:#0037b0;font-size:12.5px;font-weight:700;cursor:pointer}
+.add-page-btn:hover{background:#dbeafe;border-color:#0037b0}
+.add-page-btn .ms{font-size:18px}
+.thumb-menu{position:fixed;z-index:9600;background:#fff;border:1px solid #d7dde8;border-radius:10px;box-shadow:0 10px 30px #0003;padding:6px;display:flex;flex-direction:column;min-width:230px}
+.thumb-menu button{display:flex;align-items:center;gap:6px;padding:8px 10px;border:none;background:none;border-radius:7px;cursor:pointer;font-size:13.5px;text-align:left}
+.thumb-menu button:hover{background:#eff6ff}
+.thumb-menu .ms{font-size:18px;color:#0037b0}
 .page-thumb{border:2px solid #e5e7eb;border-radius:10px;padding:7px;margin-bottom:10px;cursor:pointer;background:#fff}
 .page-thumb.active{border-color:#0037b0}
+.page-thumb{cursor:grab}
+.page-thumb.dragging{opacity:.45}
+.page-thumb.drag-over{border-color:#f97316;box-shadow:0 -3px 0 #f97316}
 .page-num{font-size:12px;font-weight:700;color:#0037b0}
 .page-sheet{position:relative;overflow:hidden;border:1px solid #e5e7eb;border-radius:4px;margin-top:5px;background:#fff}
 .thumb-inner{position:absolute;top:0;left:0;transform-origin:top left;pointer-events:none;color:#111;box-sizing:border-box}
@@ -4404,12 +4659,12 @@ onMounted(() => {
 .sheet :deep(p){margin:0 0 6pt;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .sheet :deep(li){overflow-wrap:anywhere}
 .sheet :deep(.doc-table td){overflow-wrap:anywhere}
-.sheet :deep(.doc-table tr:nth-child(-n+3) td){padding-top:5pt!important}
-.sheet :deep(.doc-table tr:nth-child(-n+3) td p){line-height:1.35!important}
+.sheet :deep(.doc-table tr:nth-child(-n+3) td){padding-top:2.5pt!important}
+.sheet :deep(.doc-table tr:nth-child(-n+3) td p){line-height:1.18!important}
 .sheet :deep(h1){font-size:20pt}.sheet :deep(h2){font-size:16pt}.sheet :deep(h3){font-size:14pt}
 .sheet :deep(.doc-table){width:100%;border-collapse:collapse;margin:2pt 0}
-.sheet :deep(.doc-table td){border:1px solid #475569;padding:3pt 5pt;vertical-align:top;box-sizing:border-box;overflow-wrap:break-word}
-.sheet :deep(.doc-table td p){margin:0!important;line-height:1.28}
+.sheet :deep(.doc-table td){border:1px solid #475569;padding:1.5pt 5pt;vertical-align:top;box-sizing:border-box;overflow-wrap:break-word}
+.sheet :deep(.doc-table td p){margin:0!important;line-height:1.15}
 .sheet :deep(.sign-table td p){margin-top:0!important}
 .sheet :deep(.sign-table){width:100%;border-collapse:collapse;margin:10pt 0}
 .sheet :deep(.sign-table td){vertical-align:top}
