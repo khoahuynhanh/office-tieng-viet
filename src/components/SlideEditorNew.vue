@@ -242,7 +242,7 @@
                 <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
-                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
               <div v-for="e in s.els" :key="e.id" class="mini-el" :style="elStyle(e)">
@@ -250,7 +250,7 @@
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
                 <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
-                  <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody>
+                  <colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody>
                 </table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
@@ -278,7 +278,7 @@
                 <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
                 <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
                 <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" draggable="false" />
-                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+                <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
                 <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               </div>
               <div v-for="e in slide.els" :key="e.id" class="el" :class="{ selected: selIds.includes(e.id) || allSel, locked: e.locked, grouped: !!e.groupId }"
@@ -287,7 +287,7 @@
               <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
               <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="Ảnh trong slide" draggable="false" /><video v-else-if="e.type==='media' && e.shape==='video'" class="img-el" :src="e.src" controls></video><audio v-else-if="e.type==='media'" class="img-el" :src="e.src" controls></audio>
               <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }">
-                <tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
+                <colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0, editing: editingId === e.id }" :style="tableCellStyle(e, r, c)" :contenteditable="editingId === e.id" spellcheck="false" @pointerdown="onInlinePointerDown($event, e)" @keydown="onInlineCellKeydown($event, e, r, c)" @paste="onInlinePaste" @blur="commitInlineCell(e, r, c, $event)">{{ cell }}</td></tr></tbody>
               </table>
               <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
               <input v-if="e.type === 'chart' && editingId === e.id" class="chart-title-editor" :data-el-id="e.id" :value="e.text" :style="{ color: e.color, fontFamily: e.fontFamily }" aria-label="Tiêu đề biểu đồ" @pointerdown.stop @dblclick.stop @keydown="onChartTitleKeydown($event, e)" @blur="commitChartTitle(e, $event)" />
@@ -619,14 +619,14 @@
           <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
         <div v-for="(e, ei) in realSlide.els" :key="e.id" class="el" :class="'anim-' + (e.anim || 'none')" :style="{ ...elStyle(e), animationDelay: (ei * 0.15) + 's', cursor: e.link ? 'pointer' : undefined }" @click="onPresentElClick($event, e)">
           <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
       </div>
@@ -643,14 +643,14 @@
           <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
         <div v-for="e in s.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.shape==='formula'" class="text-el" :style="textStyle(e)" v-html="formulaHtml(e.text)"></div><div v-else-if="e.type === 'text'" class="text-el" :style="textStyle(e)"><template v-if="e.runs?.length"><span v-for="(r,ri) in e.runs" :key="ri" :style="runStyle(e,r)">{{ r.text }}</span></template><template v-else>{{ e.text }}</template></div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="shapeStyle(e)" @pointerdown.stop="startDrag($event, e)"><svg v-if="shapeHasCurve(e)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs v-if="e.fillSrc"><clipPath :id="'cp'+e.id"><path :d="shapePathD(e)"/></clipPath></defs><image v-if="e.fillSrc" :href="e.fillSrc" :x="fillImgX(e)" :y="fillImgY(e)" :width="fillImgW(e)" :height="fillImgH(e)" preserveAspectRatio="none" :clip-path="'url(#cp'+e.id+')'"/><path :d="shapePathD(e)" :fill="e.fillSrc?'none':(e.shape==='merged'?'transparent':e.fill)" :stroke="e.borderWidth>0?(e.borderColor||'#333333'):'none'" :stroke-width="e.borderWidth||0" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><svg v-if="e.shape==='freehand'" class="freehand-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline :points="freehandPoints(e)" fill="none" :stroke="e.fill" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div v-for="part in e.parts || []" :key="part.id" class="merged-part" :style="partStyle(part)"><svg v-if="shapeHasCurve(part)" class="bezier-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path :d="shapePathD(part)" :fill="part.fill"/></svg></div></div>
           <img v-else-if="e.type === 'image'" class="img-el" :style="imgStyle(e)" :src="e.src" alt="" />
-          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><tbody><tr v-for="(row, r) in e.rows" :key="r"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="r === 0 ? { background: e.fill, color: '#fff' } : {}">{{ cell }}</td></tr></tbody></table>
+          <table v-else-if="e.type === 'table'" class="table-el" :style="{ fontSize: fs(e.fontSize), fontFamily: e.fontFamily, color: e.color }"><colgroup><col v-for="(w, c) in (e.rows[0] || [])" :key="c" :style="{ width: tableColW(e, c) }" /></colgroup><tbody><tr v-for="(row, r) in e.rows" :key="r" :style="tableRowH(e, r)"><td v-for="(cell, c) in row" :key="c" :class="{ head: r === 0 }" :style="tableCellStyle(e, r, c)">{{ cell }}</td></tr></tbody></table>
           <div v-else-if="e.type === 'chart'" class="chart-el" v-html="chartSvg(e)"></div>
         </div>
       </div>
@@ -675,7 +675,7 @@ interface El {
   text: string; src: string; shape: string; fill: string; color: string
   fontSize: number; fontFamily: string; bold: boolean; italic: boolean
   underline: boolean; strike?: boolean; highlight?: string; dir?: 'horizontal'|'vertical'; list?: 'none'|'bullet'|'number'; align: 'left' | 'center' | 'right' | 'justify'
-  rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
+  rows: string[][]; colWidths?: number[]; rowHeights?: number[]; cellFills?: string[][]; cellColors?: string[][]; cellAligns?: string[][]; cellBold?: boolean[][]; data: ChartDatum[]; opacity: number; rotate: number; anim: string
   borderColor: string; borderWidth: number; borderStyle: string; shadow: boolean; locked: boolean
   cropTop: number; cropRight: number; cropBottom: number; cropLeft: number
   link?: string; smooth?: boolean; volume?: number; adj?: number; pts?: ShapePt[]; points?: { x: number; y: number }[]
@@ -1308,7 +1308,7 @@ function shapeStyle(e: El) {
   if (shapeHasCurve(e)) return { background: 'transparent', clipPath: 'none' as const, borderRadius: '0', border: undefined, boxSizing: 'border-box' as const }
   return {
     background: e.fillSrc ? 'transparent' : e.fill, ...(e.fillSrc ? { backgroundImage: `url(${e.fillSrc})`, backgroundSize: (e.fillZoom||100)+'% '+(e.fillZoomY||e.fillZoom||100)+'%', backgroundPosition: (e.fillX??50)+'% '+(e.fillY??50)+'%', backgroundRepeat:'no-repeat' } : {}),
-    clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : shapeClips[e.shape],
+    clipPath: e.pts?.length ? `polygon(${e.pts.map(pt=>pt.x+'% '+pt.y+'%').join(',')})` : e.shape === 'chevron' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%,${n}% 50%)` })() : e.shape === 'pentagon' ? (() => { const n = Math.min(42, Math.round(5000 * e.h / Math.max(1, e.w)) / 100); return `polygon(0 0,${100 - n}% 0,100% 50%,${100 - n}% 100%,0 100%)` })() : shapeClips[e.shape],
     borderRadius: e.adj != null ? e.adj + '%' : e.smooth ? '28px' : ['round','round1','round2','calloutRound'].includes(e.shape) ? '18px' : ['circle','ellipse','oval','smiley'].includes(e.shape) ? '50%' : '2px',
     border: e.borderWidth > 0 ? `${e.borderWidth / 9.6}cqw ${e.borderStyle || 'solid'} ${e.borderColor || '#333333'}` : undefined,
     boxSizing: 'border-box' as const,
@@ -1338,8 +1338,8 @@ function fitFontSize(e: El) {
   }
   const base = e.fontSize * widthScale
   const needH = lines * base * (e.lineHeight || 1.3)
-  if (needH <= e.h * 1.12) return Math.max(8, Math.floor(base))
-  return Math.max(8, Math.floor(base * Math.sqrt(e.h / needH)))
+  if (needH <= e.h * 1.02) return Math.max(6, Math.floor(base))
+  return Math.max(6, Math.floor(base * (e.h / needH)))
 }
 function textStyle(e: El) {
   return {
@@ -1365,8 +1365,13 @@ function imgStyle(e: El) {
   const t = clampCropN(e.cropTop), r = clampCropN(e.cropRight), b = clampCropN(e.cropBottom), l = clampCropN(e.cropLeft)
   if (!e.stretchImg) return (t || r || b || l) ? { clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` } : undefined
   const sxv = Math.max(0.05, 1 - (l + r) / 100), syv = Math.max(0.05, 1 - (t + b) / 100)
-  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l}%, ${-t}%)`, clipPath: `inset(${Math.max(0, t)}% ${Math.max(0, r)}% ${Math.max(0, b)}% ${Math.max(0, l)}%)` }
+  return { width: (100 / sxv) + '%', height: (100 / syv) + '%', maxWidth: 'none', objectFit: 'fill' as const, transform: `translate(${-l * sxv}%, ${-t * syv}%)`, clipPath: `inset(${Math.max(0, t * syv)}% ${Math.max(0, r * sxv)}% ${Math.max(0, b * syv)}% ${Math.max(0, l * sxv)}%)` }
 }
+function tableCellStyle(e: El, r: number, c: number) {
+  return { background: e.cellFills?.[r]?.[c] || (r === 0 ? e.fill : '#fff'), color: e.cellColors?.[r]?.[c] || (r === 0 ? '#fff' : e.color), textAlign: (e.cellAligns?.[r]?.[c] || 'left') as 'left'|'center'|'right', fontWeight: e.cellBold?.[r]?.[c] || r === 0 ? '700' : '400' }
+}
+function tableColW(e: El, c: number) { const w = e.colWidths?.[c]; return w ? w + '%' : undefined }
+function tableRowH(e: El, r: number) { const h = e.rowHeights?.[r]; return h ? { height: h + '%' } : undefined }
 type CropField = 'cropTop' | 'cropRight' | 'cropBottom' | 'cropLeft'
 function setCrop(field: CropField, ev: Event) {
   const e = selected.value; if (!e || (e.type !== 'image' && e.type !== 'shape')) return
@@ -3550,8 +3555,12 @@ async function openPptx(ev: Event) {
       const fontScale = e.autoFit?.type === 'text' ? (Number(e.autoFit.fontScale) || 100) / 100 : 1
       const fontSize = Math.max(6, Math.round((ht.fontSize || 18) * sx * fontScale * (tr?.gy ?? 1)))
       const ins = e.textInset || { l: 7.2, t: 3.6, r: 7.2, b: 3.6 }
-      const tx = box.x + X(Number(ins.l) || 0), ty = box.y + Y(Number(ins.t) || 0)
-      const tw = Math.max(10, box.w - X((Number(ins.l) || 0) + (Number(ins.r) || 0))), th = Math.max(10, box.h - Y((Number(ins.t) || 0) + (Number(ins.b) || 0)))
+      const styp = String(e.shapType || '')
+      const notch = Math.min(box.w * 0.42, box.h / 2)
+      const extraL = styp === 'chevron' ? notch * 0.85 : 0
+      const extraR = ['chevron', 'homePlate', 'rightArrow'].includes(styp) ? notch * 0.7 : 0
+      const tx = box.x + X(Number(ins.l) || 0) + extraL, ty = box.y + Y(Number(ins.t) || 0)
+      const tw = Math.max(10, box.w - X((Number(ins.l) || 0) + (Number(ins.r) || 0)) - extraL - extraR), th = Math.max(10, box.h - Y((Number(ins.t) || 0) + (Number(ins.b) || 0)))
       let yy = ty
       if (e.vAlign === 'mid' || e.vAlign === 'middle') {
         const needH = estLines(ht.text, fontSize, tw) * fontSize * 1.25
@@ -3574,7 +3583,7 @@ async function openPptx(ev: Event) {
         bold: ht.bold, italic: ht.italic, underline: ht.underline,
         fontFamily: cleanFontName(ht.fontFamily), align: ht.align, dir, wrap: e.wrap !== false, letterSpacing: (ht.runs.find(r => r.text.trim())?.letterSpacing || 0) * sx * fontScale,
         ...(richRuns ? { runs: richRuns } : {}),
-        ...(ht.lineHeight ? { lineHeight: ht.lineHeight } : {}),
+        ...({ lineHeight: ht.lineHeight || 1.12 }),
       })]
     }
     const mapElRaw = (e: any, slideIdx: number, tr?: { ox: number; oy: number; gx: number; gy: number }): El[] => {
@@ -3611,9 +3620,23 @@ async function openPptx(ev: Event) {
         unsupported++; return []
       }
       if (e.type === 'table') {
-        const rows = (e.data || []).map((row: any[]) => row.map(c => String(c?.text || '').replace(/\n/g, ' ')))
+        const cells: ReturnType<typeof htmlText>[][] = (e.data || []).map((row: any[]) => row.map(c => htmlText(String(c?.text || ''))))
+        const rows = cells.map(row => row.map(c => c.text.trim()))
         if (!rows.length) { unsupported++; return [] }
-        return [mkEl({ type: 'table', rows, ...box, fontSize: Math.max(10, Math.round(14 * sx)), color: '#1a1b23', fill: '#0037b0' })]
+        const sizes = cells.flat().map(c => c.fontSize).filter(Boolean).sort((a, b) => a - b)
+        const cellFs = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 14
+        const norm = (arr: any[], n: number) => { const v = Array.from({ length: n }, (_, i) => Number(arr?.[i]) || 0); const sum = v.reduce((a, b) => a + b, 0); return sum > 0 ? v.map(x => Math.round(x / sum * 1000) / 10) : undefined }
+        return [mkEl({
+          type: 'table', rows, ...box,
+          fontSize: Math.max(8, Math.round(cellFs * sx)), color: '#1a1b23',
+          fill: (e.data?.[0]?.[0]?.fillColor && String(e.data[0][0].fillColor).length >= 7) ? hexA(String(e.data[0][0].fillColor)).color : '#0037b0',
+          fontFamily: cleanFontName(cells.flat().find(c => c.fontFamily)?.fontFamily || ''),
+          colWidths: norm(e.colWidths, rows[0]?.length || 0), rowHeights: norm(e.rowHeights, rows.length),
+          cellFills: (e.data || []).map((row: any[]) => row.map(c => c?.fillColor && String(c.fillColor).length >= 7 ? hexA(String(c.fillColor)).color : '')),
+          cellColors: cells.map(row => row.map(c => c.color ? hexA(c.color).color : '')),
+          cellAligns: cells.map(row => row.map(c => c.align)),
+          cellBold: cells.map(row => row.map(c => c.bold)),
+        })]
       }
       if (e.type === 'chart') {
         const grp = e.chartType === 'comboChart' ? (e.groups || [])[0] : e
@@ -3717,6 +3740,7 @@ async function openPptx(ev: Event) {
       const title = titleElFound ? titleElFound.text.split('\n')[0].slice(0, 60) : 'Slide ' + (idx + 1)
       const notes = String(ps.note || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
       const s = mkSlide(title, bgF.fillSrc ? '#ffffff' : bgF.fill, els)
+      s.hideMaster = true // layout/master của file gốc đã nằm trong els, không vẽ master mặc định đè lên (logo footer lặp)
       s.bgImage = bgF.fillSrc || ''
       s.transition = transMap(ps.transition)
       s.notes = notes
@@ -4224,8 +4248,8 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .shape-triangle{clip-path:polygon(50% 0,100% 100%,0 100%)}
 .shape-arrow{clip-path:polygon(0 35%,65% 35%,65% 10%,100% 50%,65% 90%,65% 65%,0 65%)}
 .img-el{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
-.table-el{width:100%;height:100%;border-collapse:collapse;background:#fff}
-.table-el td{border:1px solid #cbd5e1;padding:.45em .6em;vertical-align:middle}
+.table-el{width:100%;height:100%;border-collapse:collapse;background:#fff;table-layout:fixed}
+.table-el td{border:1px solid #cbd5e1;padding:.16em .4em;vertical-align:middle;overflow:hidden;word-break:break-word;line-height:1.15}
 .table-el td.head{font-weight:700}
 .chart-el{width:100%;height:100%;display:flex;box-sizing:border-box;overflow:hidden}
 .chart-svg{flex:1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;display:block}
@@ -4253,7 +4277,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .hint{font-size:13px;color:#64748b;line-height:1.55;background:#f3f7ff;border:1px solid #dbeafe;border-radius:10px;padding:10px 12px}
 /* Trình chiếu */
 .present{position:fixed;inset:0;z-index:9999;background:#020617;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px}
-.present-canvas{width:min(1280px,96vw);max-height:82vh}
+.present-canvas{width:min(1280px,96vw,calc(82vh*16/9))}
 .present-bar{display:flex;gap:14px;align-items:center;color:#e2e8f0}
 .present-bar button{padding:9px 16px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff;cursor:pointer}
 .present-notes{color:#94a3b8;margin:0;max-width:900px;text-align:center}
@@ -4294,7 +4318,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
   .add-slide-btn{width:auto;flex:none;align-self:center;margin:0}
   .canvas-wrap{padding:12px}
   .canvas{width:min(1120px,100%,max(280px,calc((100dvh - 392px)*1.7778)))}
-  .present-canvas{width:min(1280px,96vw)}
+  .present-canvas{width:min(1280px,96vw,calc(82vh*16/9))}
   .status-hint{display:none}
   .panel-toggle{display:inline-flex}
   .panel{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:58dvh;z-index:9500;border-left:none;border-top:2px solid #0037b0;border-radius:16px 16px 0 0;box-shadow:0 -12px 40px #0f172a40;transform:translateY(105%);transition:transform .25s ease;visibility:hidden}
