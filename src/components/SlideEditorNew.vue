@@ -1326,20 +1326,20 @@ function fitFontSize(e: El) {
   const text = String(e.text || '')
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-  const availW = Math.max(12, e.w - 6)
+  const availW = Math.max(12, e.w - (e.wrap === false ? 28 : 6))
   const lh = e.lineHeight || 1.12
   let lines = 0, widthScale = 1
   for (const l of text.split('\n')) {
     if (!l) { lines += 1; continue }
-    let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold, !!e.italic)
+    let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold || !!(e.runs || []).some(r => r.bold), !!e.italic)
     if (!(mw > 0)) { let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.02 : 0.52; mw = units * e.fontSize }
-    mw *= 1.03
+    mw *= e.wrap === false ? 1.1 : 1.03
     if (mw <= availW) { lines += 1; continue }
     const ratio = mw / availW
     if (e.wrap === false || ratio <= 1.38) {
       // Dòng gốc trong PPTX gần vừa khung: co nhẹ cho vừa một dòng, không để trình duyệt
       // tự xuống dòng thêm rồi chồng lên phần tử dưới (slogan header, callout).
-      widthScale = Math.min(widthScale, Math.max(0.72, availW / mw))
+      widthScale = Math.min(widthScale, Math.max(e.wrap === false ? 0.45 : 0.72, availW / mw))
       lines += 1
     } else {
       // Văn bản dài thật sự phải xuống dòng: đếm dòng ước lượng, không co theo chiều ngang.
@@ -3759,8 +3759,15 @@ async function openPptx(ev: Event) {
         const key = [e.x, e.y, e.w, e.h, e.rotate, e.src.length, e.src.slice(0, 64)].join('|')
         if (seenImg.has(key)) els.splice(i, 1); else seenImg.add(key)
       }
-      // Ảnh sát mép slide giữ nguyên kích thước gốc, canvas overflow:hidden tự cắt như PowerPoint.
-      // Thu nhỏ khung cho vừa mép sẽ bóp méo logo header/footer.
+      // Ảnh tràn mép slide một ít (logo header/footer master): dịch vào trong slide,
+      // giữ nguyên kích thước/tỉ lệ để không bị canvas cắt đáy/đỉnh, không bóp méo.
+      for (const e of els) {
+        if (e.type !== 'image' || e.rotate) continue
+        if (e.y < 0 && -e.y <= e.h * 0.25) e.y = 0
+        if (e.y + e.h > H && e.y + e.h - H <= e.h * 0.25) e.y = H - e.h
+        if (e.x < 0 && -e.x <= e.w * 0.25) e.x = 0
+        if (e.x + e.w > W && e.x + e.w - W <= e.w * 0.25) e.x = W - e.w
+      }
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
       keyed.sort((a, b) => a.k - b.k || a.i - b.i)
