@@ -1327,17 +1327,22 @@ function fitFontSize(e: El) {
   const text = String(e.text || '')
   if (!text || e.dir === 'vertical') return e.fontSize
   const cjk = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/
-  const availW = Math.max(12, e.w - (e.wrap === false ? Math.max(36, e.w * 0.09) : 6))
-  const lh = e.lineHeight || 1.12
+  const availW = Math.max(12, e.w - (e.wrap === false ? Math.max(56, e.w * 0.14) : 6))
+  // Dấu tiếng Việt xếp tầng (ắ/ộ/ệ...) cần line-height tối thiểu, font gốc thiếu trên máy
+  // sẽ fallback từng ký tự có dấu sang font khác rộng/cao hơn: chừa hệ số an toàn riêng.
+  const hasViet = /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(text)
+  const lh = Math.max(e.lineHeight || 1.12, hasViet ? 1.02 : 0)
   let lines = 0, widthScale = 1
   for (const l of text.split('\n')) {
     if (!l) { lines += 1; continue }
     let mw = measureTextW(l, e.fontFamily, e.fontSize, !!e.bold || !!(e.runs || []).some(r => r.bold), !!e.italic)
     // Font CJK gốc (Meiryo/Yu Gothic) thường không có trên máy: canvas đo bằng font dự phòng
     // hẹp hơn lúc vẽ thật. Lấy max với ước lượng đơn vị CJK để không tràn khung (callout).
-    let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.04 : 0.54
+    let units = 0; for (const ch of l) units += cjk.test(ch) ? 1.04 : ch === ' ' ? 0.3 : /[A-Z\u00C0-\u024F\u1EA0-\u1EF9]/.test(ch) && ch === ch.toUpperCase() ? 0.68 : /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(ch) ? 0.57 : 0.54
     mw = Math.max(mw, units * e.fontSize)
-    mw *= e.wrap === false ? 1.18 : 1.03
+    mw += Math.max(0, (e.letterSpacing || 0)) * l.length
+    if (hasViet) mw *= 1.07
+    mw *= e.wrap === false ? 1.32 : 1.03
     if (mw <= availW) { lines += 1; continue }
     const ratio = mw / availW
     if (e.wrap === false || ratio <= 1.38) {
@@ -1355,11 +1360,12 @@ function fitFontSize(e: El) {
   // Hộp PPTX thường chật chiều cao (spAutoFit/normAutofit đã tính trong file gốc):
   // chỉ co thêm khi tràn rõ rệt, tránh co hai lần làm tiêu đề nhỏ bất thường.
   if (needH <= e.h * 1.18) return Math.max(6, Math.floor(base))
-  return Math.max(6, Math.floor(base * Math.max(0.78, (e.h * 1.18) / needH)))
+  // Hộp thấp hơn một dòng chữ (nhãn Magic Design h14/font16): co đủ để không tràn chồng dòng dưới.
+  return Math.max(6, Math.floor(base * Math.max(lines <= 1 ? 0.58 : 0.72, (e.h * 1.18) / needH)))
 }
 function textStyle(e: El) {
   return {
-    fontSize: fs(fitFontSize(e)), fontFamily: e.fontFamily, color: e.color, whiteSpace: (e.wrap === false ? 'pre' : 'pre-wrap') as 'pre' | 'pre-wrap', wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: e.lineHeight || 1.25,
+    fontSize: fs(fitFontSize(e)), fontFamily: `'${e.fontFamily}', 'Segoe UI', Arial, sans-serif`, color: e.color, whiteSpace: (e.wrap === false ? 'pre' : 'pre-wrap') as 'pre' | 'pre-wrap', wordBreak: 'break-word' as const, overflow: 'visible' as const, lineHeight: Math.max(e.lineHeight || 1.25, /[\u00C0-\u024F\u1EA0-\u1EF9]/.test(e.text || '') ? 1.02 : 0),
     fontWeight: e.bold ? '700' : '400', fontStyle: e.italic ? 'italic' : 'normal', letterSpacing: e.letterSpacing ? (e.letterSpacing / 9.6) + 'cqw' : undefined,
     textDecoration: [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none', textAlign: e.align, background: e.highlight||'transparent', writingMode: e.dir==='vertical' ? 'vertical-rl' as const : 'horizontal-tb' as const,
   }
@@ -1372,7 +1378,7 @@ function runStyle(e: El, r: NonNullable<El['runs']>[number]) {
     fontWeight: r.bold === undefined ? undefined : r.bold ? '700' : '400',
     fontStyle: r.italic === undefined ? undefined : r.italic ? 'italic' : 'normal',
     textDecoration: r.underline ? 'underline' : undefined,
-    fontFamily: r.fontFamily || undefined,
+    fontFamily: r.fontFamily ? `'${r.fontFamily}', 'Segoe UI', Arial, sans-serif` : undefined,
   }
 }
 function chartKind(e: El): string { return CHART_KINDS.includes(e.shape) ? e.shape : 'bar' }
@@ -3758,7 +3764,7 @@ async function openPptx(ev: Event) {
         const dup = els.some(e => e.type === 'image' && Math.abs(e.x - px) < 6 && Math.abs(e.y - py) < 6 && Math.abs(e.w - pw) < 10 && Math.abs(e.h - ph) < 10)
         if (dup) continue
         const el = mkEl({ type: 'image', src: pic.src, x: px, y: py, w: pw, h: ph, stretchImg: true, cropLeft: pic.crop?.l || 0, cropRight: pic.crop?.r || 0, cropTop: pic.crop?.t || 0, cropBottom: pic.crop?.b || 0 })
-        ;(el as any)._ord = pic.layout ? -1e9 + pic.frac : ordMin + pic.frac * Math.max(1, ordMax - ordMin)
+        ;(el as any)._ord = pic.layout ? -1e9 + pic.frac : ordMin + pic.frac * Math.max(1, ordMax - ordMin); if (pic.layout) (el as any)._layout = true
         els.push(el)
       }
       const seenImg = new Set<string>()
@@ -3776,6 +3782,13 @@ async function openPptx(ev: Event) {
         // giữ nguyên vị trí neo. Dịch cả ảnh lên sẽ cắt qua đường kẻ footer/header,
         // để lại mảnh logo vỡ dưới đường kẻ; thu tại chỗ thì dải logo hiện trọn.
         if (e.type === 'image') {
+          // Dải logo footer master (ảnh sprite lặp mảnh, tràn đáy): chỉ hiện motif đầu tiên
+          // trọn vẹn trong canvas, không để cả dải mảnh vỡ chồng dưới đường kẻ footer.
+          if (e.y > H * 0.85 && e.w > e.h * 3 && e.y + e.h >= H - 8) {
+            e.cropRight = Math.max(e.cropRight || 0, 78); e.w = Math.max(24, Math.round(e.w * 0.22))
+            if (e.y + e.h > H - 4) { const nh = H - 4 - e.y; e.w = Math.max(20, Math.round(e.w * nh / e.h)); e.h = nh }
+            continue
+          }
           const bleedB = e.y + e.h - H, bleedT = -e.y, bleedR = e.x + e.w - W, bleedL = -e.x
           if (bleedB > 0 && bleedB <= e.h * 0.25 && e.y > 0) { const nh = H - e.y; e.w = Math.max(4, Math.round(e.w * nh / e.h)); e.h = nh; continue }
           if (bleedT > 0 && bleedT <= e.h * 0.25) { const nh = e.h - bleedT; e.w = Math.max(4, Math.round(e.w * nh / e.h)); e.h = nh; e.y = 0; continue }
@@ -3791,7 +3804,9 @@ async function openPptx(ev: Event) {
         if (e.x + e.w > W && e.x + e.w - W <= Math.max(24, e.w * 0.9)) e.x = Math.max(0, W - e.w)
       }
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
-      const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
+      // Master/layout luôn dưới nội dung slide (nền trắng master không chồng lên chữ slide);
+      // chữ layout (tiêu đề/slogan/footer) nằm trên nền master nhưng dưới phần tử slide.
+      const keyed = els.map((e, i) => ({ e, k: ((e as any)._layout ? (e.type === 'text' ? -2e9 : -3e9) : 0) + (typeof (e as any)._ord === 'number' ? (e as any)._ord : i), i }))
       keyed.sort((a, b) => a.k - b.k || a.i - b.i)
       els.splice(0, els.length, ...keyed.map(t => t.e))
       // Chữ bị hình/ảnh đặc vẽ sau che gần hết (vd nhãn R&D trong nhóm LAB slide 4):
