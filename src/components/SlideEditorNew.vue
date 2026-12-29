@@ -854,7 +854,7 @@ const aiShapeText=ref('');const deckTitleRef = ref<HTMLInputElement|null>(null)
 const deckTabs = ref<any[]>((()=>{try{const a=JSON.parse(localStorage.getItem('office-deck-tabs')||'null');if(a?.length)return a}catch{}return [{id:'d1',title:localStorage.getItem('office-slides-new-title')||'Bài thuyết trình chưa đặt tên',data:null}]})())
 const activeDeckId = ref('d1')
 function syncTab(){const t=deckTabs.value.find(x=>x.id===activeDeckId.value);if(t){t.title=deckTitle.value;t.data=snapshot()}void idbSet('deck-tabs', JSON.parse(JSON.stringify(deckTabs.value)))}
-function switchDeck(id:string){if(id===activeDeckId.value)return;syncTab();const t=deckTabs.value.find(x=>x.id===id);if(!t)return;activeDeckId.value=id;if(t.data)restore(t.data);cur.value=0;selId.value=''}
+function switchDeck(id:string){if(id===activeDeckId.value)return;clearIssues();syncTab();const t=deckTabs.value.find(x=>x.id===id);if(!t)return;activeDeckId.value=id;if(t.data)restore(t.data);cur.value=0;selId.value=''}
 function closeDeck(id:string){if(deckTabs.value.length<=1){newDeck();return}const i=deckTabs.value.findIndex(x=>x.id===id);deckTabs.value.splice(i,1);if(id===activeDeckId.value){const t=deckTabs.value[Math.max(0,i-1)];activeDeckId.value=t.id;if(t.data)restore(t.data)}flash('Đã đóng bài, các bài còn lại vẫn ở tab bên cạnh.')}
 function deckHasContent(){return slides.value.length>1||slides.value.some(s=>s.els.length>0)}
 function openInNewTab(title:string){if(!deckHasContent())return false;syncTab();const id='d'+Date.now();deckTabs.value.push({id,title,data:null});activeDeckId.value=id;return true}
@@ -1000,6 +1000,7 @@ function unifyFont() { pushHistory(); slides.value.forEach(x => x.els.forEach(e 
 function swapColors() { pushHistory(); const o = oldColor.value.toLowerCase(); slides.value.forEach(x => { if (x.bg.toLowerCase() === o) x.bg = newColor.value; x.els.forEach(e => { if (e.fill.toLowerCase() === o) e.fill = newColor.value; if (e.color.toLowerCase() === o) e.color = newColor.value; if (e.borderColor.toLowerCase() === o) e.borderColor = newColor.value }) }) }
 const deckRatio = ref(localStorage.getItem('office-slides-ratio') || '16:9')
 const issues = ref<{ slide: number; text: string }[]>([])
+function clearIssues(){ issues.value = []; checked.value = false }
 const checked = ref(false)
 const animations = [
   ['none','Không hiệu ứng'],['fade','Vào: Hiện dần'],['fly','Vào: Bay vào'],['zoom','Vào: Phóng to'],['bounce','Vào: Nảy lên'],['wipeIn','Vào: Lau vào'],['splitIn','Vào: Tách vào'],
@@ -3762,11 +3763,13 @@ async function openPptx(ev: Event) {
       // Ảnh tràn mép slide một ít (logo header/footer master): dịch vào trong slide,
       // giữ nguyên kích thước/tỉ lệ để không bị canvas cắt đáy/đỉnh, không bóp méo.
       for (const e of els) {
-        if (e.type !== 'image' || e.rotate) continue
-        if (e.y < 0 && -e.y <= e.h * 0.25) e.y = 0
-        if (e.y + e.h > H && e.y + e.h - H <= e.h * 0.25) e.y = H - e.h
-        if (e.x < 0 && -e.x <= e.w * 0.25) e.x = 0
-        if (e.x + e.w > W && e.x + e.w - W <= e.w * 0.25) e.x = W - e.w
+        if (e.rotate) continue
+        // Phần tử master/footer tràn mép ít (bleed theo thiết kế gốc): dịch trọn vào slide,
+        // không để thò ra ngoài canvas. Áp mọi loại (ảnh/chữ/hình), tràn tới 40% kích thước.
+        if (e.y < 0 && -e.y <= Math.max(16, e.h * 0.4)) e.y = 0
+        if (e.y + e.h > H && e.y + e.h - H <= Math.max(16, e.h * 0.4)) e.y = Math.max(0, H - e.h)
+        if (e.x < 0 && -e.x <= Math.max(16, e.w * 0.4)) e.x = 0
+        if (e.x + e.w > W && e.x + e.w - W <= Math.max(16, e.w * 0.4)) e.x = Math.max(0, W - e.w)
       }
       // Thứ tự lớp đúng như file gốc: layout/master ở dưới, phần tử slide theo order XML.
       const keyed = els.map((e, i) => ({ e, k: typeof (e as any)._ord === 'number' ? (e as any)._ord : i, i }))
@@ -3820,7 +3823,7 @@ async function openPptx(ev: Event) {
     if (!out.length) throw new Error('Không đọc được slide nào trong file.')
     pushHistory()
     const keptOld = openInNewTab(file.name.replace(/\.pptx$/i, ''))
-    slides.value = out; cur.value = 0; selId.value = ''
+    clearIssues(); slides.value = out; cur.value = 0; selId.value = ''
     resetMasters()
     slides.value.forEach(s => { s.hideMaster = true })
     deckTitle.value = file.name.replace(/\.pptx$/i, ''); origPptxBuf = buf; origPptxSnap = JSON.stringify(slides.value)
@@ -4126,20 +4129,41 @@ function unmergeShapes() {
 async function aiFromLong(){const text=aiLong.value.trim();if(!text){flash('Dán văn bản dài trước.');return}aiPrompt.value=text.split('\n')[0].slice(0,80);const paras=text.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);pushHistory();slides.value=deckFromOutline(aiPrompt.value,paras.slice(0,9).map((p,i)=>({title:p.split(/[.!?]/)[0].slice(0,70)||('Phần '+(i+1)),bullets:p.split(/[.!?\n]/).map(x=>x.trim()).filter(Boolean).slice(1,5)})));deckTitle.value=aiPrompt.value;cur.value=0;flash('Đã chia văn bản dài thành '+slides.value.length+' slide.')}
 function checkDeck() {
   const found: { slide: number; text: string }[] = []
+  const seen = new Set<string>()
+  const add = (i: number, label: string, msg: string) => {
+    const key = i + '|' + msg
+    if (seen.has(key) || found.length >= 60) return
+    seen.add(key); found.push({ slide: i, text: label + msg })
+  }
   slides.value.forEach((s, i) => {
     const label = `Slide ${i + 1} (${s.title}): `
-    if (!s.els.length) found.push({ slide: i, text: label + 'slide trống.' })
-    if (!s.els.some(e => e.type === 'text' && e.text.trim())) found.push({ slide: i, text: label + 'chưa có chữ/tiêu đề.' })
+    if (!s.els.length) { add(i, label, 'slide trống.'); return }
     for (const e of s.els) {
-      if (e.x < 0 || e.y < 0 || e.x + e.w > W + 4 || e.y + e.h > H + 4) found.push({ slide: i, text: label + typeName(e.type) + ' nằm ngoài khung slide.' })
-      if (e.type === 'text') {
-        if (e.fontSize < 16) found.push({ slide: i, text: label + 'có chữ quá nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.' })
-        const charsPerLine = Math.max(8, e.w / (e.fontSize * 0.52))
+      // Bleed master/footer tràn mép ít là thiết kế gốc, chỉ báo khi tràn rõ (>24px).
+      if (e.x < -24 || e.y < -24 || e.x + e.w > W + 24 || e.y + e.h > H + 24)
+        add(i, label, typeName(e.type) + ' nằm ngoài khung slide.')
+      if (e.type === 'text' && e.text.trim()) {
+        if (e.fontSize < 9) add(i, label, 'có chữ rất nhỏ (' + e.fontSize + 'px), khó đọc khi trình chiếu.')
+        const fs2 = fitFontSize(e)
+        const charsPerLine = Math.max(8, e.w / (fs2 * 0.52))
         const lines = e.text.split('\n').reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / charsPerLine)), 0)
-        if (lines * e.fontSize * 1.28 > e.h + 12) found.push({ slide: i, text: label + 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”' })
-        if (e.color.toLowerCase() === s.bg.toLowerCase()) found.push({ slide: i, text: label + 'màu chữ trùng màu nền, sẽ không đọc được.' })
+        if (lines * fs2 * (e.lineHeight || 1.12) > e.h * 1.45 + 16)
+          add(i, label, 'chữ có thể tràn hộp: “' + e.text.slice(0, 36) + '…”')
+        const runColors = (e.runs || []).map(r => (r.color || '').toLowerCase()).filter(Boolean)
+        if (!e.highlight && e.color.toLowerCase() === s.bg.toLowerCase() && !runColors.some(c => c !== s.bg.toLowerCase()))
+          add(i, label, 'màu chữ trùng màu nền, sẽ không đọc được.')
       }
-      for(const o of s.els){if(o!==e&&e.x<o.x+o.w&&e.x+e.w>o.x&&e.y<o.y+o.h&&e.y+e.h>o.y){found.push({slide:i,text:label+'phần tử chồng chéo nhau.'});break}} if (e.type === 'image' && !e.src) found.push({ slide: i, text: label + 'ảnh thiếu nguồn.' })
+      if (e.type === 'image' && !e.src) add(i, label, 'ảnh thiếu nguồn.')
+    }
+    // Chồng chéo: chỉ chữ đè chữ đáng kể (>35% hộp nhỏ hơn) mới là lỗi thật;
+    // chữ trên hình/ảnh/bảng là bố cục bình thường, không báo giả.
+    const texts = s.els.filter(e => e.type === 'text' && e.text.trim() && !e.rotate)
+    for (let a = 0; a < texts.length; a++) for (let b = a + 1; b < texts.length; b++) {
+      const e = texts[a], o = texts[b]
+      const iw = Math.min(e.x + e.w, o.x + o.w) - Math.max(e.x, o.x)
+      const ih = Math.min(e.y + e.h, o.y + o.h) - Math.max(e.y, o.y)
+      if (iw > 8 && ih > 8 && iw * ih > 0.35 * Math.min(e.w * e.h, o.w * o.h))
+        add(i, label, 'hai hộp chữ chồng chéo nhau: “' + e.text.slice(0, 24) + '…” / “' + o.text.slice(0, 24) + '…”')
     }
   })
   issues.value = found; checked.value = true; panelTab.value = 'design'; showPanel.value = true
@@ -4754,6 +4778,7 @@ main{flex:1;display:flex;min-height:0;min-width:0}
 .sub-menu-left{left:160px;top:166px;transform:none;z-index:63}
 /* Navi tầng 2 sát Navi trái như PPTist (panel 160px) */
 @media(max-width:900px){.text-ribbon,.sub-ribbon,.sub-menu-left{left:0}}
+.canvas{overflow:hidden!important}.thumb-canvas{overflow:hidden!important}.el:not(.selected):has(>.img-el){overflow:hidden}.mini-el:has(>.img-el){overflow:hidden}
 .canvas.drawing{cursor:crosshair}
 .canvas.drawing .el{pointer-events:none}
 .freehand-svg{width:100%;height:100%;display:block;overflow:visible}
