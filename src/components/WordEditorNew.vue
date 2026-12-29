@@ -424,9 +424,17 @@
         <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
 
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
-        <input class="find wide tpl-search" v-model="tplSearch" placeholder="Tìm mẫu… (gõ không dấu vẫn ra)" aria-label="Tìm mẫu" />
-        <button class="tpl" v-for="t in filteredTemplates" :key="t.name" @click="insertTemplate(t)">{{ t.name }}</button>
-        <p class="panel-note" v-if="tplSearch && !filteredTemplates.length">Không tìm thấy mẫu nào tên "{{ tplSearch }}".</p>
+        <div class="tpl-select" @click.stop>
+          <button type="button" class="tpl-box" :class="{ open: tplOpen }" aria-haspopup="listbox" :aria-expanded="tplOpen" @click="tplOpen = !tplOpen">
+            <span class="tpl-box-label">{{ tplChosen || 'Chọn mẫu văn bản…' }}</span>
+            <span class="ms tpl-arrow" aria-hidden="true">expand_more</span>
+          </button>
+          <div v-if="tplOpen" class="tpl-dropdown" role="listbox">
+            <input class="find wide tpl-search" v-model="tplSearch" placeholder="Tìm mẫu… (gõ không dấu vẫn ra)" aria-label="Tìm mẫu" />
+            <button type="button" class="tpl" role="option" v-for="t in filteredTemplates" :key="t.name" @click="chooseTemplate(t)">{{ t.name }}</button>
+            <p class="panel-note" v-if="tplSearch && !filteredTemplates.length">Không tìm thấy mẫu nào tên "{{ tplSearch }}".</p>
+          </div>
+        </div>
         <p class="panel-note">Mẫu theo thể thức Nghị định 30/2020/NĐ-CP: quốc hiệu, tiêu ngữ, địa danh ngày tháng, kính gửi, ký tên. Bấm mẫu sẽ chèn ở một trang mới riêng.</p>
 
         <h4>BÌNH LUẬN ({{ comments.length }})</h4>
@@ -2506,6 +2514,9 @@ const templates = [
 ]
 // --- Tìm mẫu: gõ không dấu vẫn ra (vd. "don xin nghi viec") ---
 const tplSearch = ref('')
+const tplOpen = ref(false)
+const tplChosen = ref('')
+function chooseTemplate(t: { name: string; body: string }) { tplChosen.value = t.name; tplOpen.value = false; insertTemplate(t) }
 const normVi = (s: string) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 const filteredTemplates = computed(() => {
   const q = normVi(tplSearch.value.trim())
@@ -4553,8 +4564,9 @@ onMounted(() => {
     const sel = window.getSelection()
     if (sel?.rangeCount && el.contains(sel.anchorNode)) syncSelection()
   })
-  document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false; thumbMenu.value = null })
+  document.addEventListener('click', () => { ctxMenu.value = null; paraPop.value = false; thumbMenu.value = null; tplOpen.value = false })
   document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { thumbMenu.value = null; ctxMenu.value = null; tplOpen.value = false; return }
     if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || (ev.key || '').toLowerCase() !== 'z' || !structuralUndo) return
     const t = ev.target as HTMLElement | null
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
@@ -4725,6 +4737,15 @@ onMounted(() => {
 .panel-btn:disabled{opacity:1;background:#1e293b;color:#bae6fd;cursor:not-allowed}
 .spell-result{margin-top:9px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;font-size:13px;white-space:pre-wrap;line-height:1.5}
 .tpl{display:block;width:100%;text-align:left;margin-bottom:7px;padding:10px 12px;border:1px solid #d7dde8;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:14px}
+.tpl-select{position:relative;margin-bottom:7px}
+.tpl-box{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;text-align:left;padding:10px 12px;border:1px solid #c3cede;border-radius:9px;background:#fff;cursor:pointer;font-size:14px;color:#1a1b23}
+.tpl-box:hover,.tpl-box.open{border-color:#0037b0}
+.tpl-box-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl-arrow{flex:none;color:#475569;transition:transform .15s}
+.tpl-box.open .tpl-arrow{transform:rotate(180deg)}
+.tpl-dropdown{margin-top:6px;padding:8px;border:1px solid #d7dde8;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(15,23,42,.16);max-height:340px;overflow-y:auto}
+.tpl-dropdown .tpl{margin-bottom:5px}
+.tpl-dropdown .tpl:last-child{margin-bottom:0}
 .find.wide.tpl-search{width:100%;margin-bottom:7px;box-sizing:border-box}
 .sheet :deep(mark.find-hl){background:#fde047;color:inherit;border-radius:2px}
 .status-btn{border:1px solid #d7dde8;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:13px;color:#475569}
