@@ -1013,6 +1013,7 @@ function restoreRange(): boolean {
   return !!(sel?.rangeCount && el.contains(sel.anchorNode))
 }
 function exec(cmd: string, value?: string) {
+  if (cmd === 'undo' && structuralUndo && undoStructural()) return
   // Canh doan khi dang chon hop chu/shape: ap vao chu trong hop
   const alignMap: Record<string, string> = { justifyLeft: 'left', justifyCenter: 'center', justifyRight: 'right', justifyFull: 'justify' }
   if (alignMap[cmd]) {
@@ -1208,8 +1209,10 @@ function insertBlocksHtml(html: string, opts: { fallback?: 'start' | 'end'; care
       let top: Node = range.startContainer
       while (top.parentNode && top.parentNode !== el) top = top.parentNode
       if (top.parentNode !== el || (top as HTMLElement).tagName === 'TABLE' || (top as HTMLElement).classList?.contains('auto-gap') || (top as HTMLElement).classList?.contains('float-box') || (top as HTMLElement).classList?.contains('toc')) {
-        // Con trỏ trong bảng: chèn sau bảng, không cắt bảng
-        place(top.nextSibling)
+        // Con trỏ trong bảng: chèn sau cả bảng gồm mảnh tiếp nối qua trang
+        let ref: Node | null = top.nextSibling
+        while (ref && ((ref as HTMLElement).classList?.contains('auto-gap') || (ref as HTMLElement).hasAttribute?.('data-cont'))) ref = ref.nextSibling
+        place(ref)
       } else {
         const topEl = top as HTMLElement
         const beforeRange = document.createRange()
@@ -1328,6 +1331,30 @@ function insertLink() {
 // Thêm trang trống (như thêm slide trắng): tờ trắng mới sau trang đang chọn,
 // nội dung cũ giữ nguyên, con trỏ sang tờ mới gõ được. Khác Ngắt trang
 // (Ngắt trang cắt nội dung tại con trỏ sang tờ sau).
+// Gộp phần tiếp nối (data-cont) chỉ khi khối trước cùng thẻ: chèn ngắt trang
+// giữa hai mảnh bảng từng làm mảnh sau bị nhét vào <p> rỗng -> mất bảng/trang.
+function mergeCont(root: HTMLElement) {
+  root.querySelectorAll('[data-cont]').forEach(n => {
+    const prev = n.previousElementSibling as HTMLElement | null
+    const el = n as HTMLElement
+    if (!prev || prev.classList.contains('page-break') || prev.classList.contains('auto-gap') || prev.tagName !== el.tagName) { el.removeAttribute('data-cont'); return }
+    if (el.tagName === 'TABLE') {
+      const tb = el.querySelector('tbody') || el, ptb = prev.querySelector('tbody') || prev
+      Array.from(tb.children).forEach(r => ptb.appendChild(r)); el.remove()
+    } else { prev.innerHTML += el.innerHTML; el.remove() }
+  })
+}
+let structuralUndo: { html: string; label: string } | null = null
+function pushStructuralUndo(label: string) { structuralUndo = { html: cleanHtml(), label } }
+function undoStructural(): boolean {
+  const el = editor(); if (!el || !structuralUndo) return false
+  const { html, label } = structuralUndo; structuralUndo = null
+  el.innerHTML = html || '<p></p>'
+  selectedAnchor.value = null; selectedImg.value = null; multiSel.value = []
+  onInput(); nextTick(() => { decorateBoxes(); paginate(); focusEditor() })
+  flash('Đã hoàn tác: ' + label + '. Nội dung đã khôi phục.')
+  return true
+}
 function pageGroups(el: HTMLElement): HTMLElement[][] {
   const groups: HTMLElement[][] = [[]]
   Array.from(el.children).forEach(c => {
@@ -1339,6 +1366,7 @@ function pageGroups(el: HTMLElement): HTMLElement[][] {
 }
 function addBlankPage(afterPage: number) {
   const el = editor(); if (!el) return
+  pushStructuralUndo('thêm trang trống')
   const groups = pageGroups(el)
   const nextGroup = groups[afterPage] // nhóm của trang kế tiếp (afterPage là số trang 1-based đang chọn)
   const ref = nextGroup && nextGroup.length ? nextGroup[0] : null
@@ -1367,6 +1395,7 @@ function rebuildPageGroups(el: HTMLElement, groups: HTMLElement[][]) {
 }
 function movePage(from: number, to: number) {
   const el = editor(); if (!el || from === to || from < 1 || to < 1) return
+  pushStructuralUndo('dời trang')
   const groups = pageGroups(el)
   if (from > groups.length || to > groups.length) return
   const [moved] = groups.splice(from - 1, 1)
@@ -1389,6 +1418,7 @@ function deletePage(n: number) {
   if (pageCount.value <= 1) { flash('Văn bản chỉ còn một trang.'); return }
   const hasContent = group.some(h => (h.innerText || '').trim() || h.querySelector('img,table'))
   const doDelete = () => {
+    pushStructuralUndo('xóa trang ' + n)
     const gs = pageGroups(el)
     gs.splice(n - 1, 1)
     rebuildPageGroups(el, gs)
@@ -1422,6 +1452,7 @@ function insertPageBreak() {
   // mới (không nhảy về trang đầu). Viết riêng thay vì insertBlocksHtml vì
   // khối rỗng + cuộn theo div ngắt từng làm view/con trỏ lạc trang.
   const el = editor(); if (!el) return
+  pushStructuralUndo('ngắt trang')
   const sel0 = window.getSelection()
   if (!(sel0?.rangeCount && sel0.anchorNode && el.contains(sel0.anchorNode))) restoreRange()
   const sel = window.getSelection()
@@ -1441,8 +1472,10 @@ function insertPageBreak() {
       let top: Node = range.startContainer
       while (top.parentNode && top.parentNode !== el) top = top.parentNode
       if (top.parentNode !== el || (top as HTMLElement).tagName === 'TABLE' || (top as HTMLElement).classList?.contains('auto-gap') || (top as HTMLElement).classList?.contains('float-box') || (top as HTMLElement).classList?.contains('toc')) {
-        // Con trỏ trong bảng/khối đặc biệt: ngắt sau khối đó, không cắt bảng
-        const ref = top.nextSibling
+        // Con trỏ trong bảng: ngắt sau cả bảng gồm mảnh tiếp nối qua trang,
+        // không chèn giữa hai mảnh làm mất phần bảng ở trang sau
+        let ref: Node | null = top.nextSibling
+        while (ref && ((ref as HTMLElement).classList?.contains('auto-gap') || (ref as HTMLElement).hasAttribute?.('data-cont'))) ref = ref.nextSibling
         el.insertBefore(brk, ref); el.insertBefore(empty, ref)
       } else {
         const topEl = top as HTMLElement
@@ -1585,6 +1618,7 @@ function onEditorKeydown(ev: KeyboardEvent) {
     if (k === 'r') { ev.preventDefault(); exec('justifyRight'); return }
     if (k === 'j') { ev.preventDefault(); exec('justifyFull'); return }
     if (ev.key === 'Enter') { ev.preventDefault(); insertPageBreak(); return }
+    if (k === 'z' && !ev.shiftKey && structuralUndo) { ev.preventDefault(); undoStructural(); return }
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Home') {
     ev.preventDefault()
@@ -2392,10 +2426,7 @@ function stopRead() { if ('speechSynthesis' in window) speechSynthesis.cancel();
 // --- Phân trang cột báo: đo ở 1 cột, chèn vách ngăn spanning để mỗi tờ có đủ cột ---
 function paginateColumns(el: HTMLElement, caret: { start: number; end: number } | null) {
   el.querySelectorAll('.auto-gap').forEach(n => n.remove())
-  el.querySelectorAll('[data-cont]').forEach(n => {
-    const prev = n.previousElementSibling as HTMLElement | null
-    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
-  })
+  mergeCont(el)
   if (!el.children.length) el.innerHTML = '<p></p>'
   const top = margins.value.top * MM, bottom = margins.value.bottom * MM
   const contentH = pageHpx.value - top - bottom
@@ -2467,10 +2498,7 @@ function insertTemplate(t: { name: string; body: string }) {
   // Đây là đường chèn mẫu duy nhất (nút mẫu cột phải); không dùng
   // insertBlocksHtml tại con trỏ cho mẫu.
   el.querySelectorAll('.auto-gap').forEach(n => n.remove())
-  el.querySelectorAll('[data-cont]').forEach(n => {
-    const prev = n.previousElementSibling as HTMLElement | null
-    if (prev) { prev.innerHTML += n.innerHTML; n.remove() }
-  })
+  mergeCont(el)
   const isJunk = (n: Element) => n.classList.contains('page-break') || n.classList.contains('auto-gap')
     || (!n.textContent?.trim() && !n.querySelector('img,table'))
   // Dọn đệm/ngắt trang/khối rỗng ở cuối để không tạo tờ gần trắng thừa
@@ -2780,7 +2808,8 @@ function repaintSheet() {
   void el.offsetHeight
   requestAnimationFrame(() => { if (el.isConnected) el.style.transform = '' })
 }
-function onInput() {
+function onInput(ev?: Event) {
+  if (ev?.isTrusted) structuralUndo = null // đã gõ/sửa thật: Ctrl+Z nhường hoàn tác gõ chữ
   dedupeFnRefs()
   updateStats()
   schedulePaginate()
@@ -2885,11 +2914,7 @@ function cleanHtml(): string {
   clone.querySelectorAll('.sel-anchor,.sel-multi,.editing-anchor').forEach(n => { n.classList.remove('sel-anchor', 'sel-multi', 'editing-anchor'); n.removeAttribute('contenteditable') })
   unwrapMarks(clone) // tô vàng khi tìm chỉ để xem, không lưu/xuất
   clone.querySelectorAll('.sel-img,.comment-mark.active').forEach(n => n.classList.remove('sel-img', 'active'))
-  clone.querySelectorAll('[data-cont]').forEach(n => {
-    const prev = n.previousElementSibling as HTMLElement | null
-    if (prev && !prev.classList.contains('page-break') && !prev.classList.contains('auto-gap')) { prev.innerHTML += n.innerHTML; n.remove() }
-    else n.removeAttribute('data-cont')
-  })
+  mergeCont(clone)
   return clone.innerHTML
 }
 let caretEmptyBlock: HTMLElement | null = null
@@ -3031,14 +3056,7 @@ function paginate() {
     if (columns.value > 1) { paginateColumns(el, caret); return }
     // Gộp phần tiếp nối + bỏ đệm cũ để đo lại từ đầu
     el.querySelectorAll('.auto-gap').forEach(n => n.remove())
-    el.querySelectorAll('[data-cont]').forEach(n => {
-      const prev = n.previousElementSibling as HTMLElement | null
-      if (!prev || prev.classList.contains('page-break') || prev.classList.contains('auto-gap')) { (n as HTMLElement).removeAttribute('data-cont'); return }
-      if ((n as HTMLElement).tagName === 'TABLE' && prev.tagName === 'TABLE') {
-        const tb = n.querySelector('tbody') || n, ptb = prev.querySelector('tbody') || prev
-        Array.from(tb.children).forEach(r => ptb.appendChild(r)); n.remove()
-      } else { prev.innerHTML += n.innerHTML; n.remove() }
-    })
+    mergeCont(el)
     if (!el.children.length) el.innerHTML = '<p></p>'
     const top = margins.value.top * MM, bottom = margins.value.bottom * MM
     const contentH = pageHpx.value - top - bottom - (footnotes.value.length ? 72 : 0)
